@@ -5,6 +5,158 @@ public sealed class DelveRevealOverlayTests
 {
     [TestMethod]
     [TestCategory("Regression")]
+    [DataRow(1, true)]
+    [DataRow(2, false)]
+    [DataRow(8, false)]
+    public void CombinedTargetRoutes_PreferRememberedNumbersOnlyWhenTheTripIsAsShort(int remainingTiles, bool keepOrder)
+    {
+        const DelveRouteTarget targets = DelveRouteTarget.Lich | DelveRouteTarget.Aul;
+        var aulRect = new RectangleF(20 * (remainingTiles + 1), 0, 20, 20);
+        var lichRect = new RectangleF(0, 20, 20, 20);
+        Dictionary<long, DelveRevealOverlay.ChartCell> before = new()
+        {
+            [1] = new(aulRect, [], HasEncounter: true, Target: DelveRouteTarget.Aul),
+            [2] = new(lichRect, [], HasEncounter: true, Target: DelveRouteTarget.Lich)
+        };
+        var viewport = new RectangleF(-20, -20, 250, 100);
+        var remembered = DelveCombinedRoutePlanner.RememberStops(before,
+            new Dictionary<long, DelveTargetRoutes.Detour> { [1] = new(1), [2] = new(2) }, null, viewport, null);
+
+        Dictionary<long, DelveRevealOverlay.ChartCell> current = new()
+        {
+            [100] = new(new RectangleF(0, 0, 20, 20), [101, 200], Explored: true, Visited: true),
+            [101] = new(new RectangleF(20, 0, 20, 20), [102], Explored: true, Visited: true),
+            [200] = new(lichRect, [], HasEncounter: true, Target: DelveRouteTarget.Lich)
+        };
+        for (int tile = 2; tile <= remainingTiles + 1; tile++)
+        {
+            bool target = tile == remainingTiles + 1;
+            current[100 + tile] = new(new RectangleF(20 * tile, 0, 20, 20), target ? [] : [101 + tile],
+                HasEncounter: true, Target: target ? DelveRouteTarget.Aul : DelveRouteTarget.None);
+        }
+        long aulAddress = 101 + remainingTiles;
+        var options = new DelveRouteOptions(0, CombineTargets: true);
+        var fresh = DelveRevealOverlay.BuildRouteLines(current, targets, routeOptions: options, goalViewport: viewport);
+        fresh.Detours![200].Stop.Should().Be(1);
+
+        var resumed = DelveRevealOverlay.BuildRouteLines(current, targets, showTargetCounts: true, routeOptions: options,
+            goalViewport: viewport, rememberedStops: remembered);
+
+        resumed.Detours![aulAddress].Stop.Should().Be(keepOrder ? 1 : 2);
+        resumed.Detours[200].Stop.Should().Be(keepOrder ? 2 : 1);
+        if (keepOrder)
+            resumed.Detours[aulAddress].Path!.First().Should().Be(101);
+        resumed.TargetCounts![keepOrder ? 200 : aulAddress].Should().Be((remainingTiles + 1).ToString());
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void CombinedTargetRoutes_FallBackWhenARequiredEarlierStopBlocksTheRememberedOrder()
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 0, 20, 20), [2], Explored: true),
+            [2] = new(new RectangleF(20, 0, 20, 20), [3], HasEncounter: true, Target: DelveRouteTarget.Lich),
+            [3] = new(new RectangleF(40, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Aul)
+        };
+        DelveCombinedRoutePlanner.RememberedStop[] remembered =
+            [new(DelveCombinedRoutePlanner.StopKey.FromCell(cells[3]), 1), new(DelveCombinedRoutePlanner.StopKey.FromCell(cells[2]), 2)];
+
+        var resumed = DelveRevealOverlay.BuildRouteLines(cells, DelveRouteTarget.Lich | DelveRouteTarget.Aul,
+            routeOptions: new DelveRouteOptions(0, CombineTargets: true), rememberedStops: remembered);
+
+        resumed.Detours![2].Stop.Should().Be(1);
+        resumed.Detours[3].Stop.Should().Be(2);
+        resumed.Detours[3].Path.Should().Equal(2L, 3L);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void CombinedTargetRoutes_DoNotRetainAnOrderWithExtraEncounters(bool avoidCavern)
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 0, 20, 20), [2, 4], Explored: true),
+            [2] = new(new RectangleF(20, 0, 20, 20), [3], HasEncounter: true, TimeLostCavern: true),
+            [3] = new(new RectangleF(40, 0, 20, 20), [6], HasEncounter: true, Target: DelveRouteTarget.Aul),
+            [4] = new(new RectangleF(0, 20, 20, 20), [5]),
+            [5] = new(new RectangleF(20, 20, 20, 20), [6], HasEncounter: true, Target: DelveRouteTarget.Lich),
+            [6] = new(new RectangleF(40, 20, 20, 20), [])
+        };
+        DelveCombinedRoutePlanner.RememberedStop[] remembered =
+            [new(DelveCombinedRoutePlanner.StopKey.FromCell(cells[3]), 1), new(DelveCombinedRoutePlanner.StopKey.FromCell(cells[5]), 2)];
+
+        var routes = DelveRevealOverlay.BuildRouteLines(cells, DelveRouteTarget.Aul | DelveRouteTarget.Lich,
+            routeOptions: new DelveRouteOptions(0, CombineTargets: true, AvoidTimeLostCavern: avoidCavern),
+            rememberedStops: remembered);
+
+        routes.Detours![5].Stop.Should().Be(1);
+        routes.RouteEncounterAddresses!.Should().NotContain(2);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void CombinedTargetRoutes_PreserveTheMostMatchingNumbersWhenTheFullOrderIsImpossible()
+    {
+        const DelveRouteTarget target = DelveRouteTarget.Lich;
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 20, 20, 20), [2], Explored: true),
+            [2] = new(new RectangleF(20, 20, 20, 20), [3, 4, 5], HasEncounter: true, Target: target),
+            [3] = new(new RectangleF(40, 20, 20, 20), [], HasEncounter: true, Target: target),
+            [4] = new(new RectangleF(20, 40, 20, 20), [], HasEncounter: true, Target: target),
+            [5] = new(new RectangleF(20, 0, 20, 20), [], HasEncounter: true, Target: target)
+        };
+        DelveCombinedRoutePlanner.RememberedStop[] remembered =
+        [
+            new(DelveCombinedRoutePlanner.StopKey.FromCell(cells[3]), 1),
+            new(DelveCombinedRoutePlanner.StopKey.FromCell(cells[4]), 2),
+            new(DelveCombinedRoutePlanner.StopKey.FromCell(cells[2]), 3),
+            new(DelveCombinedRoutePlanner.StopKey.FromCell(cells[5]), 4)
+        ];
+        var options = new DelveRouteOptions(0, CombineTargets: true);
+        var fresh = DelveRevealOverlay.BuildRouteLines(cells, target, routeOptions: options);
+        fresh.Detours![5].Stop.Should().Be(2);
+
+        var resumed = DelveRevealOverlay.BuildRouteLines(cells, target, showTargetCounts: true, routeOptions: options, rememberedStops: remembered);
+
+        resumed.Detours![2].Stop.Should().Be(1);
+        resumed.Detours[4].Stop.Should().Be(2);
+        resumed.Detours[3].Stop.Should().Be(3);
+        resumed.Detours[5].Stop.Should().Be(4);
+        resumed.TargetCounts![5].Should().Be("4");
+        resumed.Detours.Values.Sum(stop => stop.Path!.Count).Should().Be(fresh.Detours.Values.Sum(stop => stop.Path!.Count));
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void RememberStops_RetainsStreamingGapsAndDropsCompletedExcludedAndChangedEncounters()
+    {
+        DelveCombinedRoutePlanner.RememberedStop[] previous = Enumerable.Range(1, 7)
+            .Select(tile => new DelveCombinedRoutePlanner.RememberedStop(new(new NumVector2(tile * 20, 0), DelveRouteTarget.Lich), tile)).ToArray();
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [102] = new(new RectangleF(40, 0, 20, 20), [], Visited: true),
+            [103] = new(new RectangleF(60, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Lich),
+            [104] = new(new RectangleF(80, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Aul),
+            [105] = new(new RectangleF(100, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Lich),
+            [106] = new(new RectangleF(120, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Lich),
+            [107] = new(new RectangleF(140, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Lich)
+        };
+        var viewport = new RectangleF(0, 0, 128, 20);
+        HashSet<NumVector2> excluded = [previous[2].Key.Position];
+        var stops = new Dictionary<long, DelveTargetRoutes.Detour> { [106] = new(1), [105] = new(2) };
+
+        DelveCombinedRoutePlanner.RememberStops(cells, stops, previous, viewport, excluded)
+            .Should().Equal(previous[5] with { Number = 1 }, previous[4] with { Number = 2 }, previous[0], previous[6]);
+        DelveCombinedRoutePlanner.RememberStops(new Dictionary<long, DelveRevealOverlay.ChartCell>(), null, previous, viewport, null)
+            .Should().Equal(previous);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     [DataRow(false)]
     [DataRow(true)]
     public void CombinedTargetRoutes_BacktrackThroughClearedNodes_AndMatchLabelsToLegs(bool includeFourthTarget)

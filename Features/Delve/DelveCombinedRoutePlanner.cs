@@ -5,10 +5,56 @@ internal static class DelveCombinedRoutePlanner
     // Limit backtracking outside continuous visited routes that connect to explored encounters.
     internal const int MaxVisitedTilesPerLeg = 5;
 
-    private sealed record Leg(Leg? Previous, List<long> Path, long Target, int Encounters);
-    private sealed record Tour(Leg? Last, HashSet<long> Cleared, HashSet<long> Targets, int Tiles, int Discount, int Avoid, int Order)
+    internal readonly record struct StopKey(NumVector2 Position, DelveRouteTarget Target)
     {
-        internal (int, int, int, int) Rank => (Score(Cleared.Count, Discount, Avoid), Tiles, -Discount, Order);
+        internal static StopKey FromCell(DelveRevealOverlay.ChartCell cell)
+            => new(new NumVector2(cell.Rect.X, cell.Rect.Y), cell.Target);
+    }
+
+    internal readonly record struct RememberedStop(StopKey Key, int Number);
+
+    internal static RememberedStop[] RememberStops(IReadOnlyDictionary<long, DelveRevealOverlay.ChartCell> cells,
+        IReadOnlyDictionary<long, DelveTargetRoutes.Detour>? stops, IReadOnlyList<RememberedStop>? previous,
+        RectangleF viewport, IReadOnlySet<NumVector2>? excluded)
+    {
+        RememberedStop[] current = stops?.OrderBy(static entry => entry.Value.Stop)
+            .Select(entry => new RememberedStop(StopKey.FromCell(cells[entry.Key]), entry.Value.Stop)).ToArray() ?? [];
+        if (previous is not { Count: > 0 })
+            return current;
+
+        var currentKeys = current.Select(static stop => stop.Key).ToHashSet();
+        if (current.Length > 0 && !previous.Any(stop => currentKeys.Contains(stop.Key)))
+            return current; // The viewport now shows a different trip.
+
+        var positions = previous.Select(static stop => stop.Key.Position).ToHashSet();
+        Dictionary<NumVector2, DelveRevealOverlay.ChartCell> captured = [];
+        foreach (var cell in cells.Values)
+        {
+            var position = new NumVector2(cell.Rect.X, cell.Rect.Y);
+            if (positions.Contains(position))
+                captured.TryAdd(position, cell);
+        }
+
+        List<RememberedStop> retained = [.. current];
+        foreach (RememberedStop stop in previous)
+        {
+            if (currentKeys.Contains(stop.Key) || excluded?.Contains(stop.Key.Position) == true)
+                continue;
+            if (!captured.TryGetValue(stop.Key.Position, out var cell)
+                || (!cell.Visited && !cell.Explored && (!cell.HasEncounter || cell.Target == stop.Key.Target)
+                    && (current.Length == 0 || !cell.HasEncounter || !viewport.Intersects(cell.Rect))))
+                retained.Add(stop);
+        }
+        return [.. retained];
+    }
+
+    private sealed record Leg(Leg? Previous, List<long> Path, long Target, int Encounters);
+    private sealed record Tour(Leg? Last, HashSet<long> Cleared, HashSet<long> Targets, int Tiles, int Discount, int Avoid,
+        int MatchingNumbers, int Order)
+    {
+        internal (int Cost, int Tiles, int Discount) Rank => (Score(Cleared.Count, Discount, Avoid), Tiles, -Discount);
+        internal ((int Cost, int Tiles, int Discount) Rank, int NegatedMatches, int Order) SearchRank
+            => (Rank, -MatchingNumbers, Order);
     }
 
     private readonly record struct Step((long Cell, int Visited) Parent, int Encounters, int Visited, int Tiles, int Discount, int Avoid)
@@ -28,7 +74,8 @@ internal static class DelveCombinedRoutePlanner
         Dictionary<(long, long), int> routeLegs,
         Dictionary<long, DelveTargetRoutes.Detour> stops,
         Dictionary<long, string>? counts,
-        DelveRouteOptions options)
+        DelveRouteOptions options,
+        IReadOnlyList<RememberedStop>? rememberedStops = null)
     {
         HashSet<long> seen = [];
         Queue<long> pending = new();
@@ -62,6 +109,22 @@ internal static class DelveCombinedRoutePlanner
                     origins.Add(origin);
 
             Tour? best = FindTour(cells, neighbors, group, origins, options);
+            if (best is { Targets.Count: > 1 } && rememberedStops is { Count: > 0 })
+            {
+                var preferred = MatchRememberedStops(cells, group, rememberedStops, best.Targets.Count);
+                int freshMatches = CountMatchingNumbers(best, preferred);
+                if (freshMatches < preferred.Count)
+                {
+                    Tour? stable = FindTour(cells, neighbors, group, origins, options, preferred, best);
+                    if (stable?.Last != null && stable.Targets.Count == best.Targets.Count)
+                    {
+                        int rank = stable.Rank.CompareTo(best.Rank);
+                        if (rank < 0 || (rank == 0 && stable.Cleared.Count == best.Cleared.Count
+                            && stable.MatchingNumbers > freshMatches))
+                            best = stable;
+                    }
+                }
+            }
             if (best?.Last == null)
                 continue;
 
@@ -87,12 +150,38 @@ internal static class DelveCombinedRoutePlanner
         }
     }
 
+    private static Dictionary<long, int> MatchRememberedStops(IReadOnlyDictionary<long, DelveRevealOverlay.ChartCell> cells,
+        HashSet<long> goals, IReadOnlyList<RememberedStop> rememberedStops, int stopCount)
+    {
+        Dictionary<StopKey, long> addresses = [];
+        foreach (long goal in goals)
+            addresses.TryAdd(StopKey.FromCell(cells[goal]), goal);
+
+        Dictionary<long, int> preferred = [];
+        foreach (RememberedStop stop in rememberedStops)
+            if (stop.Number <= stopCount && addresses.Remove(stop.Key, out long address))
+                preferred.Add(address, stop.Number);
+        return preferred;
+    }
+
+    private static int CountMatchingNumbers(Tour tour, Dictionary<long, int> preferred)
+    {
+        int matches = 0;
+        int number = tour.Targets.Count;
+        for (Leg? leg = tour.Last; leg != null; leg = leg.Previous, number--)
+            if (preferred.GetValueOrDefault(leg.Target) == number)
+                matches++;
+        return matches;
+    }
+
     private static Tour? FindTour(
         IReadOnlyDictionary<long, DelveRevealOverlay.ChartCell> cells,
         Dictionary<long, List<long>> neighbors,
         HashSet<long> goals,
         List<long> origins,
-        DelveRouteOptions options)
+        DelveRouteOptions options,
+        Dictionary<long, int>? preferred = null,
+        Tour? freshTour = null)
     {
         // Once a leg reaches the explored network, it can use its other exits without
         // spending backtrack budget on each tile. The path still follows confirmed links.
@@ -110,7 +199,7 @@ internal static class DelveCombinedRoutePlanner
         // The cost of a leg depends on every encounter cleared by the earlier legs.
         // Compare more stop orders for small groups and bound the work on large charts.
         int width = goals.Count <= 4 ? 24 : goals.Count <= 8 ? 6 : goals.Count <= 16 ? 2 : 1;
-        List<Tour> tours = [new(null, [], [], 0, 0, 0, 0)];
+        List<Tour> tours = [new(null, [], [], 0, 0, 0, 0, 0)];
         List<Tour> nextTours = [];
         Dictionary<(long Cell, int Visited), Step> previous = [];
         PriorityQueue<(long Cell, int Visited), ((int, int, int, int) Cost, int Order)> pending = new();
@@ -137,6 +226,11 @@ internal static class DelveCombinedRoutePlanner
                     Step step = previous[state];
                     if (rank.Cost != step.Rank)
                         continue;
+                    // The continuity pass may only match or improve the fresh trip cost.
+                    if (freshTour != null
+                        && (tour.Rank.Cost + step.Rank.Item1, tour.Tiles + step.Tiles)
+                            .CompareTo((freshTour.Rank.Cost, freshTour.Tiles)) > 0)
+                        continue;
                     long cell = state.Cell;
                     if (goals.Contains(cell) && !tour.Targets.Contains(cell))
                     {
@@ -146,7 +240,11 @@ internal static class DelveCombinedRoutePlanner
                         int tiles = tour.Tiles + step.Tiles;
                         int discount = tour.Discount + step.Discount;
                         int avoid = tour.Avoid + step.Avoid;
-                        if (nextTours.Count < width || (Score(encounters, discount, avoid), tiles, -discount, order).CompareTo(nextTours[^1].Rank) < 0)
+                        int matches = tour.MatchingNumbers + (preferred?.GetValueOrDefault(cell) == stop + 1 ? 1 : 0);
+                        if (freshTour?.Targets.Count == stop + 1 && encounters != freshTour.Cleared.Count)
+                            matches = 0;
+                        if (nextTours.Count < width
+                            || ((Score(encounters, discount, avoid), tiles, -discount), -matches, order).CompareTo(nextTours[^1].SearchRank) < 0)
                         {
                             List<long> path = [];
                             HashSet<long> cleared = new(tour.Cleared);
@@ -160,12 +258,12 @@ internal static class DelveCombinedRoutePlanner
                             }
                             path.Reverse();
                             HashSet<long> visited = new(tour.Targets) { cell };
-                            nextTours.Add(new Tour(new Leg(tour.Last, path, cell, encounters), cleared, visited, tiles, discount, avoid, order++));
-                            nextTours.Sort(static (left, right) => left.Rank.CompareTo(right.Rank));
+                            nextTours.Add(new Tour(new Leg(tour.Last, path, cell, encounters), cleared, visited, tiles, discount, avoid, matches, order++));
+                            nextTours.Sort(static (left, right) => left.SearchRank.CompareTo(right.SearchRank));
                             if (nextTours.Count > width)
                                 nextTours.RemoveAt(width);
                         }
-                        if (found.Count >= width)
+                        if (found.Count >= (preferred == null ? width : goals.Count - stop))
                             break;
                         continue; // Passing an unfinished target makes it the next stop.
                     }

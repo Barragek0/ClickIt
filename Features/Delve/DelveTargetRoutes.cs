@@ -283,7 +283,8 @@ internal static class DelveTargetRoutes
         Dictionary<(long, long), int>? routeLegs = null,
         RectangleF? goalViewport = null,
         DelveRouteDiagnostics? diagnostics = null,
-        IReadOnlySet<NumVector2>? excludedTargets = null)
+        IReadOnlySet<NumVector2>? excludedTargets = null,
+        IReadOnlyList<DelveCombinedRoutePlanner.RememberedStop>? rememberedStops = null)
     {
         HashSet<(long, long)> routes = [];
         List<long> goals = [];
@@ -378,7 +379,7 @@ internal static class DelveTargetRoutes
 
         if (options.CombineTargets && detours != null && routeLegs != null && goals.Count > 1)
             DelveCombinedRoutePlanner.Plan(cells, neighbors, goals, starts.Select(start => start.Address).ToArray(),
-                routes, routeLegs, detours, counts, options);
+                routes, routeLegs, detours, counts, options, rememberedStops);
 
         // Offscreen targets can be traversed, but only the selected goals can finish the search.
         HashSet<long> unresolvedGoals = new(goals);

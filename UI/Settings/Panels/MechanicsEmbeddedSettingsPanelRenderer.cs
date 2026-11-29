@@ -362,6 +362,7 @@ namespace ClickIt.UI.Settings.Panels
                 + "Plans across the area a fully zoomed-out chart shows. Legs can cross the connected explored network to reach a better exit. Backtracking through other visited tiles is limited.\n"
                 + "Unchained targets keep a plain green route. Each unfinished encounter counts once, even if you walk back through it.\n"
                 + "Follow the numbered stops. Every leg gets its own colour.\n"
+                + "When you reopen the chart, equally fast trips keep as many previous stop numbers as possible.\n"
                 + "Right-click a target icon to exclude it. Right-click it again to re-include it.");
 
             bool bossOpen = ImGui.TreeNode("Boss##MechanicsDelveBossTargets");
