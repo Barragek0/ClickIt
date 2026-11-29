@@ -327,7 +327,7 @@ namespace ClickIt.UI.Settings.Panels
                         bool down = SettingsUiRenderHelpers.DrawArrowButton(ImGuiDir.Down, $"DelvePriorityDown{name}", i < order.Length - 1);
                         if (name == DelveRouteOptions.InstantEncounters)
                             SettingsUiRenderHelpers.DrawInlineTooltip(
-                                "Groups encounters that finish the moment you arrive, such as Primeval Ruins, Abyssal City, Vaal Outpost, and Inhospitable Camp.\n"
+                                "Groups encounters that finish the moment you arrive, such as Primeval Ruins, Abyssal City, Vaal Outpost, Inhospitable Camp and Lifeless Camp.\n"
                                 + "They all share the discount shown on this row.");
                         if (up || down)
                         {
