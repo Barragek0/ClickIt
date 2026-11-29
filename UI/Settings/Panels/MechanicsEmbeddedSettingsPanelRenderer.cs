@@ -361,7 +361,8 @@ namespace ClickIt.UI.Settings.Panels
                 "Chains selected targets that are connected on the chart into one numbered trip.\n"
                 + "Plans across the area a fully zoomed-out chart shows, so you do not have to zoom out yourself. It ends before a leg that would retrace a long stretch of explored tiles.\n"
                 + "Unchained targets keep a plain green route. Each unfinished encounter counts once, even if you walk back through it.\n"
-                + "Follow the numbered stops. Every leg gets its own colour.");
+                + "Follow the numbered stops. Every leg gets its own colour.\n"
+                + "Right-click a target icon to exclude it. Right-click it again to re-include it.");
 
             bool bossOpen = ImGui.TreeNode("Boss##MechanicsDelveBossTargets");
             SettingsUiRenderHelpers.DrawInlineTooltip("Choose which Delve boss encounters to target.");

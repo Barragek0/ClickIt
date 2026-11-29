@@ -255,6 +255,53 @@ public sealed class DelveRevealOverlayTests
 
     [TestMethod]
     [TestCategory("Regression")]
+    [DataRow(false, true, true)]
+    [DataRow(true, true, false)]
+    [DataRow(true, false, true)]
+    public void RouteTargetExclusions_KeepNodesTraversableAndOnlyApplyToCombinedRoutes(bool excluded, bool combine, bool included)
+    {
+        var targetRect = new RectangleF(20, 20, 20, 20);
+        var chart = new RectangleF(0, 0, 100, 60);
+        var projection = new DelveRevealOverlay.ChartProjection(chart, chart);
+        var targetPosition = new NumVector2(targetRect.X, targetRect.Y);
+        HashSet<NumVector2> exclusions = excluded ? [targetPosition] : [];
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [100] = new(new RectangleF(0, 20, 20, 20), [200], Explored: true),
+            [200] = new(targetRect, [300], HasEncounter: true, Target: DelveRouteTarget.Lich),
+            [300] = new(new RectangleF(40, 20, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Lich)
+        };
+        var lines = DelveRevealOverlay.BuildRouteLines(cells, DelveRouteTarget.Lich, showTargetCounts: true,
+            routeOptions: new DelveRouteOptions(0, CombineTargets: combine), excludedTargets: exclusions);
+
+        lines.TargetCounts!.ContainsKey(200).Should().Be(included);
+        lines.TargetCounts[300].Should().Be("2");
+        int segmentCount = lines.Target.Length + (lines.LegLines?.Sum(leg => leg.Length) ?? 0);
+        segmentCount.Should().Be(2);
+
+        DelveRevealOverlay.ChartMarker[] markers =
+        [
+            new(targetRect, new NumVector2(.5f), DelveNodeIcon.Resolve("BossAbyss"), "Lich",
+                DelveRouteTarget.Lich, Address: 200, DrawIcon: false)
+        ];
+        var nodes = DelveRevealOverlay.BuildMarkers(markers, chart, projection, revealFullMap: false,
+            targets: DelveRouteTarget.Lich, excludedTargets: combine ? exclusions : null);
+        if (combine)
+        {
+            var node = nodes.Should().ContainSingle().Which;
+            var hovered = DelveRevealOverlay.FindHoveredNode(nodes, node.Center);
+            (hovered?.ToggleTarget).Should().Be(targetPosition);
+            (hovered?.HoverText).Should().Contain(excluded ? "Right-click to re-include" : "Right-click to exclude");
+            node.DrawIcon.Should().BeFalse();
+        }
+        else
+        {
+            nodes.Should().BeEmpty();
+        }
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     [DataRow(false)]
     [DataRow(true)]
     public void CombinedTargetRoutes_KeepSearchingPastAnOffscreenTarget(bool avoidTimeLostCavern)
@@ -982,9 +1029,9 @@ public sealed class DelveRevealOverlayTests
             new(new NumVector2(40, 20), 8f, DelveNodeIcon.Resolve("AzuriteVeinIII"), "Azurite Tier 3")
         ];
 
-        DelveRevealOverlay.FindHoverText(nodes, new NumVector2(27, 20)).Should().Be("Crystal Spire");
-        DelveRevealOverlay.FindHoverText(nodes, new NumVector2(37, 20)).Should().Be("Azurite Tier 3");
-        DelveRevealOverlay.FindHoverText(nodes, new NumVector2(10, 20)).Should().BeNull();
+        (DelveRevealOverlay.FindHoveredNode(nodes, new NumVector2(27, 20))?.HoverText).Should().Be("Crystal Spire");
+        (DelveRevealOverlay.FindHoveredNode(nodes, new NumVector2(37, 20))?.HoverText).Should().Be("Azurite Tier 3");
+        DelveRevealOverlay.FindHoveredNode(nodes, new NumVector2(10, 20)).Should().BeNull();
     }
 
     [TestMethod]

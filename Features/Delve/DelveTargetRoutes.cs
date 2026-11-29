@@ -281,7 +281,8 @@ internal static class DelveTargetRoutes
         Dictionary<long, Detour>? detours = null,
         Dictionary<(long, long), int>? routeLegs = null,
         RectangleF? goalViewport = null,
-        DelveRouteDiagnostics? diagnostics = null)
+        DelveRouteDiagnostics? diagnostics = null,
+        IReadOnlySet<NumVector2>? excludedTargets = null)
     {
         HashSet<(long, long)> routes = [];
         List<long> goals = [];
@@ -300,7 +301,8 @@ internal static class DelveTargetRoutes
                 continue;
             }
 
-            if ((cell.Target & targets) == 0)
+            if ((cell.Target & targets) == 0
+                || (options.CombineTargets && excludedTargets?.Contains(new NumVector2(cell.Rect.X, cell.Rect.Y)) == true))
                 continue;
 
             matchedTargets++;

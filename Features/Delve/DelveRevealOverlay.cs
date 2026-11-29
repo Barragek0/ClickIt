@@ -35,6 +35,11 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
     private static readonly Color UnknownNodeColor = new(230, 215, 190, 240);
     private ChartSnapshot? _snapshot;
     private ChartCapture? _chartCapture;
+    // Chart coordinates survive pan and cell address changes. Only the refresh loop mutates the set.
+    private readonly HashSet<NumVector2> _excludedTargets = [];
+    private long _exclusionChartAddress;
+    private TargetToggle? _pendingTargetToggle;
+    private bool _rightButtonDown;
     private ChartProjection _lastProjection;
     private RectangleF _lastClip;
     private bool _lastFullMap;
@@ -74,9 +79,11 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
         DelveRouteTarget Target = DelveRouteTarget.None, long Address = 0, bool DrawIcon = true);
     internal readonly record struct Node(NumVector2 Center, float Radius, DelveNodeIcon Icon,
         string? HoverText = null, Task<DelveNodeIcon.TextureResult>? TextureFile = null,
-        string? RemainingNodeCount = null, bool DrawIcon = true, string? StopOrder = null, string? DetourLabel = null, int Leg = 0);
+        string? RemainingNodeCount = null, bool DrawIcon = true, string? StopOrder = null, string? DetourLabel = null, int Leg = 0,
+        NumVector2? ToggleTarget = null);
+    private sealed record TargetToggle(long ChartAddress, NumVector2 Position);
     private sealed record ChartSnapshot(ScreenLine[] Connections, ScreenLine[] TargetRoutes, ScreenLine[] FracturedWalls,
-        Node[] Nodes, RectangleF Clip, ScreenLine[][] LegLines);
+        Node[] Nodes, RectangleF Clip, ScreenLine[][] LegLines, long ChartAddress);
     private sealed record ChartCapture(long Address, RectangleF Coverage,
         ChartMarker[] Markers, RouteLines Lines, DelveRouteTarget Targets, long CapturedAt, bool ShowTargetCounts, DelveRouteOptions RouteOptions)
     {
@@ -179,6 +186,16 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
 
         bool captureTelemetry = ctx.Settings.DebugMode.Value;
         ChartCapture? capture = _chartCapture;
+        if (_exclusionChartAddress != grid.Address)
+        {
+            _excludedTargets.Clear();
+            _exclusionChartAddress = grid.Address;
+        }
+        TargetToggle? toggle = Interlocked.Exchange(ref _pendingTargetToggle, null);
+        bool exclusionsChanged = routeOptions.CombineTargets && capture?.Address == grid.Address && toggle?.ChartAddress == grid.Address;
+        if (exclusionsChanged && !_excludedTargets.Remove(toggle!.Position))
+            _excludedTargets.Add(toggle.Position);
+
         bool telemetryDue = captureTelemetry && capture?.TelemetryEnabled != true;
         if (!captureTelemetry && capture?.TelemetryEnabled == true)
         {
@@ -191,17 +208,17 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
         // chunks stream in. Plain routes ignore the viewport and stay valid.
         bool pannedSinceCapture = routeOptions.CombineTargets && capture is { } previousCapture
             && targets != DelveRouteTarget.None && _lastPan > previousCapture.CapturedAt;
-        if (!sameChart || telemetryDue || (targets == DelveRouteTarget.None && !projection.Covers(capture!.Coverage, clip))
+        if (!sameChart || exclusionsChanged || telemetryDue || (targets == DelveRouteTarget.None && !projection.Covers(capture!.Coverage, clip))
             || IsCaptureDue(chunkHash != _captureChunkHash || pannedSinceCapture, now - capture!.CapturedAt, now - _lastPan))
         {
             // Keep the previous graph moving while the more expensive full capture runs.
-            if (sameChart && moved)
+            if (sameChart && moved && !exclusionsChanged)
                 PublishView(capture!, projection, clip, now, revealFullMap, showRouteNodes, showWalls);
 
             RectangleF coverage = GetLocalCoverage(projection, clip);
             RectangleF routeViewport = GetRouteViewport(projection, clip, grid.Scale);
             capture = CaptureChart(grid, coverage, routeViewport, now, targets, showTargetCounts, routeOptions,
-                captureTelemetry: captureTelemetry);
+                captureTelemetry: captureTelemetry, excludedTargets: _excludedTargets);
             if (!TryReadView(viewport, grid, ctx.WindowArea, out projection, out clip))
             {
                 ClearChart();
@@ -341,7 +358,8 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
         _lastShowRouteNodes = showRouteNodes;
         _lastShowWalls = showWalls;
         Node[] nodes = BuildMarkers(capture.Markers, clip, projection, revealFullMap, capture.Targets, capture.Lines.TargetCounts,
-            showRouteNodes ? capture.Lines.RouteEncounterAddresses : null, capture.Lines.Detours);
+            showRouteNodes ? capture.Lines.RouteEncounterAddresses : null, capture.Lines.Detours,
+            capture.RouteOptions.CombineTargets ? _excludedTargets : null);
         for (int i = 0; i < nodes.Length; i++)
         {
             Node node = nodes[i];
@@ -361,7 +379,7 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
             revealFullMap ? ProjectConnections(capture.Lines.Revealed, clip, projection) : [],
             ProjectConnections(capture.Lines.Target, clip, projection),
             showWalls ? ProjectConnections(capture.Lines.FracturedWalls, clip, projection) : [], nodes, clip,
-            capture.Lines.LegLines?.Select(lines => ProjectConnections(lines, clip, projection)).ToArray() ?? []));
+            capture.Lines.LegLines?.Select(lines => ProjectConnections(lines, clip, projection)).ToArray() ?? [], capture.Address));
         Volatile.Write(ref _lastCapture, now);
     }
 
@@ -370,6 +388,7 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
         _chartCapture = null;
         _lastProjection = default;
         _lastClip = default;
+        Interlocked.Exchange(ref _pendingTargetToggle, null);
         Volatile.Write(ref _snapshot, null);
         Volatile.Write(ref _telemetry, DelveTelemetrySnapshot.Inactive);
     }
@@ -385,7 +404,8 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
     }
 
     private static ChartCapture CaptureChart(DelveElement grid, RectangleF coverage, RectangleF routeViewport, long now,
-        DelveRouteTarget targets, bool showTargetCounts, DelveRouteOptions routeOptions, bool markersOnly = false, bool captureTelemetry = false)
+        DelveRouteTarget targets, bool showTargetCounts, DelveRouteOptions routeOptions, bool markersOnly = false, bool captureTelemetry = false,
+        IReadOnlySet<NumVector2>? excludedTargets = null)
     {
         if (!DynamicAccess.TryGetDynamicValue(grid, static element => element.Cells, out object? rawChunks)
             || rawChunks is not IList chunks)
@@ -506,7 +526,7 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
         DelveTargetRoutes.DelveRouteDiagnostics? routeDiagnostics = planRoutes && captureTelemetry ? new() : null;
         RouteLines lines = markersOnly
             ? new RouteLines([], [], [])
-            : BuildRouteLines(cells, targets, showTargetCounts, routeOptions, routeViewport, routeDiagnostics);
+            : BuildRouteLines(cells, targets, showTargetCounts, routeOptions, routeViewport, routeDiagnostics, excludedTargets);
         if (!markersOnly)
         {
             lines = lines with
@@ -579,7 +599,7 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
 
     internal static RouteLines BuildRouteLines(IReadOnlyDictionary<long, ChartCell> cells, DelveRouteTarget targets,
         bool showTargetCounts = false, DelveRouteOptions routeOptions = default, RectangleF? goalViewport = null,
-        DelveTargetRoutes.DelveRouteDiagnostics? diagnostics = null)
+        DelveTargetRoutes.DelveRouteDiagnostics? diagnostics = null, IReadOnlySet<NumVector2>? excludedTargets = null)
     {
         const float tolerance = 0.75f;
         List<CellLink> links = [];
@@ -612,7 +632,8 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
         Dictionary<(long, long), int>? routeLegs = detours != null ? [] : null;
         HashSet<(long, long)> routes = targets == DelveRouteTarget.None
             ? []
-            : DelveTargetRoutes.FindShortestRoutes(cells, links, targets, counts, routeOptions, detours, routeLegs, goalViewport, diagnostics);
+            : DelveTargetRoutes.FindShortestRoutes(cells, links, targets, counts, routeOptions, detours, routeLegs,
+                goalViewport, diagnostics, excludedTargets);
 
         HashSet<(long, long)> accessibleWallLinks = FindAccessibleWallLinks(cells, links);
         links.RemoveAll(link =>
@@ -947,7 +968,7 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
     internal static Node[] BuildMarkers(ChartMarker[] markers, RectangleF clip, ChartProjection projection,
         bool revealFullMap = true, DelveRouteTarget targets = DelveRouteTarget.None,
         IReadOnlyDictionary<long, string>? targetCounts = null, IReadOnlySet<long>? routeEncounterAddresses = null,
-        IReadOnlyDictionary<long, DelveTargetRoutes.Detour>? detours = null)
+        IReadOnlyDictionary<long, DelveTargetRoutes.Detour>? detours = null, IReadOnlySet<NumVector2>? excludedTargets = null)
     {
         if (markers.Length == 0)
             return [];
@@ -959,10 +980,11 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
         {
             ChartMarker marker = markers[i];
             bool selected = (marker.Target & targets) != 0;
+            NumVector2? toggleTarget = selected && excludedTargets != null ? new NumVector2(marker.Rect.X, marker.Rect.Y) : null;
             string? remaining = selected ? targetCounts?.GetValueOrDefault(marker.Address) : null;
             bool isDetour = detours?.ContainsKey(marker.Address) == true;
             if ((!revealFullMap && !selected && routeEncounterAddresses?.Contains(marker.Address) != true)
-                || (!marker.DrawIcon && remaining == null && !isDetour))
+                || (!marker.DrawIcon && remaining == null && !isDetour && toggleTarget == null))
                 continue;
 
             RectangleF rect = projection.Project(marker.Rect);
@@ -972,6 +994,10 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
             if (clip.Contains(anchor.X - radius, anchor.Y - radius) && clip.Contains(anchor.X + radius, anchor.Y + radius))
             {
                 string? hover = marker.HoverText;
+                if (toggleTarget is { } targetPosition)
+                    hover += excludedTargets!.Contains(targetPosition)
+                        ? "\nExcluded from the trip. Right-click to re-include."
+                        : "\nRight-click to exclude from the trip.";
                 string? stopOrder = null;
                 int leg = 0;
                 if (isDetour)
@@ -981,7 +1007,8 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
                 }
                 (nodes ??= new List<Node>(SystemMath.Min(markers.Length, 16))).Add(
                     new Node(anchor, radius, marker.Icon, hover, RemainingNodeCount: remaining, DrawIcon: marker.DrawIcon,
-                        StopOrder: stopOrder, DetourLabel: stopOrder != null && remaining != null ? $"{stopOrder} / {remaining}" : stopOrder, Leg: leg));
+                        StopOrder: stopOrder, DetourLabel: stopOrder != null && remaining != null ? $"{stopOrder} / {remaining}" : stopOrder,
+                        Leg: leg, ToggleTarget: toggleTarget));
             }
         }
 
@@ -990,6 +1017,10 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
 
     public void Draw(OverlayRenderContext ctx)
     {
+        bool rightButtonDown = Keyboard.IsKeyDown(Keys.RButton);
+        bool rightClicked = rightButtonDown && !_rightButtonDown;
+        _rightButtonDown = rightButtonDown;
+
         ChartSnapshot? snapshot = Volatile.Read(ref _snapshot);
         long now = Environment.TickCount64;
         if (snapshot == null || now - Volatile.Read(ref _lastCapture) > StaleViewMs)
@@ -1060,15 +1091,23 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
             ctx.DrawQueue.EnqueueText(textureError, new Vector2(snapshot.Clip.Center.X, snapshot.Clip.Top + 30f),
                 Color.OrangeRed, 16, FontAlign.Center, shadow: true);
 
-        if (snapshot.Nodes.Length > 0 && ctx.Graphics is { } tooltipGraphics)
+        if (snapshot.Nodes.Length > 0)
         {
             SystemDrawingPoint cursor = Mouse.GetCursorPosition();
             var mouse = new NumVector2(cursor.X - ctx.WindowArea.X, cursor.Y - ctx.WindowArea.Y);
-            if (snapshot.Clip.Contains(mouse.X, mouse.Y) && FindHoverText(snapshot.Nodes, mouse) is { } hoverText)
+            if (snapshot.Clip.Contains(mouse.X, mouse.Y) && FindHoveredNode(snapshot.Nodes, mouse) is { } hovered)
             {
-                float textHeight = tooltipGraphics.MeasureText(hoverText).Y;
-                (Vector2 position, FontAlign align) = PositionHoverTooltip(mouse, snapshot.Clip, textHeight);
-                ctx.DrawQueue.EnqueueText(hoverText, position, Color.White, 16, align, shadow: true);
+                if (rightClicked && hovered.ToggleTarget is { } position
+                    && ctx.Settings.ShowDelveTargetRoutes.Value && ctx.Settings.CombineDelveTargetRoutes.Value
+                    && DynamicAccess.TryReadBool(ctx.GameController?.Window, DynamicAccessProfiles.WindowIsForeground, out bool focused) && focused)
+                    Interlocked.Exchange(ref _pendingTargetToggle, new TargetToggle(snapshot.ChartAddress, position));
+
+                if (ctx.Graphics is { } tooltipGraphics && hovered.HoverText is { } hoverText)
+                {
+                    float textHeight = tooltipGraphics.MeasureText(hoverText).Y;
+                    (Vector2 tooltipPosition, FontAlign align) = PositionHoverTooltip(mouse, snapshot.Clip, textHeight);
+                    ctx.DrawQueue.EnqueueText(hoverText, tooltipPosition, Color.White, 16, align, shadow: true);
+                }
             }
         }
     }
@@ -1084,10 +1123,10 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
             nearRight ? FontAlign.Right : FontAlign.Left);
     }
 
-    internal static string? FindHoverText(Node[] nodes, NumVector2 cursor)
+    internal static Node? FindHoveredNode(Node[] nodes, NumVector2 cursor)
     {
         float nearest = float.PositiveInfinity;
-        string? name = null;
+        Node? hovered = null;
         foreach (Node node in nodes)
         {
             if (node.HoverText == null || MathF.Abs(cursor.X - node.Center.X) > node.Radius
@@ -1098,10 +1137,10 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
             if (distance < nearest)
             {
                 nearest = distance;
-                name = node.HoverText;
+                hovered = node;
             }
         }
-        return name;
+        return hovered;
     }
 
     private bool TryLoadTexture(Graphics graphics, string name, string path, long now, ref int loadsRemaining)
