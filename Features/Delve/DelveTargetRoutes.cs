@@ -156,7 +156,7 @@ internal readonly record struct DelveRouteOptions(int Discounts, bool CombineTar
 internal static class DelveTargetRoutes
 {
     private readonly record struct RouteStep(long Parent, int Tiles, int RemainingNodes, int WeightedCost);
-    internal readonly record struct Detour(int Stop);
+    internal readonly record struct Detour(int Stop, IReadOnlyList<long>? Path = null);
 
     // Explains why a route search produced no line: whether any target cells were captured at
     // all, whether the viewport gate removed them, and whether any explored start existed.

@@ -74,7 +74,10 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
     internal readonly record struct CellLink(long Start, long End, bool Horizontal);
     internal readonly record struct RouteLines(ScreenLine[] Revealed, ScreenLine[] Target, ScreenLine[] FracturedWalls,
         IReadOnlyDictionary<long, string>? TargetCounts = null, IReadOnlySet<long>? RouteEncounterAddresses = null,
-        IReadOnlyDictionary<long, DelveTargetRoutes.Detour>? Detours = null, ScreenLine[][]? LegLines = null);
+        IReadOnlyDictionary<long, DelveTargetRoutes.Detour>? Detours = null, ScreenLine[][]? LegLines = null,
+        CombinedLegDrawing? LegDrawing = null);
+    internal readonly record struct LegStart(NumVector2 Position, int Stop);
+    internal sealed record CombinedLegDrawing(ScreenLine[][] Lines, LegStart[] Starts);
     internal readonly record struct ChartMarker(RectangleF Rect, NumVector2 Anchor, DelveNodeIcon Icon, string? HoverText = null,
         DelveRouteTarget Target = DelveRouteTarget.None, long Address = 0, bool DrawIcon = true);
     internal readonly record struct Node(NumVector2 Center, float Radius, DelveNodeIcon Icon,
@@ -82,8 +85,9 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
         string? RemainingNodeCount = null, bool DrawIcon = true, string? StopOrder = null, string? DetourLabel = null, int Leg = 0,
         NumVector2? ToggleTarget = null);
     private sealed record TargetToggle(long ChartAddress, NumVector2 Position);
+    private readonly record struct LegStartLabel(string Text, Vector2 Position, Color Color);
     private sealed record ChartSnapshot(ScreenLine[] Connections, ScreenLine[] TargetRoutes, ScreenLine[] FracturedWalls,
-        Node[] Nodes, RectangleF Clip, ScreenLine[][] LegLines, long ChartAddress);
+        Node[] Nodes, RectangleF Clip, ScreenLine[][] LegLines, long ChartAddress, LegStartLabel[] LegStarts);
     private sealed record ChartCapture(long Address, RectangleF Coverage,
         ChartMarker[] Markers, RouteLines Lines, DelveRouteTarget Targets, long CapturedAt, bool ShowTargetCounts, DelveRouteOptions RouteOptions)
     {
@@ -375,11 +379,25 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
             nodes[i] = node with { TextureFile = textureFile };
         }
 
+        CombinedLegDrawing? drawing = capture.Lines.LegDrawing;
+        List<LegStartLabel> legStarts = [];
+        if (drawing != null)
+        {
+            foreach (LegStart start in drawing.Starts)
+            {
+                NumVector2 anchor = projection.Project(start.Position);
+                var position = new Vector2(anchor.X, anchor.Y + 10f);
+                if (clip.Contains(anchor.X, anchor.Y) && clip.Contains(position.X, position.Y))
+                    legStarts.Add(new LegStartLabel($"#{start.Stop} Start", position, RouteLegColors[(start.Stop - 1) % RouteLegColors.Length]));
+            }
+        }
+
         Volatile.Write(ref _snapshot, new ChartSnapshot(
             revealFullMap ? ProjectConnections(capture.Lines.Revealed, clip, projection) : [],
             ProjectConnections(capture.Lines.Target, clip, projection),
             showWalls ? ProjectConnections(capture.Lines.FracturedWalls, clip, projection) : [], nodes, clip,
-            capture.Lines.LegLines?.Select(lines => ProjectConnections(lines, clip, projection)).ToArray() ?? [], capture.Address));
+            (drawing?.Lines ?? capture.Lines.LegLines)?.Select(lines => ProjectConnections(lines, clip, projection)).ToArray() ?? [],
+            capture.Address, [.. legStarts]));
         Volatile.Write(ref _lastCapture, now);
     }
 
@@ -536,6 +554,8 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
                 FracturedWalls = MergeStraightRuns(lines.FracturedWalls),
                 LegLines = lines.LegLines?.Select(MergeStraightRuns).ToArray()
             };
+            if (lines.LegDrawing is { } drawing)
+                lines = lines with { LegDrawing = drawing with { Lines = drawing.Lines.Select(MergeStraightRuns).ToArray() } };
         }
 
         ChartCapture capture = new(grid.Address, coverage, [.. markers], lines, targets, now, showTargetCounts, routeOptions);
@@ -675,6 +695,7 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
                 legLines[leg] = [];
         }
         HashSet<long>? routeEncounterAddresses = null;
+        HashSet<(int Layer, int Segment)>? hiddenLegSegments = null;
         foreach (CellLink link in links)
         {
             ChartCell startCell = cells[link.Start];
@@ -689,24 +710,22 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
                     (routeEncounterAddresses ??= []).Add(link.End);
             }
 
-            List<ScreenLine> lines = legLines != null && routeLegs!.TryGetValue(key, out int leg)
-                ? legLines[leg % RouteLegColors.Length]
+            int layer = legLines != null && routeLegs!.TryGetValue(key, out int leg) ? leg % RouteLegColors.Length : -1;
+            List<ScreenLine> lines = layer >= 0
+                ? legLines![layer]
                 : onTargetRoute
                 ? targetLines
                 : startCell.BehindWall || endCell.BehindWall ? wallLines : connections;
-            var start = new NumVector2(laneX.GetValueOrDefault(link.Start, startCell.Rect.Center.X),
-                laneY.GetValueOrDefault(link.Start, startCell.Rect.Center.Y));
-            var end = new NumVector2(laneX.GetValueOrDefault(link.End, endCell.Rect.Center.X),
-                laneY.GetValueOrDefault(link.End, endCell.Rect.Center.Y));
+            NumVector2 start = GetLanePosition(link.Start);
+            NumVector2 end = GetLanePosition(link.End);
 
+            int firstSegment = lines.Count;
             if (start.X == end.X || start.Y == end.Y)
             {
                 lines.Add(new ScreenLine(start, end));
-                continue;
             }
-
             // Join two different recorded offsets at the shared edge, keeping each cell's run straight.
-            if (link.Horizontal)
+            else if (link.Horizontal)
             {
                 float edge = (startCell.Rect.Right + endCell.Rect.Left) * 0.5f;
                 lines.Add(new ScreenLine(start, new NumVector2(edge, start.Y)));
@@ -720,10 +739,51 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
                 lines.Add(new ScreenLine(new NumVector2(start.X, edge), new NumVector2(end.X, edge)));
                 lines.Add(new ScreenLine(new NumVector2(end.X, edge), end));
             }
+
+            if (layer >= 0 && IsExplored(startCell) && IsExplored(endCell))
+                for (int segment = firstSegment; segment < lines.Count; segment++)
+                    (hiddenLegSegments ??= []).Add((layer, segment));
+        }
+
+        CombinedLegDrawing? drawing = null;
+        if (hiddenLegSegments != null)
+        {
+            // Use the directed path to find the exit from a hidden stretch. A shared edge
+            // keeps its original leg colour, so label only exits drawn for this leg.
+            List<LegStart> starts = [];
+            foreach (DelveTargetRoutes.Detour detour in detours!.Values)
+            {
+                if (detour.Path is not { } path)
+                    continue;
+
+                bool trimmed = false;
+                for (int i = 1; i < path.Count; i++)
+                {
+                    long from = path[i - 1];
+                    long to = path[i];
+                    bool fromExplored = IsExplored(cells[from]);
+                    bool toExplored = IsExplored(cells[to]);
+                    if (trimmed && fromExplored && !toExplored
+                        && routeLegs!.GetValueOrDefault(DelveTargetRoutes.LinkKey(from, to), -1) == detour.Stop - 1)
+                        starts.Add(new LegStart(GetLanePosition(from), detour.Stop));
+                    trimmed = fromExplored && toExplored;
+                }
+            }
+
+            drawing = new CombinedLegDrawing(legLines!.Select((lines, layer) =>
+                lines.Where((_, segment) => !hiddenLegSegments.Contains((layer, segment))).ToArray()).ToArray(), [.. starts]);
         }
 
         return new RouteLines([.. connections], [.. targetLines], [.. wallLines], counts, routeEncounterAddresses,
-            detours, legLines?.Select(lines => lines.ToArray()).ToArray());
+            detours, legLines?.Select(lines => lines.ToArray()).ToArray(), drawing);
+
+        NumVector2 GetLanePosition(long address)
+        {
+            var center = cells[address].Rect.Center;
+            return new NumVector2(laneX.GetValueOrDefault(address, center.X), laneY.GetValueOrDefault(address, center.Y));
+        }
+
+        static bool IsExplored(ChartCell cell) => cell.Visited || cell.Explored;
     }
 
     private static HashSet<(long, long)> FindAccessibleWallLinks(IReadOnlyDictionary<long, ChartCell> cells,
@@ -1090,6 +1150,10 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
         if (textureError != null)
             ctx.DrawQueue.EnqueueText(textureError, new Vector2(snapshot.Clip.Center.X, snapshot.Clip.Top + 30f),
                 Color.OrangeRed, 16, FontAlign.Center, shadow: true);
+
+        if (ctx.Settings.ShowDelveTargetRoutes.Value && ctx.Settings.CombineDelveTargetRoutes.Value)
+            foreach (LegStartLabel label in snapshot.LegStarts)
+                ctx.DrawQueue.EnqueueOutlinedText(label.Text, label.Position, label.Color, 16, FontAlign.Center, outline: 2);
 
         if (snapshot.Nodes.Length > 0)
         {

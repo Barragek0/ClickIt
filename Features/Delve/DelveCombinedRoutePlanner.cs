@@ -81,7 +81,7 @@ internal static class DelveCombinedRoutePlanner
                     // A retraced edge retains the colour of the first leg that uses it.
                     routeLegs.TryAdd(edge, i);
                 }
-                stops.Add(leg.Target, new DelveTargetRoutes.Detour(i + 1));
+                stops.Add(leg.Target, new DelveTargetRoutes.Detour(i + 1, leg.Path));
                 counts?.Add(leg.Target, leg.Encounters.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
         }

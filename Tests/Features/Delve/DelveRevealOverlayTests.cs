@@ -43,6 +43,7 @@ public sealed class DelveRevealOverlayTests
         lines.LegLines![0].Should().HaveCount(2);
         lines.LegLines[1].Should().HaveCount(2);
         lines.LegLines[2].Should().HaveCount(1);
+        lines.LegDrawing.Should().BeNull();
         if (includeFourthTarget)
             lines.LegLines[3].Should().HaveCount(1);
         lines.Target.Should().ContainSingle();
@@ -188,6 +189,13 @@ public sealed class DelveRevealOverlayTests
         bool takesDetour = avoid && !detourExhaustsBudget;
         diagnostics.RouteCount.Should().Be(takesDetour ? 9 : 5);
         lines.LegLines![1].Should().HaveCount(takesDetour ? 8 : 4);
+        ScreenLine exploredLink = new(new NumVector2(70, 10), new NumVector2(90, 10));
+        ScreenLine exit = new(new NumVector2(90, 10), new NumVector2(110, 10));
+        lines.LegLines[1].Should().Contain(exploredLink);
+        var drawing = lines.LegDrawing;
+        drawing.Should().NotBeNull();
+        drawing!.Lines[1].Should().NotContain(exploredLink).And.Contain(exit);
+        drawing.Starts.Should().Equal(new DelveRevealOverlay.LegStart(exit.Start, Stop: 2));
     }
 
     [TestMethod]
