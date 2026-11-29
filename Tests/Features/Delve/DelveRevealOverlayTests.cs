@@ -639,7 +639,8 @@ public sealed class DelveRevealOverlayTests
         foreach (string name in new[]
         {
             "Primeval Chamber", "Primeval Ruins", "Abyssal Chamber", "Abyssal City",
-            "Ruined Chamber", "Vaal Outpost", "Inhospitable Camp", "Lifeless Camp"
+            "Ruined Chamber", "Vaal Outpost", "Inhospitable Camp", "Lifeless Camp",
+            "Ravaged Camp", "Mouldy Camp", "Singed Camp", "Wretched Camp"
         })
             DelveRouteOptions.Classify(name).Should().Be(kind, name);
 

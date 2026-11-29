@@ -37,7 +37,11 @@ internal readonly record struct DelveRouteOptions(int Discounts, bool CombineTar
         "Ruined Chamber",
         "Vaal Outpost",
         "Inhospitable Camp",
-        "Lifeless Camp"
+        "Lifeless Camp",
+        "Ravaged Camp",
+        "Mouldy Camp",
+        "Singed Camp",
+        "Wretched Camp"
     ];
     private static readonly string[] InstantEncounterAssets = ["ProtoVaalCity", "AbyssalCity", "VaalCity"];
     // Store costs in quarter encounters so score comparisons stay exact.
