@@ -533,7 +533,7 @@ namespace ClickIt.Features.Labels.Classification
                 return false;
 
             // Only reject on a confirmed locked read; an unreadable flag must not hide an openable strongbox.
-            if (TryGetChestLocked(item, out bool isLocked) && isLocked)
+            if (IsStrongboxBlocked(item, settings.DelveStrongboxEncounterActive))
                 return false;
 
             IReadOnlyList<string> clickMetadata = settings.StrongboxClickMetadata ?? [];
@@ -587,9 +587,10 @@ namespace ClickIt.Features.Labels.Classification
 
         // Delve chest labels can arrive through the shared entity and label feeds with a stale or non-Chest entity type.
         // Their Chest component remains the authoritative lock state, so check the path as well as the component.
-        internal static bool IsLockedDelveChest(object item)
+        internal static bool IsLockedDelveChest(object item, bool inAzuriteMine = false)
             => DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string path)
                 && path.Contains("Delve", StringComparison.OrdinalIgnoreCase)
+                && (!inAzuriteMine || !path.Contains("strongbox", StringComparison.OrdinalIgnoreCase))
                 && !MechanicIds.IsTangledFossilInitiatorPath(path)
                 && IsLockedChest(item);
 
@@ -621,8 +622,51 @@ namespace ClickIt.Features.Labels.Classification
 
         internal static bool TryGetDelveEncounterComplete(Entity entity, out bool complete)
         {
-            complete = false;
-            if (!DynamicAccess.TryGetComponent<StateMachine>(entity, out object? machine)
+            bool found = TryReadState(entity, "encounter_complete", out int value);
+            complete = found && value == 1;
+            return found;
+        }
+
+        // Null preserves normal strongbox rules outside the mine. In the mine, require an
+        // exact encounter node and a confirmed zero before overriding the chest lock flag.
+        internal static bool? GetDelveStrongboxEncounterActive(GameController? gameController, IReadOnlyList<LabelOnGround>? labels)
+        {
+            if (!AreaClassification.IsAzuriteMine(gameController))
+                return null;
+
+            EntityEventHub hub = EntityEventHub.Instance;
+            hub.EnsureSubscribed(gameController);
+            foreach (Entity node in hub.DelveEncounterNodes.Snapshot())
+                if (IsActiveDelveEncounterNode(node))
+                    return true;
+
+            return HasActiveDelveEncounter(labels);
+        }
+
+        private static bool IsActiveDelveEncounterNode(Entity entity)
+            => DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsValid, out bool valid) && valid
+                && TryReadState(entity, "encounter_complete", out int value) && value == 0;
+
+        internal static bool HasActiveDelveEncounter(IReadOnlyList<LabelOnGround>? labels)
+        {
+            if (labels == null)
+                return false;
+            foreach (LabelOnGround label in labels)
+            {
+                if (DynamicAccess.TryGetLabelItemOnGround(label, out Entity? entity)
+                    && entity != null
+                    && DynamicAccess.TryReadString(entity, DynamicAccessProfiles.Path, out string path)
+                    && MechanicIds.IsDelveEncounterNodePath(path)
+                    && IsActiveDelveEncounterNode(entity))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool TryReadState(object item, string stateName, out int value)
+        {
+            value = default;
+            if (!DynamicAccess.TryGetComponent<StateMachine>(item, out object? machine)
                 || !DynamicAccess.TryGetDynamicValue(machine, static stateMachine => stateMachine.States, out object? rawStates)
                 || rawStates is not IEnumerable states)
                 return false;
@@ -632,12 +676,9 @@ namespace ClickIt.Features.Labels.Classification
                 foreach (object? state in states)
                 {
                     if (DynamicAccess.TryReadString(state, static entry => entry.Name, out string name)
-                        && string.Equals(name, "encounter_complete", StringComparison.Ordinal)
-                        && DynamicAccess.TryReadInt(state, static entry => entry.Value, out int value))
-                    {
-                        complete = value == 1;
+                        && string.Equals(name, stateName, StringComparison.Ordinal)
+                        && DynamicAccess.TryReadInt(state, static entry => entry.Value, out value))
                         return true;
-                    }
                 }
             }
             catch
@@ -660,10 +701,15 @@ namespace ClickIt.Features.Labels.Classification
         }
 
         // Locked strongboxes (the overlay's red frame) are excluded from the clickable scope in non-lazy mode; lazy mode has its own strongbox restrictions.
-        internal static bool IsLockedStrongbox(object item)
-            => IsLockedChest(item)
-                && DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string path)
-                && path.Contains("strongbox", StringComparison.OrdinalIgnoreCase);
+        internal static bool IsLockedStrongbox(object item, bool? delveEncounterActive = null)
+            => DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string path)
+                && path.Contains("strongbox", StringComparison.OrdinalIgnoreCase)
+                && IsStrongboxBlocked(item, delveEncounterActive);
+
+        internal static bool IsStrongboxBlocked(object item, bool? delveEncounterActive)
+            => delveEncounterActive == null
+                ? IsLockedChest(item)
+                : delveEncounterActive != true || !TryReadState(item, "started", out int started) || started != 0;
 
         private static bool ContainsStrongboxUniqueIdentifier(IReadOnlyList<string> metadataIdentifiers)
         {

@@ -299,7 +299,7 @@ namespace ClickIt.Features.Click.Core
                     || !DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsValid, out bool valid) || !valid
                     || !DynamicAccess.TryReadString(entity, DynamicAccessProfiles.Path, out string path)
                     || !ClickSafetyPolicy.IsWithinSearchRadius(_dependencies.Policy.Settings, entity)
-                    || (MechanicClassifier.IsLockedDelveChest(entity)
+                    || (_dependencies.Selection.LabelInteraction.IsLockedDelveChest(entity)
                         && !(encounterComplete ??= MechanicClassifier.HasVisibleDelveCompletionLabel(labels))))
                     continue;
 
@@ -486,8 +486,8 @@ namespace ClickIt.Features.Click.Core
 
             // A locked strongbox (the strongbox overlay's red frame) cannot be opened, so it is never clicked even if a stale selection cache ranked it; fall through to the no-visible-label path so the plugin still walks toward other targets.
             if (nextLabelItem != null
-                && (MechanicClassifier.IsLockedStrongbox(nextLabelItem)
-                    || (MechanicClassifier.IsLockedDelveChest(nextLabelItem)
+                && (_dependencies.Selection.LabelInteraction.IsLockedStrongbox(nextLabelItem, context.AllLabels)
+                    || (_dependencies.Selection.LabelInteraction.IsLockedDelveChest(nextLabelItem)
                         && !MechanicClassifier.HasVisibleDelveCompletionLabel(context.AllLabels))))
             {
                 _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("LockedChestSkipped",
@@ -552,7 +552,8 @@ namespace ClickIt.Features.Click.Core
             long inputTimestamp = Stopwatch.GetTimestamp();
             double inputSleepBefore = ClickPipelineTiming.ReadSleepTimeMs();
             bool clicked = _dependencies.Selection.LabelInteraction.PerformResolvedLabelInteraction(
-                clickPos, nextLabel, candidates.NextLabelMechanicId, clientClickPosition: clickPos - context.WindowTopLeft);
+                clickPos, nextLabel, candidates.NextLabelMechanicId, clientClickPosition: clickPos - context.WindowTopLeft,
+                allLabels: context.AllLabels);
             long inputBytes = GC.GetAllocatedBytesForCurrentThread() - inputStart;
             // Exclude the intentional hover/post-click settle sleeps inside the click dispatch so Input shows the true processing cost (the host already reports those waits as the separate Sleep row).
             double inputMs = GetElapsedMs(inputTimestamp) - (ClickPipelineTiming.ReadSleepTimeMs() - inputSleepBefore);

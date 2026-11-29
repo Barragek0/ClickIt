@@ -179,8 +179,82 @@ namespace ClickIt.Tests.Features.Labels.Selection
             MechanicClassifier.HasVisibleDelveCompletionLabel([label]).Should().BeFalse();
         }
 
+        [TestMethod]
+        [TestCategory("Regression")]
+        [DataRow("DelveNode", 0, 0, true, true)]
+        [DataRow("DelveNode", 0, 1, false, false)]
+        [DataRow("DelveNode", 0, null, false, false)]
+        [DataRow("DelveNode", 1, 0, false, false)]
+        [DataRow("DelveNodeNoEncounter", 0, 0, false, false)]
+        [DataRow("DelveNode", null, 0, false, false)]
+        [DataRow(null, 0, 0, false, false)]
+        public void DelveStrongboxes_UseEncounterAndStartedStates(string? node, int? completed, int? started, bool locked, bool expected)
+        {
+            const string boxPath = "Metadata/Chests/StrongBoxes/Arcanist";
+            Entity box = EntityProbeFactory.Create(path: boxPath, type: EntityType.Chest);
+            EntityProbeFactory.WithComponent<Chest>(box, new LockedChestProbe { IsLocked = locked });
+            SetState(box, "started", started);
+            LabelOnGround boxLabel = new LabelProbe { ItemOnGround = box };
+
+            List<LabelOnGround> labels = [boxLabel];
+            if (node != null)
+            {
+                Entity crawler = EntityProbeFactory.Create(path: "Metadata/Terrain/Leagues/Delve/Objects/" + node);
+                SetState(crawler, "encounter_complete", completed);
+                labels.Add(new LabelProbe { ItemOnGround = crawler });
+            }
+
+            bool active = MechanicClassifier.HasActiveDelveEncounter(labels);
+            var settings = new ClickSettings { DelveStrongboxEncounterActive = active, StrongboxClickMetadata = [boxPath] };
+            MechanicClassifier.ShouldClickStrongbox(settings, boxPath, boxLabel).Should().Be(expected);
+            LockedStrongboxLabelSuppression.ShouldSuppress(boxLabel, boxPath, active).Should().Be(!expected);
+            LabelEligibilityEngine.TryBuildCandidate(boxLabel, settings, (_, _) => true,
+                (_, _, _) => MechanicIds.Strongboxes, out _, out _, out _).Should().Be(expected);
+
+            static void SetState(Entity entity, string name, int? value)
+            {
+                if (value is not int state)
+                    return;
+                var machine = (DelveStateMachineProbe)RuntimeHelpers.GetUninitializedObject(typeof(DelveStateMachineProbe));
+                machine.States = [new DelveStateProbe { Name = name, Value = state }];
+                EntityProbeFactory.WithComponent<StateMachine>(entity, machine);
+            }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        [DataRow(false, 1)]
+        [DataRow(true, 0)]
+        public void StrongboxesOutsideAzuriteMine_UseChestLockRegardlessOfStarted(bool locked, int started)
+        {
+            const string path = "Metadata/Chests/StrongBoxes/Arcanist";
+            Entity box = EntityProbeFactory.Create(path: path, type: EntityType.Chest);
+            EntityProbeFactory.WithComponent<Chest>(box, new LockedChestProbe { IsLocked = locked });
+            var machine = (DelveStateMachineProbe)RuntimeHelpers.GetUninitializedObject(typeof(DelveStateMachineProbe));
+            machine.States = [new DelveStateProbe { Name = "started", Value = started }];
+            EntityProbeFactory.WithComponent<StateMachine>(box, machine);
+            var label = new LabelProbe { ItemOnGround = box };
+            var settings = new ClickSettings { StrongboxClickMetadata = [path] };
+
+            MechanicClassifier.ShouldClickStrongbox(settings, path, label).Should().Be(!locked);
+            LockedStrongboxLabelSuppression.ShouldSuppress(label, path).Should().Be(locked);
+            LabelEligibilityEngine.TryBuildCandidate(label, settings, (_, _) => true,
+                (_, _, _) => MechanicIds.Strongboxes, out _, out _, out _).Should().Be(!locked);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void StrongboxPathContainingDelve_OnlyBypassesLegacyChestRuleInAzuriteMine()
+        {
+            Entity box = EntityProbeFactory.Create(path: "Metadata/Chests/DelveChests/Strongbox", type: EntityType.Chest);
+            EntityProbeFactory.WithComponent<Chest>(box, new LockedChestProbe { IsLocked = true });
+
+            MechanicClassifier.IsLockedDelveChest(box).Should().BeTrue();
+            MechanicClassifier.IsLockedDelveChest(box, inAzuriteMine: true).Should().BeFalse();
+        }
+
         public sealed class DelveElementProbe { public bool IsVisible { get; set; } }
-        public sealed class DelveStateProbe { public string Name { get; set; } = string.Empty; public int Value { get; set; } }
+        public sealed class DelveStateProbe { public string Name { get; set; } = string.Empty; public long Value { get; set; } }
         public sealed class DelveStateMachineProbe : StateMachine { public new object[] States { get; set; } = []; }
     }
 }

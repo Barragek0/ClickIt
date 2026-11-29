@@ -151,7 +151,7 @@ namespace ClickIt.Features.Click.Application
         private bool TryClickStickyLabel(Entity stickyTarget, Vector2 windowTopLeft, IReadOnlyList<LabelOnGround>? allLabels, out bool needsApproach)
         {
             needsApproach = false;
-            if (MechanicClassifier.IsLockedDelveChest(stickyTarget)
+            if (_dependencies.LabelInteraction.IsLockedDelveChest(stickyTarget)
                 && !MechanicClassifier.HasVisibleDelveCompletionLabel(allLabels))
             {
                 ClearStickyOffscreenTarget();
@@ -206,7 +206,7 @@ namespace ClickIt.Features.Click.Application
                 return true;
 
             bool clickedLabel = _dependencies.LabelInteraction.PerformResolvedLabelInteraction(
-                clickPos, stickyLabel, mechanicId, clientClickPosition: clickPos - windowTopLeft);
+                clickPos, stickyLabel, mechanicId, clientClickPosition: clickPos - windowTopLeft, allLabels: allLabels);
             if (!clickedLabel)
             {
                 ClearStickyOffscreenTarget();

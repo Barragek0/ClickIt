@@ -620,13 +620,13 @@ namespace ClickIt.Features.Click.Application
             => ExecuteInteraction(clickPos, null, _dependencies.GameController, useHoldClick, clientClickPosition: clientClickPosition);
 
         internal bool PerformManualCursorInteraction(Vector2 clickPos, bool useHoldClick, Vector2? clientClickPosition = null,
-            LabelOnGround? label = null, string? mechanicId = null)
+            LabelOnGround? label = null, string? mechanicId = null, IReadOnlyList<LabelOnGround>? allLabels = null)
             => ExecuteInteraction(clickPos, null, _dependencies.GameController, useHoldClick, allowWhenHotkeyInactive: true,
                 avoidCursorMove: true, clientClickPosition: clientClickPosition,
-                canDispatchClick: CreateGroundAzuriteDispatchCheck(label, mechanicId));
+                canDispatchClick: CreateLabelDispatchCheck(label, mechanicId, allLabels));
 
         internal bool PerformResolvedLabelInteraction(Vector2 clickPos, LabelOnGround label, string? mechanicId,
-            bool allowWhenHotkeyInactive = false, Vector2? clientClickPosition = null)
+            bool allowWhenHotkeyInactive = false, Vector2? clientClickPosition = null, IReadOnlyList<LabelOnGround>? allLabels = null)
         {
             if (IsEssenceOpeningBlocked(label, mechanicId))
                 return false;
@@ -642,7 +642,28 @@ namespace ClickIt.Features.Click.Application
                 forceUiHoverVerification: OffscreenPathingMath.ShouldForceUiHoverVerificationForLabel(label),
                 allowWhenHotkeyInactive: allowWhenHotkeyInactive,
                 clientClickPosition: clientClickPosition,
-                canDispatchClick: CreateGroundAzuriteDispatchCheck(label, mechanicId));
+                canDispatchClick: CreateLabelDispatchCheck(label, mechanicId, allLabels));
+        }
+
+        internal bool IsLockedStrongbox(Entity item, IReadOnlyList<LabelOnGround>? allLabels)
+            => MechanicClassifier.IsLockedStrongbox(item,
+                MechanicClassifier.GetDelveStrongboxEncounterActive(_dependencies.GameController, allLabels));
+
+        internal bool IsLockedDelveChest(Entity item)
+            => MechanicClassifier.IsLockedDelveChest(item, AreaClassification.IsAzuriteMine(_dependencies.GameController));
+
+        private Func<bool>? CreateLabelDispatchCheck(LabelOnGround? label, string? mechanicId, IReadOnlyList<LabelOnGround>? allLabels)
+        {
+            if (label != null && AreaClassification.IsAzuriteMine(_dependencies.GameController)
+                && (mechanicId == MechanicIds.Strongboxes
+                    || ResolveLabelItemPath(label, explicitPath: null).Contains("strongbox", StringComparison.OrdinalIgnoreCase)))
+            {
+                return () => DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item) && item != null
+                    && DynamicAccess.TryReadBool(item, DynamicAccessProfiles.IsValid, out bool valid) && valid
+                    && MechanicClassifier.GetDelveStrongboxEncounterActive(_dependencies.GameController, allLabels) == true
+                    && !MechanicClassifier.IsStrongboxBlocked(item, delveEncounterActive: true);
+            }
+            return CreateGroundAzuriteDispatchCheck(label, mechanicId);
         }
 
         private Func<bool>? CreateGroundAzuriteDispatchCheck(LabelOnGround? label, string? mechanicId)

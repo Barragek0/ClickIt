@@ -4,13 +4,15 @@ namespace ClickIt.Features.Labels.Application
         ClickItSettings settings,
         IMechanicPrioritySnapshotProvider mechanicPrioritySnapshotProvider,
         Func<IReadOnlyList<LabelOnGround>?, bool> hasLazyModeRestrictedItems,
-        Func<Keys, bool> isClickHotkeyHeld)
+        Func<Keys, bool> isClickHotkeyHeld,
+        GameController? gameController = null)
     {
         private readonly ClickSettingsFactory _factory = new(
             settings,
             mechanicPrioritySnapshotProvider,
             hasLazyModeRestrictedItems,
-            isClickHotkeyHeld);
+            isClickHotkeyHeld,
+            gameController);
 
         public ClickSettings Create(IReadOnlyList<LabelOnGround>? allLabels)
             => _factory.Create(allLabels);

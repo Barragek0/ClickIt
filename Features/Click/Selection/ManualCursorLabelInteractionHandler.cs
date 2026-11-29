@@ -27,7 +27,7 @@ namespace ClickIt.Features.Click.Selection
             if (!ClickSafetyPolicy.IsWithinSearchRadius(_dependencies.Settings, hoveredItem))
                 return false;
 
-            if (hoveredItem != null && MechanicClassifier.IsLockedDelveChest(hoveredItem)
+            if (hoveredItem != null && _dependencies.LabelInteraction.IsLockedDelveChest(hoveredItem)
                 && !MechanicClassifier.HasVisibleDelveCompletionLabel(allLabels))
                 return false;
 
@@ -54,10 +54,10 @@ namespace ClickIt.Features.Click.Selection
 
             bool clicked = readyToOpenUpgradedTree
                 ? _dependencies.LabelInteraction.PerformResolvedLabelInteraction(clickPos, hoveredLabel, mechanicId,
-                    allowWhenHotkeyInactive: true, clientClickPosition: clickPos - windowTopLeft)
+                    allowWhenHotkeyInactive: true, clientClickPosition: clickPos - windowTopLeft, allLabels: allLabels)
                 : _dependencies.LabelInteraction.PerformManualCursorInteraction(cursorAbsolute,
                     SettlersMechanicPolicy.RequiresHoldClick(mechanicId), clientClickPosition: cursorAbsolute - windowTopLeft,
-                    label: hoveredLabel, mechanicId: mechanicId);
+                    label: hoveredLabel, mechanicId: mechanicId, allLabels: allLabels);
             if (!clicked)
                 return false;
 

@@ -15,7 +15,7 @@ namespace ClickIt.Tests.Features.Click
                 labelInteractionPort: port,
                 labelSelectionService: new FakeLabelSelectionService(
                     getNextLabelToClick: (allLabels, startIndex, maxCount) => allLabels?[startIndex]),
-                shouldSuppressLockedStrongboxClick: (label, _) => ReferenceEquals(label, locked));
+                shouldSuppressLockedStrongboxClick: (label, _, _) => ReferenceEquals(label, locked));
 
             engine.ResolveNextLabelCandidate(labels).Label.Should().BeSameAs(selected);
         }
@@ -139,7 +139,7 @@ namespace ClickIt.Tests.Features.Click
             Func<LabelOnGround, string?, bool>? shouldSuppressLeverClick = null,
             Func<LabelOnGround, string?, bool>? shouldSuppressInactiveUltimatumLabel = null,
             Func<LabelOnGround, string?, bool>? shouldSuppressBlightChestClick = null,
-            Func<LabelOnGround, string?, bool>? shouldSuppressLockedStrongboxClick = null,
+            Func<LabelOnGround, string?, bool?, bool>? shouldSuppressLockedStrongboxClick = null,
             ClickDebugPublicationService? clickDebugPublisher = null)
         {
             GameController gameController = (GameController)RuntimeHelpers.GetUninitializedObject(typeof(GameController));
@@ -166,7 +166,7 @@ namespace ClickIt.Tests.Features.Click
                 ClickDebugPublisher: clickDebugPublisher ?? ClickTestDebugPublisherFactory.Create(),
                 DebugLog: static _ => { })
             {
-                ShouldSuppressLockedStrongboxClick = shouldSuppressLockedStrongboxClick ?? (static (_, _) => false),
+                ShouldSuppressLockedStrongboxClick = shouldSuppressLockedStrongboxClick ?? (static (_, _, _) => false),
                 CanResolveClickablePoint = static (_, _, _) => true
             });
         }

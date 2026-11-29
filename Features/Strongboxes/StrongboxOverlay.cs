@@ -77,7 +77,8 @@ namespace ClickIt.Features.Strongboxes
             }
 
             // Refresh the chest lock-state on the coroutine thread every frame so the render thread never reads IsLocked (green->red transition stays within one frame since refresh runs every frame).
-            RefreshLockedStates();
+            bool? delveEncounterActive = MechanicClassifier.GetDelveStrongboxEncounterActive(ctx.GameController, ctx.Labels);
+            RefreshLockedStates(delveEncounterActive);
 
             // The refresh runs every frame; the expensive scan only re-runs when the label snapshot or the render state (settings) actually changed.
             if (ReferenceEquals(_lastScannedLabels, ctx.Labels)
@@ -94,7 +95,7 @@ namespace ClickIt.Features.Strongboxes
 
             long scanStart = Stopwatch.GetTimestamp();
             long scanAllocStart = GC.GetAllocatedBytesForCurrentThread();
-            _snapshot.Replace(ScanStrongboxes(ctx.Labels, renderState));
+            _snapshot.Replace(ScanStrongboxes(ctx.Labels, renderState, delveEncounterActive));
             double scanMs = (Stopwatch.GetTimestamp() - scanStart) * 1000.0 / Stopwatch.Frequency;
             long scanBytes = GC.GetAllocatedBytesForCurrentThread() - scanAllocStart;
 
@@ -116,13 +117,13 @@ namespace ClickIt.Features.Strongboxes
             _recordBreakdown.Invoke(bytes, ms);
         }
 
-        private void RefreshLockedStates()
+        private void RefreshLockedStates(bool? delveEncounterActive)
         {
             List<CachedStrongbox> cached = _snapshot.Current;
             for (int i = 0; i < cached.Count; i++)
             {
                 CachedStrongbox sb = cached[i];
-                cached[i] = sb with { IsLocked = TryReadChestLocked(sb.Metadata.Chest) };
+                cached[i] = sb with { IsLocked = IsStrongboxLocked(sb.Label, sb.Metadata.Chest, delveEncounterActive) };
             }
         }
 
@@ -189,7 +190,8 @@ namespace ClickIt.Features.Strongboxes
         // The scan caches strongboxes by label identity (position-independent); the per-frame draw projects each cached label's rect and culls to the window, so any partially visible strongbox renders the moment its label is on screen — no rescan required.
         private static List<CachedStrongbox> ScanStrongboxes(
             IReadOnlyList<LabelOnGround>? labels,
-            StrongboxRenderState renderState)
+            StrongboxRenderState renderState,
+            bool? delveEncounterActive)
         {
             if (labels == null)
                 return [];
@@ -204,7 +206,7 @@ namespace ClickIt.Features.Strongboxes
                 if (!IsStrongboxClickableBySettings(metadata.Path, metadata.RenderName, renderState.ClickMetadata, renderState.DontClickMetadata, metadata.IsUnique))
                     continue;
 
-                strongboxes.Add(new CachedStrongbox(label, metadata, TryReadChestLocked(metadata.Chest)));
+                strongboxes.Add(new CachedStrongbox(label, metadata, IsStrongboxLocked(label, metadata.Chest, delveEncounterActive)));
             }
 
             return strongboxes;
@@ -246,8 +248,11 @@ namespace ClickIt.Features.Strongboxes
             return true;
         }
 
-        private static bool TryReadChestLocked(Chest? chest)
-            => chest != null && DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.IsLocked, out bool isLocked) && isLocked;
+        private static bool IsStrongboxLocked(LabelOnGround label, Chest? chest, bool? delveEncounterActive)
+            => delveEncounterActive == null
+                ? chest != null && DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.IsLocked, out bool isLocked) && isLocked
+                : !DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item) || item == null
+                    || MechanicClassifier.IsStrongboxBlocked(item, delveEncounterActive);
 
         internal static bool ContainsStrongboxUniqueIdentifier(IReadOnlyList<string>? metadataIdentifiers)
         {

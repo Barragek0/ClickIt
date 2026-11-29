@@ -17,6 +17,7 @@ internal sealed class EntityEventHub
     private readonly Dictionary<long, Entity> _animateGuardians = [];
     private readonly Dictionary<long, Entity> _spectres = [];
     private readonly Dictionary<long, Entity> _iceCaveFossils = [];
+    private readonly Dictionary<long, Entity> _delveEncounterNodes = [];
     private volatile GameController? _subscribedController;
     private EntityListWrapper? _subscribedWrapper;
     private Action? _unsubscribeArea;
@@ -37,6 +38,7 @@ internal sealed class EntityEventHub
     internal TrackedEntityView AnimateGuardians { get; }
     internal TrackedEntityView Spectres { get; }
     internal TrackedEntityView IceCaveFossils { get; }
+    internal TrackedEntityView DelveEncounterNodes { get; }
 
     internal EntityEventHub()
     {
@@ -50,6 +52,7 @@ internal sealed class EntityEventHub
         AnimateGuardians = new TrackedEntityView(_lock, _animateGuardians);
         Spectres = new TrackedEntityView(_lock, _spectres);
         IceCaveFossils = new TrackedEntityView(_lock, _iceCaveFossils);
+        DelveEncounterNodes = new TrackedEntityView(_lock, _delveEncounterNodes);
     }
 
     // Returns the accumulated entity-event cost since the last poll and resets the accumulator.
@@ -154,6 +157,7 @@ internal sealed class EntityEventHub
         _animateGuardians.Clear();
         _spectres.Clear();
         _iceCaveFossils.Clear();
+        _delveEncounterNodes.Clear();
     }
 
     // Shared reseed (one full retained-cache walk refills every category), gated at the hub level so concurrent consumer-driven reseeds (blight + offscreen both use a 2s cadence) run at most one walk per window.
@@ -237,6 +241,7 @@ internal sealed class EntityEventHub
                 _animateGuardians.Remove(id);
                 _spectres.Remove(id);
                 _iceCaveFossils.Remove(id);
+                _delveEncounterNodes.Remove(id);
             }
         }
         finally
@@ -269,6 +274,7 @@ internal sealed class EntityEventHub
         bool isAnimateGuardian = IsAnimateGuardianPath(path);
         bool isSpectre = IsSpectrePath(path);
         bool isIceCaveFossil = MechanicIds.IsIceCavesFossilPath(path);
+        bool isDelveEncounterNode = MechanicIds.IsDelveEncounterNodePath(path);
         bool isOffscreen = IsOffscreenStructurePath(path) || isShrine;
         if (!isOffscreen)
         {
@@ -291,6 +297,7 @@ internal sealed class EntityEventHub
             if (isAnimateGuardian) _animateGuardians[id] = entity;
             if (isSpectre) _spectres[id] = entity;
             if (isIceCaveFossil) _iceCaveFossils[id] = entity;
+            if (isDelveEncounterNode) _delveEncounterNodes[id] = entity;
         }
     }
 

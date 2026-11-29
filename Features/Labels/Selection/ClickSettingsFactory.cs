@@ -4,7 +4,8 @@ namespace ClickIt.Features.Labels.Selection
         ClickItSettings settings,
         IMechanicPrioritySnapshotProvider mechanicPrioritySnapshotProvider,
         Func<IReadOnlyList<LabelOnGround>?, bool> hasLazyModeRestrictedItems,
-        Func<Keys, bool> isClickHotkeyHeld)
+        Func<Keys, bool> isClickHotkeyHeld,
+        GameController? gameController = null)
     {
         private readonly ClickItSettings _settings = settings;
         private readonly IMechanicPrioritySnapshotProvider _mechanicPrioritySnapshotProvider = mechanicPrioritySnapshotProvider;
@@ -31,6 +32,7 @@ namespace ClickIt.Features.Labels.Selection
             return new ClickSettings
             {
                 DelveEncounterComplete = MechanicClassifier.HasVisibleDelveCompletionLabel(allLabels),
+                DelveStrongboxEncounterActive = MechanicClassifier.GetDelveStrongboxEncounterActive(gameController, allLabels),
                 ClickDistanceEnabled = _settings.ClickDistanceEnabled.Value,
                 ClickDistance = _settings.ClickDistance.Value,
                 ClickItems = _settings.ClickItems.Value,

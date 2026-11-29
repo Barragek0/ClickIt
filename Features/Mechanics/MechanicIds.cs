@@ -123,6 +123,9 @@ namespace ClickIt.Features.Mechanics
             => !string.IsNullOrEmpty(path)
                 && path.Contains(DelveCrawlerPath, StringComparison.OrdinalIgnoreCase);
 
+        internal static bool IsDelveEncounterNodePath(string path)
+            => path.EndsWith("/" + DelveCrawlerPath, StringComparison.OrdinalIgnoreCase);
+
         public static bool IsTangledFossilInitiatorPath(string? path)
             => !string.IsNullOrEmpty(path)
                 && path.Contains("DelveChests/TangledFossil", StringComparison.OrdinalIgnoreCase);

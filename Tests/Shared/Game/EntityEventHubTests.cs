@@ -46,6 +46,20 @@ namespace ClickIt.Tests.Shared.Game
         }
 
         [TestMethod]
+        [DataRow("DelveNode", 1)]
+        [DataRow("DelveNodeNoEncounter", 0)]
+        public void Reseed_RetainsOnlyTheExactDelveEncounterNode(string name, int expected)
+        {
+            Entity node = EntityProbeFactory.Create(path: "Metadata/Terrain/Leagues/Delve/Objects/" + name);
+            GameController controller = ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(node);
+
+            EntityEventHub.Instance.EnsureSubscribed(controller);
+
+            EntityEventHub.Instance.DelveEncounterNodes.Count.Should().Be(expected);
+            EntityEventHub.Instance.OffscreenStructures.Count.Should().Be(0);
+        }
+
+        [TestMethod]
         public void Reseed_ClassifiesAltar_IntoOffscreenStructuresOnly()
         {
             Entity altar = EntityProbeFactory.Create(path: "Metadata/Terrain/CleansingFireAltar");

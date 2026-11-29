@@ -3,6 +3,7 @@ namespace ClickIt.Features.Labels
     internal struct ClickSettings
     {
         public bool DelveEncounterComplete { get; set; }
+        public bool? DelveStrongboxEncounterActive { get; set; }
         public bool ClickDistanceEnabled { get; set; }
         public int ClickDistance { get; set; }
         public bool ClickItems { get; set; }

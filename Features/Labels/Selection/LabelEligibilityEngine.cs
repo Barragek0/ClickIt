@@ -34,8 +34,10 @@ namespace ClickIt.Features.Labels.Selection
                 ? resolvedType
                 : default;
 
-            if ((entityType == EntityType.Chest && MechanicClassifier.IsLockedStrongbox(item))
-                || (!clickSettings.DelveEncounterComplete && MechanicClassifier.IsLockedDelveChest(item)))
+            if (((entityType == EntityType.Chest || clickSettings.DelveStrongboxEncounterActive.HasValue)
+                    && MechanicClassifier.IsLockedStrongbox(item, clickSettings.DelveStrongboxEncounterActive))
+                || (!clickSettings.DelveEncounterComplete
+                    && MechanicClassifier.IsLockedDelveChest(item, clickSettings.DelveStrongboxEncounterActive.HasValue)))
             {
                 rejectReason = LabelCandidateRejectReason.LockedChest;
                 return false;

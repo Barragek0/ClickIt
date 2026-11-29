@@ -8,7 +8,8 @@ namespace ClickIt.Features.Labels
                 _settings,
                 _mechanicPrioritySnapshotService,
                 LazyModeBlockerService.HasRestrictedItemsOnScreen,
-                Keyboard.IsKeyDown);
+                Keyboard.IsKeyDown,
+                _gameController);
 
         internal InventoryInteractionPolicy InventoryInteractionPolicy
         {

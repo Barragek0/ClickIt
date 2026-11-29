@@ -20,7 +20,7 @@ namespace ClickIt.Features.Click.Selection
         public Func<bool> IsStrongboxClickingEnabled { get; init; } = static () => true;
 
         // A freshly-opened strongbox is locked (red frame) and cannot be clicked, but the selection caches can still rank it for up to a second. Skipping it here advances the scan to the next clickable label instead of stalling on the locked box at click time.
-        public Func<LabelOnGround, string?, bool> ShouldSuppressLockedStrongboxClick { get; init; } = static (_, _) => false;
+        public Func<LabelOnGround, string?, bool?, bool> ShouldSuppressLockedStrongboxClick { get; init; } = static (_, _, _) => false;
 
         // The hovered element read by the essence/strongbox UI-hover preferences. Production reads the game's UIHoverElement; tests inject a probe so the preference path is exercised.
         public Func<Element?>? GetUiHoverElement { get; init; }
@@ -187,7 +187,8 @@ namespace ClickIt.Features.Click.Selection
                 return true;
             if (_dependencies.ShouldSuppressBlightChestClick(hovered, null))
                 return true;
-            if (_dependencies.ShouldSuppressLockedStrongboxClick(hovered, null))
+            if (_dependencies.ShouldSuppressLockedStrongboxClick(hovered, null,
+                MechanicClassifier.GetDelveStrongboxEncounterActive(_dependencies.GameController, allLabels)))
                 return true;
             return false;
         }
@@ -222,6 +223,7 @@ namespace ClickIt.Features.Click.Selection
             int blightChestTransitionSuppressed = 0;
             int lockedStrongboxSuppressed = 0;
             int notClickableNow = 0;
+            bool? delveEncounterActive = MechanicClassifier.GetDelveStrongboxEncounterActive(_dependencies.GameController, allLabels);
 
             // Apply suppression INLINE in the selection's single pass so dense fields stay O(n) instead of O(suppressed x n).
             bool IsAcceptable(LabelOnGround label, LabelCandidateBuildResult result)
@@ -232,7 +234,7 @@ namespace ClickIt.Features.Click.Selection
                 bool suppressUltimatum = _dependencies.ShouldSuppressInactiveUltimatumLabel(label, entityPath);
                 bool fullyOverlapped = _dependencies.LabelClickPointResolver.IsLabelFullyOverlapped(label, allLabels);
                 bool suppressBlightChestTransition = _dependencies.ShouldSuppressBlightChestClick(label, entityPath);
-                bool suppressLockedStrongbox = _dependencies.ShouldSuppressLockedStrongboxClick(label, entityPath);
+                bool suppressLockedStrongbox = _dependencies.ShouldSuppressLockedStrongboxClick(label, entityPath, delveEncounterActive);
 
                 if (suppressLever)
                     leverSuppressed++;

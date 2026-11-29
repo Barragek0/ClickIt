@@ -79,6 +79,9 @@ namespace ClickIt.Features.Click.Selection
                     && !MechanicIds.IsFatesBossPath(cachedPath)
                     && (!MechanicIds.IsFatesCardPath(cachedPath)
                         || (_dependencies.Settings.ClickFates.Value && IsTargetableFateCard(_cachedWalkTarget, cachedPath)))
+                    && (!AreaClassification.IsAzuriteMine(_dependencies.GameController)
+                        || !cachedPath.Contains("strongbox", StringComparison.OrdinalIgnoreCase)
+                        || !_dependencies.LabelInteraction.IsLockedStrongbox(_cachedWalkTarget, _dependencies.VisibleLabelSnapshots.GetCachedLabels()))
                     && OffscreenPathingMath.IsEligibleDelveTraversalTarget(_cachedWalkTarget, cachedPath))
                     return _cachedWalkTarget;
             }
@@ -240,6 +243,7 @@ namespace ClickIt.Features.Click.Selection
             int rejectedNoMechanic = 0;
             int rejectedShouldContinue = 0;
             int rejectedFullyOverlapped = 0;
+            bool? delveEncounterActive = MechanicClassifier.GetDelveStrongboxEncounterActive(_dependencies.GameController, labels);
             Entity? best = null;
             string? bestMechanicId = null;
             MechanicRank bestRank = default;
@@ -291,9 +295,9 @@ namespace ClickIt.Features.Click.Selection
                     continue;
                 if (!_dependencies.LabelInteraction.CanSelectLabel(label, mechanicId))
                     continue;
-                if ((MechanicClassifier.IsLockedDelveChest(entity) && !MechanicClassifier.HasVisibleDelveCompletionLabel(labels))
-                    || (probe.IsFallback && (MechanicIds.GetFallbackTier(mechanicId) >= probe.FallbackTier
-                        || MechanicClassifier.IsLockedStrongbox(entity))))
+                if ((MechanicClassifier.IsLockedDelveChest(entity, delveEncounterActive.HasValue) && !MechanicClassifier.HasVisibleDelveCompletionLabel(labels))
+                    || (probe.IsFallback && MechanicIds.GetFallbackTier(mechanicId) >= probe.FallbackTier)
+                    || ((probe.IsFallback || delveEncounterActive.HasValue) && MechanicClassifier.IsLockedStrongbox(entity, delveEncounterActive)))
                     continue;
 
                 if (!ShouldContinuePathfindingToLabel(label, entity, labels, windowArea, mechanicId))
