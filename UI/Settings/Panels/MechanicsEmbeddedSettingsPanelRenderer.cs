@@ -359,7 +359,7 @@ namespace ClickIt.UI.Settings.Panels
                 "Shows hidden encounter icons along the green routes to selected targets.");
             SettingsUiRenderHelpers.DrawToggleNodeControl("Combine Target Routes Into One Trip", _settings.CombineDelveTargetRoutes,
                 "Chains selected targets that are connected on the chart into one numbered trip.\n"
-                + "Plans across the area a fully zoomed-out chart shows, so you do not have to zoom out yourself. It ends before a leg that would retrace a long stretch of explored tiles.\n"
+                + "Plans across the area a fully zoomed-out chart shows. Legs can cross the connected explored network to reach a better exit. Backtracking through other visited tiles is limited.\n"
                 + "Unchained targets keep a plain green route. Each unfinished encounter counts once, even if you walk back through it.\n"
                 + "Follow the numbered stops. Every leg gets its own colour.\n"
                 + "Right-click a target icon to exclude it. Right-click it again to re-include it.");

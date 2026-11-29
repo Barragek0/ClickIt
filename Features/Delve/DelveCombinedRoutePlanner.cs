@@ -2,8 +2,7 @@ namespace ClickIt.Features.Delve;
 
 internal static class DelveCombinedRoutePlanner
 {
-    // A leg may retrace at most this many already-visited tiles. More means the next
-    // target is not nearby and the route ends at the previous stop instead.
+    // Limit backtracking outside continuous visited routes that connect to explored encounters.
     internal const int MaxVisitedTilesPerLeg = 5;
 
     private sealed record Leg(Leg? Previous, List<long> Path, long Target, int Encounters);
@@ -95,6 +94,19 @@ internal static class DelveCombinedRoutePlanner
         List<long> origins,
         DelveRouteOptions options)
     {
+        // Once a leg reaches the explored network, it can use its other exits without
+        // spending backtrack budget on each tile. The path still follows confirmed links.
+        HashSet<long> exploredNetwork = new(origins);
+        Queue<long> networkPending = new(origins);
+        while (networkPending.TryDequeue(out long explored))
+        {
+            if (!neighbors.TryGetValue(explored, out var connected))
+                continue;
+            foreach (long next in connected)
+                if (cells[next].Visited && exploredNetwork.Add(next))
+                    networkPending.Enqueue(next);
+        }
+
         // The cost of a leg depends on every encounter cleared by the earlier legs.
         // Compare more stop orders for small groups and bound the work on large charts.
         int width = goals.Count <= 4 ? 24 : goals.Count <= 8 ? 6 : goals.Count <= 16 ? 2 : 1;
@@ -162,7 +174,8 @@ internal static class DelveCombinedRoutePlanner
                         continue;
                     foreach (long next in adjacent)
                     {
-                        int backtrack = step.Visited + (cells[next].Visited ? 1 : 0);
+                        bool usesExploredNetwork = exploredNetwork.Contains(cell) && exploredNetwork.Contains(next);
+                        int backtrack = step.Visited + (cells[next].Visited && !usesExploredNetwork ? 1 : 0);
                         if (backtrack > MaxVisitedTilesPerLeg)
                             continue;
                         bool unfinished = DelveTargetRoutes.IsUnfinished(cells[next]) && !tour.Cleared.Contains(next);

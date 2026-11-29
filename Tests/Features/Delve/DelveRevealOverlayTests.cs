@@ -68,20 +68,21 @@ public sealed class DelveRevealOverlayTests
 
     [TestMethod]
     [TestCategory("Regression")]
-    public void CombinedTargetRoutes_StopBeforeALegThroughTooManyExploredTiles()
+    public void CombinedTargetRoutes_StopBeforeALegThroughTooManyVisitedTilesOutsideTheExploredNetwork()
     {
         var settings = new ClickItSettings();
         Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
         {
-            [1] = new(new RectangleF(0, 0, 20, 20), [2, 20], Explored: true, Visited: true),
+            [1] = new(new RectangleF(0, 0, 20, 20), [2, 19], Explored: true, Visited: true),
             [2] = new(new RectangleF(20, 0, 20, 20), [10], HasEncounter: true),
             [10] = new(new RectangleF(40, 0, 20, 20), [11], HasEncounter: true, Target: DelveRouteTarget.Aul),
             [11] = new(new RectangleF(60, 0, 20, 20), [12], HasEncounter: true, Target: DelveRouteTarget.Lich),
             [12] = new(new RectangleF(80, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Architect),
-            [30] = new(new RectangleF(0, 140, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.CrystalSpire)
+            [19] = new(new RectangleF(0, 20, 20, 20), [20]),
+            [30] = new(new RectangleF(0, 160, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.CrystalSpire)
         };
         for (int i = 0; i < 6; i++)
-            cells.Add(20 + i, new(new RectangleF(0, 20 * (i + 1), 20, 20), i < 5 ? [21 + i] : [30], Visited: true));
+            cells.Add(20 + i, new(new RectangleF(0, 20 * (i + 2), 20, 20), i < 5 ? [21 + i] : [30], Visited: true));
         const DelveRouteTarget selected = DelveRouteTarget.Aul | DelveRouteTarget.Lich
             | DelveRouteTarget.Architect | DelveRouteTarget.CrystalSpire;
 
@@ -102,7 +103,56 @@ public sealed class DelveRevealOverlayTests
         lines.LegLines![0].Should().HaveCount(2);
         lines.LegLines[1].Should().HaveCount(1);
         lines.LegLines[2].Should().HaveCount(1);
-        lines.Target.Should().HaveCount(7);
+        lines.Target.Should().HaveCount(8);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void CombinedTargetRoutes_UseTheSameExploredExitAsTheSingleTargetRoute()
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = [];
+        List<DelveRevealOverlay.CellLink> links = [];
+
+        // Four stops share the left branch. The right branch is connected by an explored
+        // corridor longer than the backtrack limit and a second, unfinished way around it.
+        AddChain(1, 7, visited: true);
+        cells[1] = cells[1] with { Explored = true };
+        cells[7] = cells[7] with { Explored = true };
+        AddChain(20, 23);
+        links.Add(new(1, 20, true));
+        for (long stop = 20; stop <= 23; stop++)
+            cells[stop] = cells[stop] with { Target = DelveRouteTarget.Lich };
+        AddChain(8, 14);
+        links.Add(new(7, 8, true));
+        cells[14] = cells[14] with { Target = DelveRouteTarget.CrystalSpire };
+        AddChain(30, 35);
+        links.Add(new(23, 30, true));
+        links.Add(new(35, 8, true));
+
+        var options = new DelveRouteOptions(0, CombineTargets: true);
+        var direct = DelveTargetRoutes.FindShortestRoutes(cells, links, DelveRouteTarget.CrystalSpire, null, options);
+        direct.Should().Contain((7L, 8L));
+
+        Dictionary<long, DelveTargetRoutes.Detour> stops = [];
+        Dictionary<(long, long), int> legs = [];
+        Dictionary<long, string> counts = [];
+        var combined = DelveTargetRoutes.FindShortestRoutes(cells, links, DelveRouteTarget.Lich | DelveRouteTarget.CrystalSpire,
+            counts, options, stops, legs);
+
+        stops[14].Stop.Should().Be(5);
+        legs.Should().Contain(new KeyValuePair<(long, long), int>((7L, 8L), 4));
+        combined.Should().Contain((3L, 4L)).And.NotContain((23L, 30L));
+        counts[14].Should().Be("11");
+
+        void AddChain(long first, long last, bool visited = false)
+        {
+            for (long address = first; address <= last; address++)
+            {
+                cells.Add(address, new(default, [], HasEncounter: !visited, Visited: visited));
+                if (address > first)
+                    links.Add(new(address - 1, address, true));
+            }
+        }
     }
 
     [TestMethod]
