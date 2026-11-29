@@ -4,6 +4,37 @@ namespace ClickIt.Tests.Features.Click
     public class ClickDebugPublicationServiceTests
     {
         [TestMethod]
+        [DataRow("TickStart", null)]
+        [DataRow("ClickPointResolveFailed", "chests")]
+        public void PublishClickFlowDebugStage_DoesNotReuseAnEarlierAttemptsDetails(string stage, string? mechanicId)
+        {
+            ClickDebugSnapshot latest = ClickDebugSnapshot.Empty;
+            var service = new ClickDebugPublicationService(new ClickDebugPublicationServiceDependencies(
+                GameController: null!,
+                ShouldCaptureClickDebug: static () => true,
+                SetLatestClickDebug: value => latest = value,
+                IsClickableInEitherSpace: static (_, _) => true,
+                IsInsideWindowInEitherSpace: static _ => true));
+
+            service.PublishClickDebugSnapshot(ClickDebugSnapshot.Empty with
+            {
+                HasData = true,
+                Stage = "ClickExecuted",
+                MechanicId = "items",
+                EntityPath = "Metadata/MiscellaneousObjects/WorldItem",
+                ResolvedClickPoint = new Vector2(826.9f, 631.1f),
+                Resolved = true
+            });
+            service.PublishClickFlowDebugStage(stage, "flow update", mechanicId);
+
+            latest.Stage.Should().Be(stage);
+            latest.MechanicId.Should().Be(mechanicId ?? string.Empty);
+            latest.EntityPath.Should().BeEmpty();
+            latest.Resolved.Should().BeFalse();
+            latest.ResolvedClickPoint.Should().Be(Vector2.Zero);
+        }
+
+        [TestMethod]
         public void PublishClickFlowDebugStage_PublishesSnapshot_WhenDebugCaptureEnabled()
         {
             ClickDebugSnapshot? snapshot = null;

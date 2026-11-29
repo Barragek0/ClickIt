@@ -538,14 +538,15 @@ namespace ClickIt.Features.Click.Core
             if (_dependencies.Telemetry.ClickDebugPublisher.ShouldCaptureClickDebug())
                 _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("ClickPointResolved", $"Resolved click point ({clickPos.X:0.0},{clickPos.Y:0.0})", candidates.NextLabelMechanicId);
 
+            ClickDebugSnapshot? clickDebug = null;
             if (_dependencies.Telemetry.ClickDebugPublisher.ShouldCaptureClickDebug())
-                _dependencies.Telemetry.ClickDebugPublisher.PublishLabelClickDebug(
-                    "LabelCandidate",
-                    candidates.NextLabelMechanicId,
-                    nextLabel,
-                    clickPos,
-                    true,
+            {
+                clickDebug = _dependencies.Telemetry.ClickDebugPublisher.CaptureLabelClickDebug(
+                    "LabelCandidate", candidates.NextLabelMechanicId, nextLabel, clickPos, true,
                     $"Label candidate selected (mechanic: {candidates.NextLabelMechanicId ?? "none"})");
+                if (clickDebug != null)
+                    _dependencies.Telemetry.ClickDebugPublisher.PublishClickDebugSnapshot(clickDebug);
+            }
 
             long inputStart = GC.GetAllocatedBytesForCurrentThread();
             long inputTimestamp = Stopwatch.GetTimestamp();
@@ -559,15 +560,18 @@ namespace ClickIt.Features.Click.Core
 
             if (_dependencies.Telemetry.ClickDebugPublisher.ShouldCaptureClickDebug())
             {
-                _dependencies.Telemetry.ClickDebugPublisher.PublishLabelClickDebug(
-                    clicked ? "ClickSuccess" : "ClickFailed",
-                    candidates.NextLabelMechanicId,
-                    nextLabel,
-                    clickPos,
-                    clicked,
-                    clicked ? $"Click executed ({candidates.NextLabelMechanicId ?? "visible-label"})" : $"Click rejected ({candidates.NextLabelMechanicId ?? "visible-label"})");
-
-                _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage(clicked ? "ClickExecuted" : "ClickRejected", clicked ? "Input click executed" : "Input click rejected", candidates.NextLabelMechanicId);
+                string stage = clicked ? "ClickExecuted" : "ClickRejected";
+                string notes = clicked ? "Input click executed" : "Input click rejected";
+                // The label can disappear during dispatch. Reuse the details captured for this attempt.
+                if (clickDebug != null)
+                    _dependencies.Telemetry.ClickDebugPublisher.PublishClickDebugSnapshot(clickDebug with
+                    {
+                        Stage = stage,
+                        Notes = notes,
+                        TimestampMs = Environment.TickCount64
+                    });
+                else
+                    _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage(stage, notes, candidates.NextLabelMechanicId);
             }
 
             if (clicked)

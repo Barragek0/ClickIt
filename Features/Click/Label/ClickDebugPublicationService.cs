@@ -60,26 +60,17 @@ namespace ClickIt.Features.Click.Label
             if (!_dependencies.ShouldCaptureClickDebug())
                 return;
 
-            PublishClickDebugSnapshot(new ClickDebugSnapshot(
-                HasData: true,
-                Stage: stage,
-                MechanicId: mechanicId ?? string.Empty,
-                EntityPath: string.Empty,
-                Distance: 0f,
-                WorldScreenRaw: default,
-                WorldScreenAbsolute: default,
-                ResolvedClickPoint: default,
-                Resolved: false,
-                CenterInWindow: false,
-                CenterClickable: false,
-                ResolvedInWindow: false,
-                ResolvedClickable: false,
-                Notes: notes,
-                Sequence: 0,
-                TimestampMs: Environment.TickCount64));
+            PublishClickDebugSnapshot(ClickDebugSnapshot.Empty with
+            {
+                HasData = true,
+                Stage = stage,
+                MechanicId = mechanicId ?? string.Empty,
+                Notes = notes,
+                TimestampMs = Environment.TickCount64
+            });
         }
 
-        internal void PublishLabelClickDebug(
+        internal ClickDebugSnapshot? CaptureLabelClickDebug(
             string stage,
             string? mechanicId,
             LabelOnGround label,
@@ -88,11 +79,11 @@ namespace ClickIt.Features.Click.Label
             string notes)
         {
             if (!ShouldCaptureClickDebug())
-                return;
+                return null;
 
             Entity? entity = label?.ItemOnGround;
             if (entity == null)
-                return;
+                return null;
 
             string entityPath = entity.Path ?? string.Empty;
             NumVector2 worldScreenRawVec = _dependencies.GameController.Game.IngameState.Camera.WorldToScreen(entity.PosNum);
@@ -107,7 +98,7 @@ namespace ClickIt.Features.Click.Label
             bool resolvedInWindow = _dependencies.IsInsideWindowInEitherSpace(resolvedClickPos);
             bool resolvedClickable = _dependencies.IsClickableInEitherSpace(resolvedClickPos, entityPath);
 
-            PublishClickDebugSnapshot(new ClickDebugSnapshot(
+            return new ClickDebugSnapshot(
                 HasData: true,
                 Stage: stage,
                 MechanicId: mechanicId ?? string.Empty,
@@ -123,7 +114,7 @@ namespace ClickIt.Features.Click.Label
                 ResolvedClickable: resolvedClickable,
                 Notes: notes,
                 Sequence: 0,
-                TimestampMs: Environment.TickCount64));
+                TimestampMs: Environment.TickCount64);
         }
     }
 }
