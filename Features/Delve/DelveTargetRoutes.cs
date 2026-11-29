@@ -20,12 +20,29 @@ internal enum DelveRouteTarget
     Azurite3 = 8192
 }
 
-internal readonly record struct DelveRouteOptions(int Discounts, bool CombineTargets = false)
+internal readonly record struct DelveRouteOptions(int Discounts, bool CombineTargets = false, bool AvoidTimeLostCavern = false)
 {
 
-    internal const string CityEncounters = "City Encounters";
+    internal const string InstantEncounters = "Instant Encounters";
+    // Saved orders from before the rename still use the old key.
+    private const string LegacyInstantEncounters = "City Encounters";
+    // Instant encounters finish as soon as you arrive, so they are worth more than the node
+    // they sit on. Add chart names or icon asset names here to include another encounter.
+    private static readonly string[] InstantEncounterNames =
+    [
+        "Primeval Chamber",
+        "Primeval Ruins",
+        "Abyssal Chamber",
+        "Abyssal City",
+        "Ruined Chamber",
+        "Vaal Outpost",
+        "Inhospitable Camp"
+    ];
+    private static readonly string[] InstantEncounterAssets = ["ProtoVaalCity", "AbyssalCity", "VaalCity"];
     // Store costs in quarter encounters so score comparisons stay exact.
     internal const int EncounterCost = 4;
+    // Large enough to route around an avoided node, but finite so a blocked chart still reaches its targets.
+    internal const int AvoidPenalty = 4 * EncounterCost;
     private const int DiscountBits = 3;
     private const int CityKind = 1;
     private const int CavityKind = 2;
@@ -41,7 +58,7 @@ internal readonly record struct DelveRouteOptions(int Discounts, bool CombineTar
 
     private static string PriorityKey(int kind) => kind switch
     {
-        CityKind => CityEncounters,
+        CityKind => InstantEncounters,
         CavityKind => Cavity,
         _ => Vault
     };
@@ -51,8 +68,8 @@ internal readonly record struct DelveRouteOptions(int Discounts, bool CombineTar
         int order = 0;
         int seen = 0;
         List<string>? saved = settings.DelveEncounterPriorityOrder;
-        // Older orders predate the movable city row.
-        if (saved?.Contains(CityEncounters) != true)
+        // Older orders predate the movable instant row.
+        if (saved?.Contains(InstantEncounters) != true && saved?.Contains(LegacyInstantEncounters) != true)
             Append(CityKind);
         if (saved != null)
         {
@@ -98,7 +115,8 @@ internal readonly record struct DelveRouteOptions(int Discounts, bool CombineTar
             }
         }
 
-        return new(discounts, settings.CombineDelveTargetRoutes.Value);
+        return new(discounts, settings.CombineDelveTargetRoutes.Value,
+            settings.AvoidDelveTimeLostCavern.Value && !settings.TargetDelveTimeLostCavern.Value);
     }
 
     internal static string PriorityDisplayName(string key) => key switch
@@ -108,21 +126,29 @@ internal readonly record struct DelveRouteOptions(int Discounts, bool CombineTar
         _ => key
     };
 
-    internal static int Classify(string name, string? asset = null) => asset switch
+    internal static int Classify(string name, string? asset = null)
     {
-        "ProtoVaalCity" or "AbyssalCity" or "VaalCity" => CityKind,
-        "AzuriteVein" => CavityKind,
-        "AzuriteVeinII" => VaultKind,
-        "BossProtoVaal" or "BossAbyss" or "BossVaalCity" or "AzuriteVeinIII" => 0,
-        _ => name switch
+        if (asset != null)
         {
-            CityEncounters or "Primeval Chamber" or "Primeval Ruins" or "Abyssal Chamber" or "Abyssal City"
-                or "Ruined Chamber" or "Vaal Outpost" => CityKind,
+            if (InstantEncounterAssets.Contains(asset))
+                return CityKind;
+            if (asset == "AzuriteVein")
+                return CavityKind;
+            if (asset == "AzuriteVeinII")
+                return VaultKind;
+            if (asset is "BossProtoVaal" or "BossAbyss" or "BossVaalCity" or "AzuriteVeinIII")
+                return 0;
+        }
+
+        if (name is InstantEncounters or LegacyInstantEncounters || InstantEncounterNames.Contains(name))
+            return CityKind;
+        return name switch
+        {
             Cavity => CavityKind,
             Vault => VaultKind,
             _ => 0
-        }
-    };
+        };
+    }
 
     internal int Discount(int kind) => (Discounts >> (kind * DiscountBits)) & ((1 << DiscountBits) - 1);
 }
@@ -130,6 +156,83 @@ internal static class DelveTargetRoutes
 {
     private readonly record struct RouteStep(long Parent, int Tiles, int RemainingNodes, int WeightedCost);
     internal readonly record struct Detour(int Stop);
+
+    // Explains why a route search produced no line: whether any target cells were captured at
+    // all, whether the viewport gate removed them, and whether any explored start existed.
+    internal sealed class DelveRouteDiagnostics
+    {
+        internal int MatchedTargets { get; private set; }
+        internal int ExcludedByViewport { get; private set; }
+        internal string Goals { get; private set; } = string.Empty;
+        internal string GoalLinks { get; private set; } = string.Empty;
+        internal int Starts { get; private set; }
+        internal int RouteCount { get; private set; }
+        internal int Reachable { get; private set; }
+        internal int GoalEdges { get; private set; }
+
+        internal void Capture(int matchedTargets, int excludedByViewport, List<string> goals)
+        {
+            MatchedTargets = matchedTargets;
+            ExcludedByViewport = excludedByViewport;
+            Goals = goals.Count == 0 ? "none" : string.Join(", ", goals);
+        }
+
+        internal void CaptureLinks(string goalLinks, int starts)
+        {
+            GoalLinks = goalLinks;
+            Starts = starts;
+        }
+
+        internal void CaptureRoutes(int routeCount) => RouteCount = routeCount;
+
+        // Reachable counts cells joined to the explored starts by validated shared-edge links;
+        // GoalEdges counts the validated links touching a goal. A goal can record a neighbour yet
+        // keep zero edges once the geometry test rejects the pair, which strands it silently.
+        internal void CaptureGraph(int reachable, int goalEdges)
+        {
+            Reachable = reachable;
+            GoalEdges = goalEdges;
+        }
+    }
+
+    // How many cells the validated edges actually join to the explored starts. If this stays small
+    // while Starts is large, the captured links failed the shared-edge test and the graph is split.
+    private static int CountReachable(Dictionary<long, List<long>> neighbors, List<(long Address, float Y, float X)> starts)
+    {
+        HashSet<long> seen = new(starts.Count);
+        Queue<long> pending = new(starts.Count);
+        foreach ((long address, _, _) in starts)
+            if (seen.Add(address))
+                pending.Enqueue(address);
+
+        while (pending.TryDequeue(out long cell))
+        {
+            if (!neighbors.TryGetValue(cell, out List<long>? adjacent))
+                continue;
+            foreach (long next in adjacent)
+                if (seen.Add(next))
+                    pending.Enqueue(next);
+        }
+
+        return seen.Count;
+    }
+
+    // These are the goal's outgoing links. A neighbor may also report a one-sided incoming link.
+    private static string DescribeGoalLinks(IReadOnlyDictionary<long, DelveRevealOverlay.ChartCell> cells, List<long> goals)
+    {
+        List<string> parts = new(goals.Count);
+        foreach (long goal in goals)
+        {
+            long[] links = cells[goal].Links;
+            int present = 0;
+            foreach (long neighbor in links)
+                if (cells.ContainsKey(neighbor))
+                    present++;
+            parts.Add($"{goal}:links={links.Length} present={present}");
+        }
+
+        return string.Join(", ", parts);
+    }
 
     internal static DelveRouteTarget GetSelectedTargets(ClickItSettings settings)
         => settings.ShowDelveTargetRoutes.Value
@@ -177,7 +280,8 @@ internal static class DelveTargetRoutes
         DelveRouteOptions options = default,
         Dictionary<long, Detour>? detours = null,
         Dictionary<(long, long), int>? routeLegs = null,
-        RectangleF? goalViewport = null)
+        RectangleF? goalViewport = null,
+        DelveRouteDiagnostics? diagnostics = null)
     {
         HashSet<(long, long)> routes = [];
         List<long> goals = [];
@@ -185,14 +289,37 @@ internal static class DelveTargetRoutes
         // Only a combined trip is limited to the viewport; individual routes keep covering
         // the whole captured chart.
         RectangleF? viewport = options.CombineTargets ? goalViewport : null;
+        int matchedTargets = 0;
+        int excludedByViewport = 0;
+        List<string>? goalNames = diagnostics != null ? [] : null;
         foreach ((long address, var cell) in cells)
         {
             if (cell.Explored)
+            {
                 starts.Add((address, cell.Rect.Y, cell.Rect.X));
-            else if ((cell.Target & targets) != 0 && WithinGoalViewport(cell.Rect, viewport))
-                goals.Add(address);
+                continue;
+            }
+
+            if ((cell.Target & targets) == 0)
+                continue;
+
+            matchedTargets++;
+            if (!WithinGoalViewport(cell.Rect, viewport))
+            {
+                excludedByViewport++;
+                continue;
+            }
+
+            goals.Add(address);
+            goalNames?.Add($"{cell.Target}@({cell.Rect.X:0},{cell.Rect.Y:0})");
         }
-        if (goals.Count == 0 || starts.Count == 0)
+
+        if (diagnostics != null)
+        {
+            diagnostics.Capture(matchedTargets, excludedByViewport, goalNames!);
+            diagnostics.CaptureLinks(DescribeGoalLinks(cells, goals), starts.Count);
+        }
+        if (goals.Count == 0 || (starts.Count == 0 && diagnostics == null))
             return routes;
 
         starts.Sort(static (a, b) =>
@@ -202,9 +329,10 @@ internal static class DelveTargetRoutes
             return order == 0 ? a.Address.CompareTo(b.Address) : order;
         });
         Dictionary<long, RouteStep> previous = [];
-        bool usePriorities = options.Discounts != 0;
-        Queue<long>? pending = usePriorities ? null : new(starts.Count);
-        PriorityQueue<long, (int Cost, int Tiles, int Sequence)>? weighted = usePriorities ? new(starts.Count) : null;
+        // Avoiding a node also needs the weighted search, even with every priority row off.
+        bool weightedSearch = options.Discounts != 0 || options.AvoidTimeLostCavern;
+        Queue<long>? pending = weightedSearch ? null : new(starts.Count);
+        PriorityQueue<long, (int Cost, int Tiles, int Sequence)>? weighted = weightedSearch ? new(starts.Count) : null;
         int sequence = 0;
         for (int i = 0; i < starts.Count; i++)
         {
@@ -233,18 +361,36 @@ internal static class DelveTargetRoutes
         foreach (List<long> adjacent in neighbors.Values)
             adjacent.Sort(comparePosition);
 
+        if (diagnostics != null)
+        {
+            int goalEdges = 0;
+            foreach (long goal in goals)
+                if (neighbors.TryGetValue(goal, out List<long>? goalNeighbors))
+                    goalEdges += goalNeighbors.Count;
+            diagnostics.CaptureGraph(CountReachable(neighbors, starts), goalEdges);
+        }
+
+        if (starts.Count == 0)
+            return routes;
+
         if (options.CombineTargets && detours != null && routeLegs != null && goals.Count > 1)
             DelveCombinedRoutePlanner.Plan(cells, neighbors, goals, starts.Select(start => start.Address).ToArray(),
                 routes, routeLegs, detours, counts, options);
 
-        int unresolvedGoals = goals.Count - (detours?.Count ?? 0);
-        if (unresolvedGoals == 0)
+        // Offscreen targets can be traversed, but only the selected goals can finish the search.
+        HashSet<long> unresolvedGoals = new(goals);
+        if (detours != null)
+            unresolvedGoals.ExceptWith(detours.Keys);
+        if (unresolvedGoals.Count == 0)
+        {
+            diagnostics?.CaptureRoutes(routes.Count);
             return routes;
-        bool countEncounters = counts != null || usePriorities || detours != null;
+        }
+        bool countEncounters = counts != null || weightedSearch || detours != null;
         while (TryTakeNext(out long address))
         {
             RouteStep parent = previous[address];
-            if (usePriorities && IsUnplannedGoal(address) && --unresolvedGoals == 0)
+            if (weightedSearch && unresolvedGoals.Remove(address) && unresolvedGoals.Count == 0)
                 break;
             if (!neighbors.TryGetValue(address, out var adjacent))
                 continue;
@@ -253,22 +399,26 @@ internal static class DelveTargetRoutes
             {
                 long next = adjacent[i];
                 bool discovered = previous.TryGetValue(next, out RouteStep existing);
-                if (discovered && !usePriorities)
+                if (discovered && !weightedSearch)
                     continue;
 
                 var cell = cells[next];
                 bool unfinished = countEncounters && IsUnfinished(cell);
-                RouteStep candidate = new(address, parent.Tiles + 1, parent.RemainingNodes + (unfinished ? 1 : 0),
-                    parent.WeightedCost + (unfinished && usePriorities ? DelveRouteOptions.EncounterCost - options.Discount(cell.EncounterKind) : 0));
+                int cost = parent.WeightedCost;
+                if (unfinished && weightedSearch)
+                    cost += DelveRouteOptions.EncounterCost - options.Discount(cell.EncounterKind);
+                if (options.AvoidTimeLostCavern && cell.TimeLostCavern)
+                    cost += DelveRouteOptions.AvoidPenalty;
+                RouteStep candidate = new(address, parent.Tiles + 1, parent.RemainingNodes + (unfinished ? 1 : 0), cost);
                 if (discovered && (candidate.WeightedCost, candidate.Tiles).CompareTo((existing.WeightedCost, existing.Tiles)) >= 0)
                     continue;
 
                 previous[next] = candidate;
-                if (!usePriorities && IsUnplannedGoal(next) && --unresolvedGoals == 0)
+                if (!weightedSearch && unresolvedGoals.Remove(next) && unresolvedGoals.Count == 0)
                     break;
                 Enqueue(next, candidate);
             }
-            if (unresolvedGoals == 0 && !usePriorities)
+            if (!weightedSearch && unresolvedGoals.Count == 0)
                 break;
         }
 
@@ -296,10 +446,8 @@ internal static class DelveTargetRoutes
             }
         }
 
+        diagnostics?.CaptureRoutes(routes.Count);
         return routes;
-
-        bool IsUnplannedGoal(long address)
-            => !cells[address].Explored && (cells[address].Target & targets) != 0 && detours?.ContainsKey(address) != true;
 
         void Enqueue(long address, RouteStep step)
         {

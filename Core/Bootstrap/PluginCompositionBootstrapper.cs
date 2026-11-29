@@ -158,6 +158,7 @@ namespace ClickIt.Core.Bootstrap
             renderingState.ImGuiDebugOverlay = rendering.ImGuiDebugOverlay;
             renderingState.UiRegionRectangleOverlay = rendering.UiRegionRectangleOverlay;
             renderingState.OverlayRenderHost = rendering.OverlayRenderHost;
+            renderingState.DelveRevealOverlay = rendering.DelveRevealOverlay;
         }
     }
 }

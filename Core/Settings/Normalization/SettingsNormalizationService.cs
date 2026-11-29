@@ -11,6 +11,10 @@ namespace ClickIt.Core.Settings.Normalization
         {
             ArgumentNullException.ThrowIfNull(settings);
             EnsureLazyModeNearbyMonsterFiltersInitialized(settings);
+
+            // A saved file can enable both options. The explicit target wins.
+            if (settings.TargetDelveTimeLostCavern.Value && settings.AvoidDelveTimeLostCavern.Value)
+                settings.AvoidDelveTimeLostCavern.Value = false;
         }
 
         internal static void EnsureLazyModeNearbyMonsterFiltersInitialized(ClickItSettings settings)

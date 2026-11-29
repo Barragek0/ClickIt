@@ -285,13 +285,13 @@ namespace ClickIt.UI.Settings.Panels
             SettingsUiRenderHelpers.DrawInlineTooltip(
                 "Checked encounters count as less work when choosing a route.\n"
                 + "The rows remove 1, 0.75, and 0.5 encounters from the route score.\n"
-                + "With all rows off, routes use chart distance.\n"
+                + "Individual routes use chart distance when all rows and cavern avoidance are off.\n"
                 + "The icon still shows the actual number of unfinished encounters.");
             if (!open)
                 return;
 
             SettingsUiRenderHelpers.DrawWrappedText(
-                "Not every encounter takes the same time to complete. City encounters can be instantly completed, Azurite I is very fast, and Azurite II is faster than most other nodes. Tick a row so routing prefers that encounter, and move it up if you want it to be chosen over other nodes.",
+                "Instant encounters complete as soon as you arrive. Azurite I and II are faster than most other encounters. Tick a row to favor that encounter and move it up to increase its discount.",
                 new Vector4(0.7f, 0.7f, 0.7f, 1f));
 
             float width = Math.Clamp(ImGui.GetContentRegionAvail().X, 160f, 460f);
@@ -325,10 +325,10 @@ namespace ClickIt.UI.Settings.Panels
                         bool up = SettingsUiRenderHelpers.DrawArrowButton(ImGuiDir.Up, $"DelvePriorityUp{name}", i > 0);
                         ImGui.SameLine();
                         bool down = SettingsUiRenderHelpers.DrawArrowButton(ImGuiDir.Down, $"DelvePriorityDown{name}", i < order.Length - 1);
-                        if (name == DelveRouteOptions.CityEncounters)
+                        if (name == DelveRouteOptions.InstantEncounters)
                             SettingsUiRenderHelpers.DrawInlineTooltip(
-                                "Groups Primeval Ruins, Abyssal City, and Vaal Outpost.\n"
-                                + "All three use the discount shown on this row.");
+                                "Groups encounters that finish the moment you arrive, such as Primeval Ruins, Abyssal City, Vaal Outpost, and Inhospitable Camp.\n"
+                                + "They all share the discount shown on this row.");
                         if (up || down)
                         {
                             int other = up ? i - 1 : i + 1;
@@ -386,8 +386,26 @@ namespace ClickIt.UI.Settings.Panels
                     "Drops a Faceted Fossil. Found in Magma Fissure.");
                 SettingsUiRenderHelpers.DrawToggleNodeControl("Humid Fissure", _settings.TargetDelveHumidFissure,
                     "Drops a Fractured Fossil. Found in Sulphur Vents.");
-                SettingsUiRenderHelpers.DrawToggleNodeControl("Time-Lost Cavern", _settings.TargetDelveTimeLostCavern,
-                    "Drops a Glyphic Fossil. Found in Frozen Hollow.");
+                bool timeLost = _settings.TargetDelveTimeLostCavern.Value;
+                if (ImGui.Checkbox("Time-Lost Cavern", ref timeLost))
+                {
+                    _settings.TargetDelveTimeLostCavern.Value = timeLost;
+                    if (timeLost)
+                        _settings.AvoidDelveTimeLostCavern.Value = false;
+                }
+                SettingsUiRenderHelpers.DrawInlineTooltip(
+                    "Drops a Glyphic Fossil. Found in Frozen Hollow.\nThe deeper you delve, the worse its scaling gets, until it is far harder than any other node.");
+                bool avoid = _settings.AvoidDelveTimeLostCavern.Value;
+                if (ImGui.Checkbox("Avoid Time-Lost Cavern where Possible", ref avoid))
+                {
+                    _settings.AvoidDelveTimeLostCavern.Value = avoid;
+                    if (avoid)
+                        _settings.TargetDelveTimeLostCavern.Value = false;
+                }
+                SettingsUiRenderHelpers.DrawInlineTooltip(
+                    "Routes around Time-Lost Cavern nodes when there is a reasonable alternative.\n"
+                    + "The deeper you delve, the more its scaling ramps up, until it becomes significantly harder than other nodes for the same reward.\n"
+                    + "It is still used when there is no other way through. Ignored while Time-Lost Cavern is a target.");
                 SettingsUiRenderHelpers.DrawToggleNodeControl("Stonewood Hollow", _settings.TargetDelveStonewoodHollow,
                     "Drops a Bloodstained Fossil. Found in Petrified Forest.");
                 SettingsUiRenderHelpers.DrawToggleNodeControl("Haunted Tomb", _settings.TargetDelveHauntedTomb,

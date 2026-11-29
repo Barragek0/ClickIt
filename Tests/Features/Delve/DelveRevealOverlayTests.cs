@@ -106,6 +106,79 @@ public sealed class DelveRevealOverlayTests
     }
 
     [TestMethod]
+    [TestCategory("Regression")]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void CombinedTargetRoutes_WeighCavernAvoidanceAndKeepPathsWithinTheBacktrackBudget(bool avoid, bool detourExhaustsBudget)
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 0, 20, 20), [2], Explored: true),
+            [2] = new(new RectangleF(20, 0, 20, 20), [3, 10], HasEncounter: true, Target: DelveRouteTarget.Lich),
+            [3] = new(new RectangleF(40, 0, 20, 20), [4], HasEncounter: true, TimeLostCavern: true),
+            [4] = new(new RectangleF(60, 0, 20, 20), [5], Visited: true),
+            [5] = new(new RectangleF(80, 0, 20, 20), [6], Visited: true),
+            [6] = new(new RectangleF(100, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.MoltenCavity),
+            [10] = new(new RectangleF(20, 20, 20, 20), [11], HasEncounter: true),
+            [11] = new(new RectangleF(20, 40, 20, 20), [12], Visited: detourExhaustsBudget),
+            [12] = new(new RectangleF(40, 40, 20, 20), [13], Visited: detourExhaustsBudget),
+            [13] = new(new RectangleF(60, 40, 20, 20), [14], Visited: detourExhaustsBudget),
+            [14] = new(new RectangleF(60, 20, 20, 20), [4], Visited: detourExhaustsBudget)
+        };
+        const DelveRouteTarget targets = DelveRouteTarget.Lich | DelveRouteTarget.MoltenCavity;
+        var diagnostics = new DelveTargetRoutes.DelveRouteDiagnostics();
+
+        var lines = DelveRevealOverlay.BuildRouteLines(cells, targets, showTargetCounts: true,
+            routeOptions: new DelveRouteOptions(0, CombineTargets: true, AvoidTimeLostCavern: avoid), diagnostics: diagnostics);
+
+        lines.Detours![2].Stop.Should().Be(1);
+        lines.Detours[6].Stop.Should().Be(2);
+        lines.TargetCounts![6].Should().Be("3");
+        bool takesDetour = avoid && !detourExhaustsBudget;
+        diagnostics.RouteCount.Should().Be(takesDetour ? 9 : 5);
+        lines.LegLines![1].Should().HaveCount(takesDetour ? 8 : 4);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    [DataRow(false, 3L)]
+    [DataRow(true, 10L)]
+    public void CombinedTargetRoutes_DiscountEachInstantEncounterWithoutChangingTheActualCount(bool prioritizeInstants, long firstStep)
+    {
+        int instant = DelveRouteOptions.Classify("Inhospitable Camp");
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 0, 20, 20), [2], Explored: true),
+            [2] = new(new RectangleF(20, 0, 20, 20), [3, 10], HasEncounter: true, Target: DelveRouteTarget.Lich),
+            [3] = new(new RectangleF(40, 0, 20, 20), [4], HasEncounter: true),
+            [4] = new(new RectangleF(60, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.MoltenCavity),
+            [10] = new(new RectangleF(20, 20, 20, 20), [11], HasEncounter: true, EncounterKind: instant),
+            [11] = new(new RectangleF(40, 20, 20, 20), [12], HasEncounter: true, EncounterKind: instant),
+            [12] = new(new RectangleF(60, 20, 20, 20), [4], HasEncounter: true, EncounterKind: instant)
+        };
+        List<DelveRevealOverlay.CellLink> links =
+        [
+            new(1, 2, true), new(2, 3, true), new(3, 4, true),
+            new(2, 10, false), new(10, 11, true), new(11, 12, true), new(12, 4, false)
+        ];
+        var settings = new ClickItSettings
+        {
+            EnabledDelveEncounterPriorities = prioritizeInstants ? [DelveRouteOptions.InstantEncounters] : []
+        };
+        Dictionary<long, string> counts = [];
+        Dictionary<long, DelveTargetRoutes.Detour> stops = [];
+        Dictionary<(long, long), int> legs = [];
+
+        var routes = DelveTargetRoutes.FindShortestRoutes(cells, links, DelveRouteTarget.Lich | DelveRouteTarget.MoltenCavity,
+            counts, DelveRouteOptions.FromSettings(settings), stops, legs);
+
+        stops[4].Stop.Should().Be(2);
+        routes.Should().Contain((2L, firstStep));
+        counts[4].Should().Be(prioritizeInstants ? "5" : "3");
+    }
+
+    [TestMethod]
     [TestCategory("Boundary")]
     [DataRow(true)]
     [DataRow(false)]
@@ -178,6 +251,32 @@ public sealed class DelveRevealOverlayTests
 
         separate.Detours.Should().BeNull();
         separate.TargetCounts.Should().BeEquivalentTo(new Dictionary<long, string> { [10] = "2", [11] = "3", [12] = "4" });
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void CombinedTargetRoutes_KeepSearchingPastAnOffscreenTarget(bool avoidTimeLostCavern)
+    {
+        var settings = new ClickItSettings();
+        settings.AvoidDelveTimeLostCavern.Value = avoidTimeLostCavern;
+        var options = DelveRouteOptions.FromSettings(settings) with { Discounts = 0 };
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 0, 20, 20), [2], Explored: true),
+            [2] = new(new RectangleF(20, 0, 20, 20), [3], HasEncounter: true, Target: DelveRouteTarget.HumidFissure),
+            [3] = new(new RectangleF(40, 0, 20, 20), [4], HasEncounter: true),
+            [4] = new(new RectangleF(40, 20, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Lich)
+        };
+        const DelveRouteTarget selected = DelveRouteTarget.HumidFissure | DelveRouteTarget.Lich;
+
+        var lines = DelveRevealOverlay.BuildRouteLines(cells, selected, showTargetCounts: true,
+            routeOptions: options, goalViewport: new RectangleF(40, 20, 20, 20));
+
+        lines.Detours.Should().BeEmpty();
+        lines.TargetCounts.Should().BeEquivalentTo(new Dictionary<long, string> { [4] = "3" });
+        lines.Target.Should().HaveCount(3);
     }
 
     [TestMethod]
@@ -263,13 +362,38 @@ public sealed class DelveRevealOverlayTests
             EnabledDelveEncounterPriorities = [savedKey]
         };
         var options = DelveRouteOptions.FromSettings(settings);
-        DelveRouteOptions.GetPriorityOrder(settings).Should().Equal("City Encounters", "Azurite Cavity", "Azurite Vault");
-        int kind = DelveRouteOptions.Classify("City Encounters");
+        DelveRouteOptions.GetPriorityOrder(settings).Should().Equal("Instant Encounters", "Azurite Cavity", "Azurite Vault");
+        int kind = DelveRouteOptions.Classify(DelveRouteOptions.InstantEncounters);
         DelveRouteOptions.Classify(savedKey).Should().Be(kind);
         DelveRouteOptions.Classify(chartName).Should().Be(kind);
         DelveRouteOptions.Classify("Contents Unknown", cityAsset).Should().Be(kind);
         options.Discount(kind).Should().Be(4);
         DelveRouteOptions.Classify(chartName, bossAsset).Should().Be(0);
+    }
+
+    [TestMethod]
+    [TestCategory("Settings")]
+    public void InstantEncounters_GroupEveryInstantEncounterAndKeepTheOldSavedKey()
+    {
+        int kind = DelveRouteOptions.Classify(DelveRouteOptions.InstantEncounters);
+
+        // The old saved key and every member name resolve to the same row.
+        DelveRouteOptions.Classify("City Encounters").Should().Be(kind);
+        foreach (string name in new[]
+        {
+            "Primeval Chamber", "Primeval Ruins", "Abyssal Chamber", "Abyssal City",
+            "Ruined Chamber", "Vaal Outpost", "Inhospitable Camp"
+        })
+            DelveRouteOptions.Classify(name).Should().Be(kind, name);
+
+        // A saved order written before the rename keeps its position instead of resetting.
+        ClickItSettings legacy = new()
+        {
+            DelveEncounterPriorityOrder = ["Azurite Vault", "City Encounters"],
+            EnabledDelveEncounterPriorities = ["City Encounters"]
+        };
+        DelveRouteOptions.GetPriorityOrder(legacy).Should().Equal("Azurite Vault", "Instant Encounters", "Azurite Cavity");
+        DelveRouteOptions.FromSettings(legacy).Discount(kind).Should().Be(3);
     }
 
     [TestMethod]
@@ -289,9 +413,9 @@ public sealed class DelveRevealOverlayTests
         DelveTargetRoutes.FindShortestRoutes(cells, links, DelveRouteTarget.Aul, null, DelveRouteOptions.FromSettings(settings))
             .Should().BeEquivalentTo(new[] { (1L, 3L), (3L, 4L) });
 
-        settings.DelveEncounterPriorityOrder = ["Azurite Cavity", "Azurite Vault", DelveRouteOptions.CityEncounters];
+        settings.DelveEncounterPriorityOrder = ["Azurite Cavity", "Azurite Vault", DelveRouteOptions.InstantEncounters];
         settings.EnabledDelveEncounterPriorities.Add("Azurite Cavity");
-        DelveRouteOptions.GetPriorityOrder(settings).Should().Equal("Azurite Cavity", "Azurite Vault", DelveRouteOptions.CityEncounters);
+        DelveRouteOptions.GetPriorityOrder(settings).Should().Equal("Azurite Cavity", "Azurite Vault", DelveRouteOptions.InstantEncounters);
         DelveTargetRoutes.FindShortestRoutes(cells, links, DelveRouteTarget.Aul, null, DelveRouteOptions.FromSettings(settings))
             .Should().BeEquivalentTo(new[] { (1L, 2L), (2L, 4L) });
 
@@ -330,7 +454,7 @@ public sealed class DelveRevealOverlayTests
         AddRoute(100, 9, 3, 20);
         var settings = new ClickItSettings();
         if (moveCitiesToBottom)
-            settings.DelveEncounterPriorityOrder = ["Azurite Cavity", "Azurite Vault", DelveRouteOptions.CityEncounters];
+            settings.DelveEncounterPriorityOrder = ["Azurite Cavity", "Azurite Vault", DelveRouteOptions.InstantEncounters];
         Dictionary<long, string> counts = [];
 
         var route = DelveTargetRoutes.FindShortestRoutes(cells, links, DelveRouteTarget.Aul, counts, DelveRouteOptions.FromSettings(settings));
@@ -352,6 +476,48 @@ public sealed class DelveRevealOverlayTests
             }
             links.Add(new(parent, 2, true));
         }
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    [DataRow(true, 10L)]
+    [DataRow(false, 20L)]
+    public void PriorityDiscount_StacksForEveryInstantEncounterOnTheRoute(bool prioritizeInstants, long firstStep)
+    {
+        // Two branches join at the same target. A is a tile longer but carries three instant
+        // encounters, B carries one. With the instant row on top each instant costs 4-4=0, so
+        // A scores 0+0+0+4=4 and B scores 0+4+4=8 and A wins. Applying the discount once per
+        // route would score A 12 against B 8, so B would win instead.
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 0, 20, 20), [], Explored: true),
+            [10] = new(new RectangleF(20, 0, 20, 20), [], HasEncounter: true,
+                EncounterKind: DelveRouteOptions.Classify("Primeval Ruins")),
+            [11] = new(new RectangleF(40, 0, 20, 20), [], HasEncounter: true,
+                EncounterKind: DelveRouteOptions.Classify("Primeval Ruins")),
+            [12] = new(new RectangleF(60, 0, 20, 20), [], HasEncounter: true,
+                EncounterKind: DelveRouteOptions.Classify("Primeval Ruins")),
+            [20] = new(new RectangleF(20, 40, 20, 20), [], HasEncounter: true,
+                EncounterKind: DelveRouteOptions.Classify("Primeval Ruins")),
+            [21] = new(new RectangleF(40, 40, 20, 20), [], HasEncounter: true),
+            [30] = new(new RectangleF(80, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Aul)
+        };
+        List<DelveRevealOverlay.CellLink> links =
+        [
+            new(1, 10, true), new(10, 11, true), new(11, 12, true), new(12, 30, true),
+            new(1, 20, false), new(20, 21, true), new(21, 30, false)
+        ];
+        ClickItSettings settings = new();
+        // The defaults already prioritise the instant group, so clear them for the control.
+        settings.EnabledDelveEncounterPriorities = prioritizeInstants ? [DelveRouteOptions.InstantEncounters] : [];
+        if (prioritizeInstants)
+            settings.DelveEncounterPriorityOrder = [DelveRouteOptions.InstantEncounters];
+
+        var route = DelveTargetRoutes.FindShortestRoutes(cells, links, DelveRouteTarget.Aul, null,
+            DelveRouteOptions.FromSettings(settings));
+
+        // Without the discount the shorter branch wins, so this also guards the fixture itself.
+        route.Should().Contain((1L, firstStep));
     }
 
     [TestMethod]
@@ -1013,6 +1179,109 @@ public sealed class DelveRevealOverlayTests
     }
 
     [TestMethod]
+    [TestCategory("Settings")]
+    public void AvoidTimeLostCavern_IsOffByDefault()
+    {
+        var settings = new ClickItSettings();
+
+        settings.AvoidDelveTimeLostCavern.Value.Should().BeFalse();
+        DelveRouteOptions.FromSettings(settings).AvoidTimeLostCavern.Should().BeFalse();
+    }
+
+    [TestMethod]
+    [TestCategory("Settings")]
+    [DataRow(true, false, false)]
+    [DataRow(false, true, true)]
+    [DataRow(true, true, false)]
+    [DataRow(false, false, false)]
+    public void AvoidTimeLostCavern_GivesWayToTheExplicitTarget(bool target, bool avoid, bool expectedAvoid)
+    {
+        ClickItSettings settings = new()
+        {
+            TargetDelveTimeLostCavern = new ToggleNode(target),
+            AvoidDelveTimeLostCavern = new ToggleNode(avoid)
+        };
+
+        new SettingsNormalizationService().Apply(settings);
+
+        settings.AvoidDelveTimeLostCavern.Value.Should().Be(expectedAvoid);
+        settings.TargetDelveTimeLostCavern.Value.Should().Be(target);
+        DelveRouteOptions.FromSettings(settings).AvoidTimeLostCavern.Should().Be(expectedAvoid);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AvoidTimeLostCavern_RoutesAroundTheAvoidedNodeWhenThereIsAnotherWay(bool avoid)
+    {
+        // Either the direct two-tile route passes the cavern, or the three-tile detour avoids it.
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 20, 20, 20), [2, 3], Explored: true),
+            [2] = new(new RectangleF(20, 20, 20, 20), [5], TimeLostCavern: true),
+            [3] = new(new RectangleF(0, 0, 20, 20), [4]),
+            [4] = new(new RectangleF(20, 0, 20, 20), [5]),
+            [5] = new(new RectangleF(40, 20, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.MoltenCavity)
+        };
+        ClickItSettings settings = new() { AvoidDelveTimeLostCavern = new ToggleNode(avoid) };
+
+        HashSet<(long, long)> routes = DelveTargetRoutes.FindShortestRoutes(cells,
+            [new(1, 2, true), new(2, 5, true), new(1, 3, false), new(3, 4, true), new(4, 5, false)],
+            DelveRouteTarget.MoltenCavity, null, DelveRouteOptions.FromSettings(settings));
+
+        if (avoid)
+            routes.Should().BeEquivalentTo(new[] { (1L, 3L), (3L, 4L), (4L, 5L) });
+        else
+            routes.Should().BeEquivalentTo(new[] { (1L, 2L), (2L, 5L) });
+    }
+
+    [TestMethod]
+    [TestCategory("Boundary")]
+    public void AvoidTimeLostCavern_StillReachesTheTargetWhenTheOnlyRoutePassesIt()
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 0, 20, 20), [2], Explored: true),
+            [2] = new(new RectangleF(20, 0, 20, 20), [3], TimeLostCavern: true),
+            [3] = new(new RectangleF(40, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.MoltenCavity)
+        };
+        ClickItSettings settings = new() { AvoidDelveTimeLostCavern = new ToggleNode(true) };
+
+        HashSet<(long, long)> routes = DelveTargetRoutes.FindShortestRoutes(cells,
+            [new(1, 2, true), new(2, 3, true)], DelveRouteTarget.MoltenCavity, null,
+            DelveRouteOptions.FromSettings(settings));
+
+        routes.Should().BeEquivalentTo(new[] { (1L, 2L), (2L, 3L) });
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    [DataRow(3, 10L)]
+    [DataRow(6, 2L)]
+    public void AvoidTimeLostCavern_WeighsTheExtraEncountersWithPrioritiesDisabled(int detourEncounters, long firstStep)
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(default, [], Explored: true),
+            [2] = new(default, [], HasEncounter: true, TimeLostCavern: true),
+            [3] = new(default, [], HasEncounter: true, Target: DelveRouteTarget.MoltenCavity)
+        };
+        List<DelveRevealOverlay.CellLink> links = [new(1, 2, true), new(2, 3, true), new(1, 10, false)];
+        for (int i = 0; i < detourEncounters; i++)
+        {
+            long address = 10 + i;
+            cells.Add(address, new(default, [], HasEncounter: true));
+            links.Add(new(address, i + 1 < detourEncounters ? address + 1 : 3, true));
+        }
+
+        var routes = DelveTargetRoutes.FindShortestRoutes(cells, links, DelveRouteTarget.MoltenCavity,
+            counts: null, options: new DelveRouteOptions(0, AvoidTimeLostCavern: true));
+
+        routes.Should().Contain((1L, firstStep));
+    }
+
+    [TestMethod]
     [TestCategory("Regression")]
     public void BuildMarkers_PreservesNodeOffsetWhilePanningAndZooming_AndOmitsOffscreenMarkers()
     {
@@ -1064,7 +1333,7 @@ public sealed class DelveRevealOverlayTests
             "Armour", "Gems", "Trinkets", "Blood", "Minion", "Bestiary", "Beyond", "Strongbox", "Cold",
             "AbyssEncounter", "Fire", "AbyssalCity", "BossAbyss", "Chaos", "Lightning", "VaalCity",
             "ProtoVaalCity", "Currency", "Maps", "BossVaalCity", "BossProtoVaal", "Chest", "Curse", "Legion",
-            "WarbandChaos", "WarbandFire", "WarbandLightning"];
+            "Talisman", "WarbandChaos", "WarbandCold", "WarbandFire", "WarbandLightning"];
         foreach (string key in keys)
         {
             DelveNodeIcon icon = DelveNodeIcon.Resolve("Art/2DArt/UIImages/InGame/Delve/MapEncounters/" + key);

@@ -7,3 +7,4 @@ Reveal Map uses the textures from the plugin DLL when available. If an embedded 
 - `Currency.webp` and `Maps.webp` use the original Delve chart artwork for those encounters.
 - `Chaos.webp` is the purple chaos spiral.
 - `BossAbyss.webp`, `BossProtoVaal.webp`, and `BossVaalCity.webp` are the Lich's Tomb, Aul's throne, and Grand Architect's Temple icons.
+- `Talisman.webp` is Ritual Grounds and `WarbandCold.webp` is Mutewind Retreat.

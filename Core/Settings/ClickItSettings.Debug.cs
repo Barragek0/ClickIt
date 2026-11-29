@@ -83,6 +83,9 @@ namespace ClickIt
         public ToggleNode DebugShowBlight { get; set; } = new ToggleNode(false);
 
         [IgnoreMenu]
+        public ToggleNode DebugShowDelve { get; set; } = new ToggleNode(false);
+
+        [IgnoreMenu]
         public ToggleNode BlightDebugShowLaneLabels { get; set; } = new ToggleNode(false);
 
         [IgnoreMenu]

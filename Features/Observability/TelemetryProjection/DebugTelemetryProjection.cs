@@ -50,7 +50,10 @@ namespace ClickIt.Features.Observability.TelemetryProjection
                 HoveredItem: hoveredItemTelemetry,
                 SkillAutomation: skillAutomationTelemetry)
             {
-                CraftingTrail = clickAutomationSupport?.GetCraftingTrail() ?? []
+                CraftingTrail = clickAutomationSupport?.GetCraftingTrail() ?? [],
+                Delve = renderingState?.DelveRevealOverlay is { } delve
+                    ? settings?.Enable.Value == true ? delve.GetTelemetry() : DelveTelemetrySnapshot.Inactive
+                    : DelveTelemetrySnapshot.Empty
             };
         }
 

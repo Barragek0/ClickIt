@@ -33,6 +33,7 @@ namespace ClickIt.Tests.Core.Bootstrap
             context.Services.AlertService.Should().BeSameAs(alertService);
             context.Services.WeightCalculator.Should().BeSameAs(core.WeightCalculator);
             context.Rendering.OverlayRenderHost.Should().BeSameAs(rendering.OverlayRenderHost);
+            context.Rendering.DelveRevealOverlay.Should().BeSameAs(rendering.DelveRevealOverlay);
             context.Rendering.DeferredDrawQueue.Should().BeSameAs(core.DeferredDrawQueue);
         }
 
@@ -316,7 +317,8 @@ namespace ClickIt.Tests.Core.Bootstrap
                 ImGuiDebugOverlay: CreateOpaque<ImGuiDebugOverlay>(),
                 UiRegionRectangleOverlay: CreateOpaque<UiRegionRectangleOverlay>(),
                 OverlayRenderHost: new OverlayRenderHost(),
-                InventoryFullWarningOverlay: new InventoryFullWarningOverlay(null, null));
+                InventoryFullWarningOverlay: new InventoryFullWarningOverlay(null, null),
+                DelveRevealOverlay: new DelveRevealOverlay(() => string.Empty));
         }
 
         private static ClickAutomationPort CreateClickAutomationPort(ClickItSettings settings, CoreDomainServices core)

@@ -5,7 +5,8 @@ namespace ClickIt.Core.Bootstrap
         ImGuiDebugOverlay ImGuiDebugOverlay,
         UiRegionRectangleOverlay UiRegionRectangleOverlay,
         OverlayRenderHost OverlayRenderHost,
-        InventoryFullWarningOverlay InventoryFullWarningOverlay);
+        InventoryFullWarningOverlay InventoryFullWarningOverlay,
+        DelveRevealOverlay DelveRevealOverlay);
 
     internal static class RenderingDomainAssembler
     {
@@ -31,7 +32,8 @@ namespace ClickIt.Core.Bootstrap
             overlayRenderHost.Register(new AltarOverlay(core.WeightCalculator, altarChoiceEvaluator, core.AltarService, logMessage));
             overlayRenderHost.Register(new LazyModeOverlay(core.InputHandler, core.LazyModeBlockerService));
             overlayRenderHost.Register(new MonsterDistancePreviewOverlay());
-            overlayRenderHost.Register(new DelveRevealOverlay(() => plugin.ConfigDirectory));
+            DelveRevealOverlay delveRevealOverlay = new(() => plugin.ConfigDirectory);
+            overlayRenderHost.Register(delveRevealOverlay);
             overlayRenderHost.Register(new ClickHotkeyToggleOverlay(core.InputHandler));
             InventoryFullWarningOverlay inventoryFullWarningOverlay = new(
                 core.AreaService, core.InventoryProbeService.GetLatestDebug,
@@ -49,7 +51,8 @@ namespace ClickIt.Core.Bootstrap
                 guiDebugOverlay,
                 uiRegionRectangleOverlay,
                 overlayRenderHost,
-                inventoryFullWarningOverlay);
+                inventoryFullWarningOverlay,
+                delveRevealOverlay);
         }
 
         public static UltimatumOverlay CreateUltimatumOverlay(ClickAutomationPort clickAutomationPort)

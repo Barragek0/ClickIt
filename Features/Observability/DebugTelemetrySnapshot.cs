@@ -14,6 +14,7 @@ namespace ClickIt.Features.Observability
     {
         internal IReadOnlyList<string> CraftingTrail { get; init; } = [];
         internal string FlareDebug { get; init; } = "unavailable";
+        internal DelveTelemetrySnapshot Delve { get; init; } = DelveTelemetrySnapshot.Empty;
 
         public static readonly DebugTelemetrySnapshot Empty = new(
             Click: ClickTelemetrySnapshot.Empty,

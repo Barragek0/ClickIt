@@ -42,9 +42,11 @@ internal sealed class DelveNodeIcon
         ("Minion", "Minion or Aura Items"),
         ("ProtoVaalCity", "Primeval Ruins"),
         ("Strongbox", "Strongboxes"),
+        ("Talisman", "Ritual Grounds"),
         ("Trinkets", "Jewellery"),
         ("VaalCity", "Vaal Outpost"),
         ("WarbandChaos", "Chaos Items"),
+        ("WarbandCold", "Mutewind Retreat"),
         ("WarbandFire", "Fire Items"),
         ("WarbandLightning", "Lightning Items"),
         ("Weapons", "Weapons")

@@ -60,6 +60,7 @@ namespace ClickIt.Tests.Core.Settings
             {
                 RevealDelveMap = new ToggleNode(reveal),
                 ShowDelveTargetRoutes = new ToggleNode(green),
+                IncludeNearbyDelveTargets = new ToggleNode(green),
                 ShowDelveHiddenConnections = new ToggleNode(false),
                 DelveRevealModesIndependent = true
             });
@@ -68,6 +69,8 @@ namespace ClickIt.Tests.Core.Settings
             settings.ShowDelveTargetRoutes.Value.Should().Be(green);
             settings.RevealDelveMap.Value.Should().Be(reveal);
             settings.RevealDelveFracturedWalls.Value.Should().BeFalse();
+            settings.CombineDelveTargetRoutes.Value.Should().Be(green);
+            settings.AvoidDelveTimeLostCavern.Value.Should().BeFalse();
         }
 
         [TestMethod]
