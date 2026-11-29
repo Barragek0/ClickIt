@@ -26,6 +26,30 @@ namespace ClickIt.Tests.Core.Settings
             settings.RevealDelveFracturedWalls.Value.Should().BeFalse();
             settings.ShowDelveTargetNodeCounts.Value.Should().BeTrue();
             settings.ShowDelveTargetRouteNodes.Value.Should().BeTrue();
+            settings.AvoidDelveStonewoodHollow.Value.Should().BeTrue();
+            settings.AvoidDelveAzurite3.Value.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void AvoidDelveStonewoodHollow_RestoresSavedOptOut()
+        {
+            ClickItSettings settings = new();
+            settings.AvoidDelveStonewoodHollow.Value = false;
+
+            string json = JsonConvert.SerializeObject(settings);
+            JsonConvert.DeserializeObject<ClickItSettings>(json)!.AvoidDelveStonewoodHollow.Value.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void AvoidDelveAzurite3_RestoresSavedOptIn()
+        {
+            ClickItSettings settings = new();
+            settings.AvoidDelveAzurite3.Value = true;
+
+            string json = JsonConvert.SerializeObject(settings);
+            JsonConvert.DeserializeObject<ClickItSettings>(json)!.AvoidDelveAzurite3.Value.Should().BeTrue();
         }
 
         [TestMethod]

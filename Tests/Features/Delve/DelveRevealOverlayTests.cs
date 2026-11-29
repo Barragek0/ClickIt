@@ -98,6 +98,50 @@ public sealed class DelveRevealOverlayTests
 
     [TestMethod]
     [TestCategory("Regression")]
+    public void CombinedTargetRoutes_AvoidStonewoodHollowWhenThereIsAnAlternative()
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 0, 20, 20), [2, 4], Explored: true),
+            [2] = new(new RectangleF(20, 0, 20, 20), [3], HasEncounter: true, StonewoodHollow: true),
+            [3] = new(new RectangleF(40, 0, 20, 20), [6], HasEncounter: true, Target: DelveRouteTarget.Aul),
+            [4] = new(new RectangleF(0, 20, 20, 20), [5]),
+            [5] = new(new RectangleF(20, 20, 20, 20), [6], HasEncounter: true, Target: DelveRouteTarget.Lich),
+            [6] = new(new RectangleF(40, 20, 20, 20), [])
+        };
+
+        var routes = DelveRevealOverlay.BuildRouteLines(cells, DelveRouteTarget.Aul | DelveRouteTarget.Lich,
+            routeOptions: new DelveRouteOptions(0, CombineTargets: true, AvoidStonewoodHollow: true));
+
+        routes.Detours.Should().ContainKey(5);
+        routes.Detours![5].Stop.Should().Be(1);
+        routes.Detours[5].Path.Should().NotContain(2L);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void CombinedTargetRoutes_AvoidAzurite3WhenThereIsAnAlternative()
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 0, 20, 20), [2, 4], Explored: true),
+            [2] = new(new RectangleF(20, 0, 20, 20), [3], HasEncounter: true, AvoidAzurite3: true),
+            [3] = new(new RectangleF(40, 0, 20, 20), [6], HasEncounter: true, Target: DelveRouteTarget.Aul),
+            [4] = new(new RectangleF(0, 20, 20, 20), [5]),
+            [5] = new(new RectangleF(20, 20, 20, 20), [6], HasEncounter: true, Target: DelveRouteTarget.Lich),
+            [6] = new(new RectangleF(40, 20, 20, 20), [])
+        };
+
+        var routes = DelveRevealOverlay.BuildRouteLines(cells, DelveRouteTarget.Aul | DelveRouteTarget.Lich,
+            routeOptions: new DelveRouteOptions(0, CombineTargets: true, AvoidAzurite3: true));
+
+        routes.Detours.Should().ContainKey(5);
+        routes.Detours![5].Stop.Should().Be(1);
+        routes.Detours[5].Path.Should().NotContain(2L);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void CombinedTargetRoutes_PreserveTheMostMatchingNumbersWhenTheFullOrderIsImpossible()
     {
         const DelveRouteTarget target = DelveRouteTarget.Lich;
@@ -1237,11 +1281,11 @@ public sealed class DelveRevealOverlayTests
         [
             new(new NumVector2(20, 20), 8f, fossil, "Smuggler's Stash"),
             new(new NumVector2(30, 20), 8f, fossil, "Crystal Spire"),
-            new(new NumVector2(40, 20), 8f, DelveNodeIcon.Resolve("AzuriteVeinIII"), "Azurite Tier 3")
+            new(new NumVector2(40, 20), 8f, DelveNodeIcon.Resolve("AzuriteVeinIII"), "Azurite III")
         ];
 
         (DelveRevealOverlay.FindHoveredNode(nodes, new NumVector2(27, 20))?.HoverText).Should().Be("Crystal Spire");
-        (DelveRevealOverlay.FindHoveredNode(nodes, new NumVector2(37, 20))?.HoverText).Should().Be("Azurite Tier 3");
+        (DelveRevealOverlay.FindHoveredNode(nodes, new NumVector2(37, 20))?.HoverText).Should().Be("Azurite III");
         DelveRevealOverlay.FindHoveredNode(nodes, new NumVector2(10, 20)).Should().BeNull();
     }
 
@@ -1444,6 +1488,8 @@ public sealed class DelveRevealOverlayTests
 
         settings.AvoidDelveTimeLostCavern.Value.Should().BeFalse();
         DelveRouteOptions.FromSettings(settings).AvoidTimeLostCavern.Should().BeFalse();
+        settings.AvoidDelveAzurite3.Value.Should().BeFalse();
+        DelveRouteOptions.FromSettings(settings).AvoidAzurite3.Should().BeFalse();
     }
 
     [TestMethod]
@@ -1465,6 +1511,48 @@ public sealed class DelveRevealOverlayTests
         settings.AvoidDelveTimeLostCavern.Value.Should().Be(expectedAvoid);
         settings.TargetDelveTimeLostCavern.Value.Should().Be(target);
         DelveRouteOptions.FromSettings(settings).AvoidTimeLostCavern.Should().Be(expectedAvoid);
+    }
+
+    [TestMethod]
+    [TestCategory("Settings")]
+    [DataRow(true, false, false)]
+    [DataRow(false, true, true)]
+    [DataRow(true, true, false)]
+    [DataRow(false, false, false)]
+    public void AvoidStonewoodHollow_GivesWayToTheExplicitTarget(bool target, bool avoid, bool expectedAvoid)
+    {
+        ClickItSettings settings = new()
+        {
+            TargetDelveStonewoodHollow = new ToggleNode(target),
+            AvoidDelveStonewoodHollow = new ToggleNode(avoid)
+        };
+
+        new SettingsNormalizationService().Apply(settings);
+
+        settings.AvoidDelveStonewoodHollow.Value.Should().Be(expectedAvoid);
+        settings.TargetDelveStonewoodHollow.Value.Should().Be(target);
+        DelveRouteOptions.FromSettings(settings).AvoidStonewoodHollow.Should().Be(expectedAvoid);
+    }
+
+    [TestMethod]
+    [TestCategory("Settings")]
+    [DataRow(true, false, false)]
+    [DataRow(false, true, true)]
+    [DataRow(true, true, false)]
+    [DataRow(false, false, false)]
+    public void AvoidAzurite3_GivesWayToTheExplicitTarget(bool target, bool avoid, bool expectedAvoid)
+    {
+        ClickItSettings settings = new()
+        {
+            TargetDelveAzurite3 = new ToggleNode(target),
+            AvoidDelveAzurite3 = new ToggleNode(avoid)
+        };
+
+        new SettingsNormalizationService().Apply(settings);
+
+        settings.AvoidDelveAzurite3.Value.Should().Be(expectedAvoid);
+        settings.TargetDelveAzurite3.Value.Should().Be(target);
+        DelveRouteOptions.FromSettings(settings).AvoidAzurite3.Should().Be(expectedAvoid);
     }
 
     [TestMethod]
@@ -1492,6 +1580,96 @@ public sealed class DelveRevealOverlayTests
             routes.Should().BeEquivalentTo(new[] { (1L, 3L), (3L, 4L), (4L, 5L) });
         else
             routes.Should().BeEquivalentTo(new[] { (1L, 2L), (2L, 5L) });
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AvoidStonewoodHollow_RoutesAroundTheAvoidedNodeWhenThereIsAnotherWay(bool avoid)
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 20, 20, 20), [2, 3], Explored: true),
+            [2] = new(new RectangleF(20, 20, 20, 20), [5], StonewoodHollow: true),
+            [3] = new(new RectangleF(0, 0, 20, 20), [4]),
+            [4] = new(new RectangleF(20, 0, 20, 20), [5]),
+            [5] = new(new RectangleF(40, 20, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.MoltenCavity)
+        };
+        ClickItSettings settings = new() { AvoidDelveStonewoodHollow = new ToggleNode(avoid) };
+
+        HashSet<(long, long)> routes = DelveTargetRoutes.FindShortestRoutes(cells,
+            [new(1, 2, true), new(2, 5, true), new(1, 3, false), new(3, 4, true), new(4, 5, false)],
+            DelveRouteTarget.MoltenCavity, null, DelveRouteOptions.FromSettings(settings));
+
+        if (avoid)
+            routes.Should().BeEquivalentTo(new[] { (1L, 3L), (3L, 4L), (4L, 5L) });
+        else
+            routes.Should().BeEquivalentTo(new[] { (1L, 2L), (2L, 5L) });
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AvoidAzurite3_RoutesAroundTheAvoidedNodeWhenThereIsAnotherWay(bool avoid)
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 20, 20, 20), [2, 3], Explored: true),
+            [2] = new(new RectangleF(20, 20, 20, 20), [5], AvoidAzurite3: true),
+            [3] = new(new RectangleF(0, 0, 20, 20), [4]),
+            [4] = new(new RectangleF(20, 0, 20, 20), [5]),
+            [5] = new(new RectangleF(40, 20, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.MoltenCavity)
+        };
+        ClickItSettings settings = new() { AvoidDelveAzurite3 = new ToggleNode(avoid) };
+
+        HashSet<(long, long)> routes = DelveTargetRoutes.FindShortestRoutes(cells,
+            [new(1, 2, true), new(2, 5, true), new(1, 3, false), new(3, 4, true), new(4, 5, false)],
+            DelveRouteTarget.MoltenCavity, null, DelveRouteOptions.FromSettings(settings));
+
+        if (avoid)
+            routes.Should().BeEquivalentTo(new[] { (1L, 3L), (3L, 4L), (4L, 5L) });
+        else
+            routes.Should().BeEquivalentTo(new[] { (1L, 2L), (2L, 5L) });
+    }
+
+    [TestMethod]
+    [TestCategory("Boundary")]
+    public void AvoidAzurite3_StillReachesTheTargetWhenTheOnlyRoutePassesIt()
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 0, 20, 20), [2], Explored: true),
+            [2] = new(new RectangleF(20, 0, 20, 20), [3], AvoidAzurite3: true),
+            [3] = new(new RectangleF(40, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.MoltenCavity)
+        };
+        ClickItSettings settings = new() { AvoidDelveAzurite3 = new ToggleNode(true) };
+
+        HashSet<(long, long)> routes = DelveTargetRoutes.FindShortestRoutes(cells,
+            [new(1, 2, true), new(2, 3, true)], DelveRouteTarget.MoltenCavity, null,
+            DelveRouteOptions.FromSettings(settings));
+
+        routes.Should().BeEquivalentTo(new[] { (1L, 2L), (2L, 3L) });
+    }
+
+    [TestMethod]
+    [TestCategory("Boundary")]
+    public void AvoidStonewoodHollow_StillReachesTheTargetWhenTheOnlyRoutePassesIt()
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 0, 20, 20), [2], Explored: true),
+            [2] = new(new RectangleF(20, 0, 20, 20), [3], StonewoodHollow: true),
+            [3] = new(new RectangleF(40, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.MoltenCavity)
+        };
+        ClickItSettings settings = new() { AvoidDelveStonewoodHollow = new ToggleNode(true) };
+
+        HashSet<(long, long)> routes = DelveTargetRoutes.FindShortestRoutes(cells,
+            [new(1, 2, true), new(2, 3, true)], DelveRouteTarget.MoltenCavity, null,
+            DelveRouteOptions.FromSettings(settings));
+
+        routes.Should().BeEquivalentTo(new[] { (1L, 2L), (2L, 3L) });
     }
 
     [TestMethod]

@@ -68,7 +68,8 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
 
     internal readonly record struct ChartCell(RectangleF Rect, long[] Links, bool Hidden = true, bool BehindWall = false,
         NumVector2? Anchor = null, bool HasEncounter = false, bool Explored = false, DelveRouteTarget Target = DelveRouteTarget.None,
-        WallApproach WallSide = WallApproach.None, bool Visited = false, int EncounterKind = 0, bool TimeLostCavern = false)
+        WallApproach WallSide = WallApproach.None, bool Visited = false, int EncounterKind = 0, bool TimeLostCavern = false,
+        bool StonewoodHollow = false, bool AvoidAzurite3 = false)
     {
         internal bool NeedsRouteOverlay => Hidden || BehindWall;
         internal NumVector2? RouteAnchor => HasEncounter ? Anchor : null;
@@ -323,7 +324,7 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
             TargetsFilteredByViewport: stats.TargetsFilteredByViewport,
             RouteSegments: stats.RouteSegments,
             Targets: capture.Targets.ToString(),
-            RouteOptions: $"combine={routeOptions.CombineTargets} discounts={routeOptions.Discounts} avoidTlc={routeOptions.AvoidTimeLostCavern}",
+            RouteOptions: $"combine={routeOptions.CombineTargets} discounts={routeOptions.Discounts} avoidTlc={routeOptions.AvoidTimeLostCavern} avoidStonewood={routeOptions.AvoidStonewoodHollow} avoidAzurite3={routeOptions.AvoidAzurite3}",
             Viewport: capture.RouteViewport,
             VisibleArea: visibleArea,
             ChartScale: chartScale,
@@ -498,7 +499,8 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
                 if (hasEncounter)
                     DynamicAccess.TryReadString(feature, static value => value.Image, out image);
                 DelveNodeIcon? icon = hasEncounter ? DelveNodeIcon.Resolve(image) : null;
-                DelveRouteTarget encounterTarget = targets != DelveRouteTarget.None && (!visited || routeOptions.AvoidTimeLostCavern)
+                DelveRouteTarget encounterTarget = targets != DelveRouteTarget.None
+                    && (!visited || routeOptions.AvoidTimeLostCavern || routeOptions.AvoidStonewoodHollow || routeOptions.AvoidAzurite3)
                     ? DelveTargetRoutes.Classify(name, icon?.AssetName)
                     : DelveRouteTarget.None;
                 DelveRouteTarget target = visited ? DelveRouteTarget.None : encounterTarget;
@@ -515,7 +517,9 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
                     visited && !string.IsNullOrWhiteSpace(image), target,
                     behindWall ? ReadWallApproach(feature) : WallApproach.None, visited,
                     planRoutes && routeOptions.Discounts != 0 ? DelveRouteOptions.Classify(name, icon?.AssetName) : 0,
-                    planRoutes && routeOptions.AvoidTimeLostCavern && encounterTarget == DelveRouteTarget.TimeLostCavern));
+                    planRoutes && routeOptions.AvoidTimeLostCavern && encounterTarget == DelveRouteTarget.TimeLostCavern,
+                    planRoutes && routeOptions.AvoidStonewoodHollow && encounterTarget == DelveRouteTarget.StonewoodHollow,
+                    planRoutes && routeOptions.AvoidAzurite3 && encounterTarget == DelveRouteTarget.Azurite3));
                 if (!planRoutes && !hidden && !behindWall)
                     revealedCells.Add(cell);
             }

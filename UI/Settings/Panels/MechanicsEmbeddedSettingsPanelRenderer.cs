@@ -358,12 +358,11 @@ namespace ClickIt.UI.Settings.Panels
             SettingsUiRenderHelpers.DrawToggleNodeControl("Show Nodes Along Target Routes", _settings.ShowDelveTargetRouteNodes,
                 "Shows hidden encounter icons along the green routes to selected targets.");
             SettingsUiRenderHelpers.DrawToggleNodeControl("Combine Target Routes Into One Trip", _settings.CombineDelveTargetRoutes,
-                "Chains selected targets that are connected on the chart into one numbered trip.\n"
-                + "Plans across the area a fully zoomed-out chart shows. Legs can cross the connected explored network to reach a better exit. Backtracking through other visited tiles is limited.\n"
-                + "Unchained targets keep a plain green route. Each unfinished encounter counts once, even if you walk back through it.\n"
-                + "Follow the numbered stops. Every leg gets its own colour.\n"
-                + "When you reopen the chart, equally fast trips keep as many previous stop numbers as possible.\n"
-                + "Right-click a target icon to exclude it. Right-click it again to re-include it.");
+                "Chains connected targets into a numbered, color-coded trip across the fully zoomed-out chart,\n"
+                + "using connected explored paths where useful while limiting other backtracking; each unfinished\n"
+                + "encounter counts once, even if revisited, and unconnected targets keep plain green routes.\n\n"
+                + "When reopened, the chart preserves as many stop numbers as possible among equally fast trips;\n"
+                + "right-click a target icon to toggle it in or out.");
 
             bool bossOpen = ImGui.TreeNode("Boss##MechanicsDelveBossTargets");
             SettingsUiRenderHelpers.DrawInlineTooltip("Choose which Delve boss encounters to target.");
@@ -408,8 +407,25 @@ namespace ClickIt.UI.Settings.Panels
                     "Routes around Time-Lost Cavern nodes when there is a reasonable alternative.\n"
                     + "The deeper you delve, the more its scaling ramps up, until it becomes significantly harder than other nodes for the same reward.\n"
                     + "It is still used when there is no other way through. Ignored while Time-Lost Cavern is a target.");
-                SettingsUiRenderHelpers.DrawToggleNodeControl("Stonewood Hollow", _settings.TargetDelveStonewoodHollow,
-                    "Drops a Bloodstained Fossil. Found in Petrified Forest.");
+                bool targetStonewood = _settings.TargetDelveStonewoodHollow.Value;
+                if (ImGui.Checkbox("Stonewood Hollow", ref targetStonewood))
+                {
+                    _settings.TargetDelveStonewoodHollow.Value = targetStonewood;
+                    if (targetStonewood)
+                        _settings.AvoidDelveStonewoodHollow.Value = false;
+                }
+                SettingsUiRenderHelpers.DrawInlineTooltip("Drops a Bloodstained Fossil. Found in Petrified Forest.");
+                bool avoidStonewood = _settings.AvoidDelveStonewoodHollow.Value;
+                if (ImGui.Checkbox("Avoid Stonewood Hollow where Possible", ref avoidStonewood))
+                {
+                    _settings.AvoidDelveStonewoodHollow.Value = avoidStonewood;
+                    if (avoidStonewood)
+                        _settings.TargetDelveStonewoodHollow.Value = false;
+                }
+                SettingsUiRenderHelpers.DrawInlineTooltip(
+                    "Routes around Stonewood Hollow nodes when there is a reasonable alternative.\n"
+                    + "The encounter takes quite a long time to complete. It is still used when there is no other way through.\n"
+                    + "Ignored while Stonewood Hollow is a target.");
                 SettingsUiRenderHelpers.DrawToggleNodeControl("Haunted Tomb", _settings.TargetDelveHauntedTomb,
                     "Drops a Tangled Fossil. Found in Fungal Caverns.");
                 SettingsUiRenderHelpers.DrawToggleNodeControl("Smuggler's Stash", _settings.TargetDelveSmugglersStash,
@@ -421,12 +437,28 @@ namespace ClickIt.UI.Settings.Panels
             SettingsUiRenderHelpers.DrawInlineTooltip("Choose which tiers of Azurite encounters to target.");
             if (azuriteOpen)
             {
-                SettingsUiRenderHelpers.DrawToggleNodeControl("Azurite Tier 1", _settings.TargetDelveAzurite1,
-                    "Draw green routes to tier 1 Azurite encounters.");
-                SettingsUiRenderHelpers.DrawToggleNodeControl("Azurite Tier 2", _settings.TargetDelveAzurite2,
-                    "Draw green routes to tier 2 Azurite encounters.");
-                SettingsUiRenderHelpers.DrawToggleNodeControl("Azurite Tier 3", _settings.TargetDelveAzurite3,
-                    "Draw green routes to tier 3 Azurite encounters.");
+                SettingsUiRenderHelpers.DrawToggleNodeControl("Azurite I", _settings.TargetDelveAzurite1,
+                    "Draw green routes to tier I Azurite encounters.");
+                SettingsUiRenderHelpers.DrawToggleNodeControl("Azurite II", _settings.TargetDelveAzurite2,
+                    "Draw green routes to tier II Azurite encounters.");
+                bool targetAzurite3 = _settings.TargetDelveAzurite3.Value;
+                if (ImGui.Checkbox("Azurite III", ref targetAzurite3))
+                {
+                    _settings.TargetDelveAzurite3.Value = targetAzurite3;
+                    if (targetAzurite3)
+                        _settings.AvoidDelveAzurite3.Value = false;
+                }
+                SettingsUiRenderHelpers.DrawInlineTooltip("Draw green routes to tier III Azurite encounters.");
+                bool avoidAzurite3 = _settings.AvoidDelveAzurite3.Value;
+                if (ImGui.Checkbox("Avoid Azurite III where Possible", ref avoidAzurite3))
+                {
+                    _settings.AvoidDelveAzurite3.Value = avoidAzurite3;
+                    if (avoidAzurite3)
+                        _settings.TargetDelveAzurite3.Value = false;
+                }
+                SettingsUiRenderHelpers.DrawInlineTooltip(
+                    "Routes around Azurite III nodes when there is a reasonable alternative.\n"
+                    + "It is still used when there is no other way through. Ignored while Azurite III is a target.");
                 ImGui.TreePop();
             }
 

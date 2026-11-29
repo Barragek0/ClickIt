@@ -10,7 +10,7 @@ public sealed class DelveNodeIconTests
     [DataRow("BossProtoVaal", "The Crystal King's Throne", "Aul")]
     [DataRow("BossAbyss", "The Lich's Tomb", "Lich")]
     [DataRow("BossVaalCity", "The Grand Architect's Temple", "Architect")]
-    [DataRow("azuriteveiniii.dds", "Azurite Fissure", "Azurite Tier 3")]
+    [DataRow("azuriteveiniii.dds", "Azurite Fissure", "Azurite III")]
     [DataRow("Minion", "Grim Copse", "Minion or Aura Items")]
     [DataRow("Fossil", "Crystal Spire", "Crystal Spire")]
     [DataRow("Unknown", "Forgotten Chamber", "Forgotten Chamber")]

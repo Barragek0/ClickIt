@@ -15,6 +15,10 @@ namespace ClickIt.Core.Settings.Normalization
             // A saved file can enable both options. The explicit target wins.
             if (settings.TargetDelveTimeLostCavern.Value && settings.AvoidDelveTimeLostCavern.Value)
                 settings.AvoidDelveTimeLostCavern.Value = false;
+            if (settings.TargetDelveStonewoodHollow.Value && settings.AvoidDelveStonewoodHollow.Value)
+                settings.AvoidDelveStonewoodHollow.Value = false;
+            if (settings.TargetDelveAzurite3.Value && settings.AvoidDelveAzurite3.Value)
+                settings.AvoidDelveAzurite3.Value = false;
         }
 
         internal static void EnsureLazyModeNearbyMonsterFiltersInitialized(ClickItSettings settings)

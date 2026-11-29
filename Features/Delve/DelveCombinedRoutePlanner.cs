@@ -277,7 +277,9 @@ internal static class DelveCombinedRoutePlanner
                         if (backtrack > MaxVisitedTilesPerLeg)
                             continue;
                         bool unfinished = DelveTargetRoutes.IsUnfinished(cells[next]) && !tour.Cleared.Contains(next);
-                        int avoid = step.Avoid + (options.AvoidTimeLostCavern && cells[next].TimeLostCavern ? 1 : 0);
+                        int avoid = step.Avoid + ((options.AvoidTimeLostCavern && cells[next].TimeLostCavern)
+                            || (options.AvoidStonewoodHollow && cells[next].StonewoodHollow)
+                            || (options.AvoidAzurite3 && cells[next].AvoidAzurite3) ? 1 : 0);
                         Step candidate = new(state, step.Encounters + (unfinished ? 1 : 0), backtrack, step.Tiles + 1,
                             step.Discount + (unfinished ? options.Discount(cells[next].EncounterKind) : 0), avoid);
                         // A cheaper arrival can spend more of the backtrack budget and leave a later edge unreachable.

@@ -20,7 +20,8 @@ internal enum DelveRouteTarget
     Azurite3 = 8192
 }
 
-internal readonly record struct DelveRouteOptions(int Discounts, bool CombineTargets = false, bool AvoidTimeLostCavern = false)
+internal readonly record struct DelveRouteOptions(int Discounts, bool CombineTargets = false, bool AvoidTimeLostCavern = false,
+    bool AvoidStonewoodHollow = false, bool AvoidAzurite3 = false)
 {
 
     internal const string InstantEncounters = "Instant Encounters";
@@ -121,7 +122,9 @@ internal readonly record struct DelveRouteOptions(int Discounts, bool CombineTar
         }
 
         return new(discounts, settings.CombineDelveTargetRoutes.Value,
-            settings.AvoidDelveTimeLostCavern.Value && !settings.TargetDelveTimeLostCavern.Value);
+            settings.AvoidDelveTimeLostCavern.Value && !settings.TargetDelveTimeLostCavern.Value,
+            settings.AvoidDelveStonewoodHollow.Value && !settings.TargetDelveStonewoodHollow.Value,
+            settings.AvoidDelveAzurite3.Value && !settings.TargetDelveAzurite3.Value);
     }
 
     internal static string PriorityDisplayName(string key) => key switch
@@ -338,7 +341,8 @@ internal static class DelveTargetRoutes
         });
         Dictionary<long, RouteStep> previous = [];
         // Avoiding a node also needs the weighted search, even with every priority row off.
-        bool weightedSearch = options.Discounts != 0 || options.AvoidTimeLostCavern;
+        bool weightedSearch = options.Discounts != 0 || options.AvoidTimeLostCavern
+            || options.AvoidStonewoodHollow || options.AvoidAzurite3;
         Queue<long>? pending = weightedSearch ? null : new(starts.Count);
         PriorityQueue<long, (int Cost, int Tiles, int Sequence)>? weighted = weightedSearch ? new(starts.Count) : null;
         int sequence = 0;
@@ -415,7 +419,9 @@ internal static class DelveTargetRoutes
                 int cost = parent.WeightedCost;
                 if (unfinished && weightedSearch)
                     cost += DelveRouteOptions.EncounterCost - options.Discount(cell.EncounterKind);
-                if (options.AvoidTimeLostCavern && cell.TimeLostCavern)
+                if ((options.AvoidTimeLostCavern && cell.TimeLostCavern)
+                    || (options.AvoidStonewoodHollow && cell.StonewoodHollow)
+                    || (options.AvoidAzurite3 && cell.AvoidAzurite3))
                     cost += DelveRouteOptions.AvoidPenalty;
                 RouteStep candidate = new(address, parent.Tiles + 1, parent.RemainingNodes + (unfinished ? 1 : 0), cost);
                 if (discovered && (candidate.WeightedCost, candidate.Tiles).CompareTo((existing.WeightedCost, existing.Tiles)) >= 0)
