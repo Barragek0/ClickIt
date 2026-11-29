@@ -73,7 +73,7 @@ namespace ClickIt.UI.Settings.Panels
                 ImGui.EndDisabled();
 
                 if (!available)
-                    ImGui.TextDisabled("Requires AutoAugury to be enabled and running.");
+                    ImGui.TextDisabled("Requires AutoAugury to be enabled and running. You can download it via PluginUpdater.");
             }
             else if (string.Equals(entryId, MechanicIds.Strongboxes, StringComparison.OrdinalIgnoreCase))
                 DrawStrongboxSettings();
