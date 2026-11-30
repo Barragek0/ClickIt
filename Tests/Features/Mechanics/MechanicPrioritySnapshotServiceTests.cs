@@ -25,6 +25,19 @@ namespace ClickIt.Tests.Features.Mechanics
         }
 
         [TestMethod]
+        public void Refresh_IncludesUltimatumCursedCurrencyInDefaultPriorityOrder()
+        {
+            var service = new MechanicPrioritySnapshotService();
+            MechanicPrioritySnapshot snapshot = service.Refresh(
+                MechanicPriorityCatalog.DefaultOrderIds,
+                [],
+                new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase));
+
+            snapshot.PriorityIndexMap[MechanicIds.UltimatumCursedCurrency]
+                .Should().Be(snapshot.PriorityIndexMap[MechanicIds.UltimatumWindow] + 1);
+        }
+
+        [TestMethod]
         public void Refresh_MapsGroupIgnoreDistanceSettingsToSpecificMechanicIds()
         {
             var service = new MechanicPrioritySnapshotService();

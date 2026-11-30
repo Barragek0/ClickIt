@@ -51,6 +51,9 @@ namespace ClickIt.Features.Mechanics.Rules
             static ctx => ctx.Settings.ClickInitialUltimatum
                 && Constants.IsUltimatumInteractablePath(ctx.Path)
                     ? MechanicIds.UltimatumInitialOverlay : null,
+            static ctx => ctx.Settings.ClickUltimatumCursedCurrency
+                && MechanicIds.IsUltimatumCursedCurrencyPath(ctx.Path)
+                    ? MechanicIds.UltimatumCursedCurrency : null,
             static ctx => ctx.Settings.ClickDelveCrawler
                 && MechanicIds.IsDelveCrawlerPath(ctx.Path)
                     ? MechanicIds.DelveCrawler : null,

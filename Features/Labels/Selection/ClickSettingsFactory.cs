@@ -85,6 +85,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickRitualCompleted = _settings.ClickRitualCompleted.Value,
                 ClickInitialUltimatum = _settings.IsInitialUltimatumClickEnabled(),
                 ClickOtherUltimatum = _settings.IsOtherUltimatumClickEnabled(),
+                ClickUltimatumCursedCurrency = _settings.ClickUltimatumCursedCurrency.Value,
                 MechanicPriorityIndexMap = mechanicPrioritySnapshot.PriorityIndexMap,
                 IgnoreDistanceMechanicIds = mechanicPrioritySnapshot.IgnoreDistanceSet,
                 IgnoreDistanceWithinByMechanicId = mechanicPrioritySnapshot.IgnoreDistanceWithinByMechanicId,

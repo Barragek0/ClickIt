@@ -62,6 +62,8 @@ namespace ClickIt.Features.Mechanics
         private const string DelveAzuriteShardPath = "Delve/Objects/DelveAzuriteShard";
         public const string UltimatumInitialOverlay = "ultimatum-initial-overlay";
         public const string UltimatumWindow = "ultimatum-window";
+        public const string UltimatumCursedCurrency = "ultimatum-cursed-currency";
+        public const string UltimatumCursedCurrencyPath = "Ultimatum/UltimatumCursedCurrency";
         public const string DelveEncounterInitiators = "delve-encounter-initiators";
         public const string DelveCrawler = "delve-crawler";
         public const string DelveCrawlerPath = "Delve/Objects/DelveNode";
@@ -70,6 +72,10 @@ namespace ClickIt.Features.Mechanics
 
         internal static bool IsIceCavesFossilPath(string? path)
             => path?.Contains("EncounterControlObjects/IceCavesFossil", StringComparison.OrdinalIgnoreCase) == true;
+
+        internal static bool IsUltimatumCursedCurrencyPath(string? path)
+            => string.Equals(path, UltimatumCursedCurrencyPath, StringComparison.OrdinalIgnoreCase)
+                || path?.EndsWith("/" + UltimatumCursedCurrencyPath, StringComparison.OrdinalIgnoreCase) == true;
 
         internal static bool IsDelveAzuriteShardPath(string? path)
             => string.Equals(path, DelveAzuriteShardPath, StringComparison.OrdinalIgnoreCase)

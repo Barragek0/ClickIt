@@ -52,6 +52,7 @@ namespace ClickIt.Core.Settings.Normalization
             {
                 yield return MechanicIds.UltimatumInitialOverlay;
                 yield return MechanicIds.UltimatumWindow;
+                yield return MechanicIds.UltimatumCursedCurrency;
                 yield break;
             }
 

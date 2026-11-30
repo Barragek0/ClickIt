@@ -33,6 +33,7 @@ namespace ClickIt.Features.Labels
         public bool ClickRitualCompleted { get; set; }
         public bool ClickInitialUltimatum { get; set; }
         public bool ClickOtherUltimatum { get; set; }
+        public bool ClickUltimatumCursedCurrency { get; set; }
         public bool ClickAzurite { get; set; }
         public bool ClickAzuriteOnGround { get; set; }
         public bool ClickDelveSpawners { get; set; }

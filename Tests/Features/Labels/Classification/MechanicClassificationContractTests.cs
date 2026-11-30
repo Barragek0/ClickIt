@@ -15,6 +15,7 @@ namespace ClickIt.Tests.Features.Labels.Classification
         [DataRow("Metadata/Terrain/LegionInitiator/Pillar", MechanicIds.LegionPillars)]
         [DataRow("Metadata/Terrain/AzuriteEncounterController/Node", MechanicIds.DelveAzuriteVeins)]
         [DataRow("Metadata/Leagues/Ultimatum/Objects/UltimatumChallengeInteractable", MechanicIds.UltimatumInitialOverlay)]
+        [DataRow("Metadata/Leagues/Ultimatum/UltimatumCursedCurrency", MechanicIds.UltimatumCursedCurrency)]
         [DataRow("Metadata/Terrain/Delve/Objects/Encounter/Node", MechanicIds.DelveEncounterInitiators)]
         [DataRow("Metadata/Terrain/CraftingUnlocks/Something", MechanicIds.CraftingRecipes)]
         [DataRow("Metadata/Terrain/Brequel/Some", MechanicIds.BreachNodes)]
@@ -65,6 +66,23 @@ namespace ClickIt.Tests.Features.Labels.Classification
             InteractionMechanicRuleCatalog.TryResolve(settings, shard + "Effect", DummyLabel, null, policy).Should().BeNull();
             InteractionMechanicRuleCatalog.TryResolve(settings, "Delve/Objects/EncounterControlObjects/AzuriteEncounterController", DummyLabel, null, policy)
                 .Should().BeNull();
+        }
+
+        [TestMethod]
+        public void InteractionRuleCatalog_UsesIndependentToggleForUltimatumCursedCurrency()
+        {
+            ClickSettings settings = new() { ClickInitialUltimatum = true };
+            const string path = "Ultimatum/UltimatumCursedCurrency";
+            var policy = CreateInventoryInteractionPolicy(allowClosedDoorPast: false);
+
+            InteractionMechanicRuleCatalog.TryResolve(settings, path, DummyLabel, null, policy).Should().BeNull();
+
+            settings.ClickUltimatumCursedCurrency = true;
+            InteractionMechanicRuleCatalog.TryResolve(settings, path, DummyLabel, null, policy)
+                .Should().Be(MechanicIds.UltimatumCursedCurrency);
+            InteractionMechanicRuleCatalog.TryResolve(settings, "metadata/leagues/ultimatum/ultimatumcursedcurrency", DummyLabel, null, policy)
+                .Should().Be(MechanicIds.UltimatumCursedCurrency);
+            InteractionMechanicRuleCatalog.TryResolve(settings, path + "Variant", DummyLabel, null, policy).Should().BeNull();
         }
 
         [TestMethod]
@@ -276,6 +294,7 @@ namespace ClickIt.Tests.Features.Labels.Classification
                 ClickLegionPillars = true,
                 ClickAzurite = true,
                 ClickInitialUltimatum = true,
+                ClickUltimatumCursedCurrency = true,
                 ClickDelveSpawners = true,
                 ClickCrafting = true,
                 ClickBreach = true

@@ -14,5 +14,16 @@ namespace ClickIt.Tests.Core.Settings
                 .Should()
                 .Equal(MechanicIds.Doors);
         }
+
+        [TestMethod]
+        public void ExpandLegacyUltimatumGroup_IncludesCursedCurrencyMechanic()
+        {
+            MechanicPriorityLegacyNormalizer.ExpandLegacyMechanicId("ultimatum")
+                .Should()
+                .Equal(
+                    MechanicIds.UltimatumInitialOverlay,
+                    MechanicIds.UltimatumWindow,
+                    MechanicIds.UltimatumCursedCurrency);
+        }
     }
 }

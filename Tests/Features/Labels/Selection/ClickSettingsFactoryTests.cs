@@ -125,12 +125,28 @@ namespace ClickIt.Tests.Features.Labels.Selection
             result.ClickExarch.Should().BeFalse("exarch altar clicks are disabled by default (spec 22/20)");
             result.ClickInitialUltimatum.Should().BeFalse("initial ultimatum clicks are disabled by default (spec 23/20)");
             result.ClickOtherUltimatum.Should().BeFalse("ultimatum choice-panel clicks are disabled by default (spec 23/20)");
+            result.ClickUltimatumCursedCurrency.Should().BeFalse("Ultimatum Cursed Currency clicks are disabled by default");
             result.ClickStrongboxes.Should().BeTrue("strongbox clicks are enabled by default (spec 14)");
             result.ClickItems.Should().BeTrue("ground item pickup is enabled by default (spec 14)");
             result.ClickEssences.Should().BeTrue("essence clicks are enabled by default (spec 14)");
 
             settings.ClickShrines.Value.Should().BeTrue("shrine clicks are enabled by default (spec 14)");
             settings.ClickUltimatumTakeRewardButton.Value.Should().BeTrue("the ultimatum take-reward button is enabled by default (spec 23)");
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void Create_UsesUltimatumCursedCurrencySetting()
+        {
+            var settings = new ClickItSettings();
+            settings.ClickUltimatumCursedCurrency.Value = true;
+            var factory = new ClickSettingsFactory(
+                settings,
+                new MechanicPrioritySnapshotService(),
+                _ => false,
+                _ => false);
+
+            factory.Create(null).ClickUltimatumCursedCurrency.Should().BeTrue();
         }
     }
 }

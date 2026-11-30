@@ -43,6 +43,7 @@ namespace ClickIt.Tests.Core.Settings
             var regularDoors = entries.Should().ContainSingle(entry => entry.Id == MechanicIds.Doors).Subject;
             var heistDoors = entries.Should().ContainSingle(entry => entry.Id == MechanicIds.HeistDoors).Subject;
             var alvaTempleDoors = entries.Should().ContainSingle(entry => entry.Id == MechanicIds.AlvaTempleDoors).Subject;
+            var cursedCurrency = entries.Should().ContainSingle(entry => entry.Id == MechanicIds.UltimatumCursedCurrency).Subject;
 
             ritualCompleted.Node.Should().BeSameAs(settings.ClickRitualCompleted);
             ritualCompleted.DefaultEnabled.Should().BeTrue();
@@ -72,6 +73,12 @@ namespace ClickIt.Tests.Core.Settings
             heistDoors.DefaultEnabled.Should().BeFalse();
             alvaTempleDoors.Node.Should().BeSameAs(settings.ClickAlvaTempleDoors);
             alvaTempleDoors.GroupId.Should().Be("doors");
+            cursedCurrency.Node.Should().BeSameAs(settings.ClickUltimatumCursedCurrency);
+            cursedCurrency.GroupId.Should().Be("ultimatum");
+            cursedCurrency.DisplayName.Should().Be("Cursed Currency");
+            cursedCurrency.DefaultEnabled.Should().BeFalse();
+            entries.Where(entry => entry.GroupId == "ultimatum").Select(entry => entry.DisplayName)
+                .Should().Equal("Initial Ultimatum Overlay", "Ultimatum Window", "Cursed Currency");
         }
 
         [TestMethod]

@@ -139,6 +139,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.DelveCrawler, "Crawler", settings.ClickDelveCrawler, "delve", true, Tooltip: "Eligible chests within pathfinding range are clicked or approached before the Crawler."),
                 new(MechanicIds.UltimatumInitialOverlay, "Initial Ultimatum Overlay", settings.ClickInitialUltimatum, "ultimatum", false),
                 new(MechanicIds.UltimatumWindow, "Ultimatum Window", settings.ClickUltimatumChoices, "ultimatum", false),
+                new(MechanicIds.UltimatumCursedCurrency, "Cursed Currency", settings.ClickUltimatumCursedCurrency, "ultimatum", false),
                 new(MechanicIds.AltarsSearingExarch, "Searing Exarch", settings.ClickExarchAltars, "altars", false),
                 new(MechanicIds.AltarsEaterOfWorlds, "Eater of Worlds", settings.ClickEaterAltars, "altars", false)
             ];
