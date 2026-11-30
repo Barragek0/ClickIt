@@ -15,7 +15,7 @@ namespace ClickIt.Tests.Features.Labels.Classification
         [DataRow("Metadata/Terrain/LegionInitiator/Pillar", MechanicIds.LegionPillars)]
         [DataRow("Metadata/Terrain/AzuriteEncounterController/Node", MechanicIds.DelveAzuriteVeins)]
         [DataRow("Metadata/Leagues/Ultimatum/Objects/UltimatumChallengeInteractable", MechanicIds.UltimatumInitialOverlay)]
-        [DataRow("Metadata/Leagues/Ultimatum/Objects/UltimatumCursedCurrency", MechanicIds.UltimatumCursedCurrency)]
+        [DataRow("Metadata/MiscellaneousObjects/Ultimatum/UltimatumCursedCurrency/UltimatumCursedCurrencyChaos", MechanicIds.UltimatumCursedCurrency)]
         [DataRow("Metadata/Terrain/Delve/Objects/Encounter/Node", MechanicIds.DelveEncounterInitiators)]
         [DataRow("Metadata/Terrain/CraftingUnlocks/Something", MechanicIds.CraftingRecipes)]
         [DataRow("Metadata/Terrain/Brequel/Some", MechanicIds.BreachNodes)]
@@ -82,7 +82,7 @@ namespace ClickIt.Tests.Features.Labels.Classification
                 .Should().Be(MechanicIds.UltimatumCursedCurrency);
             InteractionMechanicRuleCatalog.TryResolve(settings, "metadata/leagues/ultimatum/ultimatumcursedcurrency", DummyLabel, null, policy)
                 .Should().Be(MechanicIds.UltimatumCursedCurrency);
-            InteractionMechanicRuleCatalog.TryResolve(settings, "Metadata/Leagues/Ultimatum/Objects/UltimatumCursedCurrency", DummyLabel, null, policy)
+            InteractionMechanicRuleCatalog.TryResolve(settings, "Metadata/Leagues/" + path, DummyLabel, null, policy)
                 .Should().Be(MechanicIds.UltimatumCursedCurrency);
             InteractionMechanicRuleCatalog.TryResolve(settings, "Metadata/Leagues/Ultimatum/Objects/OtherCurrency", DummyLabel, null, policy)
                 .Should().BeNull();
