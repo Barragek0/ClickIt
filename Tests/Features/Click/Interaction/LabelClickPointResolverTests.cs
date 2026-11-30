@@ -4,6 +4,79 @@ namespace ClickIt.Tests.Features.Click.Interaction
     public class LabelClickPointResolverTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void RuntimeOverlap_RechecksBlockersWhenTheSameLabelListIsReused(bool hideBlocker)
+        {
+            var resolver = new LabelClickPointResolver(new ClickItSettings());
+            var target = new LabelProbe { Label = new OverlapFrameProbe() };
+            var blockerFrame = new OverlapFrameProbe();
+            var blocker = new LabelProbe { Label = blockerFrame };
+            LabelOnGround[] labels = [target, blocker];
+
+            resolver.IsLabelFullyOverlapped(target, labels, captureDetails: true, out string? details).Should().BeTrue();
+            details.Should().Contain("target[").And.Contain("blockers=1").And.Contain("source=live");
+            resolver.TryCalculateClickPosition(target, Vector2.Zero, labels, null, out _).Should().BeFalse();
+
+            if (hideBlocker)
+                blockerFrame.IsVisible = false;
+            else
+                blockerFrame.Rect = new RectangleF(200, 200, 80, 20);
+
+            resolver.IsLabelFullyOverlapped(target, labels, captureDetails: true, out details).Should().BeFalse();
+            details.Should().BeNull();
+            resolver.TryCalculateClickPosition(target, Vector2.Zero, labels, null, out _).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RuntimeOverlap_IgnoresTwoWrappersForTheSameFrame()
+        {
+            var resolver = new LabelClickPointResolver(new ClickItSettings());
+            var frame = new OverlapFrameProbe();
+            var target = new LabelProbe { Label = frame };
+            var alias = new LabelProbe { Label = frame };
+
+            resolver.IsLabelFullyOverlapped(target, [target, alias]).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RuntimeOverlap_IgnoresCompletedUltimatumRootWhilePreservingActiveOverlay()
+        {
+            var resolver = new LabelClickPointResolver(new ClickItSettings());
+            var loot = new LabelProbe { Label = new OverlapFrameProbe { Rect = new RectangleF(854.7f, 415.25f, 210.6f, 38.48f) } };
+            var overlay = new OverlapFrameProbe();
+            var root = new OverlapFrameProbe { Rect = new RectangleF(792.6f, 48.22f, 334.8f, 436.73f), FirstChild = overlay };
+            var challenge = new LabelProbe
+            {
+                Label = root,
+                ItemOnGround = EntityProbeFactory.Create(path: "Metadata/Terrain/Leagues/Ultimatum/Objects/UltimatumChallengeInteractable")
+            };
+            LabelOnGround[] labels = [loot, challenge];
+
+            resolver.IsLabelFullyOverlapped(loot, labels).Should().BeTrue();
+            resolver.TryCalculateClickPosition(loot, Vector2.Zero, labels, null, out _).Should().BeFalse();
+
+            overlay.IsVisible = false;
+
+            root.IsVisible.Should().BeTrue();
+            resolver.IsLabelFullyOverlapped(loot, labels).Should().BeFalse();
+            resolver.TryCalculateClickPosition(loot, Vector2.Zero, labels, null, out _).Should().BeTrue();
+        }
+
+        public sealed class OverlapFrameProbe : Element
+        {
+            public new bool IsVisible { get; set; } = true;
+            public new bool IsValid => true;
+            public RectangleF Rect { get; set; } = new(10, 20, 80, 20);
+            public Element? FirstChild { get; set; }
+            public new Element? GetChildAtIndex(int index) => index == 0 ? FirstChild : null;
+            public override RectangleF GetClientRect() => Rect;
+        }
+
+        [TestMethod]
         public void IsLabelFullyOverlapped_ValueOverload_ReturnsFalse_WhenNoPotentialBlockersExist()
         {
             var resolver = new LabelClickPointResolver(new ClickItSettings());

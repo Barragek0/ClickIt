@@ -1,7 +1,7 @@
 namespace ClickIt.Tests.Behavior.Click
 {
     // Scenario harness that composes the REAL click-pipeline components exactly the way production wires them (see ClickAutomationPort.Composition / LabelFilterPort.Composition), so scenario tests exercise the actual geometry, selection, ranking, and click-vs-walk logic against simulated game state (labels with real element rects + entity probes + blocked rectangles).
-    internal static class ClickPipelineScenarioFactory
+    public static class ClickPipelineScenarioFactory
     {
         internal sealed class ScenarioConfig
         {
@@ -29,9 +29,11 @@ namespace ClickIt.Tests.Behavior.Click
             public bool LostShipmentClickable { get; set; } = true;
         }
 
-        internal sealed class ScenarioLabelElement(RectangleF clientRect) : Element
+        public sealed class ScenarioLabelElement(RectangleF clientRect, bool isGroundLabel = false) : Element
         {
             public new bool IsValid { get; set; } = true;
+
+            public new bool IsVisible => isGroundLabel || base.IsVisible;
 
             public override RectangleF GetClientRect() => clientRect;
         }
@@ -110,7 +112,7 @@ namespace ClickIt.Tests.Behavior.Click
         {
             var label = (LabelProbe)RuntimeHelpers.GetUninitializedObject(typeof(LabelProbe));
             SetLabelAddress(label, address);
-            label.Label = new ScenarioLabelElement(rect);
+            label.Label = new ScenarioLabelElement(rect, isGroundLabel: true);
             label.ItemOnGround = item;
             return label;
         }

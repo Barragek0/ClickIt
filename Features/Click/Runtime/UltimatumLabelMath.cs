@@ -38,10 +38,11 @@ namespace ClickIt.Features.Click.Runtime
         }
 
         internal static bool IsUltimatumLabel(LabelOnGround? label)
-        {
-            if (!TryGetLabelItemPath(label, out string path) || !IsUltimatumPath(path))
-                return false;
+            => TryGetLabelItemPath(label, out string path) && IsUltimatumPath(path)
+                && HasVisibleChallengeOverlay(label);
 
+        private static bool HasVisibleChallengeOverlay(LabelOnGround? label)
+        {
             if (!TryGetLabelRoot(label, out object? root) || root == null)
                 return false;
 
@@ -55,8 +56,7 @@ namespace ClickIt.Features.Click.Runtime
             => isUltimatumPath && !isUltimatumLabel;
 
         internal static bool ShouldSuppressInactiveUltimatumLabel(LabelOnGround? label, string? entityPath = null)
-            => ShouldSuppressInactiveUltimatumLabel(
-                (entityPath != null ? IsUltimatumPath(entityPath) : TryGetLabelItemPath(label, out string path) && IsUltimatumPath(path)),
-                IsUltimatumLabel(label));
+            => (entityPath != null ? IsUltimatumPath(entityPath) : TryGetLabelItemPath(label, out string path) && IsUltimatumPath(path))
+                && !HasVisibleChallengeOverlay(label);
     }
 }

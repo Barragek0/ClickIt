@@ -9,14 +9,9 @@ namespace ClickIt.Features.Click.Interaction
         private long _metadataCacheWindowStartMs;
         private const long MetadataCacheWindowMs = 250;
 
-        // Overlap-blocker collection reads every other label's rect (3 DLR reads each) per Execute tick; cache per label address so the reads happen once per window.
-        private readonly Dictionary<long, (RectangleF Rect, bool HasRect)> _rectCache = [];
-        private long _rectCacheWindowStartMs;
-        private const long RectCacheWindowMs = 250;
-
-        // Spatial grid (cell -> label addresses) over on-screen label rects so overlap-blocker collection only inspects labels whose cells intersect the target, instead of scanning all N labels per examined label (O(N x K) on dense fields with K examined labels). Rebuilt when the label-set reference changes or the TTL expires; the grid stores ADDRESSES so it stays valid across list-instance churn.
+        // Cache the broad-phase grid, then verify nearby blockers against live UI state.
         private IReadOnlyList<LabelOnGround>? _gridLabelsRef;
-        private Dictionary<long, List<long>>? _gridCells;
+        private Dictionary<long, List<LabelBlocker>>? _gridCells;
         private long _gridBuiltAtMs;
         private const long BlockerGridWindowMs = 250;
         private const float BlockerGridCellSize = 64f;
@@ -25,22 +20,52 @@ namespace ClickIt.Features.Click.Interaction
         private readonly Lock _cacheLock = new();
 
         private readonly record struct ResolvedLabelMetadata(EntityType ItemType, string? ItemPath, string? RenderName);
+        private readonly record struct OverlapBlockerDebug(LabelBlocker Blocker, RectangleF UsedRect, bool HasLiveRect);
 
         // Runtime wrapper over the resolved-value overload so production reads real label geometry.
         internal bool IsLabelFullyOverlapped(LabelOnGround label, IReadOnlyList<LabelOnGround>? allLabels)
+            => IsLabelFullyOverlapped(label, allLabels, captureDetails: false, out _);
+
+        internal bool IsLabelFullyOverlapped(LabelOnGround label, IReadOnlyList<LabelOnGround>? allLabels, bool captureDetails, out string? details)
         {
+            details = null;
             if (!ShouldAvoidOverlaps())
                 return false;
 
             if (!TryResolveLabelRect(label, out RectangleF rect))
                 return false;
 
-            List<RectangleF> potentialBlockers = CollectPotentialBlockingLabelRectsCached(label, rect, allLabels);
+            List<OverlapBlockerDebug>? debugBlockers = captureDetails ? new(4) : null;
+            List<RectangleF> potentialBlockers = CollectPotentialBlockingLabelRectsCached(label, rect, allLabels, debugBlockers);
             if (potentialBlockers.Count == 0)
                 return false;
 
             ResolveLabelMetadataCached(label, out EntityType itemType, out string? itemPath, out string? renderName);
-            return IsLabelFullyOverlapped(rect, itemType, itemPath, renderName, potentialBlockers);
+            bool overlapped = IsLabelFullyOverlapped(rect, itemType, itemPath, renderName, potentialBlockers);
+            if (overlapped && debugBlockers != null)
+            {
+                StringBuilder message = new();
+                message.Append($"target[{DescribeOverlapLabel(label, ReadLabelElement(label), rect)}] blockers={potentialBlockers.Count}");
+                foreach (OverlapBlockerDebug entry in debugBlockers)
+                {
+                    LabelBlocker blocker = entry.Blocker;
+                    message.Append($" blocker[{DescribeOverlapLabel(blocker.Label, blocker.Element, entry.UsedRect)}");
+                    message.Append($" source={(entry.HasLiveRect ? "live" : "cached")} indexed={blocker.Rect}]");
+                }
+                details = message.ToString();
+            }
+            return overlapped;
+        }
+
+        private static string DescribeOverlapLabel(LabelOnGround label, Element? element, RectangleF rect)
+        {
+            DynamicAccess.TryGetLabelItemOnGround(label, out Entity? entity);
+            Entity? item = InventoryDynamicAccess.TryGetWorldItemEntity(entity) ?? entity;
+            DynamicAccess.TryReadEntityAddress(entity, out long entityAddress);
+            DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string path);
+            string visible = DynamicAccess.TryReadBool(element, DynamicAccessProfiles.IsVisible, out bool isVisible)
+                ? isVisible.ToString() : "unknown";
+            return $"label=0x{label.Address:X} frame=0x{element?.Address ?? 0:X} entity=0x{entityAddress:X} path='{path}' visible={visible} rect={rect}";
         }
 
         internal bool IsLabelFullyOverlapped(
@@ -160,65 +185,69 @@ namespace ClickIt.Features.Click.Interaction
                 targetRect,
                 CollectPotentialBlockingLabelRectsCached(targetLabel, targetRect, allLabels));
 
-        // Grid + cached-rect blocker collection: builds the cell grid once per label set, then for the target label only inspects labels in the cells its rect spans (each rect from the address cache).
+        private readonly record struct LabelBlocker(LabelOnGround Label, Element Element, RectangleF Rect);
+
         private List<RectangleF> CollectPotentialBlockingLabelRectsCached(
             LabelOnGround targetLabel,
             RectangleF targetRect,
-            IReadOnlyList<LabelOnGround>? allLabels)
+            IReadOnlyList<LabelOnGround>? allLabels,
+            List<OverlapBlockerDebug>? debugBlockers = null)
         {
             List<RectangleF> potentialBlockers = LabelClickPointSearch.GetBlockerRects();
             potentialBlockers.Clear();
             if (allLabels == null || allLabels.Count == 0)
                 return potentialBlockers;
 
-            List<long> candidates = CollectPotentialBlockerAddresses(targetLabel, targetRect, allLabels);
-            for (int i = 0; i < candidates.Count; i++)
-            {
-                (RectangleF otherRect, bool hasRect) = ResolveLabelRectByAddressCached(candidates[i]);
-                if (!hasRect)
-                    continue;
-                if (otherRect.Right <= targetRect.Left
-                    || otherRect.Left >= targetRect.Right
-                    || otherRect.Bottom <= targetRect.Top
-                    || otherRect.Top >= targetRect.Bottom)
-                    continue;
-                potentialBlockers.Add(otherRect);
-            }
-            return potentialBlockers;
-        }
-
-        private List<long> CollectPotentialBlockerAddresses(
-            LabelOnGround targetLabel,
-            RectangleF targetRect,
-            IReadOnlyList<LabelOnGround>? allLabels)
-        {
             long targetAddress = targetLabel.Address;
-            List<long> candidates = GetBlockerAddressScratch();
-            candidates.Clear();
+            Element? targetElement = ReadLabelElement(targetLabel);
+            long targetElementAddress = targetElement?.Address ?? 0;
+            HashSet<LabelOnGround> examined = s_examinedBlockers ??= new(ReferenceEqualityComparer.Instance);
+            examined.Clear();
 
+            Dictionary<long, List<LabelBlocker>> grid = GetOrBuildBlockerGrid(allLabels);
             int minX = CellIndex(targetRect.Left);
             int maxX = CellIndex(targetRect.Right);
             int minY = CellIndex(targetRect.Top);
             int maxY = CellIndex(targetRect.Bottom);
-            Dictionary<long, List<long>> grid = GetOrBuildBlockerGrid(allLabels);
-            for (int cy = minY; cy <= maxY; cy++)
+            try
             {
-                for (int cx = minX; cx <= maxX; cx++)
-                {
-                    if (!grid.TryGetValue(CellKey(cx, cy), out List<long>? cell))
-                        continue;
-                    for (int i = 0; i < cell.Count; i++)
+                for (int y = minY; y <= maxY; y++)
+                    for (int x = minX; x <= maxX; x++)
                     {
-                        long address = cell[i];
-                        if (address != targetAddress)
-                            candidates.Add(address);
+                        if (!grid.TryGetValue(CellKey(x, y), out List<LabelBlocker>? cell))
+                            continue;
+
+                        foreach (LabelBlocker blocker in cell)
+                        {
+                            if (ReferenceEquals(blocker.Label, targetLabel)
+                                || (targetAddress != 0 && blocker.Label.Address == targetAddress)
+                                || ReferenceEquals(blocker.Element, targetElement)
+                                || (targetElementAddress != 0 && blocker.Element.Address == targetElementAddress)
+                                || !examined.Add(blocker.Label)
+                                || IsHiddenOrInvalid(blocker.Element))
+                                continue;
+
+                            // The host may keep a valid label wrapper while it hides or repositions its frame.
+                            bool live = LabelGeometry.TryGetElementRect(blocker.Element, out RectangleF current);
+                            RectangleF rect = live ? current : blocker.Rect;
+                            // The Ultimatum root keeps its bounds and visibility after the challenge overlay closes.
+                            if (rect.Intersects(targetRect) && !UltimatumLabelMath.ShouldSuppressInactiveUltimatumLabel(blocker.Label))
+                            {
+                                potentialBlockers.Add(rect);
+                                if (debugBlockers is { Count: < 8 })
+                                    debugBlockers.Add(new(blocker, rect, live));
+                            }
+                        }
                     }
-                }
             }
-            return candidates;
+            finally
+            {
+                examined.Clear();
+            }
+            return potentialBlockers;
         }
 
-        private Dictionary<long, List<long>> GetOrBuildBlockerGrid(IReadOnlyList<LabelOnGround>? allLabels)
+        private Dictionary<long, List<LabelBlocker>> GetOrBuildBlockerGrid(IReadOnlyList<LabelOnGround> allLabels)
         {
             long now = Environment.TickCount64;
             lock (_cacheLock)
@@ -228,85 +257,53 @@ namespace ClickIt.Features.Click.Interaction
                     && now - _gridBuiltAtMs < BlockerGridWindowMs)
                     return _gridCells;
 
-                Dictionary<long, List<long>> cells = [];
-                if (allLabels != null)
+                Dictionary<long, List<LabelBlocker>> cells = [];
+                for (int i = 0; i < allLabels.Count; i++)
                 {
-                    for (int i = 0; i < allLabels.Count; i++)
-                    {
-                        LabelOnGround? other = allLabels[i];
-                        if (other == null)
-                            continue;
-                        (RectangleF otherRect, bool hasRect) = ResolveLabelRectCached(other);
-                        if (!hasRect)
-                            continue;
-                        int minX = CellIndex(otherRect.Left);
-                        int maxX = CellIndex(otherRect.Right);
-                        int minY = CellIndex(otherRect.Top);
-                        int maxY = CellIndex(otherRect.Bottom);
-                        for (int cy = minY; cy <= maxY; cy++)
+                    LabelOnGround? label = allLabels[i];
+                    Element? element = ReadLabelElement(label);
+                    if (label == null || element == null
+                        || (DynamicAccess.TryReadBool(element, DynamicAccessProfiles.IsValid, out bool valid) && !valid)
+                        || !LabelGeometry.TryGetElementRect(element, out RectangleF rect))
+                        continue;
+
+                    LabelBlocker blocker = new(label, element, rect);
+                    int minX = CellIndex(rect.Left);
+                    int maxX = CellIndex(rect.Right);
+                    int minY = CellIndex(rect.Top);
+                    int maxY = CellIndex(rect.Bottom);
+                    for (int y = minY; y <= maxY; y++)
+                        for (int x = minX; x <= maxX; x++)
                         {
-                            for (int cx = minX; cx <= maxX; cx++)
-                            {
-                                long key = CellKey(cx, cy);
-                                if (!cells.TryGetValue(key, out List<long>? cell))
-                                {
-                                    cell = [];
-                                    cells[key] = cell;
-                                }
-                                cell.Add(other.Address);
-                            }
+                            long key = CellKey(x, y);
+                            if (!cells.TryGetValue(key, out List<LabelBlocker>? cell))
+                                cells[key] = cell = [];
+                            cell.Add(blocker);
                         }
-                    }
                 }
+
                 _gridCells = cells;
                 _gridLabelsRef = allLabels;
                 _gridBuiltAtMs = now;
-                return _gridCells;
+                return cells;
             }
         }
 
-        private (RectangleF Rect, bool HasRect) ResolveLabelRectByAddressCached(long address)
-        {
-            lock (_cacheLock)
-            {
-                if (_rectCache.TryGetValue(address, out (RectangleF Rect, bool HasRect) cached))
-                    return cached;
-                return (default, false);
-            }
-        }
+        private static Element? ReadLabelElement(LabelOnGround? label)
+            => DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? value) ? value as Element : null;
+
+        private static bool IsHiddenOrInvalid(Element element)
+            => (DynamicAccess.TryReadBool(element, DynamicAccessProfiles.IsVisible, out bool visible) && !visible)
+                || (DynamicAccess.TryReadBool(element, DynamicAccessProfiles.IsValid, out bool valid) && !valid);
 
         [ThreadStatic]
-        private static List<long>? s_blockerAddressScratch;
-        private static List<long> GetBlockerAddressScratch()
-            => s_blockerAddressScratch ??= [];
+        private static HashSet<LabelOnGround>? s_examinedBlockers;
 
         private static int CellIndex(float value)
             => (int)MathF.Floor(value / BlockerGridCellSize);
 
         private static long CellKey(int cellX, int cellY)
             => ((long)cellX << 32) | (uint)cellY;
-
-        private (RectangleF Rect, bool HasRect) ResolveLabelRectCached(LabelOnGround label)
-        {
-            long address = label.Address;
-            long now = Environment.TickCount64;
-            lock (_cacheLock)
-            {
-                if (now - _rectCacheWindowStartMs >= RectCacheWindowMs)
-                {
-                    _rectCache.Clear();
-                    _rectCacheWindowStartMs = now;
-                }
-
-                if (_rectCache.TryGetValue(address, out (RectangleF Rect, bool HasRect) cached))
-                    return cached;
-
-                bool hasRect = LabelGeometry.TryGetLabelRect(label, out RectangleF rect);
-                (RectangleF Rect, bool HasRect) result = (rect, hasRect);
-                _rectCache[address] = result;
-                return result;
-            }
-        }
 
         private void ResolveLabelMetadataCached(LabelOnGround? label, out EntityType itemType, out string? itemPath, out string? renderName)
         {

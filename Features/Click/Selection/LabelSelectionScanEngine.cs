@@ -35,6 +35,7 @@ namespace ClickIt.Features.Click.Selection
     internal sealed class LabelSelectionScanEngine(LabelSelectionScanEngineDependencies dependencies)
     {
         private readonly LabelSelectionScanEngineDependencies _dependencies = dependencies;
+        private long _lastOverlapDetailsMs = -500;
 
         internal bool ShouldPreferShrineOverLabel(LabelOnGround? label, Entity? shrine)
         {
@@ -232,7 +233,17 @@ namespace ClickIt.Features.Click.Selection
                 string? entityPath = result.EntityPath;
                 bool suppressLever = _dependencies.ShouldSuppressLeverClick(label, entityPath);
                 bool suppressUltimatum = _dependencies.ShouldSuppressInactiveUltimatumLabel(label, entityPath);
-                bool fullyOverlapped = _dependencies.LabelClickPointResolver.IsLabelFullyOverlapped(label, allLabels);
+                long now = Environment.TickCount64;
+                bool captureOverlap = now - _lastOverlapDetailsMs >= 500
+                    && _dependencies.ClickDebugPublisher.ShouldCaptureClickDebug();
+                bool fullyOverlapped = _dependencies.LabelClickPointResolver.IsLabelFullyOverlapped(label, allLabels, captureOverlap, out string? overlapDetails);
+                if (overlapDetails != null)
+                {
+                    _lastOverlapDetailsMs = now;
+                    string message = $"{overlapDetails} hover={DescribeHoverAddress()} {ClickLabelSelectionMath.DescribeCursorPosition()}";
+                    _dependencies.DebugLog($"[LabelOverlap] {message}");
+                    _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("LabelOverlap", message, result.MechanicId);
+                }
                 bool suppressBlightChestTransition = _dependencies.ShouldSuppressBlightChestClick(label, entityPath);
                 bool suppressLockedStrongbox = _dependencies.ShouldSuppressLockedStrongboxClick(label, entityPath, delveEncounterActive);
 
