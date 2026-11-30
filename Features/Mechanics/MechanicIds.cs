@@ -74,8 +74,7 @@ namespace ClickIt.Features.Mechanics
             => path?.Contains("EncounterControlObjects/IceCavesFossil", StringComparison.OrdinalIgnoreCase) == true;
 
         internal static bool IsUltimatumCursedCurrencyPath(string? path)
-            => string.Equals(path, UltimatumCursedCurrencyPath, StringComparison.OrdinalIgnoreCase)
-                || path?.EndsWith("/" + UltimatumCursedCurrencyPath, StringComparison.OrdinalIgnoreCase) == true;
+            => path?.Contains(UltimatumCursedCurrencyPath, StringComparison.OrdinalIgnoreCase) == true;
 
         internal static bool IsDelveAzuriteShardPath(string? path)
             => string.Equals(path, DelveAzuriteShardPath, StringComparison.OrdinalIgnoreCase)
