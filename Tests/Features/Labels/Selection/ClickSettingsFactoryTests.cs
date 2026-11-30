@@ -125,7 +125,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             result.ClickExarch.Should().BeFalse("exarch altar clicks are disabled by default (spec 22/20)");
             result.ClickInitialUltimatum.Should().BeFalse("initial ultimatum clicks are disabled by default (spec 23/20)");
             result.ClickOtherUltimatum.Should().BeFalse("ultimatum choice-panel clicks are disabled by default (spec 23/20)");
-            result.ClickUltimatumCursedCurrency.Should().BeFalse("Ultimatum Cursed Currency clicks are disabled by default");
+            result.ClickUltimatumCursedCurrency.Should().BeTrue("Ultimatum Cursed Currency clicks are enabled by default");
             result.ClickStrongboxes.Should().BeTrue("strongbox clicks are enabled by default (spec 14)");
             result.ClickItems.Should().BeTrue("ground item pickup is enabled by default (spec 14)");
             result.ClickEssences.Should().BeTrue("essence clicks are enabled by default (spec 14)");
