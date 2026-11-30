@@ -180,6 +180,10 @@ namespace ClickIt.Features.Click
             return UltimatumAutomation.TryHandlePanelUi(new Vector2(window.X, window.Y));
         }
 
+        internal bool TryProbeUltimatumHoverDuringClick(bool allowWhenPaused, Func<bool> canClick)
+            => !MovementSkills.TryGetMovementSkillPostCastBlockState(Environment.TickCount64, out _)
+                && UltimatumAutomation.TryProbeHoverDuringClick(allowWhenPaused, canClick);
+
         internal bool IsAutoAuguryPluginAvailable()
             => _autoAuguryFatesClickService.IsPluginAvailable;
 

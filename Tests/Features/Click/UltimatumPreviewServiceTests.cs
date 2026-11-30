@@ -4,6 +4,28 @@ namespace ClickIt.Tests.Features.Click
     public class UltimatumPreviewServiceTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ApplyNames_ReranksGrayChoiceWithoutChangingCachedPreview()
+        {
+            var first = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
+            var second = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
+            List<UltimatumPanelOptionPreview> cached =
+            [
+                new(default, first, "Razor Dance II", 1, true),
+                new(default, second, "Unknown Option 2", int.MaxValue, false)
+            ];
+
+            List<UltimatumPanelOptionPreview> result = UltimatumHoverPreview.ApplyNames(
+                cached, [null, "Stalking Ruin III"], ["Stalking Ruin", "Razor Dance"], preserveSelection: false);
+
+            result[0].IsSelected.Should().BeFalse();
+            result[1].IsSelected.Should().BeTrue();
+            result[1].PriorityIndex.Should().Be(0);
+            result[1].ModifierName.Should().Be("Stalking Ruin III");
+            cached[1].PriorityIndex.Should().Be(int.MaxValue);
+        }
+
+        [TestMethod]
         public void TryGetOptionPreview_ReturnsFalse_WhenPanelIsMissing_AndCachedLabelsAreEmpty()
         {
             int gruelingChecks = 0;
@@ -78,7 +100,7 @@ namespace ClickIt.Tests.Features.Click
             [
                 CreateUltimatumLabelWithOptions(
                     new RectangleF(9000f, 9000f, 300f, 40f),
-                    [(new PreviewOptionElement(new RectangleF(150f, 200f, 300f, 40f)), "Test Modifier")])
+                    [(new PreviewOptionElement(new RectangleF(150f, 200f, 300f, 40f)), "Ruin II")])
             ];
 
             UltimatumPreviewService service = CreateService(cachedLabels: new TimeCache<List<LabelOnGround>>(() => labels, 50));
@@ -99,7 +121,7 @@ namespace ClickIt.Tests.Features.Click
             [
                 CreateUltimatumLabelWithOptions(
                     new RectangleF(50f, 60f, 300f, 40f),
-                    [(new PreviewOptionElement(new RectangleF(150f, 200f, 300f, 40f)), "Test Modifier")])
+                    [(new PreviewOptionElement(new RectangleF(150f, 200f, 300f, 40f)), "Ruin II")])
             ];
 
             UltimatumPreviewService service = CreateService(cachedLabels: new TimeCache<List<LabelOnGround>>(() => labels, 50));
@@ -110,7 +132,7 @@ namespace ClickIt.Tests.Features.Click
 
             result.Should().BeTrue();
             previews.Should().HaveCount(1);
-            previews[0].ModifierName.Should().Be("Test Modifier");
+            previews[0].ModifierName.Should().Be("Ruin II");
             previews[0].Rect.Should().Be(new RectangleF(150f, 200f, 300f, 40f));
         }
 
@@ -122,7 +144,7 @@ namespace ClickIt.Tests.Features.Click
             [
                 CreateUltimatumLabelWithOptions(
                     new RectangleF(50f, 60f, 300f, 40f),
-                    [(new PreviewOptionElement(new RectangleF(150f, 200f, 300f, 40f)), "Test Modifier")])
+                    [(new PreviewOptionElement(new RectangleF(150f, 200f, 300f, 40f)), "Ruin II")])
             ];
             var cached = new TimeCache<List<LabelOnGround>>(() => labels, 50);
             UltimatumPreviewService service = CreateService(cachedLabels: cached);
@@ -134,7 +156,7 @@ namespace ClickIt.Tests.Features.Click
             service.Refresh(window);
             service.TryGetOptionPreview(out List<UltimatumPanelOptionPreview> second).Should().BeTrue();
             second.Should().HaveCount(1);
-            second[0].ModifierName.Should().Be("Test Modifier");
+            second[0].ModifierName.Should().Be("Ruin II");
         }
 
         [TestMethod]
@@ -145,7 +167,7 @@ namespace ClickIt.Tests.Features.Click
             [
                 CreateUltimatumLabelWithOptions(
                     new RectangleF(50f, 60f, 300f, 40f),
-                    [(new PreviewOptionElement(new RectangleF(150f, 200f, 300f, 40f)), "Test Modifier")])
+                    [(new PreviewOptionElement(new RectangleF(150f, 200f, 300f, 40f)), "Ruin II")])
             ];
             var cached = new TimeCache<List<LabelOnGround>>(() => currentLabels, 50);
             UltimatumPreviewService service = CreateService(cachedLabels: cached);
@@ -183,7 +205,7 @@ namespace ClickIt.Tests.Features.Click
                     .Select(static option => (object?)new UltimatumUiTreeResolverTests.ReflectionFriendlyChoiceOption
                     {
                         OptionElement = option.OptionElement,
-                        Text = option.ModifierName
+                        Tooltip = UltimatumUiTreeResolverTests.CreateModifierTooltip(option.ModifierName)
                     })
                     .ToArray()
             };

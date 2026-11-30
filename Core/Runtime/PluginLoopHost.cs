@@ -225,6 +225,14 @@ namespace ClickIt.Core.Runtime
             }
 
             (PluginLazyModeContextSnapshot lazyModeContext, PluginClickRuntimeStateSnapshot runtimeState) = ResolveRegularClickRuntimeState(hotkeyActive);
+            bool ultimatumHoverEnabled = _settings.ShowUltimatumOptionOverlay?.Value == true
+                || _settings.IsInitialUltimatumClickEnabled() || _settings.IsOtherUltimatumClickEnabled();
+
+            bool CanHoverWhileClicking(bool allowWhenPaused)
+                => _settings.Enable?.Value == true
+                    && (allowWhenPaused
+                        ? _state.Services.InputHandler?.CanClickForPausedUiInteractions(_gameController, runtimeState.HasLazyModeRestrictedItems, runtimeState.IsRitualActive)
+                        : _state.Services.InputHandler?.CanClick(_gameController, runtimeState.HasLazyModeRestrictedItems, runtimeState.IsRitualActive)) == true;
 
             PluginClickFrequencyTargetDecision frequencyTarget = PluginClickRuntimeStateEvaluator.ResolveFrequencyTargetDecision(_settings, runtimeState);
             double frequencyTargetMs = frequencyTarget.TargetIntervalMs;
@@ -242,7 +250,9 @@ namespace ClickIt.Core.Runtime
                 if (gateDecision.ReadyByTime
                     && gateDecision.FailureReason == "Game is paused."
                     && _state.Services.InputHandler?.CanClickForPausedUiInteractions(_gameController, runtimeState.HasLazyModeRestrictedItems, runtimeState.IsRitualActive) == true
-                    && clickPort.TryHandlePausedUiInteractions())
+                    && ((ultimatumHoverEnabled
+                            && clickPort.TryProbeUltimatumHoverDuringClick(true, () => CanHoverWhileClicking(true)))
+                        || clickPort.TryHandlePausedUiInteractions()))
                 {
                     _state.Runtime.WorkFinished = true;
                     yield return new WaitTime(ClickIdleWaitMs);
@@ -277,7 +287,11 @@ namespace ClickIt.Core.Runtime
             _state.Services.PerformanceMonitor.MarkClickRunStart();
             ClickPipelineTiming.ResetSleepTime();
             using (new DlrReadScope(ProcessingSection.Click))
-                yield return clickPort.ProcessRegularClick();
+            {
+                if (!ultimatumHoverEnabled
+                    || !clickPort.TryProbeUltimatumHoverDuringClick(false, () => CanHoverWhileClicking(false)))
+                    yield return clickPort.ProcessRegularClick();
+            }
             double clickSleepMs = ClickPipelineTiming.ConsumeSleepTimeMs();
             _state.Services.PerformanceMonitor.RecordClickSleepTiming(clickSleepMs);
             // ClickRuntimeEngine records allocation around active steps, excluding suspended time.

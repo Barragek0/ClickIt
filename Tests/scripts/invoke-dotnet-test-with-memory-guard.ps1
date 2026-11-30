@@ -1,6 +1,6 @@
 <#
-Runs `dotnet test` normally while a hidden memory-guard sidecar watches `testhost*`
-processes and trips if memory exceeds the configured threshold.
+Starts `dotnet test` only after the memory guard has sampled native and
+dotnet-hosted VSTest processes.
 #>
 
 [CmdletBinding()]
@@ -35,22 +35,43 @@ New-Item -ItemType Directory -Path $guardDir -Force | Out-Null
 $sessionId = [guid]::NewGuid().ToString('N')
 $tripPath = Join-Path $guardDir ("trip-$sessionId.json")
 $stopPath = Join-Path $guardDir ("stop-$sessionId.signal")
+$readyPath = Join-Path $guardDir ("ready-$sessionId.signal")
+$guardErrorPath = Join-Path $guardDir ("stderr-$sessionId.log")
+$guardScript = Join-Path $PSScriptRoot 'memory-guard.ps1'
 
 $monitor = $null
 $testExitCode = 1
 
 try {
+    # Start-Process joins ArgumentList into a command line. Quote paths explicitly.
     $monitor = Start-Process powershell -ArgumentList @(
         '-NoProfile',
         '-ExecutionPolicy',
         'Bypass',
         '-File',
-        (Join-Path $PSScriptRoot 'memory-guard.ps1'),
+        ('"{0}"' -f $guardScript),
         '-MarkerPath',
-        $tripPath,
+        ('"{0}"' -f $tripPath),
         '-StopFilePath',
-        $stopPath
-    ) -WindowStyle Hidden -PassThru
+        ('"{0}"' -f $stopPath),
+        '-ReadyFilePath',
+        ('"{0}"' -f $readyPath)
+    ) -WindowStyle Hidden -RedirectStandardError $guardErrorPath -PassThru
+
+    $startup = [System.Diagnostics.Stopwatch]::StartNew()
+    while (-not (Test-Path -LiteralPath $readyPath)) {
+        if ($monitor.WaitForExit(50)) {
+            throw "Memory guard exited before its first sample (exit $($monitor.ExitCode)). See $guardErrorPath and $tripPath."
+        }
+
+        if ($startup.Elapsed.TotalSeconds -ge 10) {
+            throw "Memory guard did not report readiness within 10 seconds. See $guardErrorPath."
+        }
+    }
+
+    if ($monitor.HasExited) {
+        throw "Memory guard exited before tests could start (exit $($monitor.ExitCode)). See $guardErrorPath and $tripPath."
+    }
 
     & dotnet test $ProjectPath -c $Configuration @testArgs
     $testExitCode = $LASTEXITCODE
@@ -68,16 +89,21 @@ finally {
         catch {
         }
     }
+
+    Remove-Item -LiteralPath $readyPath -Force -ErrorAction SilentlyContinue
+    if ((Test-Path -LiteralPath $guardErrorPath) -and (Get-Item -LiteralPath $guardErrorPath).Length -eq 0) {
+        Remove-Item -LiteralPath $guardErrorPath -Force -ErrorAction SilentlyContinue
+    }
 }
 
 if (Test-Path $tripPath) {
     $trip = Get-Content $tripPath | ConvertFrom-Json
     Write-Error (
-        'Memory guard killed testhost because {0} crossed the {1} MB threshold. Max private={2} MB; max working={3} MB.' -f
+        'Memory guard tripped: {0} ({1} MB limit). Max private={2} MB; max working={3} MB.' -f
         $trip.ThresholdCause,
         $trip.ThresholdMB,
         $trip.MaxCombinedPrivateMB,
-        $trip.MaxCombinedWorkingMB)
+        $trip.MaxCombinedWorkingMB) -ErrorAction Continue
     exit 86
 }
 

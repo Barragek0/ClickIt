@@ -6,7 +6,8 @@ namespace ClickIt.Features.Click.Application
         Func<Element, Vector2, string, string, string, bool, bool> TryClickElement,
         Func<bool> IsGruelingGauntletPassiveActive,
         Func<bool> GetGruelingGauntletDetectionForDebug,
-        IUltimatumPanelRuntimeSeam? PanelRuntimeSeam = null);
+        IUltimatumPanelRuntimeSeam? PanelRuntimeSeam = null,
+        Func<long, Element, string>? ReadProbedModifier = null);
 
     internal sealed class UltimatumPanelAutomationService(UltimatumPanelAutomationServiceDependencies dependencies)
     {
@@ -54,7 +55,7 @@ namespace ClickIt.Features.Click.Application
                 ClickPipelineTiming.Sleep(UltimatumChoiceToBeginDelayMs);
             }
 
-            if (TryClickPanelConfirm(panelObj, windowTopLeft))
+            if (clickedChoice && TryClickPanelConfirm(panelObj, windowTopLeft))
             {
                 clickedAny = true;
                 clickedConfirm = true;
@@ -87,6 +88,7 @@ namespace ClickIt.Features.Click.Application
                 message => automation.DebugLog(() => message),
                 out List<UltimatumPanelChoiceCandidate> candidates))
             {
+                ApplyProbedModifiers(panelObj, candidates);
                 candidateCount = candidates.Count;
                 decision = UltimatumGruelingPanelDecisionEngine.Resolve(
                     candidates,
@@ -171,7 +173,9 @@ namespace ClickIt.Features.Click.Application
                 return false;
             }
 
-            if (!UltimatumChoiceSelector<UltimatumPanelChoiceCandidate>.TryGetSelected(candidates, isGruelingGauntletActive, out UltimatumPanelChoiceCandidate best))
+            ApplyProbedModifiers(panelObj, candidates);
+            if (candidates.Any(static candidate => candidate.ModifierName.Length == 0)
+                || !UltimatumChoiceSelector<UltimatumPanelChoiceCandidate>.TryGetSelected(candidates, isGruelingGauntletActive, out UltimatumPanelChoiceCandidate best))
             {
                 automation.DebugLog(() => "[TryClickUltimatumPanelChoice] No ranked choice found.");
                 return false;
@@ -179,6 +183,24 @@ namespace ClickIt.Features.Click.Application
 
             // The active choice window is interactive during pause; the initial ground-label overlay is handled separately.
             return _dependencies.TryClickElement(best.ChoiceElement, windowTopLeft, "[TryClickUltimatumPanelChoice] Skipping click - cursor outside PoE window.", $"[TryClickUltimatumPanelChoice] Rejected by clickable-area check. best='{best.ModifierName}',", $"[TryClickUltimatumPanelChoice] Clicking choice '{best.ModifierName}' (priority={best.PriorityIndex}) at", true);
+        }
+
+        private void ApplyProbedModifiers(UltimatumPanel panel, List<UltimatumPanelChoiceCandidate> candidates)
+        {
+            if (_dependencies.ReadProbedModifier is not { } readModifier)
+                return;
+
+            IReadOnlyList<string> priorities = _dependencies.Automation.Settings.GetUltimatumModifierPriority();
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                UltimatumPanelChoiceCandidate candidate = candidates[i];
+                if (candidate.ModifierName.Length != 0)
+                    continue;
+
+                string name = readModifier(panel.Address, candidate.ChoiceElement);
+                if (name.Length != 0)
+                    candidates[i] = new(candidate.ChoiceElement, name, UltimatumModifierPriorityMatcher.GetModifierPriorityIndex(name, priorities), candidate.IsSaturated);
+            }
         }
 
         private bool TryClickPanelTakeRewards(UltimatumPanel panelObj, Vector2 windowTopLeft)

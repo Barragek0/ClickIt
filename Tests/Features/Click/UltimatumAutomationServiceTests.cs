@@ -672,7 +672,7 @@ namespace ClickIt.Tests.Features.Click
                     .Select(static option => (object?)new UltimatumUiTreeResolverTests.ReflectionFriendlyChoiceOption
                     {
                         OptionElement = option.OptionElement,
-                        Text = option.ModifierName
+                        Tooltip = UltimatumUiTreeResolverTests.CreateModifierTooltip(option.ModifierName)
                     })
                     .ToArray()
             };

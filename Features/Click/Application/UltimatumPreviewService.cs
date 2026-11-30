@@ -16,15 +16,25 @@ namespace ClickIt.Features.Click.Application
         private IReadOnlyList<LabelOnGround>? _groundPreviewLabelsSource;
         private List<UltimatumPanelOptionPreview>? _cachedGroundPreviews;
         private bool _cachedGroundPreviewFound;
+        private readonly UltimatumHoverPreview _hoverPreview = new(dependencies.Automation);
 
         internal void Refresh()
             => Refresh(ResolveWindowArea());
 
         internal void Refresh(RectangleF windowArea)
         {
-            bool found = TryGetPanelOptionPreview(out List<UltimatumPanelOptionPreview> computed) && computed.Count > 0;
-            if (!found)
+            List<UltimatumPanelOptionPreview> computed;
+            bool found;
+            bool isPanel = UltimatumPanelUiQuery.TryGetVisiblePanel(
+                    _dependencies.Automation.GameController, logFailures: false, static _ => { }, out UltimatumPanel? panel)
+                && panel != null;
+            if (isPanel && panel != null)
+                found = TryGetPanelOptionPreview(panel, out computed);
+            else
                 found = TryGetGroundLabelOptionPreviewCached(windowArea, out computed);
+
+            computed = _hoverPreview.Resolve(computed, panel?.Address ?? 0,
+                isPanel && _dependencies.IsGruelingGauntletPassiveActive());
 
             lock (_snapshotLock)
             {
@@ -41,6 +51,16 @@ namespace ClickIt.Features.Click.Application
                 return _snapshotFound;
             }
         }
+
+        internal bool TryProbeHoverDuringClick(bool allowWhenPaused, Func<bool> canClick)
+        {
+            if (_dependencies.Automation.Settings.ShowUltimatumOptionOverlay?.Value != true)
+                Refresh();
+            return _hoverPreview.TryProbeDuringClick(allowWhenPaused, canClick);
+        }
+
+        internal string ReadProbedModifier(long panelAddress, Element element)
+            => _hoverPreview.ReadProbedModifier(panelAddress, element);
 
         private bool TryGetGroundLabelOptionPreviewCached(RectangleF windowArea, out List<UltimatumPanelOptionPreview> previews)
         {
@@ -66,13 +86,10 @@ namespace ClickIt.Features.Click.Application
         private RectangleF ResolveWindowArea()
             => GameWindowRectResolver.Resolve(_dependencies.Automation.GameController);
 
-        private bool TryGetPanelOptionPreview(out List<UltimatumPanelOptionPreview> previews)
+        private bool TryGetPanelOptionPreview(UltimatumPanel panelObj, out List<UltimatumPanelOptionPreview> previews)
         {
             previews = [];
             UltimatumAutomationServiceDependencies automation = _dependencies.Automation;
-
-            if (!UltimatumPanelUiQuery.TryGetVisiblePanel(automation.GameController, logFailures: false, message => automation.DebugLog(() => message), out UltimatumPanel? panelObj) || panelObj == null)
-                return false;
 
             bool isGruelingGauntletActive = _dependencies.IsGruelingGauntletPassiveActive();
             if (!UltimatumPanelChoiceCollector.TryCollectCandidates(

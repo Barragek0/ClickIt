@@ -1,6 +1,6 @@
 <#
-Runs as a hidden sidecar monitor that watches the combined memory usage of all `testhost*`
-processes. If the threshold is exceeded, it writes a trip file, kills the test hosts, and exits.
+Runs as a hidden sidecar monitor for native and dotnet-hosted VSTest processes.
+Signals readiness after the first successful memory sample.
 
 Usage:
     pwsh -NoProfile -ExecutionPolicy Bypass -File ./Tests/Scripts/memory-guard.ps1 \
@@ -12,6 +12,7 @@ Usage:
 param(
     [string] $MarkerPath = '',
     [string] $StopFilePath = '',
+    [string] $ReadyFilePath = '',
     [int] $ThresholdMB = 0,
     [int] $PollIntervalMs = 200
 )
@@ -21,7 +22,7 @@ $ErrorActionPreference = 'Stop'
 
 if ($ThresholdMB -le 0) {
     $parsedThreshold = 0
-    if ([int]::TryParse($env:CLICKIT_TEST_MEMORY_THRESHOLD_MB, [ref]$parsedThreshold)) {
+    if ([int]::TryParse($env:CLICKIT_TEST_MEMORY_THRESHOLD_MB, [ref]$parsedThreshold) -and $parsedThreshold -gt 0) {
         $ThresholdMB = $parsedThreshold
     }
     else {
@@ -68,16 +69,33 @@ if (-not [string]::IsNullOrWhiteSpace($stopDirectory)) {
 
 Remove-Item $MarkerPath, $StopFilePath -Force -ErrorAction SilentlyContinue
 
-function Get-TestHostProcesses {
-    @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'testhost*' })
+function Get-TestHostProcesses([bool] $verifyManagedHostDiscovery) {
+    $nativeHosts = @(Get-Process -Name 'testhost*' -ErrorAction SilentlyContinue)
+    $dotnetProcesses = @(Get-Process -Name 'dotnet' -ErrorAction SilentlyContinue)
+    $managedHostIds = [System.Collections.Generic.HashSet[int]]::new()
+    if ($verifyManagedHostDiscovery -or $dotnetProcesses.Count -gt 0) {
+        foreach ($processInfo in (Get-CimInstance -ClassName Win32_Process -Filter "Name = 'dotnet.exe'" -Property ProcessId, CommandLine)) {
+            if ($processInfo.CommandLine -match '(?:^|[\\/"\s])testhost\.dll(?=$|["\s])') {
+                [void]$managedHostIds.Add([int]$processInfo.ProcessId)
+            }
+        }
+    }
+
+    $nativeHosts
+    foreach ($process in $dotnetProcesses) {
+        if ($managedHostIds.Contains($process.Id)) {
+            $process
+        }
+    }
 }
 
 $maxPrivateBytes = 0L
 $maxWorkingBytes = 0L
 $tripWritten = $false
+$firstSample = $true
 
 while (-not (Test-Path $StopFilePath)) {
-    [System.Diagnostics.Process[]]$testHosts = @(Get-TestHostProcesses)
+    [System.Diagnostics.Process[]]$testHosts = @(Get-TestHostProcesses $firstSample)
     $combinedPrivateBytes = 0L
     $combinedWorkingBytes = 0L
 
@@ -148,6 +166,13 @@ while (-not (Test-Path $StopFilePath)) {
         }
 
         break
+    }
+
+    if ($firstSample) {
+        if (-not [string]::IsNullOrWhiteSpace($ReadyFilePath)) {
+            New-Item -ItemType File -Path (Resolve-FullPath $ReadyFilePath) -Force | Out-Null
+        }
+        $firstSample = $false
     }
 
     Start-Sleep -Milliseconds $PollIntervalMs

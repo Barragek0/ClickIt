@@ -15,15 +15,12 @@ namespace ClickIt.Features.Click.Runtime
             if (!TryGetChoiceElements(panelObj, logFailures, debugLog, out object? choiceElementsObj))
                 return false;
 
-            IReadOnlyList<string> modifierNamesByIndex = UltimatumUiTreeResolver.GetUltimatumPanelModifierNames(panelObj);
-
             int seen = 0;
             foreach (object? choiceObj in UltimatumUiTreeResolver.EnumerateObjects(choiceElementsObj))
             {
                 if (TryCreateCandidate(
                     choiceObj,
                     seen,
-                    modifierNamesByIndex,
                     priorities,
                     isGruelingGauntletActive,
                     logFailures,
@@ -89,7 +86,6 @@ namespace ClickIt.Features.Click.Runtime
         private static bool TryCreateCandidate(
             object? choiceObj,
             int seen,
-            IReadOnlyList<string> modifierNamesByIndex,
             IReadOnlyList<string> priorities,
             bool isGruelingGauntletActive,
             bool logFailures,
@@ -102,7 +98,7 @@ namespace ClickIt.Features.Click.Runtime
                 || choiceEl == null)
                 return false;
 
-            string modifierName = UltimatumUiTreeResolver.ResolveUltimatumModifierName(choiceEl, seen, modifierNamesByIndex);
+            string modifierName = UltimatumUiTreeResolver.ReadAttachedModifierName(choiceEl);
             int priorityIndex = UltimatumModifierPriorityMatcher.GetModifierPriorityIndex(modifierName, priorities);
 
             bool saturatedForSelection = ResolveSaturationState(choiceEl, isGruelingGauntletActive);

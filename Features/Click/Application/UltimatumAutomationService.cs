@@ -11,7 +11,8 @@ namespace ClickIt.Features.Click.Application
         Action<Vector2, Element?, bool> PerformClick,
         Action RecordClickInterval,
         Func<bool> ShouldCaptureUltimatumDebug,
-        Action<UltimatumDebugEvent> PublishUltimatumDebug);
+        Action<UltimatumDebugEvent> PublishUltimatumDebug,
+        object? CursorInteractionLock = null);
 
     internal sealed class UltimatumAutomationService
     {
@@ -27,14 +28,15 @@ namespace ClickIt.Features.Click.Application
         public UltimatumAutomationService(UltimatumAutomationServiceDependencies dependencies)
         {
             _dependencies = dependencies;
+            _previewService = new UltimatumPreviewService(new UltimatumPreviewServiceDependencies(
+                dependencies,
+                IsGruelingGauntletPassiveActive));
             _panelAutomationService = new UltimatumPanelAutomationService(new UltimatumPanelAutomationServiceDependencies(
                 dependencies,
                 TryClickElement,
                 IsGruelingGauntletPassiveActive,
-                GetGruelingGauntletDetectionForDebug));
-            _previewService = new UltimatumPreviewService(new UltimatumPreviewServiceDependencies(
-                dependencies,
-                IsGruelingGauntletPassiveActive));
+                GetGruelingGauntletDetectionForDebug,
+                ReadProbedModifier: _previewService.ReadProbedModifier));
         }
 
         public bool TryGetOptionPreview(out List<UltimatumPanelOptionPreview> previews)
@@ -42,6 +44,9 @@ namespace ClickIt.Features.Click.Application
 
         public void RefreshUltimatumPreview()
             => _previewService.Refresh();
+
+        internal bool TryProbeHoverDuringClick(bool allowWhenPaused, Func<bool> canClick)
+            => _previewService.TryProbeHoverDuringClick(allowWhenPaused, canClick);
 
         public bool TryHandlePanelUi(Vector2 windowTopLeft)
             => _panelAutomationService.TryHandlePanelUi(windowTopLeft);
@@ -77,6 +82,13 @@ namespace ClickIt.Features.Click.Application
 
             List<string> diagnostics = new(16);
             List<(Element OptionElement, string ModifierName)> options = UltimatumUiTreeResolver.GetUltimatumOptions(label, diagnostics);
+            for (int i = 0; i < options.Count; i++)
+            {
+                var option = options[i];
+                string probed = _previewService.ReadProbedModifier(0, option.OptionElement);
+                if (probed.Length > 0 && option.ModifierName.StartsWith("Unknown Option ", StringComparison.Ordinal))
+                    options[i] = (option.OptionElement, probed);
+            }
             LogDiagnostics("[TryClickPreferredUltimatumModifier]", diagnostics);
 
             if (options.Count == 0)
@@ -146,7 +158,8 @@ namespace ClickIt.Features.Click.Application
                 static _ => false,
                 canClickTakeReward: false);
 
-            if (!bestDecision.HasBestChoice || bestDecision.BestChoiceElement == null)
+            if (rankedCandidates.Any(static candidate => candidate.ModifierName.StartsWith("Unknown Option ", StringComparison.Ordinal))
+                || !bestDecision.HasBestChoice || bestDecision.BestChoiceElement == null)
             {
                 _dependencies.DebugLog(() => "[TryClickPreferredUltimatumModifier] No candidate matched configured priorities.");
                 _dependencies.PublishUltimatumDebug(new UltimatumDebugEvent("InitialNoPriorityCandidate", "InitialLabel", false, false)

@@ -57,7 +57,8 @@ namespace ClickIt.Features.Click
             (clickPos, clickElement, allowWhenPaused) => { LockedInteractionDispatcher.PerformClick(clickPos, clickElement, _gameController, allowWhenPaused: allowWhenPaused); },
             _performanceMonitor.RecordClickInterval,
             ClickAutomationSupport.ShouldCaptureUltimatumDebug,
-            ClickAutomationSupport.PublishUltimatumEvent));
+            ClickAutomationSupport.PublishUltimatumEvent,
+            LockedInteractionDispatcher.ElementLock));
 
         private ClickLabelInteractionService LabelInteraction => field ??= new(new ClickLabelInteractionServiceDependencies(
             _settings,

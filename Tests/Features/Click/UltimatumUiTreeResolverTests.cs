@@ -72,120 +72,24 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
-        public void ExtractUltimatumModifierNames_NormalizesStringAndObjectEntries()
+        [TestCategory("Regression")]
+        public void ResolveKnownTooltipModifier_FindsTieredTitleAfterUnrelatedText()
         {
-            IReadOnlyList<string> names = UltimatumUiTreeResolver.ExtractUltimatumModifierNames(
-                new object?[]
+            var tooltip = new ReflectionFriendlyNode
+            {
+                Children = new object?[]
                 {
-                    "  Ruin\r\nII  ",
-                    new ModifierNameProbe("  Stalking Ruin\nIII  ")
-                });
-
-            names.Should().Equal("Ruin II", "Stalking Ruin III");
-        }
-
-        [TestMethod]
-        public void ExtractUltimatumModifierNames_ConvertsNullEntries_ToEmptyModifierNames()
-        {
-            IReadOnlyList<string> names = UltimatumUiTreeResolver.ExtractUltimatumModifierNames(
-                new object?[]
-                {
-                    null,
-                    new ModifierNameProbe("  Razor Dance  ")
-                });
-
-            names.Should().Equal(string.Empty, "Razor Dance");
-        }
-
-        [TestMethod]
-        public void ExtractUltimatumModifierNames_ReturnsEmptyAndLogs_WhenModifiersMissing()
-        {
-            List<string> diagnostics = [];
-
-            IReadOnlyList<string> names = UltimatumUiTreeResolver.ExtractUltimatumModifierNames(
-                modifiersObj: null,
-                diagnostics,
-                missingModifiersMessage: "ChoicePanel: Modifiers missing.");
-
-            names.Should().BeEmpty();
-            diagnostics.Should().ContainSingle().Which.Should().Be("ChoicePanel: Modifiers missing.");
-        }
-
-        [TestMethod]
-        public void ExtractUltimatumModifierNames_ReturnsEmpty_WhenModifierSequenceIsEmpty()
-        {
-            IReadOnlyList<string> names = UltimatumUiTreeResolver.ExtractUltimatumModifierNames(Array.Empty<object?>());
-
-            names.Should().BeEmpty();
-        }
-
-        [TestMethod]
-        public void ResolveUltimatumChoiceModifierName_PrefersPanelModifierName_WhenAvailable()
-        {
-            Element option = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
-
-            string modifierName = UltimatumUiTreeResolver.ResolveUltimatumModifierName(option, 0, ["Ruin III"]);
-
-            modifierName.Should().Be("Ruin III");
-        }
-
-        [TestMethod]
-        public void GetUltimatumChoicePanelModifierNames_ReadsDynamicModifiers_FromReflectionFriendlyChoicePanel()
-        {
-            List<string> diagnostics = [];
-
-            IReadOnlyList<string> names = InvokePrivate<IReadOnlyList<string>>(
-                "GetUltimatumChoicePanelModifierNames",
-                new ReflectionFriendlyChoicePanel
-                {
-                    Modifiers = new object?[]
+                    new ReflectionFriendlyTextNode { Text = "Ultimatum Modifier" },
+                    new ReflectionFriendlyNode
                     {
-                        "  Ruin\r\nII  ",
-                        new ModifierNameProbe("  Stalking Ruin\nIII  ")
+                        Children = new object?[] { new ReflectionFriendlyTextNode { Text = "Stalking Ruin\nIII" } }
                     }
-                },
-                diagnostics);
-
-            names.Should().Equal("Ruin II", "Stalking Ruin III");
-            diagnostics.Should().BeEmpty();
-        }
-
-        [TestMethod]
-        public void GetUltimatumPanelModifierNames_PrefersChoicesPanelModifiers_OverPanelModifiers()
-        {
-            var panel = new ReflectionFriendlyPanel
-            {
-                ChoicesPanel = new ReflectionFriendlyChoicePanel
-                {
-                    Modifiers = new object?[] { "Choking Miasma", new ModifierNameProbe("Stalking Ruin III") }
-                },
-                Modifiers = new object?[] { "panel-level should lose" }
+                }
             };
 
-            IReadOnlyList<string> names = UltimatumUiTreeResolver.GetUltimatumPanelModifierNames(panel);
-
-            names.Should().Equal("Choking Miasma", "Stalking Ruin III");
-        }
-
-        [TestMethod]
-        public void GetUltimatumPanelModifierNames_FallsBackToPanelModifiers_WhenChoicesPanelMissing()
-        {
-            var panel = new ReflectionFriendlyPanel
-            {
-                ChoicesPanel = null,
-                Modifiers = new object?[] { "Ruin II" }
-            };
-
-            IReadOnlyList<string> names = UltimatumUiTreeResolver.GetUltimatumPanelModifierNames(panel);
-
-            names.Should().Equal("Ruin II");
-        }
-
-        [TestMethod]
-        public void GetUltimatumPanelModifierNames_ReturnsEmpty_WhenNothingReadable()
-        {
-            UltimatumUiTreeResolver.GetUltimatumPanelModifierNames(null).Should().BeEmpty();
-            UltimatumUiTreeResolver.GetUltimatumPanelModifierNames(new ReflectionFriendlyPanel()).Should().BeEmpty();
+            UltimatumUiTreeResolver.ResolveKnownTooltipModifier(tooltip).Should().Be("Stalking Ruin III");
+            UltimatumUiTreeResolver.ResolveKnownTooltipModifier(
+                new ReflectionFriendlyTextNode { Text = "Inflicts Stalking Ruin III" }).Should().BeEmpty();
         }
 
         [TestMethod]
@@ -238,7 +142,7 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
-        public void CollectChoicePanelOptions_UsesModifierNamesAndSkipsNonElementObjects()
+        public void CollectChoicePanelOptions_SkipsNonElementObjectsAndKeepsUnidentifiedChoice()
         {
             Element option = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
             SeedElementAddress(option, 0x1234);
@@ -248,15 +152,14 @@ namespace ClickIt.Tests.Features.Click
 
             InvokePrivate(
                 "CollectChoicePanelOptions",
-                new object?[] { new object(), option },
-                (IReadOnlyList<string>)["Ignored", "Ruin III"],
+                new object?[] { new object(), new ReflectionFriendlyChoiceOption { OptionElement = option } },
                 diagnostics,
                 results);
 
             diagnostics.Should().Contain(diagnostic => diagnostic == "ChoicePanel option[0] is not an Element.");
             results.Should().ContainSingle();
             results[0].OptionElement.Should().BeSameAs(option);
-            results[0].ModifierName.Should().Be("Ruin III");
+            results[0].ModifierName.Should().StartWith("Unknown Option ");
         }
 
         [TestMethod]
@@ -271,7 +174,6 @@ namespace ClickIt.Tests.Features.Click
             InvokePrivate(
                 "CollectChoicePanelOptions",
                 new object?[] { new ReflectionFriendlyChoiceOption { OptionElement = option } },
-                Array.Empty<string>(),
                 diagnostics,
                 results);
 
@@ -282,7 +184,7 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
-        public void TryGetUltimatumOptionsFromChoicePanelObject_UsesReflectionFriendlyRootPath()
+        public void TryGetUltimatumOptionsFromChoicePanelObject_IgnoresHostModifierList()
         {
             Element option = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
             SeedElementAddress(option, 0x1234);
@@ -295,7 +197,7 @@ namespace ClickIt.Tests.Features.Click
                     {
                         IsVisible = true,
                         Modifiers = new object?[] { "Ruin III" },
-                        ChoiceElements = new object?[] { option }
+                        ChoiceElements = new object?[] { new ReflectionFriendlyChoiceOption { OptionElement = option } }
                     }),
                 diagnostics,
                 out bool ok);
@@ -304,7 +206,7 @@ namespace ClickIt.Tests.Features.Click
             List<(Element OptionElement, string ModifierName)> results = (List<(Element OptionElement, string ModifierName)>)resultsObj!;
             results.Should().ContainSingle();
             results[0].OptionElement.Should().BeSameAs(option);
-            results[0].ModifierName.Should().Be("Ruin III");
+            results[0].ModifierName.Should().StartWith("Unknown Option ");
         }
 
         [TestMethod]
@@ -562,11 +464,11 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
-        public void GetNormalizedNodeText_ReadsLabelAndCollapsesWhitespace()
+        public void GetNormalizedNodeText_ReadsPlainTooltipTextAndCollapsesWhitespace()
         {
             string text = InvokePrivate<string>(
                 "GetNormalizedNodeText",
-                new LabelTextProbe { Label = "  Razor\r\n  Dance   II  " },
+                new TooltipTextProbe { TextNoTags = "  Razor\r\n  Dance   II  " },
                 256);
 
             text.Should().Be("Razor Dance II");
@@ -596,107 +498,7 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
-        public void TryGetModifierNameFromChildren_ReturnsFalse_WhenChildrenContainNoReadableText()
-        {
-            object?[] args =
-            [
-                new ReflectionFriendlyOption
-                {
-                    Children = new object?[]
-                    {
-                        new ReflectionFriendlyNode
-                        {
-                            Children = new object?[] { new object() }
-                        }
-                    }
-                },
-                null
-            ];
-
-            bool ok = (bool)GetMethod("TryGetModifierNameFromChildren").Invoke(null, args)!;
-
-            ok.Should().BeFalse();
-            args[1].Should().Be(string.Empty);
-        }
-
-        [TestMethod]
-        public void ResolveModifierNameFromNode_UsesProbeTextBeforeTooltipFallback()
-        {
-            Element option = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
-
-            string modifierName = InvokePrivate<string>(
-                "ResolveModifierNameFromNode",
-                new ReflectionFriendlyOption
-                {
-                    Element = option,
-                    Text = "  Ruin\r\nII  "
-                },
-                option);
-
-            modifierName.Should().Be("Ruin II");
-        }
-
-        [TestMethod]
-        public void ResolveModifierNameFromNode_UsesChildText_WhenDirectTextIsMissing()
-        {
-            Element option = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
-
-            string modifierName = InvokePrivate<string>(
-                "ResolveModifierNameFromNode",
-                new ReflectionFriendlyOption
-                {
-                    Element = option,
-                    Children = new object?[]
-                    {
-                        new ReflectionFriendlyNode
-                        {
-                            Children = new object?[]
-                            {
-                                new ReflectionFriendlyTextNode { Text = "  Stalking Ruin\nIII  " }
-                            }
-                        }
-                    }
-                },
-                option);
-
-            modifierName.Should().Be("Stalking Ruin III");
-        }
-
-        [TestMethod]
-        public void ResolveModifierNameFromNode_UsesTooltipFallback_WhenDirectAndChildTextAreMissing()
-        {
-            Element option = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
-
-            string modifierName = InvokePrivate<string>(
-                "ResolveModifierNameFromNode",
-                new ReflectionFriendlyOption
-                {
-                    Element = option,
-                    Tooltip = new ReflectionFriendlyNode
-                    {
-                        Children = new object?[]
-                        {
-                            null,
-                            new ReflectionFriendlyNode
-                            {
-                                Children = new object?[]
-                                {
-                                    null,
-                                    null,
-                                    null,
-                                    new ReflectionFriendlyTextNode { Text = "  Razor Dance\nII  " }
-                                }
-                            }
-                        }
-                    }
-                },
-                option);
-
-            modifierName.Should().Be("Razor Dance II");
-        }
-
-        [TestMethod]
-        public void CollectTreeOptions_UsesProbeTextAndFallbackName_FromReflectionFriendlyRoot()
+        public void CollectTreeOptions_IgnoresCardText_WhenTheTooltipIsMissing()
         {
             Element option1 = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
             Element option2 = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
@@ -739,9 +541,9 @@ namespace ClickIt.Tests.Features.Click
 
             resolved.Should().HaveCount(3);
             resolved[0].OptionElement.Should().BeSameAs(option1);
-            resolved[0].ModifierName.Should().Be("Ruin II");
+            resolved[0].ModifierName.Should().Be("Unknown Option 1");
             resolved[1].OptionElement.Should().BeSameAs(option2);
-            resolved[1].ModifierName.Should().Be("Stalking Ruin III");
+            resolved[1].ModifierName.Should().Be("Unknown Option 2");
             resolved[2].OptionElement.Should().BeSameAs(option3);
             resolved[2].ModifierName.Should().Be("Unknown Option 3");
             diagnostics.Should().Contain(diagnostic => diagnostic.Contains("using fallback name 'Unknown Option 3'", StringComparison.Ordinal));
@@ -761,7 +563,7 @@ namespace ClickIt.Tests.Features.Click
                     new ReflectionFriendlyChoiceOption
                     {
                         OptionElement = option,
-                        Text = "  Ruin\r\nIV  "
+                        Tooltip = CreateModifierTooltip("  Ruin\r\nIV  ")
                     }),
                 diagnostics,
                 results);
@@ -771,6 +573,15 @@ namespace ClickIt.Tests.Features.Click
             resolved[0].ModifierName.Should().Be("Ruin IV");
             diagnostics.Should().Contain(diagnostic => diagnostic.Contains("modifier='Ruin IV'", StringComparison.Ordinal));
         }
+
+        internal static ReflectionFriendlyNode CreateModifierTooltip(string name)
+            => new()
+            {
+                Children = new object?[] { null, new ReflectionFriendlyNode
+                {
+                    Children = new object?[] { null, null, null, new ReflectionFriendlyTextNode { Text = name } }
+                } }
+            };
 
         private static ReflectionFriendlyNode CreateRootNode(object panel)
             => new()
@@ -898,18 +709,6 @@ namespace ClickIt.Tests.Features.Click
             throw new InvalidOperationException("Unable to seed an Element address for diagnostics.");
         }
 
-        private sealed class ModifierNameProbe(string value)
-        {
-            public override string ToString() => value;
-        }
-
-        public sealed class ReflectionFriendlyPanel
-        {
-            public object? ChoicesPanel { get; set; }
-
-            public object? Modifiers { get; set; }
-        }
-
         public sealed class ReflectionFriendlyChoicePanel
         {
             public bool IsVisible { get; set; }
@@ -939,7 +738,7 @@ namespace ClickIt.Tests.Features.Click
         {
             public Element? OptionElement { get; set; }
 
-            public string? Text { get; set; }
+            public object? Tooltip { get; set; }
         }
 
         public sealed class ReflectionFriendlyNode
@@ -960,9 +759,9 @@ namespace ClickIt.Tests.Features.Click
             public string? Text { get; set; }
         }
 
-        public sealed class LabelTextProbe
+        public sealed class TooltipTextProbe
         {
-            public string? Label { get; set; }
+            public string? TextNoTags { get; set; }
         }
 
         public sealed class GetChildAtIndexNode(object? child)

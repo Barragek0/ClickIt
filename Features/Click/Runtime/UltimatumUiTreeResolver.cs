@@ -2,6 +2,50 @@ namespace ClickIt.Features.Click.Runtime
 {
     internal static class UltimatumUiTreeResolver
     {
+        private static readonly HashSet<string> KnownModifierNames = new(
+            UltimatumModifiersConstants.AllModifierNames.Concat(UltimatumModifiersConstants.AllModifierNamesWithStages),
+            StringComparer.OrdinalIgnoreCase);
+
+        internal static string ReadHoveredModifierName(Element choice, Element? tooltip)
+        {
+            string attached = ReadAttachedModifierName(choice);
+            return attached.Length > 0 ? attached : ResolveKnownTooltipModifier(tooltip);
+        }
+
+        internal static string ReadAttachedModifierName(object? choice)
+        {
+            string name = GetNormalizedNodeText(ResolveTooltipNameNode(choice), 512);
+            return KnownModifierNames.Contains(name) ? name : string.Empty;
+        }
+
+        internal static string ResolveKnownTooltipModifier(object? tooltip)
+        {
+            if (tooltip == null)
+                return string.Empty;
+
+            Queue<(object Node, int Depth)> nodes = new();
+            nodes.Enqueue((tooltip, 0));
+            int seen = 0;
+            while (nodes.TryDequeue(out var next) && ++seen <= 32)
+            {
+                string text = GetNormalizedNodeText(next.Node, 512);
+                if (KnownModifierNames.Contains(text))
+                    return text;
+
+                if (next.Depth >= 4)
+                    continue;
+
+                if (TryGetDynamicValue(next.Node, static node => node.Children, out object? children) && children is IList list)
+                {
+                    for (int i = 0; i < list.Count && i < 8 && seen + nodes.Count < 32; i++)
+                        if (list[i] is object child)
+                            nodes.Enqueue((child, next.Depth + 1));
+                }
+            }
+
+            return string.Empty;
+        }
+
         internal static IEnumerable<object?> EnumerateObjects(object? source)
             => DynamicObjectAdapter.EnumerateObjects(source);
 
@@ -56,85 +100,6 @@ namespace ClickIt.Features.Click.Runtime
             return beginButton;
         }
 
-        internal static IReadOnlyList<string> ExtractUltimatumModifierNames(object? modifiersObj, List<string>? diagnostics = null, string? missingModifiersMessage = null)
-        {
-            if (modifiersObj == null)
-            {
-                if (!string.IsNullOrWhiteSpace(missingModifiersMessage))
-                    diagnostics?.Add(missingModifiersMessage);
-                return [];
-            }
-
-            List<string>? names = null;
-
-            foreach (object? modifierObj in DynamicObjectAdapter.EnumerateObjects(modifiersObj))
-            {
-                names ??= new List<string>(3);
-
-                if (modifierObj is string modifierName)
-                {
-                    names.Add(NormalizeModifierText(modifierName));
-                    continue;
-                }
-
-                names.Add(NormalizeModifierText(ResolveModifierObjectName(modifierObj)));
-            }
-
-            return names == null ? [] : [.. names];
-        }
-
-        // Modifier list entries are UltimatumModifier objects whose Name/Id/Description carry the display text (a bare ToString() yields the type name).
-        private static string ResolveModifierObjectName(object? modifierObj)
-        {
-            if (modifierObj == null)
-                return string.Empty;
-
-            if (TryReadString(static m => m.Name, modifierObj, out string name) && !string.IsNullOrWhiteSpace(name))
-                return name;
-            if (TryReadString(static m => m.Id, modifierObj, out string id) && !string.IsNullOrWhiteSpace(id))
-                return id;
-            if (TryReadString(static m => m.Description, modifierObj, out string description) && !string.IsNullOrWhiteSpace(description))
-                return description;
-
-            return modifierObj.ToString() ?? string.Empty;
-        }
-
-        internal static string GetUltimatumModifierName(Element option)
-            => ResolveModifierNameFromNode(option, option);
-
-        private static string ResolveModifierNameFromNode(object? optionSource, Element? optionElement)
-        {
-            string text = GetNormalizedNodeText(optionSource, 1024);
-            if (!string.IsNullOrWhiteSpace(text))
-                return text;
-
-            if (TryGetModifierNameFromChildren(optionSource, out text))
-                return text;
-
-            object? tooltipName = ResolveTooltipNameNode(optionSource);
-            text = GetNormalizedNodeText(tooltipName, 512);
-            if (string.IsNullOrWhiteSpace(text))
-                text = GetNormalizedNodeText(optionSource, 512);
-
-            if (string.IsNullOrWhiteSpace(text) && optionElement != null && !ReferenceEquals(optionSource, optionElement))
-                text = GetNormalizedNodeText(optionElement, 512);
-
-            return text;
-        }
-
-        internal static string ResolveUltimatumModifierName(Element option, string? modifierName)
-            => !string.IsNullOrWhiteSpace(modifierName)
-                ? modifierName
-                : GetUltimatumModifierName(option);
-
-        internal static string ResolveUltimatumModifierName(Element option, int seen, IReadOnlyList<string> modifierNamesByIndex)
-        {
-            if (seen >= 0 && seen < modifierNamesByIndex.Count)
-                return ResolveUltimatumModifierName(option, modifierNamesByIndex[seen]);
-
-            return GetUltimatumModifierName(option);
-        }
-
         private static bool TryGetUltimatumOptionsFromChoicePanelObject(
             object root,
             List<string>? diagnostics,
@@ -154,9 +119,7 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
             }
 
-            IReadOnlyList<string> modifierNamesByIndex = GetUltimatumChoicePanelModifierNames(choicePanel, diagnostics);
-
-            CollectChoicePanelOptions(choiceElements, modifierNamesByIndex, diagnostics, results);
+            CollectChoicePanelOptions(choiceElements, diagnostics, results);
 
             return results.Count > 0;
         }
@@ -191,7 +154,7 @@ namespace ClickIt.Features.Click.Runtime
                     continue;
                 }
 
-                string modifierName = ResolveModifierNameFromNode(optionNode, option);
+                string modifierName = ReadAttachedModifierName(optionNode);
                 if (string.IsNullOrWhiteSpace(modifierName))
                 {
                     modifierName = $"Unknown Option {i + 1}";
@@ -289,7 +252,6 @@ namespace ClickIt.Features.Click.Runtime
 
         private static void CollectChoicePanelOptions(
             object? choiceElements,
-            IReadOnlyList<string> modifierNamesByIndex,
             List<string>? diagnostics,
             List<(Element OptionElement, string ModifierName)> results)
         {
@@ -303,7 +265,7 @@ namespace ClickIt.Features.Click.Runtime
                     continue;
                 }
 
-                string modifierName = ResolveUltimatumModifierNameFromChoiceObject(choiceObj, option, seen, modifierNamesByIndex);
+                string modifierName = ReadAttachedModifierName(choiceObj);
                 if (string.IsNullOrWhiteSpace(modifierName))
                     modifierName = $"Unknown Option {seen + 1}";
 
@@ -337,62 +299,21 @@ namespace ClickIt.Features.Click.Runtime
             return false;
         }
 
-        private static IReadOnlyList<string> GetUltimatumChoicePanelModifierNames(object? choicePanel, List<string>? diagnostics)
+        internal static object? GetGroundChoicePanelForDump(IReadOnlyList<LabelOnGround>? labels)
         {
-            TryGetDynamicValue(choicePanel, static s => s.Modifiers, out object? modifiersObj);
-            return ExtractUltimatumModifierNames(modifiersObj, diagnostics, "ChoicePanel: Modifiers missing.");
-        }
+            if (labels == null)
+                return null;
 
-        // panel.Modifiers is not populated until a card is hovered on current ExileApi builds; ChoicesPanel.Modifiers carries the three offered modifiers reliably. Prefer it, fall back to the panel-level list.
-        internal static IReadOnlyList<string> GetUltimatumPanelModifierNames(object? panelObj, List<string>? diagnostics = null)
-        {
-            if (panelObj != null
-                && TryGetDynamicValue(panelObj, static s => s.ChoicesPanel, out object? choicesPanel)
-                && choicesPanel != null)
+            for (int i = 0; i < labels.Count; i++)
             {
-                IReadOnlyList<string> fromChoices = GetUltimatumChoicePanelModifierNames(choicesPanel, diagnostics);
-                if (fromChoices.Count > 0)
-                    return fromChoices;
+                LabelOnGround? label = labels[i];
+                if (label != null && UltimatumLabelMath.IsUltimatumLabel(label)
+                    && TryGetUltimatumRoot(label, null, out object? root) && root != null
+                    && TryGetVisibleChoicePanel(root, null, out object? choicePanel, out _))
+                    return choicePanel;
             }
 
-            if (panelObj != null && TryGetDynamicValue(panelObj, static s => s.Modifiers, out object? modifiersObj))
-                return ExtractUltimatumModifierNames(modifiersObj, diagnostics, "UltimatumPanel: Modifiers missing.");
-
-            return [];
-        }
-
-        private static string ResolveUltimatumModifierNameFromChoiceObject(object? choiceObject, Element option, int seen, IReadOnlyList<string> modifierNamesByIndex)
-        {
-            if (seen >= 0 && seen < modifierNamesByIndex.Count)
-                return ResolveUltimatumModifierName(option, modifierNamesByIndex[seen]);
-
-            return ResolveModifierNameFromNode(choiceObject, option);
-        }
-
-        private static bool TryGetModifierNameFromChildren(object? option, out string text)
-        {
-            for (int i = 0; i < 8; i++)
-            {
-                if (!TryGetChildNode(option, i, out object? child) || child == null)
-                    continue;
-
-                text = GetNormalizedNodeText(child, 1024);
-                if (!string.IsNullOrWhiteSpace(text))
-                    return true;
-
-                for (int j = 0; j < 8; j++)
-                {
-                    if (!TryGetChildNode(child, j, out object? grandChild) || grandChild == null)
-                        continue;
-
-                    text = GetNormalizedNodeText(grandChild, 1024);
-                    if (!string.IsNullOrWhiteSpace(text))
-                        return true;
-                }
-            }
-
-            text = string.Empty;
-            return false;
+            return null;
         }
 
         private static object? ResolveTooltipNameNode(object? optionSource)
@@ -414,12 +335,9 @@ namespace ClickIt.Features.Click.Runtime
             if (node == null)
                 return string.Empty;
 
-            if (TryReadString(n => n.GetText(maxLength), node, out string text)
-                || TryReadString(n => n.Text, node, out text)
-                || TryReadString(n => n.Label, node, out text)
-                || TryReadString(n => n.KeyText, node, out text)
-                || TryReadString(n => n.ModifierName, node, out text)
-                || TryReadString(n => n.Name, node, out text))
+            if (TryReadString(static n => n.TextNoTags, node, out string text)
+                || TryReadString(n => n.GetText(maxLength), node, out text)
+                || TryReadString(static n => n.Text, node, out text))
             {
                 return NormalizeModifierText(text);
             }

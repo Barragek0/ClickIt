@@ -15,6 +15,8 @@ internal enum GameStateDumpTarget
     UiHoverGlobalTooltipText,
     UiHoverImageDetails,
     DelveWindow,
+    UltimatumWindow,
+    UltimatumGroundChoices,
 }
 
 internal readonly record struct GameStateDumpSnapshot(
@@ -85,6 +87,18 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
             "IsBehindWall", "Feature", "Biome", "SulphiteCost", "Mods", "Connections", "IsLinked", "DelveCell",
             "IsVisible", "GetClientRectCache", "Children"],
         SkipMemberNames = [.. DumpOptions.SkipMemberNames!.Where(static name => name != "Connections")],
+        ExtraChildrenProvider = null
+    };
+    internal static readonly RuntimeObjectIntrospectionOptions UltimatumDumpOptions = DumpOptions with
+    {
+        Title = "Ultimatum Choice Data",
+        MaxDepth = 9,
+        MaxCollectionItems = 16,
+        MaxMembersPerObject = 28,
+        MaxTotalNodes = 3000,
+        ProgressNodeTotal = 3000,
+        PriorityMembers = ["ChoicesPanel", "ChoiceElements", "Address", "IsVisible", "Text", "Children", "Tooltip"],
+        SkipMemberNames = [.. DumpOptions.SkipMemberNames!.Where(static name => name is not "Tooltip"), "Modifiers", "ChoicesElements"],
         ExtraChildrenProvider = null
     };
     private static Func<GameStateDumpCoordinator?>? s_source;
@@ -221,7 +235,12 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
                 IEnumerator routine = RuntimeObjectIntrospection.WriteReportCoroutine(
                     ResolveRoot(target),
                     writer,
-                    target == GameStateDumpTarget.DelveWindow ? DelveDumpOptions : DumpOptions,
+                    target switch
+                    {
+                        GameStateDumpTarget.DelveWindow => DelveDumpOptions,
+                        GameStateDumpTarget.UltimatumWindow or GameStateDumpTarget.UltimatumGroundChoices => UltimatumDumpOptions,
+                        _ => DumpOptions,
+                    },
                     onProgress: pct => PublishAreaProgress(targets, areaIndex, pct),
                     onError: error =>
                     {
@@ -403,6 +422,8 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
             GameStateDumpTarget.Player => gc?.Player,
             GameStateDumpTarget.IngameState => gc?.IngameState,
             GameStateDumpTarget.DelveWindow => gc?.IngameState?.IngameUi?.DelveWindow,
+            GameStateDumpTarget.UltimatumWindow => UltimatumPanelUiQuery.TryGetVisiblePanelObject(gc, false, static _ => { }, out object? panel) ? panel : null,
+            GameStateDumpTarget.UltimatumGroundChoices => UltimatumUiTreeResolver.GetGroundChoicePanelForDump(_dependencies.State.Services.CachedLabels?.Value),
             GameStateDumpTarget.PluginWrappers => _dependencies.State.Services,
             GameStateDumpTarget.UiHover => gc?.IngameState?.UIHover,
             GameStateDumpTarget.UiHoverTooltip => gc?.IngameState?.UIHoverElement?.Tooltip,

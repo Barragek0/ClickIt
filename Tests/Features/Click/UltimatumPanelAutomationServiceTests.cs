@@ -164,7 +164,10 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
-        public void TryHandlePanelUi_ReturnsTrue_WhenChoiceAndConfirmClicksSucceed_ThroughRuntimeSeam()
+        [TestCategory("Regression")]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void TryHandlePanelUi_ClicksChoiceAndConfirm_WithAttachedOrProbedTooltip(bool useProbedName)
         {
             List<UltimatumDebugEvent> debugEvents = [];
             List<Element> clickedElements = [];
@@ -187,9 +190,10 @@ namespace ClickIt.Tests.Features.Click
                 panelRuntimeSeam: new StubUltimatumPanelRuntimeSeam
                 {
                     VisiblePanel = panel,
-                    ChoiceCandidates = [new UltimatumPanelChoiceCandidate(choiceElement, "Ruin II", 0, false)],
+                    ChoiceCandidates = [new UltimatumPanelChoiceCandidate(choiceElement, useProbedName ? string.Empty : "Ruin II", useProbedName ? int.MaxValue : 0, false)],
                     ConfirmButton = confirmElement
-                });
+                },
+                readProbedModifier: useProbedName ? (_, element) => ReferenceEquals(element, choiceElement) ? "Ruin II" : string.Empty : null);
 
             bool result = service.TryHandlePanelUi(Vector2.Zero);
 
@@ -205,7 +209,10 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
-        public void TryHandlePanelUi_ReturnsFalse_WhenChoiceClickFails_AndConfirmCannotBeResolved_ThroughRuntimeSeam()
+        [TestCategory("Regression")]
+        [DataRow("")]
+        [DataRow("Ruin II")]
+        public void TryHandlePanelUi_DoesNotConfirm_WhenNoChoiceWasSuccessfullyClicked(string modifierName)
         {
             List<UltimatumDebugEvent> debugEvents = [];
             Element choiceElement = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
@@ -220,7 +227,11 @@ namespace ClickIt.Tests.Features.Click
                 panelRuntimeSeam: new StubUltimatumPanelRuntimeSeam
                 {
                     VisiblePanel = panel,
-                    ChoiceCandidates = [new UltimatumPanelChoiceCandidate(choiceElement, "Ruin II", 0, false)]
+                    ChoiceCandidates = modifierName.Length == 0
+                        ? [new UltimatumPanelChoiceCandidate(choiceElement, string.Empty, int.MaxValue, false),
+                           new UltimatumPanelChoiceCandidate((Element)RuntimeHelpers.GetUninitializedObject(typeof(Element)), "Razor Dance II", 1, false)]
+                        : [new UltimatumPanelChoiceCandidate(choiceElement, modifierName, 0, false)],
+                    ConfirmButton = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element))
                 });
 
             bool result = service.TryHandlePanelUi(Vector2.Zero);
@@ -504,7 +515,8 @@ namespace ClickIt.Tests.Features.Click
             Func<Element, Vector2, string, string, string, bool, bool>? tryClickElement = null,
             Func<bool>? isGruelingGauntletPassiveActive = null,
             Func<bool>? getGruelingGauntletDetectionForDebug = null,
-            IUltimatumPanelRuntimeSeam? panelRuntimeSeam = null)
+            IUltimatumPanelRuntimeSeam? panelRuntimeSeam = null,
+            Func<long, Element, string>? readProbedModifier = null)
         {
             settings ??= new ClickItSettings();
             if (!useNullGameController)
@@ -531,7 +543,8 @@ namespace ClickIt.Tests.Features.Click
                 tryClickElement,
                 isGruelingGauntletPassiveActive,
                 getGruelingGauntletDetectionForDebug,
-                panelRuntimeSeam));
+                panelRuntimeSeam,
+                readProbedModifier));
         }
 
         private static T InvokePrivate<T>(UltimatumPanelAutomationService service, string methodName, params object?[] args)

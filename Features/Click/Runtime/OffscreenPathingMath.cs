@@ -57,7 +57,7 @@ namespace ClickIt.Features.Click.Runtime
         internal static bool ShouldBlockOffscreenTraversalAfterPathBuildFailure(string? failureReason)
             => string.Equals(failureReason, PathfindingService.AStarNoRouteFailureReason, StringComparison.Ordinal);
 
-        // After an A* no-route block, the same target cannot become reachable for a while, so the coordinator skips re-running the doomed full-budget search during the backoff window.
+        // Suppress a repeat A* search only while both the target and player tile still match the failed attempt.
         internal static bool ShouldApplyNoRouteBackoff(
             long targetAddress,
             long blockedTargetAddress,
@@ -67,6 +67,9 @@ namespace ClickIt.Features.Click.Runtime
             => blockedTargetAddress != 0
                 && targetAddress == blockedTargetAddress
                 && (now - blockedAtMs) < backoffMs;
+
+        internal static int ResolveNoRouteRetryIntervalMs(int clickFrequencyTargetMs)
+            => SystemMath.Max(1, clickFrequencyTargetMs);
 
         internal static bool IsBackedByGroundLabel(long entityAddress, IReadOnlySet<long>? labelEntityAddresses)
         {

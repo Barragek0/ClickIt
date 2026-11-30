@@ -399,6 +399,38 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ResolveNoRouteRetryIntervalMs_UsesConfiguredClickFrequencyTarget()
+        {
+            int retryIntervalMs = OffscreenPathingMath.ResolveNoRouteRetryIntervalMs(clickFrequencyTargetMs: 80);
+            retryIntervalMs.Should().Be(80);
+            OffscreenPathingMath.ShouldApplyNoRouteBackoff(
+                    42,
+                    42,
+                    now: 979,
+                    blockedAtMs: 900,
+                    backoffMs: retryIntervalMs)
+                .Should()
+                .BeTrue();
+            OffscreenPathingMath.ShouldApplyNoRouteBackoff(
+                    42,
+                    42,
+                    now: 980,
+                    blockedAtMs: 900,
+                    backoffMs: retryIntervalMs)
+                .Should()
+                .BeFalse();
+
+            OffscreenPathingMath.ResolveNoRouteRetryIntervalMs(clickFrequencyTargetMs: 250)
+                .Should()
+                .Be(250);
+
+            OffscreenPathingMath.ResolveNoRouteRetryIntervalMs(clickFrequencyTargetMs: 0)
+                .Should()
+                .Be(1);
+        }
+
+        [TestMethod]
         public void FindVisibleLabelForEntity_ReturnsNull_WhenLabelsCannotExposeGroundItems()
         {
             Entity entity = CreateEntityWithAddress(77);

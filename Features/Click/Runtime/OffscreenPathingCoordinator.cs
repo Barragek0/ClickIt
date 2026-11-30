@@ -34,12 +34,11 @@ namespace ClickIt.Features.Click.Runtime
         private int _nextRejectedBlightPoint;
         private (Vector2 Origin, Vector2 Click, long Since) _blightWalkAttempt;
 
-        // Last target that an A* no-route block rejected, so the coordinator can skip re-running the doomed full-budget search for the same target during the backoff window.
+        // Last target that an A* no-route block rejected, so the coordinator can avoid repeating a doomed search during the selected retry window.
         private long _blockedTargetAddress;
         private long _blockedAtMs;
         private Vector2? _blockedPlayerGrid;
         private bool _walkRejectedNoRoute;
-        private const int NoRouteBackoffMs = 2500;
 
         // The traversal target's per-tick validation reads (Path/DistancePlayer/IsValid/IsHidden) are DLR-bound dynamic reads (~9-14KB each). While walking, the same target persists across ticks, so cache them keyed by the target's address for a short window.
         private readonly record struct CachedTraversalReads(long Address, string? Path, float Distance, bool IsValid, bool IsHidden, long AtMs);
@@ -899,16 +898,22 @@ namespace ClickIt.Features.Click.Runtime
         private bool TryBuildTraversalPath(OffscreenTraversalTargetContext context, out bool builtPath)
         {
             Vector2? playerGrid = ReadPlayerGridForNoRouteBackoff();
-            // The same chest may be reachable once the player moves to another tile.
+            if (context.Target.Address != _blockedTargetAddress || playerGrid != _blockedPlayerGrid)
+                ResetNoRouteBackoff();
+
+            // A target may become reachable once the player moves to another tile.
+            int retryIntervalMs = OffscreenPathingMath.ResolveNoRouteRetryIntervalMs(
+                _dependencies.Settings.ClickFrequencyTarget?.Value ?? 80);
             if (playerGrid == _blockedPlayerGrid
                 && OffscreenPathingMath.ShouldApplyNoRouteBackoff(
                     context.Target.Address,
                     _blockedTargetAddress,
                     Environment.TickCount64,
                     _blockedAtMs,
-                    NoRouteBackoffMs))
+                    retryIntervalMs))
             {
-                AddPathfindingStage($"Walk: A* no-route backoff active target={context.TargetPath}");
+                long retryInMs = SystemMath.Max(0, _blockedAtMs + retryIntervalMs - Environment.TickCount64);
+                AddPathfindingStage($"Walk: A* no-route backoff active retryInMs={retryInMs} target={context.TargetPath}");
                 PublishOffscreenMovementDebug(context.Target, context.TargetPath, false, false, false, default, default, "BlockedNoRoute", PathfindingService.AStarNoRouteFailureReason);
                 _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("OffscreenPathingBlockedNoRoute", $"target={context.TargetPath}");
                 _walkRejectedNoRoute = true;
@@ -932,7 +937,7 @@ namespace ClickIt.Features.Click.Runtime
 
             if (builtPath)
             {
-                _blockedTargetAddress = 0;
+                ResetNoRouteBackoff();
                 return true;
             }
 
@@ -943,7 +948,7 @@ namespace ClickIt.Features.Click.Runtime
                 _blockedAtMs = Environment.TickCount64;
                 _blockedPlayerGrid = playerGrid;
                 _walkRejectedNoRoute = true;
-                AddPathfindingStage($"Walk: BLOCKED - A* did not find a route target={context.TargetPath}");
+                AddPathfindingStage($"Walk: BLOCKED - A* did not find a route retryMs={retryIntervalMs} expanded={pathfindingSnapshot.LastExpandedNodes} target={context.TargetPath}");
                 PublishOffscreenMovementDebug(context.Target, context.TargetPath, builtPath, false, false, default, default, "BlockedNoRoute", pathfindingSnapshot.LastFailureReason);
                 _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("OffscreenPathingBlockedNoRoute", $"target={context.TargetPath}");
                 _dependencies.DebugLog("[TryWalkTowardOffscreenTarget] Skipping offscreen traversal because A* did not find a route.");
@@ -968,6 +973,13 @@ namespace ClickIt.Features.Click.Runtime
             {
                 return null;
             }
+        }
+
+        private void ResetNoRouteBackoff()
+        {
+            _blockedTargetAddress = 0;
+            _blockedAtMs = 0;
+            _blockedPlayerGrid = null;
         }
 
         private bool TryResolveTraversalClick(
@@ -1075,6 +1087,7 @@ namespace ClickIt.Features.Click.Runtime
 
         private void ResetTraversalState(bool resetConfirmation, bool clearStickyTarget, bool clearLatestPath)
         {
+            ResetNoRouteBackoff();
             if (resetConfirmation)
                 _traversalConfirmationGate.Reset();
             if (clearStickyTarget)

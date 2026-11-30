@@ -25,7 +25,7 @@ namespace ClickIt.Features.Click.Runtime
                     continue;
                 }
 
-                string modifierName = UltimatumUiTreeResolver.ResolveUltimatumModifierName(optionElement, options[i].ModifierName);
+                string modifierName = options[i].ModifierName;
 
                 int priorityIndex = UltimatumModifierPriorityMatcher.GetModifierPriorityIndex(modifierName, priorities);
 

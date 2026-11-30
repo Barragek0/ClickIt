@@ -56,6 +56,17 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ShouldWaitForChestLootSettlement_DoesNotTreatDelveEncounterInitiatorsAsChests()
+        {
+            ChestLootSettlementMath.ShouldWaitForChestLootSettlement(
+                    MechanicIds.DelveEncounterInitiators,
+                    waitAfterOpeningChests: true)
+                .Should()
+                .BeFalse();
+        }
+
+        [TestMethod]
         public void ResolveChestLootSettlementMechanicIdForOpenedLabel_MapsLeagueHeistChestToHeistCategory()
         {
             string? heistByPath = ChestLootSettlementMath.ResolveChestLootSettlementMechanicIdForOpenedLabel(
