@@ -218,6 +218,8 @@ namespace ClickIt
         [IgnoreMenu]
         public RangeNode<int> HarvestRerollMethod { get; set; } = new RangeNode<int>(1, 0, 1);
         [IgnoreMenu]
+        public HashSet<string> HarvestRerollAndTargets { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        [IgnoreMenu]
         public ToggleNode HarvestTargetStackedDecks { get; set; } = new ToggleNode(true);
         [IgnoreMenu]
         public ToggleNode HarvestTargetThreads { get; set; } = new ToggleNode(true);
@@ -230,7 +232,15 @@ namespace ClickIt
         [IgnoreMenu]
         public ToggleNode HarvestTargetLifeforceQuantity { get; set; } = new ToggleNode(true);
         [IgnoreMenu]
+        public ToggleNode HarvestTargetAdditionalRareTier3SacredFauna { get; set; } = new ToggleNode(false);
+        [IgnoreMenu]
+        public ToggleNode HarvestTargetRareFaunaChance { get; set; } = new ToggleNode(false);
+        [IgnoreMenu]
         public RangeNode<int> HarvestMinLifeforceQuantity { get; set; } = new RangeNode<int>(100, 50, 150);
+        [IgnoreMenu]
+        public RangeNode<int> HarvestMinAdditionalRareTier3SacredFauna { get; set; } = new RangeNode<int>(4, 2, 6);
+        [IgnoreMenu]
+        public RangeNode<int> HarvestMinRareFaunaChance { get; set; } = new RangeNode<int>(100, 50, 150);
         [IgnoreMenu]
         public RangeNode<int> HarvestMinStackedDecks { get; set; } = new RangeNode<int>(1, 1, 3);
         [IgnoreMenu]

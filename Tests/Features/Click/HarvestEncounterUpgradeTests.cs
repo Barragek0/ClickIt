@@ -5,6 +5,44 @@ public class HarvestEncounterUpgradeTests
 {
     [DataTestMethod]
     [TestCategory("Regression")]
+    [DataRow("Tier 3 Sacred Fauna drop 2 additional Stacked Decks\nSacred Fauna drop 100% increased Quantity of Lifeforce\nItems dropped by Sacred Fauna are Duplicated", true)]
+    [DataRow("Tier 3 Sacred Fauna drop 2 additional Stacked Decks\nItems dropped by Sacred Fauna are Duplicated", false)]
+    [DataRow("Tier 3 Sacred Fauna drop 2 additional Stacked Decks\nSacred Fauna drop 100% increased Quantity of Lifeforce", false)]
+    public void MatchesTarget_RequiresAllAndTargetsAndOneOrTarget(string text, bool expected)
+    {
+        HashSet<string> andTargets = ["decks", "lifeforce"];
+        HarvestEncounterUpgrade.MatchesTarget(text, true, 2, false, 1, duplicated: true,
+            lifeforce: true, minLifeforce: 100, andTargets: andTargets).Should().Be(expected);
+    }
+
+    [TestMethod]
+    [TestCategory("Boundary")]
+    public void MatchesTarget_AllAndTargetsNeedNoOrMatch()
+    {
+        HashSet<string> andTargets = ["decks"];
+        HarvestEncounterUpgrade.MatchesTarget("Tier 3 Sacred Fauna drop 2 additional Stacked Decks",
+            true, 2, false, 1, andTargets: andTargets).Should().BeTrue();
+    }
+
+    [DataTestMethod]
+    [TestCategory("Settings")]
+    [DataRow(false, false, false)]
+    [DataRow(false, true, false)]
+    [DataRow(true, false, false)]
+    [DataRow(true, true, true)]
+    public void RerollRequiresBothHarvestClickingAndTheRerollToggle(bool clickHarvest, bool reroll, bool expected)
+    {
+        var settings = new ClickItSettings();
+        settings.ClickHarvest.Value = clickHarvest;
+        settings.HarvestRerollTargetMods.Value = reroll;
+        settings.HarvestIdentifyScourAlchMagic.Value = true;
+        settings.HarvestAlchNormal.Value = true;
+
+        HarvestEncounterUpgrade.IsRerollEnabled(settings).Should().Be(expected);
+    }
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
     [DataRow("Other modifier\nTier 3 Sacred Fauna drop 2 additional Stacked Decks", true, 2, false, 2, true)]
     [DataRow("Tier 3 Sacred Fauna drop 1 additional Stacked Decks", true, 2, true, 2, false)]
     [DataRow("Other modifier\nTier 3 Sacred Fauna drop 3 additional Threads", false, 2, true, 2, true)]
@@ -72,6 +110,67 @@ public class HarvestEncounterUpgradeTests
     public void RerollTarget_LifeforceQuantityRespectsMinimum(string text, int minimum, bool enabled, bool expected)
         => HarvestEncounterUpgrade.MatchesTarget(text, false, 1, false, 2, false, 4, false, false, enabled, minimum).Should().Be(expected);
 
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow("Spawns 2 additional Rare Tier 3 Sacred Fauna", 2, true, true)]
+    [DataRow("Spawns 4 additional Rare Tier 3 Sacred Fauna", 6, true, false)]
+    [DataRow("Spawns 6 additional Rare Tier 3 Sacred Fauna", 6, true, true)]
+    [DataRow("Spawns 6 additional Rare Tier 3 Sacred Fauna", 1, true, true)]
+    [DataRow("Spawns 6 additional Rare Tier 3 Sacred Fauna", 2, false, false)]
+    [DataRow("Spawns 6 additional Sacred Fauna", 2, true, false)]
+    public void RerollTarget_AdditionalRareTier3SacredFaunaRespectsSelectionAndMinimum(
+        string text,
+        int minimum,
+        bool enabled,
+        bool expected)
+        => HarvestEncounterUpgrade.MatchesTarget(
+            text,
+            decks: false,
+            minDecks: 1,
+            threads: false,
+            minThreads: 1,
+            additionalRareTier3SacredFauna: enabled,
+            minAdditionalRareTier3SacredFauna: minimum).Should().Be(expected);
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow("Sacred Fauna have 50% increased chance to be Rare", 50, true, true)]
+    [DataRow("Other modifier\nSacred Fauna have 149% increased chance to be Rare", 150, true, false)]
+    [DataRow("Sacred Fauna have 150% increased chance to be Rare", 150, true, true)]
+    [DataRow("Sacred Fauna have 150% increased chance to be Rare", 50, false, false)]
+    [DataRow("Monsters have 150% increased chance to be Rare", 50, true, false)]
+    public void RerollTarget_RareFaunaChanceRespectsSelectionAndMinimum(
+        string text,
+        int minimum,
+        bool enabled,
+        bool expected)
+        => HarvestEncounterUpgrade.MatchesTarget(
+            text,
+            decks: false,
+            minDecks: 1,
+            threads: false,
+            minThreads: 1,
+            rareFaunaChance: enabled,
+            minRareFaunaChance: minimum).Should().Be(expected);
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void RerollTargets_NewFaunaModifiersUseOrMatching()
+    {
+        const string text = "Spawns 2 additional Rare Tier 3 Sacred Fauna\nSacred Fauna have 150% increased chance to be Rare";
+
+        HarvestEncounterUpgrade.MatchesTarget(
+            text,
+            decks: false,
+            minDecks: 1,
+            threads: false,
+            minThreads: 1,
+            additionalRareTier3SacredFauna: true,
+            minAdditionalRareTier3SacredFauna: 6,
+            rareFaunaChance: true,
+            minRareFaunaChance: 150).Should().BeTrue();
+    }
+
     [TestMethod]
     [TestCategory("Settings")]
     public void HarvestReroll_DefaultsMatchRequestedTargets()
@@ -80,6 +179,7 @@ public class HarvestEncounterUpgradeTests
         settings.HarvestBossSeeds.Value.Should().BeTrue();
         settings.HarvestRerollTargetMods.Value.Should().BeFalse();
         settings.HarvestRerollMethod.Value.Should().Be(1);
+        settings.HarvestRerollAndTargets.Should().BeEmpty();
         settings.HarvestTargetStackedDecks.Value.Should().BeTrue();
         settings.HarvestMinStackedDecks.Value.Should().Be(1);
         settings.HarvestTargetThreads.Value.Should().BeTrue();
@@ -90,6 +190,10 @@ public class HarvestEncounterUpgradeTests
         settings.HarvestTargetDuplicatedItems.Value.Should().BeTrue();
         settings.HarvestTargetLifeforceQuantity.Value.Should().BeTrue();
         settings.HarvestMinLifeforceQuantity.Value.Should().Be(100);
+        settings.HarvestTargetAdditionalRareTier3SacredFauna.Value.Should().BeFalse();
+        settings.HarvestMinAdditionalRareTier3SacredFauna.Value.Should().Be(4);
+        settings.HarvestTargetRareFaunaChance.Value.Should().BeFalse();
+        settings.HarvestMinRareFaunaChance.Value.Should().Be(100);
     }
 
     [TestMethod]

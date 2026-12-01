@@ -135,27 +135,14 @@ namespace ClickIt.UI.Settings.Panels
                     DrawVaalMonsterRule("Unique", _settings.VaalMoltenShellUniqueEnabled, _settings.VaalMoltenShellUniqueCount, _settings.VaalMoltenShellUniqueDistance);
                     float monstersBottom = ImGui.GetItemRectMax().Y;
                     float innerX = start.X - 12f;
-                    DrawVaalConditionBracket(innerX, start.Y, thresholdsBottom, "AND");
-                    DrawVaalConditionBracket(innerX, monstersTop, monstersBottom, "OR");
-                    DrawVaalConditionBracket(innerX - labelWidth - 24f, start.Y, monstersBottom, "AND");
+                    SettingsUiRenderHelpers.DrawConditionBracket(innerX, start.Y, thresholdsBottom, "AND");
+                    SettingsUiRenderHelpers.DrawConditionBracket(innerX, monstersTop, monstersBottom, "OR");
+                    SettingsUiRenderHelpers.DrawConditionBracket(innerX - labelWidth - 24f, start.Y, monstersBottom, "AND");
                     ImGui.Unindent(bracketIndent);
                 }
                 ImGui.TreePop();
             }
             ImGui.TreePop();
-        }
-
-        private static void DrawVaalConditionBracket(float x, float top, float bottom, string label)
-        {
-            ImDrawListPtr drawList = ImGui.GetWindowDrawList();
-            uint color = ImGui.GetColorU32(ImGuiCol.TextDisabled);
-            float middle = (top + bottom) * 0.5f;
-            float textWidth = ImGui.CalcTextSize(label).X;
-            drawList.AddLine(new NumVector2(x, top), new NumVector2(x, bottom), color, 1f);
-            drawList.AddLine(new NumVector2(x, top), new NumVector2(x + 7f, top), color, 1f);
-            drawList.AddLine(new NumVector2(x, bottom), new NumVector2(x + 7f, bottom), color, 1f);
-            drawList.AddLine(new NumVector2(x - 5f, middle), new NumVector2(x, middle), color, 1f);
-            drawList.AddText(new NumVector2(x - textWidth - 9f, middle - (ImGui.GetTextLineHeight() * 0.5f)), color, label);
         }
 
         private static void DrawVaalPercent(string label, ToggleNode enabled, RangeNode<int> threshold)

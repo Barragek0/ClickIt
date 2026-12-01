@@ -35,6 +35,15 @@ namespace ClickIt.UI.Settings
             DrawInlineTooltip(tooltip);
         }
 
+        internal static void DrawToggleNodeControl(string label, ToggleNode node, string tooltip, Vector4 textColor)
+        {
+            bool value = node.Value;
+            if (DrawCheckbox(label, ref value, textColor))
+                node.Value = value;
+
+            DrawInlineTooltip(tooltip);
+        }
+
         internal static void DrawButtonNodeControl(string label, ButtonNode? node, string tooltip)
         {
             if (ImGui.Button(label))
@@ -103,6 +112,20 @@ namespace ClickIt.UI.Settings
             if (active)
                 ImGui.PopStyleColor(3);
         }
+
+        internal static void DrawConditionBracket(float x, float top, float bottom, string label)
+        {
+            ImDrawListPtr drawList = ImGui.GetWindowDrawList();
+            uint color = ImGui.GetColorU32(ImGuiCol.TextDisabled);
+            float middle = (top + bottom) * 0.5f;
+            float textWidth = ImGui.CalcTextSize(label).X;
+            drawList.AddLine(new NumVector2(x, top), new NumVector2(x, bottom), color, 1f);
+            drawList.AddLine(new NumVector2(x, top), new NumVector2(x + 7f, top), color, 1f);
+            drawList.AddLine(new NumVector2(x, bottom), new NumVector2(x + 7f, bottom), color, 1f);
+            drawList.AddLine(new NumVector2(x - 5f, middle), new NumVector2(x, middle), color, 1f);
+            drawList.AddText(new NumVector2(x - textWidth - 9f, middle - (ImGui.GetTextLineHeight() * 0.5f)), color, label);
+        }
+
         internal static void DrawInlineTooltip(string tooltip)
         {
             ImGui.SameLine();

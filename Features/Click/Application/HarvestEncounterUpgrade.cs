@@ -28,15 +28,26 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
     private readonly record struct PendingReroll(UpgradeStep LastClick, long CheckAfter, string? PreviousText, int? CurrencyBefore);
     private sealed record CurrencyWarning(string Text, long ExpiresAt, bool StartedNormal, bool Reroll = false);
 
+    internal static bool IsRerollEnabled(ClickItSettings settings)
+        => settings.ClickHarvest.Value && settings.HarvestRerollTargetMods.Value;
+
+    private bool MatchesConfiguredTarget(string? text)
+        => text != null && MatchesTarget(text, settings.HarvestTargetStackedDecks.Value, settings.HarvestMinStackedDecks.Value,
+            settings.HarvestTargetThreads.Value, settings.HarvestMinThreads.Value,
+            settings.HarvestTargetCurrencyItems.Value, settings.HarvestMinCurrencyItems.Value, settings.HarvestTargetUniqueItems.Value, settings.HarvestTargetDuplicatedItems.Value,
+            settings.HarvestTargetLifeforceQuantity.Value, settings.HarvestMinLifeforceQuantity.Value,
+            settings.HarvestTargetAdditionalRareTier3SacredFauna.Value, settings.HarvestMinAdditionalRareTier3SacredFauna.Value,
+            settings.HarvestTargetRareFaunaChance.Value, settings.HarvestMinRareFaunaChance.Value, settings.HarvestRerollAndTargets);
+
     private bool IsUpgradeEnabled(bool startedNormal)
-        => settings.HarvestRerollTargetMods.Value
-            || (startedNormal ? settings.HarvestAlchNormal.Value : settings.HarvestIdentifyScourAlchMagic.Value);
+        => settings.ClickHarvest.Value && !settings.HarvestRerollTargetMods.Value
+            && (startedNormal ? settings.HarvestAlchNormal.Value : settings.HarvestIdentifyScourAlchMagic.Value);
 
     internal string? GetWarning()
     {
         CurrencyWarning? warning = Volatile.Read(ref _warning);
-        return settings.Enable.Value && settings.ClickHarvest.Value
-            && warning != null && (warning.Reroll ? settings.HarvestRerollTargetMods.Value : IsUpgradeEnabled(warning.StartedNormal))
+        return settings.Enable.Value
+            && warning != null && (warning.Reroll ? IsRerollEnabled(settings) : IsUpgradeEnabled(warning.StartedNormal))
             && Environment.TickCount64 < warning.ExpiresAt
             ? warning.Text
             : null;
@@ -56,11 +67,6 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
     {
         readyToOpenUpgradedTree = false;
         needsApproach = false;
-        if (!settings.ClickHarvest.Value)
-        {
-            _playerStationaryObservation = default;
-            return true;
-        }
         if (DynamicAccess.TryGetLabelItemOnGround(label, out Entity? harvestItem)
             && DynamicAccess.TryReadString(harvestItem, DynamicAccessProfiles.Path, out string harvestPath)
             && MechanicClassifier.IsHarvestBossSeedPath(harvestPath))
@@ -68,7 +74,13 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
             _playerStationaryObservation = default;
             return !settings.HarvestBossSeeds.Value;
         }
-        if (!settings.HarvestRerollTargetMods.Value && _rerolls.Count != 0)
+        if (!settings.ClickHarvest.Value)
+        {
+            _playerStationaryObservation = default;
+            return true;
+        }
+
+        if (!IsRerollEnabled(settings) && _rerolls.Count != 0)
             _rerolls.Clear();
         if (!settings.HarvestIdentifyScourAlchMagic.Value && !settings.HarvestAlchNormal.Value && !settings.HarvestRerollTargetMods.Value)
         {
@@ -113,7 +125,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
             interaction.LogLabelAction(() => $"[Harvest] Tree {treeId}: cleared stale {currentReroll.LastClick} reroll state for {rarity} rarity");
         }
         interaction.LogLabelAction(() => $"[Harvest] Tree {treeId}: current rarity={rarity}, upgrade={pending.LastClick}, reroll={(_rerolls.TryGetValue(treeId, out PendingReroll state) ? state.LastClick : UpgradeStep.Wait)}");
-        if (settings.HarvestRerollTargetMods.Value)
+        if (IsRerollEnabled(settings))
         {
             if (now < pending.CheckAfter)
                 return true;
@@ -145,7 +157,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
         interaction.LogLabelAction(() => $"[Harvest] Tree {treeId} rarity={rarity} identified={identified?.ToString() ?? "unreadable"} previous={pending.LastClick} next={step}");
         if (step == UpgradeStep.Open)
         {
-            if (settings.HarvestRerollTargetMods.Value)
+            if (IsRerollEnabled(settings))
                 return true;
             readyToOpenUpgradedTree = pending.LastClick == UpgradeStep.Alchemy;
             Volatile.Write(ref _warning, null);
@@ -193,7 +205,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
 
             return interaction.TryClickLabelAction(label, windowTopLeft, tooltipName,
                 allowWhenHotkeyInactive: allowWhenHotkeyInactive,
-                canStillClick: () => settings.ClickHarvest.Value && IsUpgradeEnabled(startedNormal)
+                canStillClick: () => IsUpgradeEnabled(startedNormal)
                     && IsPlayerStillAt(ReadPlayerGridPos(gameController), playerBaseline)
                     && AreaUiSnapshotReader.TryReadCurrentAreaHash(gameController, out long currentArea)
                     && currentArea == areaHash
@@ -270,12 +282,9 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
                 }
                 return true;
             }
-            bool matched = MatchesTarget(text, settings.HarvestTargetStackedDecks.Value, settings.HarvestMinStackedDecks.Value,
-                    settings.HarvestTargetThreads.Value, settings.HarvestMinThreads.Value,
-                    settings.HarvestTargetCurrencyItems.Value, settings.HarvestMinCurrencyItems.Value, settings.HarvestTargetUniqueItems.Value, settings.HarvestTargetDuplicatedItems.Value,
-                    settings.HarvestTargetLifeforceQuantity.Value, settings.HarvestMinLifeforceQuantity.Value);
+            bool matched = MatchesConfiguredTarget(text);
             if (pending.LastClick is UpgradeStep.Chaos or UpgradeStep.Alchemy)
-                interaction.LogLabelAction(() => $"[Harvest] Tree {treeId}: modifiers={DescribeModifiers(text)}, matched={matched}, targets: decks={settings.HarvestTargetStackedDecks.Value}/{settings.HarvestMinStackedDecks.Value}, threads={settings.HarvestTargetThreads.Value}/{settings.HarvestMinThreads.Value}, currency={settings.HarvestTargetCurrencyItems.Value}/{settings.HarvestMinCurrencyItems.Value}, unique={settings.HarvestTargetUniqueItems.Value}, duplicated={settings.HarvestTargetDuplicatedItems.Value}, lifeforce={settings.HarvestTargetLifeforceQuantity.Value}/{settings.HarvestMinLifeforceQuantity.Value}");
+                interaction.LogLabelAction(() => $"[Harvest] Tree {treeId}: modifiers={DescribeModifiers(text)}, matched={matched}, targets: decks={settings.HarvestTargetStackedDecks.Value}/{settings.HarvestMinStackedDecks.Value}, threads={settings.HarvestTargetThreads.Value}/{settings.HarvestMinThreads.Value}, currency={settings.HarvestTargetCurrencyItems.Value}/{settings.HarvestMinCurrencyItems.Value}, unique={settings.HarvestTargetUniqueItems.Value}, duplicated={settings.HarvestTargetDuplicatedItems.Value}, lifeforce={settings.HarvestTargetLifeforceQuantity.Value}/{settings.HarvestMinLifeforceQuantity.Value}, rareT3Fauna={settings.HarvestTargetAdditionalRareTier3SacredFauna.Value}/{settings.HarvestMinAdditionalRareTier3SacredFauna.Value}, rareChance={settings.HarvestTargetRareFaunaChance.Value}/{settings.HarvestMinRareFaunaChance.Value}");
             if (matched)
             {
                 _rerolls.Remove(treeId);
@@ -312,7 +321,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
             : next == UpgradeStep.Chaos ? LabelActionButtons.ChaosOrb
             : next == UpgradeStep.Scour ? LabelActionButtons.OrbOfScouring : LabelActionButtons.OrbOfAlchemy;
         var result = interaction.TryClickLabelAction(label, windowTopLeft, name, allowWhenHotkeyInactive: allowWhenHotkeyInactive,
-            canStillClick: () => settings.ClickHarvest.Value && settings.HarvestRerollTargetMods.Value
+            canStillClick: () => IsRerollEnabled(settings)
                 && IsPlayerStillAt(ReadPlayerGridPos(gameController), playerBaseline)
                 && AreaUiSnapshotReader.TryReadCurrentAreaHash(gameController, out long currentArea) && currentArea == areaHash
                 && TryReadTree(label, out Entity? currentTree, out MonsterRarity currentRarity)
@@ -321,10 +330,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
                 && (rarity != MonsterRarity.Rare || next is not (UpgradeStep.Chaos or UpgradeStep.Scour)
                     || (settings.HarvestRerollMethod.Value == 0) == useChaos)
                 && (next is not (UpgradeStep.Chaos or UpgradeStep.Scour) || (string.Equals(ReadModifierText(label), text, StringComparison.Ordinal)
-                    && !MatchesTarget(text!, settings.HarvestTargetStackedDecks.Value, settings.HarvestMinStackedDecks.Value,
-                        settings.HarvestTargetThreads.Value, settings.HarvestMinThreads.Value,
-                        settings.HarvestTargetCurrencyItems.Value, settings.HarvestMinCurrencyItems.Value, settings.HarvestTargetUniqueItems.Value, settings.HarvestTargetDuplicatedItems.Value,
-                        settings.HarvestTargetLifeforceQuantity.Value, settings.HarvestMinLifeforceQuantity.Value))));
+                    && !MatchesConfiguredTarget(text))));
         needsApproach = result == ClickLabelInteractionService.LabelActionResult.Blocked;
         if (result == ClickLabelInteractionService.LabelActionResult.Clicked)
             _rerolls[treeId] = new PendingReroll(next, Environment.TickCount64 + LabelUpdateDelayMs, text,
@@ -489,12 +495,59 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
     }
 
     internal static bool MatchesTarget(string text, bool decks, int minDecks, bool threads, int minThreads,
-        bool currency = false, int minCurrency = 1, bool unique = false, bool duplicated = false, bool lifeforce = false, int minLifeforce = 100)
+        bool currency = false, int minCurrency = 1, bool unique = false, bool duplicated = false, bool lifeforce = false, int minLifeforce = 100,
+        bool additionalRareTier3SacredFauna = false, int minAdditionalRareTier3SacredFauna = 2,
+        bool rareFaunaChance = false, int minRareFaunaChance = 50, IReadOnlySet<string>? andTargets = null)
     {
-        if (!decks && !threads && !currency && !unique && !duplicated && !lifeforce)
+        if (!decks && !threads && !currency && !unique && !duplicated && !lifeforce
+            && !additionalRareTier3SacredFauna && !rareFaunaChance)
             decks = true;
+        if (andTargets is { Count: > 0 })
+        {
+            bool hasOr = false;
+            bool matchedOr = false;
+            bool[] enabled = [decks, threads, currency, unique, duplicated, additionalRareTier3SacredFauna, lifeforce, rareFaunaChance];
+            string[] ids = ["decks", "threads", "currency", "unique", "duplicated", "fauna", "lifeforce", "chance"];
+            for (int i = 0; i < ids.Length; i++)
+            {
+                if (!enabled[i])
+                    continue;
+                bool matched = MatchesTarget(text, i == 0, minDecks, i == 1, minThreads, i == 2, minCurrency,
+                    i == 3, i == 4, i == 6, minLifeforce, i == 5, minAdditionalRareTier3SacredFauna,
+                    i == 7, minRareFaunaChance);
+                if (andTargets.Contains(ids[i]))
+                {
+                    if (!matched)
+                        return false;
+                }
+                else
+                {
+                    hasOr = true;
+                    matchedOr |= matched;
+                }
+            }
+            return !hasOr || matchedOr;
+        }
         foreach (string line in text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
+            if (additionalRareTier3SacredFauna)
+            {
+                var faunaCount = System.Text.RegularExpressions.Regex.Match(line,
+                    @"^Spawns\s+(\d+)\s+additional\s+Rare\s+Tier\s+3\s+Sacred\s+Fauna$",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+                if (faunaCount.Success && int.TryParse(faunaCount.Groups[1].Value, out int faunaCountValue)
+                    && faunaCountValue >= Math.Clamp(minAdditionalRareTier3SacredFauna, 2, 6))
+                    return true;
+            }
+            if (rareFaunaChance)
+            {
+                var rareChance = System.Text.RegularExpressions.Regex.Match(line,
+                    @"^Sacred\s+Fauna\s+have\s+(\d+)\s*%\s+increased\s+chance\s+to\s+be\s+Rare$",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+                if (rareChance.Success && int.TryParse(rareChance.Groups[1].Value, out int chance)
+                    && chance >= Math.Clamp(minRareFaunaChance, 50, 150))
+                    return true;
+            }
             if (lifeforce)
             {
                 var quantity = System.Text.RegularExpressions.Regex.Match(line,

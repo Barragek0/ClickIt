@@ -45,7 +45,8 @@ namespace ClickIt.UI.Settings.Panels
                 SettingsUiRenderHelpers.DrawToggleNodeControl(
                     "Corrupt ALL Essences##MechanicsEssenceCorruptAll",
                     _settings.CorruptAllEssences,
-                    "Overrides the essence table and attempts to corrupt every eligible essence encounter.");
+                    "Overrides the essence table and attempts to corrupt every eligible essence encounter.",
+                    GetSettingTextColor(_settings.CorruptAllEssences.Value));
                 SettingsUiRenderHelpers.DrawToggleNodeControl(
                     "Only corrupt when there are no Deafening##EssenceSkipIfDeafening",
                     _settings.EssenceCorruptionSkipIfDeafening,
@@ -61,7 +62,9 @@ namespace ClickIt.UI.Settings.Panels
             }
             else if (string.Equals(entryId, MechanicIds.Betrayal, StringComparison.OrdinalIgnoreCase))
                 SettingsUiRenderHelpers.DrawToggleNodeControl("Corpse Sculpture##BetrayalCorpseSculpture",
-                    _settings.ClickBetrayalCorpseSculpture, "Click Corpse Sculptures when Betrayal is enabled in the click table.");
+                    _settings.ClickBetrayalCorpseSculpture,
+                    "Click Corpse Sculptures independently of other Betrayal interactions.",
+                    GetSettingTextColor(_settings.ClickBetrayalCorpseSculpture.Value));
             else if (string.Equals(entryId, MechanicIds.Fates, StringComparison.OrdinalIgnoreCase))
             {
                 bool available = _settings.TransientState.RuntimeCache.AutoAuguryPluginAvailable;
@@ -69,7 +72,8 @@ namespace ClickIt.UI.Settings.Panels
                 SettingsUiRenderHelpers.DrawToggleNodeControl(
                     "Choose AutoAugury Recommendations##FatesAutoAugury",
                     _settings.ClickRecommendedFates,
-                    "Follow AutoAugury's recommended Fates while the click key is active.\nAt a Cauldron, select its recommended Fate. At the boss, place its recommended Fates in order and confirm.\nRequires the AutoAugury plugin to be enabled, available via PluginUpdater.");
+                    "Follow AutoAugury's recommended Fates while the click key is active.\nAt a Cauldron, select its recommended Fate. At the boss, place its recommended Fates in order and confirm.\nRequires the AutoAugury plugin to be enabled, available via PluginUpdater.",
+                    GetSettingTextColor(available && AutoAuguryFatesClickService.IsEnabledBySettings(_settings)));
                 ImGui.EndDisabled();
 
                 if (!available)
@@ -83,13 +87,19 @@ namespace ClickIt.UI.Settings.Panels
                 SettingsUiRenderHelpers.DrawToggleNodeControl(
                     "Boss Seeds##HarvestBossSeeds",
                     _settings.HarvestBossSeeds,
-                    "Click Harvest boss seeds when Harvest is enabled in the click table.");
+                    "Click Harvest boss seeds independently of opening regular Harvest trees.",
+                    GetSettingTextColor(_settings.HarvestBossSeeds.Value));
+                bool harvestEnabled = _settings.ClickHarvest.Value;
+                ImGui.BeginDisabled(!harvestEnabled);
                 SettingsUiRenderHelpers.DrawToggleNodeControl(
                     "Reroll to Target Specific Modifiers##HarvestRerollTargetMods",
                     _settings.HarvestRerollTargetMods,
-                    "Upgrades normal and magic Harvest trees to rare,\nthen rerolls them using your chosen currency.\nStops when any enabled modifier meets its minimum.");
+                    "Requires Harvest in the Click column.\n\nUpgrades normal and magic Harvest trees to rare,\nthen rerolls them using your chosen currency.\nAll enabled AND targets must match, plus at least one enabled OR target if present.",
+                    GetSettingTextColor(harvestEnabled && _settings.HarvestRerollTargetMods.Value));
+                ImGui.EndDisabled();
                 if (_settings.HarvestRerollTargetMods.Value)
                 {
+                    ImGui.BeginDisabled(!harvestEnabled);
                     ImGui.Indent();
                     int method = Math.Clamp(_settings.HarvestRerollMethod.Value, 0, 1);
                     string[] methods = ["Chaos Orbs", "Scour > Alch"];
@@ -98,54 +108,36 @@ namespace ClickIt.UI.Settings.Panels
                     if (ImGui.Combo("##HarvestRerollMethod", ref method, methods, methods.Length))
                         _settings.HarvestRerollMethod.Value = method;
                     SettingsUiRenderHelpers.DrawInlineTooltip(
-                        "Keep Scrolls of Wisdom, Orbs of Scouring, and Orbs of Alchemy in your inventory.\nIf using Chaos Orbs to reroll, keep those too; Scouring and Alchemy still prepare magic and normal trees.\nThe plugin rerolls until the tree has one of the enabled modifiers chosen below.");
-                    float minimumColumnX = ImGui.GetCursorPosX() + ImGui.GetFrameHeight()
-                        + Math.Max(ImGui.CalcTextSize("Stacked Decks").X, ImGui.CalcTextSize("Currency Items").X) + 16f;
-                    bool decks = _settings.HarvestTargetStackedDecks.Value;
-                    bool threads = _settings.HarvestTargetThreads.Value;
-                    bool currency = _settings.HarvestTargetCurrencyItems.Value;
-                    bool unique = _settings.HarvestTargetUniqueItems.Value;
-                    bool duplicated = _settings.HarvestTargetDuplicatedItems.Value;
-                    bool lifeforce = _settings.HarvestTargetLifeforceQuantity.Value;
-                    if (!decks && !threads && !currency && !unique && !duplicated && !lifeforce)
-                        _settings.HarvestTargetStackedDecks.Value = decks = true;
-                    if (ImGui.Checkbox("Stacked Decks##HarvestTargetStackedDecks", ref decks))
-                        _settings.HarvestTargetStackedDecks.Value = decks = decks || !(threads || currency || unique || duplicated || lifeforce);
-                    ImGui.SameLine(minimumColumnX);
-                    DrawIntegerStepper("##HarvestMinStackedDecks", _settings.HarvestMinStackedDecks, 1, 3);
-                    if (ImGui.Checkbox("Threads##HarvestTargetThreads", ref threads))
-                        _settings.HarvestTargetThreads.Value = threads = threads || !(decks || currency || unique || duplicated || lifeforce);
-                    ImGui.SameLine(minimumColumnX);
-                    DrawIntegerStepper("##HarvestMinThreads", _settings.HarvestMinThreads, 1, 3);
-                    if (ImGui.Checkbox("Currency Items##HarvestTargetCurrencyItems", ref currency))
-                        _settings.HarvestTargetCurrencyItems.Value = currency = currency || !(decks || threads || unique || duplicated || lifeforce);
-                    ImGui.SameLine(minimumColumnX);
-                    DrawIntegerStepper("##HarvestMinCurrencyItems", _settings.HarvestMinCurrencyItems, 1, 4);
-                    if (ImGui.Checkbox("Unique Items##HarvestTargetUniqueItems", ref unique))
-                        _settings.HarvestTargetUniqueItems.Value = unique = unique || !(decks || threads || currency || duplicated || lifeforce);
-                    if (ImGui.Checkbox("Duplicated Items##HarvestTargetDuplicatedItems", ref duplicated))
-                        _settings.HarvestTargetDuplicatedItems.Value = duplicated = duplicated || !(decks || threads || currency || unique || lifeforce);
-                    if (ImGui.Checkbox("Lifeforce Quantity##HarvestTargetLifeforceQuantity", ref lifeforce))
-                        _settings.HarvestTargetLifeforceQuantity.Value = lifeforce = lifeforce || !(decks || threads || currency || unique || duplicated);
-                    int minLifeforce = Math.Clamp(_settings.HarvestMinLifeforceQuantity.Value, 50, 150);
-                    ImGui.SameLine();
-                    ImGui.SetNextItemWidth(150f);
-                    if (ImGui.SliderInt("##HarvestMinLifeforceQuantity", ref minLifeforce, 50, 150, "%d%%")
-                        || minLifeforce != _settings.HarvestMinLifeforceQuantity.Value)
-                        _settings.HarvestMinLifeforceQuantity.Value = minLifeforce;
+                        "Keep Scrolls of Wisdom, Orbs of Scouring, and Orbs of Alchemy in your inventory.\nIf using Chaos Orbs to reroll, keep those too; Scouring and Alchemy still prepare magic and normal trees.\nAll enabled AND targets must match, along with at least one enabled OR target when present.\nThe Sacred Fauna targets support values increased by the 50% Harvest modifier, up to 6 additional fauna or 150% increased chance to be Rare.");
+                    SettingsUiRenderHelpers.DrawWrappedText(
+                        "The node must match every checked AND option and at least one checked OR option. Empty columns are ignored. Leave everything in OR to match any checked option.",
+                        new Vector4(0.65f, 0.65f, 0.65f, 1f), 1f);
+                    _settings.HarvestRerollAndTargets ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    SettingsUiRenderHelpers.DrawDualTransferTable(
+                        "HarvestRerollConditions", "AND", "OR",
+                        new Vector4(0.2f, 0.4f, 0.6f, 0.3f), new Vector4(0.2f, 0.6f, 0.2f, 0.3f),
+                        () => DrawHarvestTargets(true),
+                        () => DrawHarvestTargets(false));
                     ImGui.Unindent();
+                    ImGui.EndDisabled();
                 }
-                else
+                if (!_settings.HarvestRerollTargetMods.Value || !harvestEnabled)
                 {
+                    ImGui.BeginDisabled(!harvestEnabled);
                     SettingsUiRenderHelpers.DrawToggleNodeControl(
                         "Identify > Scour > Alch if Magic##HarvestIdentifyScourAlchMagic",
                         _settings.HarvestIdentifyScourAlchMagic,
-                        "When enabled, identify magic Harvest encounters, scour them to normal, then use an Alchemy Orb before opening them. Requires Scrolls of Wisdom, Orbs of Scouring, and Orbs of Alchemy in your inventory.");
+                        "When enabled, identify magic Harvest encounters, scour them to normal, then use an Alchemy Orb before opening them. Requires Scrolls of Wisdom, Orbs of Scouring, and Orbs of Alchemy in your inventory.",
+                        GetSettingTextColor(harvestEnabled && _settings.HarvestIdentifyScourAlchMagic.Value));
                     SettingsUiRenderHelpers.DrawToggleNodeControl(
                         "Alch if Normal##HarvestAlchNormal",
                         _settings.HarvestAlchNormal,
-                        "Use an Orb of Alchemy on Normal Harvest encounters before opening them.");
+                        "Use an Orb of Alchemy on Normal Harvest encounters before opening them.",
+                        GetSettingTextColor(harvestEnabled && _settings.HarvestAlchNormal.Value));
+                    ImGui.EndDisabled();
                 }
+                if (!harvestEnabled)
+                    SettingsUiRenderHelpers.DrawWrappedText("Disabled settings above will have no effect while Harvest is in the Don't Click column. Move harvest back to the Click column to enable these settings.", new Vector4(0.65f, 0.65f, 0.65f, 1f), 1f);
             }
 
             else if (string.Equals(entryId, MechanicIds.Blight, StringComparison.OrdinalIgnoreCase))
@@ -153,6 +145,66 @@ namespace ClickIt.UI.Settings.Panels
 
 
             ImGui.Unindent();
+        }
+
+        private void DrawHarvestTargets(bool andColumn)
+        {
+            var targets = new (string Id, string Label, ToggleNode Node, RangeNode<int>? Minimum, int Min, int Max, bool Slider)[]
+            {
+                ("decks", "Stacked Decks", _settings.HarvestTargetStackedDecks, _settings.HarvestMinStackedDecks, 1, 3, false),
+                ("threads", "Threads", _settings.HarvestTargetThreads, _settings.HarvestMinThreads, 1, 3, false),
+                ("currency", "Currency Items", _settings.HarvestTargetCurrencyItems, _settings.HarvestMinCurrencyItems, 1, 4, false),
+                ("unique", "Unique Items", _settings.HarvestTargetUniqueItems, null, 0, 0, false),
+                ("duplicated", "Duplicated Items", _settings.HarvestTargetDuplicatedItems, null, 0, 0, false),
+                ("fauna", "Additional Rare Tier 3 Sacred Fauna", _settings.HarvestTargetAdditionalRareTier3SacredFauna, _settings.HarvestMinAdditionalRareTier3SacredFauna, 2, 6, false),
+                ("lifeforce", "Lifeforce Quantity", _settings.HarvestTargetLifeforceQuantity, _settings.HarvestMinLifeforceQuantity, 50, 150, true),
+                ("chance", "Rare Chance (%)", _settings.HarvestTargetRareFaunaChance, _settings.HarvestMinRareFaunaChance, 50, 150, true)
+            };
+
+            foreach (var target in targets)
+            {
+                if (_settings.HarvestRerollAndTargets.Contains(target.Id) != andColumn)
+                    continue;
+
+                const float arrowWidth = 28f;
+                float arrowX = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - arrowWidth - (ImGui.GetStyle().ItemSpacing.X * 1.5f);
+                ImGui.PushID(andColumn ? "and" : "or");
+                ImGui.PushID(target.Id);
+                if (!andColumn && ImGui.Button("<-", new NumVector2(arrowWidth, 0)))
+                    _settings.HarvestRerollAndTargets.Add(target.Id);
+                if (!andColumn)
+                    ImGui.SameLine();
+
+                bool enabled = target.Node.Value;
+                if (ImGui.Checkbox(target.Label, ref enabled))
+                {
+                    if (enabled || targets.Any(item => item.Id != target.Id && item.Node.Value))
+                        target.Node.Value = enabled;
+                }
+
+                if (target.Minimum != null)
+                {
+                    ImGui.SameLine();
+                    if (target.Slider)
+                    {
+                        int value = Math.Clamp(target.Minimum.Value, target.Min, target.Max);
+                        ImGui.SetNextItemWidth(120f);
+                        if (ImGui.SliderInt("##minimum", ref value, target.Min, target.Max, "%d%%"))
+                            target.Minimum.Value = value;
+                    }
+                    else
+                        DrawIntegerStepper("##minimum", target.Minimum, target.Min, target.Max);
+                }
+
+                if (andColumn)
+                {
+                    ImGui.SameLine(arrowX);
+                    if (ImGui.Button("->", new NumVector2(arrowWidth, 0)))
+                        _settings.HarvestRerollAndTargets.Remove(target.Id);
+                }
+                ImGui.PopID();
+                ImGui.PopID();
+            }
         }
 
         private static void DrawIntegerStepper(string id, RangeNode<int> node, int minimum, int maximum)
@@ -164,6 +216,9 @@ namespace ClickIt.UI.Settings.Panels
             if (changed || value != node.Value)
                 node.Value = value;
         }
+
+        private static Vector4 GetSettingTextColor(bool effectivelyEnabled)
+            => effectivelyEnabled ? SettingsUiPalette.WhitelistTextColor : SettingsUiPalette.BlacklistTextColor;
 
         internal void DrawMechanicGroupExtraSettings(string groupId)
         {
