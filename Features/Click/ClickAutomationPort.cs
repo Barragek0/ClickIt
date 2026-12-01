@@ -167,6 +167,11 @@ namespace ClickIt.Features.Click
         {
             if (!GameInputSafety.IsPaused(_gameController))
                 return false;
+            if (UltimatumPanelUiQuery.TryGetVisiblePanelObject(_gameController, false, _ => { }, out _))
+            {
+                TryHandleUltimatumWindow();
+                return true;
+            }
             if (_autoAuguryFatesClickService.TryHandlePanel())
                 return true;
 
@@ -177,6 +182,12 @@ namespace ClickIt.Features.Click
             }
             catch { return false; }
 
+            return UltimatumAutomation.TryHandlePanelUi(new Vector2(window.X, window.Y));
+        }
+
+        internal bool TryHandleUltimatumWindow()
+        {
+            RectangleF window = GameWindowRectResolver.Resolve(_gameController);
             return UltimatumAutomation.TryHandlePanelUi(new Vector2(window.X, window.Y));
         }
 

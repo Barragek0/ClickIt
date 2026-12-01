@@ -247,6 +247,21 @@ namespace ClickIt.Core.Runtime
                 targetTime);
             if (gateDecision.IsBlocked)
             {
+                if (gateDecision.FailureReason == "Ultimatum panel is open.")
+                {
+                    clickPort.CancelOffscreenPathingState();
+                    bool paused = GameInputSafety.IsPaused(_gameController);
+                    bool CanInteractWithUltimatum() => _state.Services.InputHandler?.CanClickForUltimatum(
+                        _gameController, runtimeState.HasLazyModeRestrictedItems, runtimeState.IsRitualActive, paused) == true;
+                    if (gateDecision.ReadyByTime && CanInteractWithUltimatum())
+                    {
+                        if (!ultimatumHoverEnabled || !clickPort.TryProbeUltimatumHoverDuringClick(paused, CanInteractWithUltimatum))
+                            clickPort.TryHandleUltimatumWindow();
+                    }
+                    _state.Runtime.WorkFinished = true;
+                    yield return new WaitTime(ClickIdleWaitMs);
+                    yield break;
+                }
                 if (gateDecision.ReadyByTime
                     && gateDecision.FailureReason == "Game is paused."
                     && _state.Services.InputHandler?.CanClickForPausedUiInteractions(_gameController, runtimeState.HasLazyModeRestrictedItems, runtimeState.IsRitualActive) == true

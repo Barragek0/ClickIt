@@ -28,18 +28,21 @@ namespace ClickIt.Shared.Input
             => _toggleItemsController.GetToggleItemsPostClickBlockMs();
 
         public bool CanClick(GameController gameController, bool hasLazyModeRestrictedItemsOnScreen = false, bool isRitualActive = false)
-            => CanClick(gameController, hasLazyModeRestrictedItemsOnScreen, isRitualActive, allowWhenPaused: false);
+            => CanClick(gameController, hasLazyModeRestrictedItemsOnScreen, isRitualActive, allowWhenPaused: false, allowUltimatum: false);
 
         internal bool CanClickForPausedUiInteractions(GameController gameController, bool hasLazyModeRestrictedItemsOnScreen, bool isRitualActive)
-            => CanClick(gameController, hasLazyModeRestrictedItemsOnScreen, isRitualActive, allowWhenPaused: true);
+            => CanClick(gameController, hasLazyModeRestrictedItemsOnScreen, isRitualActive, allowWhenPaused: true, allowUltimatum: true);
 
-        private bool CanClick(GameController gameController, bool hasLazyModeRestrictedItemsOnScreen, bool isRitualActive, bool allowWhenPaused)
+        internal bool CanClickForUltimatum(GameController gameController, bool restricted, bool ritualActive, bool allowWhenPaused)
+            => CanClick(gameController, restricted, ritualActive, allowWhenPaused, allowUltimatum: true);
+
+        private bool CanClick(GameController gameController, bool hasLazyModeRestrictedItemsOnScreen, bool isRitualActive, bool allowWhenPaused, bool allowUltimatum)
         {
             if (gameController == null)
                 return false;
             if (!IsClickKeyStateActive(hasLazyModeRestrictedItemsOnScreen))
                 return false;
-            return TryGetClickFailureReason(gameController, hasLazyModeRestrictedItemsOnScreen, isRitualActive, out _, allowWhenPaused);
+            return TryGetClickFailureReason(gameController, hasLazyModeRestrictedItemsOnScreen, isRitualActive, out _, allowWhenPaused, allowUltimatum);
         }
 
         internal bool CanPerformBackgroundAutomation(GameController gameController)
@@ -75,14 +78,14 @@ namespace ClickIt.Shared.Input
             bool hasLazyModeRestrictedItemsOnScreen,
             bool isRitualActive,
             out string? failureReason)
-            => TryGetClickFailureReason(gameController, hasLazyModeRestrictedItemsOnScreen, isRitualActive, out failureReason, allowWhenPaused: false);
+            => TryGetClickFailureReason(gameController, hasLazyModeRestrictedItemsOnScreen, isRitualActive, out failureReason, allowWhenPaused: false, allowUltimatum: false);
 
         private bool TryGetClickFailureReason(
             GameController gameController,
             bool hasLazyModeRestrictedItemsOnScreen,
             bool isRitualActive,
             out string? failureReason,
-            bool allowWhenPaused)
+            bool allowWhenPaused, bool allowUltimatum)
         {
             failureReason = null;
             bool keyState = IsClickKeyStateActive(hasLazyModeRestrictedItemsOnScreen);
@@ -94,7 +97,7 @@ namespace ClickIt.Shared.Input
             bool isInToggleItemsPostClickBlockWindow = IsInToggleItemsPostClickBlockWindow();
             bool isEscapeState = IsEscapeState(gameController);
             bool isPausedInputBlocked = GameInputSafety.ShouldBlockInput(gameController, _settings, allowWhenPaused);
-            string? uiBlockingReason = GetUiBlockingReason(gameController);
+            string? uiBlockingReason = GetUiBlockingReason(gameController, allowUltimatum);
 
             bool allowed = keyState
                 && ShouldAllowClickWithoutInputState(
@@ -145,10 +148,10 @@ namespace ClickIt.Shared.Input
         public bool IsClickHotkeyActiveForCurrentInputState()
             => _hotkeyStateService.IsClickHotkeyActive(Keyboard.IsKeyDown);
 
-        private string? GetUiBlockingReason(GameController? gameController)
+        private string? GetUiBlockingReason(GameController? gameController, bool allowUltimatum = false)
             => ResolveUiBlockingReason(
                 CaptureUiBlockingState(gameController?.IngameState?.IngameUi),
-                _settings.IsOtherUltimatumClickEnabled());
+                allowUltimatum);
 
         private static readonly string[] ChatPanelNames = ["ChatTitlePanel"];
         private static readonly string[] AtlasPanelNames = ["Atlas", "AtlasPanel"];
@@ -197,7 +200,7 @@ namespace ClickIt.Shared.Input
             if (state.PassiveTreePanelOpen)
                 return "Passive tree panel is open.";
             if (state.UltimatumPanelOpen && !otherUltimatumClickEnabled)
-                return "Ultimatum panel is open (Click Ultimatum Choices is disabled).";
+                return "Ultimatum panel is open.";
             if (state.SyndicatePanelOpen)
                 return "Syndicate panel is open.";
             if (state.IncursionWindowOpen)
@@ -271,7 +274,7 @@ namespace ClickIt.Shared.Input
                 isInTownOrHideout: IsInTownOrHideout(gameController),
                 isInToggleItemsPostClickBlockWindow: IsInToggleItemsPostClickBlockWindow(),
                 isEscapeState: IsEscapeState(gameController),
-                uiBlockingReason: GetUiBlockingReason(gameController),
+                uiBlockingReason: GetUiBlockingReason(gameController, allowUltimatum: allowWhenPaused),
                 blockOnOpenPanels: _settings?.BlockOnOpenLeftRightPanel?.Value == true,
                 isGamePaused: GameInputSafety.ShouldBlockInput(gameController, _settings, allowWhenPaused));
         }

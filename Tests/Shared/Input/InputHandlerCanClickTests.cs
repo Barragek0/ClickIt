@@ -8,7 +8,7 @@ namespace ClickIt.Tests.Shared.Input
         [DataRow(false, true, false, false, false, false, false, false, false, false, false, false, false, false, "Atlas panel is open.")]
         [DataRow(false, false, true, false, false, false, false, false, false, false, false, false, false, false, "Atlas tree panel is open.")]
         [DataRow(false, false, false, true, false, false, false, false, false, false, false, false, false, false, "Passive tree panel is open.")]
-        [DataRow(false, false, false, false, true, false, false, false, false, false, false, false, false, false, "Ultimatum panel is open (Click Ultimatum Choices is disabled).")]
+        [DataRow(false, false, false, false, true, false, false, false, false, false, false, false, false, false, "Ultimatum panel is open.")]
         [DataRow(false, false, false, false, true, true, false, false, false, false, false, false, false, false, null)]
         [DataRow(false, false, false, false, false, false, true, false, false, false, false, false, false, false, "Syndicate panel is open.")]
         [DataRow(false, false, false, false, false, false, false, true, false, false, false, false, false, false, "Incursion window is open.")]
