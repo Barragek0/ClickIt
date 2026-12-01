@@ -20,6 +20,7 @@ namespace ClickIt.Shared.Input
         private readonly ClickItSettings _settings = settings;
         private readonly ToggleItemsController _toggleItemsController = new(settings, Keyboard.KeyPress);
         private readonly InputHotkeyStateService _hotkeyStateService = new(settings);
+        internal Func<bool>? IsPortalScrollWaiting { get; set; }
 
         public bool TriggerToggleItems()
             => _toggleItemsController.TriggerToggleItems();
@@ -47,7 +48,7 @@ namespace ClickIt.Shared.Input
 
         internal bool CanPerformBackgroundAutomation(GameController gameController)
         {
-            if (gameController == null)
+            if (gameController == null || IsPortalScrollWaiting?.Invoke() == true)
                 return false;
 
             bool foreground = IsPOEActive(gameController);
@@ -88,6 +89,11 @@ namespace ClickIt.Shared.Input
             bool allowWhenPaused, bool allowUltimatum)
         {
             failureReason = null;
+            if (IsPortalScrollWaiting?.Invoke() == true)
+            {
+                failureReason = "Waiting for portal scroll.";
+                return false;
+            }
             bool keyState = IsClickKeyStateActive(hasLazyModeRestrictedItemsOnScreen);
             bool clickHotkeyHeld = IsClickHotkeyHeld();
             bool blockOnOpenPanels = _settings?.BlockOnOpenLeftRightPanel?.Value == true;
@@ -258,10 +264,13 @@ namespace ClickIt.Shared.Input
         }
 
         public bool CanClickWithoutInputState(GameController gameController)
-            => CanClickWithoutInputState(gameController, allowWhenPaused: false);
+            => IsPortalScrollWaiting?.Invoke() != true && CanClickWithoutInputState(gameController, allowWhenPaused: false);
 
         internal bool CanClickWithoutInputStateForPausedUiInteractions(GameController gameController)
-            => CanClickWithoutInputState(gameController, allowWhenPaused: true);
+            => IsPortalScrollWaiting?.Invoke() != true && CanClickWithoutInputState(gameController, allowWhenPaused: true);
+
+        internal bool CanClickPortal(GameController gameController)
+            => CanClickWithoutInputState(gameController, allowWhenPaused: false);
 
         private bool CanClickWithoutInputState(GameController gameController, bool allowWhenPaused)
         {

@@ -71,8 +71,21 @@ namespace ClickIt.UI.Settings.Panels
 
         private void DrawSkillAutomationSection()
         {
-            if (!ImGui.TreeNodeEx("Skill Automation##ControlsSkillAutomation", ImGuiTreeNodeFlags.DefaultOpen))
+            if (!ImGui.TreeNodeEx("Automation##ControlsSkillAutomation", ImGuiTreeNodeFlags.DefaultOpen))
                 return;
+
+            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.45f, 0.8f, 1.0f, 1.0f));
+            bool destructiveLinkOpen = ImGui.TreeNodeEx("Destructive Link##ControlsSkillAutomationDestructiveLink", ImGuiTreeNodeFlags.DefaultOpen);
+            ImGui.PopStyleColor();
+            SettingsUiRenderHelpers.DrawInlineTooltip("Automatically casts Destructive Link on enabled targets, even when the Click Hotkey is not held. Keeps recasting until each target has Destructive Link.");
+
+            if (destructiveLinkOpen)
+            {
+                DrawSkillAutomationToggle("ControlsDestructiveLinkMercenaries", "Mercenaries", _settings.CastDestructiveLinkOnMercenaries, _settings.CastFlameLinkOnMercenaries);
+                DrawSkillAutomationToggle("ControlsDestructiveLinkAnimateGuardian", "Animate Guardian", _settings.CastDestructiveLinkOnAnimateGuardian, _settings.CastFlameLinkOnAnimateGuardian);
+                DrawSkillAutomationToggle("ControlsDestructiveLinkSpectres", "Spectres", _settings.CastDestructiveLinkOnSpectres, _settings.CastFlameLinkOnSpectres);
+                ImGui.TreePop();
+            }
 
             ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1.0f, 0.52f, 0.18f, 1.0f));
             bool flameLinkOpen = ImGui.TreeNodeEx("Flame Link##ControlsSkillAutomationFlameLink", ImGuiTreeNodeFlags.DefaultOpen);
@@ -98,15 +111,13 @@ namespace ClickIt.UI.Settings.Panels
             }
 
             ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.45f, 0.8f, 1.0f, 1.0f));
-            bool destructiveLinkOpen = ImGui.TreeNodeEx("Destructive Link##ControlsSkillAutomationDestructiveLink", ImGuiTreeNodeFlags.DefaultOpen);
+            bool portalOpen = ImGui.TreeNodeEx("Portal Scroll##ControlsPortalScroll", ImGuiTreeNodeFlags.DefaultOpen);
             ImGui.PopStyleColor();
-            SettingsUiRenderHelpers.DrawInlineTooltip("Automatically casts Destructive Link on enabled targets, even when the Click Hotkey is not held. Keeps recasting until each target has Destructive Link.");
-
-            if (destructiveLinkOpen)
+            SettingsUiRenderHelpers.DrawInlineTooltip("Press your in-game Use Portal Scroll key to watch for a new portal.\n\nClickIt waits up to two seconds and clicks its visible label.\nOther automatic clicks are paused until the wait ends or you change area.");
+            if (portalOpen)
             {
-                DrawSkillAutomationToggle("ControlsDestructiveLinkMercenaries", "Mercenaries", _settings.CastDestructiveLinkOnMercenaries, _settings.CastFlameLinkOnMercenaries);
-                DrawSkillAutomationToggle("ControlsDestructiveLinkAnimateGuardian", "Animate Guardian", _settings.CastDestructiveLinkOnAnimateGuardian, _settings.CastFlameLinkOnAnimateGuardian);
-                DrawSkillAutomationToggle("ControlsDestructiveLinkSpectres", "Spectres", _settings.CastDestructiveLinkOnSpectres, _settings.CastFlameLinkOnSpectres);
+                SettingsUiRenderHelpers.DrawToggleNodeControl("Enable##ControlsPortalScrollEnabled", _settings.PortalScrollAutomation, "Automatically click the new portal after using a Portal Scroll.");
+                SettingsUiRenderHelpers.DrawHotkeyNodeControl(_settings.PortalScrollHotkey, "Use Portal Scroll Key##ControlsPortalScrollKey", "Set this to your in-game Use Portal Scroll keybind.");
                 ImGui.TreePop();
             }
 

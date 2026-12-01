@@ -15,6 +15,12 @@ namespace ClickIt
         public ToggleNode ClickOnManualUiHoverOnly { get; set; } = new ToggleNode(false);
 
         [IgnoreMenu]
+        public ToggleNode PortalScrollAutomation { get; set; } = new ToggleNode(false);
+
+        [IgnoreMenu]
+        public HotkeyNodeV2 PortalScrollHotkey { get; set; } = new HotkeyNodeV2(Keys.None);
+
+        [IgnoreMenu]
         [JsonIgnore]
         public CustomNode ControlsPanel { get; internal set; } = new();
 

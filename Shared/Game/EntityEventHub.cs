@@ -23,6 +23,7 @@ internal sealed class EntityEventHub
     private Action? _unsubscribeArea;
     private long _lastReseedMs;
     private volatile int _areaRevision;
+    internal int AreaRevision => _areaRevision;
 
     // Accumulated entity-event cost (bytes, ms), polled via TakePendingCost so a walking burst shows as one large sample (the Blight "Events" stage) instead of per-event averages.
     private long _pendingCostBytes;

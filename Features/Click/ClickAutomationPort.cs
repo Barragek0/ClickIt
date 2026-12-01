@@ -100,7 +100,8 @@ namespace ClickIt.Features.Click
                 LogMessage: message => errorHandler.LogMessage(message),
                 FreezeDebugTelemetrySnapshot: freezeDebugTelemetrySnapshot));
             _interactionExecutor = new InteractionExecutor(settings, performanceMonitor, inputHandler.IsClickHotkeyActiveForCurrentInputState, errorHandler);
-            LockedInteractionDispatcher = new LockedInteractionDispatcher(_interactionExecutor);
+            _inputHandler.IsPortalScrollWaiting = IsPortalScrollWaiting;
+            LockedInteractionDispatcher = new LockedInteractionDispatcher(_interactionExecutor, IsPortalScrollWaiting);
             _mechanicPriorityContextProvider = new MechanicPriorityContextProvider(settings, new MechanicPrioritySnapshotService());
             _autoAuguryFatesClickService = new AutoAuguryFatesClickService(settings, dependencies.PluginManager,
                 _gameController, ClickAutomationSupport.IsClickableInEitherSpace,

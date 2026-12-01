@@ -1,0 +1,30 @@
+namespace ClickIt.Tests.Features.Click;
+
+[TestClass]
+public sealed class PortalScrollTests
+{
+    [DataTestMethod]
+    [TestCategory("Boundary")]
+    [DataRow(2000L, 1999L, true, true, 10L, 10L, true)]
+    [DataRow(2000L, 2000L, true, true, 10L, 10L, false)]
+    [DataRow(2000L, 500L, true, true, 10L, 11L, false)]
+    [DataRow(2000L, 500L, false, true, 10L, 10L, false)]
+    [DataRow(0L, 0L, true, true, 10L, 10L, false)]
+    public void PortalWait_ReleasesOnTimeoutAreaChangeOrDisable(long deadline, long now, bool enabled,
+        bool areaKnown, long initialArea, long currentArea, bool expected)
+        => ClickAutomationPort.ShouldKeepPortalScrollWait(deadline, now, enabled, areaKnown, initialArea, currentArea).Should().Be(expected);
+
+    [TestMethod]
+    [TestCategory("Boundary")]
+    public void PortalWait_StaysBlockedWhenAreaCannotBeReadUntilDeadline()
+        => ClickAutomationPort.ShouldKeepPortalScrollWait(2000, 1000, true, true, 10, null).Should().BeTrue();
+
+    [TestMethod]
+    [TestCategory("Settings")]
+    public void PortalScroll_IsDisabledAndUnboundByDefault()
+    {
+        var settings = new ClickItSettings();
+        settings.PortalScrollAutomation.Value.Should().BeFalse();
+        settings.PortalScrollHotkey.Value.Key.Should().Be(Keys.None);
+    }
+}

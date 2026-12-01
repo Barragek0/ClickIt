@@ -8,6 +8,8 @@ namespace ClickIt.Core.Runtime
             if (runtime.IsShuttingDown)
                 return;
 
+            state.Services.ClickAutomationPort?.UpdatePortalScrollAutomation();
+
             bool enabled = settings?.DebugMode.Value == true;
             bool foreground = enabled && PluginClickRuntimeStateEvaluator.ResolvePoeForeground(gameController);
             Keys key = settings?.DumpAllHotkey?.Value.Key ?? Keys.None;
