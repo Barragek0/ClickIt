@@ -2,7 +2,8 @@ namespace ClickIt.Features.Click.Application;
 
 internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependencies dependencies)
 {
-    private const int HoverSettleMs = 65;
+    private const int HoverPollMs = 20;
+    private const int HoverWaitLimitMs = 100;
     private readonly Lock _stateLock = new();
     private readonly long[] _addresses = new long[3];
     private readonly string?[] _names = new string?[3];
@@ -11,6 +12,7 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
     private int _nextProbe;
     private long _lastManuallyHoveredAddress;
     private List<UltimatumPanelOptionPreview> _choices = [];
+    private bool _preserveSelection;
 
     internal List<UltimatumPanelOptionPreview> Resolve(
         List<UltimatumPanelOptionPreview> previews, long panelAddress, bool preserveSelection)
@@ -26,6 +28,7 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
         List<UltimatumPanelOptionPreview> previews, long panelAddress, bool preserveSelection, object inputLock)
     {
         _choices = previews;
+        _preserveSelection = preserveSelection;
         if (previews.Count is 0 or > 3)
         {
             _count = 0;
@@ -44,13 +47,6 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
             Array.Clear(_names);
             for (int i = 0; i < _count; i++)
                 _addresses[i] = previews[i].Element.Address;
-        }
-
-        if (!previews.Any(static choice => choice.PriorityIndex == int.MaxValue))
-        {
-            Array.Clear(_names);
-            _nextProbe = 0;
-            return previews;
         }
 
         try
@@ -87,16 +83,15 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
         return ApplyNames(previews, _names, dependencies.Settings.GetUltimatumModifierPriority(), preserveSelection);
     }
 
-    internal bool TryProbeDuringClick(bool allowWhenPaused, Func<bool> canClick)
+    internal bool TryProbeDuringClick(bool allowWhenPaused, Func<bool> canClick, Action<bool, Vector2> handleChoices, Action<List<UltimatumPanelOptionPreview>> publish)
     {
         if (dependencies.CursorInteractionLock is not object inputLock)
             return false;
 
         lock (_stateLock)
         {
-            if (_nextProbe >= _count || _lastManuallyHoveredAddress != 0
-                || !_choices.Any(static choice => choice.PriorityIndex == int.MaxValue)
-                || !_names.Any(static name => name == null) || (allowWhenPaused && _panelAddress == 0)
+            if (_count != 3 || _nextProbe >= _count || _lastManuallyHoveredAddress != 0
+                || (allowWhenPaused && _panelAddress == 0)
                 || !Monitor.TryEnter(inputLock))
                 return false;
 
@@ -118,8 +113,41 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
                 if (!IsInside(window, original))
                     return false;
 
-                int slot = _nextProbe++;
-                return Probe(_choices[slot], slot, window, original, canClick);
+                Mouse.POINT current = original;
+                try
+                {
+                    for (int slot = 0; slot < _count; slot++)
+                    {
+                        _names[slot] = null;
+                        if (!Probe(_choices[slot], slot, window, ref current, canClick))
+                            return true;
+                        publish(ApplyNames(_choices, _names, dependencies.Settings.GetUltimatumModifierPriority(), _preserveSelection));
+                    }
+                    IReadOnlyList<string> priorities = dependencies.Settings.GetUltimatumModifierPriority();
+                    for (int slot = 0; slot < _count; slot++)
+                    {
+                        if (_names[slot] is string name && UltimatumModifierPriorityMatcher.GetModifierPriorityIndex(name, priorities) != int.MaxValue)
+                            continue;
+                        if (!Probe(_choices[slot], slot, window, ref current, canClick))
+                            return true;
+                        publish(ApplyNames(_choices, _names, priorities, _preserveSelection));
+                    }
+                    bool allResolved = _names.Take(_count).All(name => name != null
+                        && UltimatumModifierPriorityMatcher.GetModifierPriorityIndex(name, priorities) != int.MaxValue);
+                    _nextProbe = allResolved ? _count : 0;
+                    if (allResolved && canClick() && CursorStillAt(current.X, current.Y))
+                    {
+                        handleChoices(panelVisible, new Vector2(window.X, window.Y));
+                        if (Mouse.GetCursorPos(out Mouse.POINT afterAction))
+                            current = afterAction;
+                    }
+                }
+                finally
+                {
+                    if (dependencies.GameController.Window?.IsForeground() == true && CursorStillAt(current.X, current.Y))
+                        Mouse.SetCursorPos(original.X, original.Y);
+                }
+                return true;
             }
             catch (Exception ex)
             {
@@ -145,7 +173,7 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
         return string.Empty;
     }
 
-    private bool Probe(UltimatumPanelOptionPreview choice, int slot, RectangleF window, Mouse.POINT original, Func<bool> canClick)
+    private bool Probe(UltimatumPanelOptionPreview choice, int slot, RectangleF window, ref Mouse.POINT current, Func<bool> canClick)
     {
         Element element = choice.Element;
         if (_addresses[slot] == 0 || !element.IsValid || !element.IsVisible)
@@ -155,28 +183,35 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
         Vector2 point = rect.Center;
         int x = (int)MathF.Round(window.X + point.X);
         int y = (int)MathF.Round(window.Y + point.Y);
+        string previousTooltip = UltimatumUiTreeResolver.ResolveKnownTooltipModifier(dependencies.GameController.IngameState?.UIHoverTooltip);
         if (rect.Width <= 0 || rect.Height <= 0 || !IsInside(window, new Mouse.POINT { X = x, Y = y })
             || !dependencies.IsClickableInEitherSpace(point, "Ultimatum")
             || dependencies.GameController.Window?.IsForeground() != true
-            || !CursorStillAt(original.X, original.Y) || !canClick() || !Mouse.SetCursorPos(x, y))
+            || !CursorStillAt(current.X, current.Y) || !canClick() || !Mouse.SetCursorPos(x, y))
             return false;
-
-        try
+        current = new Mouse.POINT { X = x, Y = y };
+        long deadline = Environment.TickCount64 + HoverWaitLimitMs;
+        ClickPipelineTiming.Sleep(HoverPollMs);
+        while (dependencies.GameController.Window?.IsForeground() == true
+            && CursorStillAt(x, y) && canClick()
+            && element.IsValid && element.IsVisible)
         {
-            ClickPipelineTiming.Sleep(HoverSettleMs);
-            if (dependencies.GameController.Window?.IsForeground() == true
-                && CursorStillAt(x, y) && canClick()
-                && element.IsValid && element.IsVisible
-                && AutoAuguryFatesClickService.IsHoverOnElement(dependencies.GameController.IngameState?.UIHoverElement, _addresses[slot]))
-                ReadTooltip(element, slot);
+            if (AutoAuguryFatesClickService.IsHoverOnElement(dependencies.GameController.IngameState?.UIHoverElement, _addresses[slot]))
+            {
+                string attached = UltimatumUiTreeResolver.ReadAttachedModifierName(element);
+                string tooltip = UltimatumUiTreeResolver.ResolveKnownTooltipModifier(dependencies.GameController.IngameState?.UIHoverTooltip);
+                if (attached.Length > 0)
+                    _names[slot] = attached;
+                else if (tooltip.Length > 0 && !string.Equals(tooltip, previousTooltip, StringComparison.OrdinalIgnoreCase))
+                    _names[slot] = tooltip;
+                if (_names[slot] != null)
+                    break;
+            }
+            if (Environment.TickCount64 >= deadline)
+                break;
+            ClickPipelineTiming.Sleep(HoverPollMs);
         }
-        finally
-        {
-            if (dependencies.GameController.Window?.IsForeground() == true && CursorStillAt(x, y))
-                Mouse.SetCursorPos(original.X, original.Y);
-        }
-
-        return true;
+        return dependencies.GameController.Window?.IsForeground() == true && CursorStillAt(x, y) && canClick();
     }
 
     private void ReadTooltip(Element element, int slot)
@@ -196,7 +231,7 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
         for (int i = 0; i < previews.Count; i++)
         {
             UltimatumPanelOptionPreview preview = previews[i];
-            if (preview.PriorityIndex == int.MaxValue && names[i] is string name)
+            if (names[i] is string name)
             {
                 int rank = UltimatumModifierPriorityMatcher.GetModifierPriorityIndex(name, priorities);
                 if (rank != int.MaxValue)

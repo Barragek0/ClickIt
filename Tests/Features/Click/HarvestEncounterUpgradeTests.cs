@@ -5,6 +5,19 @@ public class HarvestEncounterUpgradeTests
 {
     [DataTestMethod]
     [TestCategory("Regression")]
+    [DataRow("Spawns 4 additional Rare Tier 3 Sacred Fauna\nSacred Fauna drop 121% increased Quantity of Lifeforce", true)]
+    [DataRow("Spawns 3 additional Rare Tier 3 Sacred Fauna\nSacred Fauna drop 121% increased Quantity of Lifeforce", false)]
+    [DataRow("Spawns 4 additional Rare Tier 3 Sacred Fauna", false)]
+    public void MatchesTarget_RequiresRareFaunaAndAnEnabledOrTarget(string modifiers, bool expected)
+    {
+        HashSet<string> andTargets = ["fauna"];
+        HarvestEncounterUpgrade.MatchesTarget(modifiers, true, 1, true, 2, duplicated: true,
+            lifeforce: true, minLifeforce: 100, additionalRareTier3SacredFauna: true,
+            minAdditionalRareTier3SacredFauna: 4, andTargets: andTargets).Should().Be(expected);
+    }
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
     [DataRow("Tier 3 Sacred Fauna drop 2 additional Stacked Decks\nSacred Fauna drop 100% increased Quantity of Lifeforce\nItems dropped by Sacred Fauna are Duplicated", true)]
     [DataRow("Tier 3 Sacred Fauna drop 2 additional Stacked Decks\nItems dropped by Sacred Fauna are Duplicated", false)]
     [DataRow("Tier 3 Sacred Fauna drop 2 additional Stacked Decks\nSacred Fauna drop 100% increased Quantity of Lifeforce", false)]

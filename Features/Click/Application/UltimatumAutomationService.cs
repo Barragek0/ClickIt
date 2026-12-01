@@ -46,7 +46,13 @@ namespace ClickIt.Features.Click.Application
             => _previewService.Refresh();
 
         internal bool TryProbeHoverDuringClick(bool allowWhenPaused, Func<bool> canClick)
-            => _previewService.TryProbeHoverDuringClick(allowWhenPaused, canClick);
+            => _previewService.TryProbeHoverDuringClick(allowWhenPaused, canClick, (panelVisible, topLeft) =>
+            {
+                if (panelVisible)
+                    TryHandlePanelUi(topLeft);
+                else if (_previewService.TryGetGroundLabel(GameWindowRectResolver.Resolve(_dependencies.GameController), out LabelOnGround? label) && label != null)
+                    TryClickPreferredModifier(label, topLeft);
+            });
 
         public bool TryHandlePanelUi(Vector2 windowTopLeft)
             => _panelAutomationService.TryHandlePanelUi(windowTopLeft);
@@ -86,7 +92,7 @@ namespace ClickIt.Features.Click.Application
             {
                 var option = options[i];
                 string probed = _previewService.ReadProbedModifier(0, option.OptionElement);
-                if (probed.Length > 0 && option.ModifierName.StartsWith("Unknown Option ", StringComparison.Ordinal))
+                if (probed.Length > 0)
                     options[i] = (option.OptionElement, probed);
             }
             LogDiagnostics("[TryClickPreferredUltimatumModifier]", diagnostics);

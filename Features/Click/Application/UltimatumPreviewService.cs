@@ -52,12 +52,22 @@ namespace ClickIt.Features.Click.Application
             }
         }
 
-        internal bool TryProbeHoverDuringClick(bool allowWhenPaused, Func<bool> canClick)
+        internal bool TryProbeHoverDuringClick(bool allowWhenPaused, Func<bool> canClick, Action<bool, Vector2> handleChoices)
         {
             if (_dependencies.Automation.Settings.ShowUltimatumOptionOverlay?.Value != true)
                 Refresh();
-            return _hoverPreview.TryProbeDuringClick(allowWhenPaused, canClick);
+            return _hoverPreview.TryProbeDuringClick(allowWhenPaused, canClick, handleChoices, previews =>
+            {
+                lock (_snapshotLock)
+                {
+                    _snapshotFound = previews.Count > 0;
+                    _snapshotPreviews = previews;
+                }
+            });
         }
+
+        internal bool TryGetGroundLabel(RectangleF window, out LabelOnGround? label)
+            => TryGetActiveGroundLabel(window, out label);
 
         internal string ReadProbedModifier(long panelAddress, Element element)
             => _hoverPreview.ReadProbedModifier(panelAddress, element);

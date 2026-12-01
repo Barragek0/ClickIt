@@ -5,6 +5,28 @@ namespace ClickIt.Tests.Features.Click
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void ApplyNames_ReplacesStaleRankAndSelectsNewBestChoice()
+        {
+            var first = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
+            var second = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
+            List<UltimatumPanelOptionPreview> cached =
+            [
+                new(default, first, "Razor Dance II", 1, false),
+                new(default, second, "Stalking Ruin III", 0, true)
+            ];
+
+            var result = UltimatumHoverPreview.ApplyNames(cached, ["Stalking Ruin III", "Razor Dance II"],
+                ["Stalking Ruin", "Razor Dance"], preserveSelection: false);
+
+            result[0].IsSelected.Should().BeTrue();
+            result[0].PriorityIndex.Should().Be(0);
+            result[1].IsSelected.Should().BeFalse();
+            result[1].PriorityIndex.Should().Be(1);
+            cached[1].IsSelected.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ApplyNames_ReranksGrayChoiceWithoutChangingCachedPreview()
         {
             var first = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));

@@ -194,9 +194,6 @@ namespace ClickIt.Features.Click.Application
             for (int i = 0; i < candidates.Count; i++)
             {
                 UltimatumPanelChoiceCandidate candidate = candidates[i];
-                if (candidate.ModifierName.Length != 0)
-                    continue;
-
                 string name = readModifier(panel.Address, candidate.ChoiceElement);
                 if (name.Length != 0)
                     candidates[i] = new(candidate.ChoiceElement, name, UltimatumModifierPriorityMatcher.GetModifierPriorityIndex(name, priorities), candidate.IsSaturated);
