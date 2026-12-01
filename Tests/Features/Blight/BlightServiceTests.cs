@@ -3,6 +3,21 @@ namespace ClickIt.Tests.Features.Blight;
 [TestClass]
 public class BlightServiceTests
 {
+    [DataTestMethod]
+    [DataRow(true, true, true)]
+    [DataRow(true, false, false)]
+    [DataRow(false, true, true)]
+    [DataRow(false, false, false)]
+    [TestCategory("Regression")]
+    public void TowerBuildingUsesItsOwnToggleInEitherColumn(bool clickBlight, bool clickTowers, bool expected)
+    {
+        var settings = new ClickItSettings();
+        settings.ClickBlight.Value = clickBlight;
+        settings.ClickBlightTowers.Value = clickTowers;
+
+        BlightService.AreTowerBuildsEnabled(settings).Should().Be(expected);
+    }
+
     [TestMethod]
     [TestCategory("Regression")]
     public void TowerControl_UsesUnblockedPointWithinControl()

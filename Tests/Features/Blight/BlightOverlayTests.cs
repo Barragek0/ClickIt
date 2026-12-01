@@ -5,6 +5,22 @@ public class BlightOverlayTests
 {
     [TestMethod]
     [TestCategory("Regression")]
+    public void IsEnabled_FollowsTowerBuildingInEitherColumn()
+    {
+        var settings = new ClickItSettings();
+        var overlay = new BlightOverlay(new BlightService(settings));
+
+        settings.ClickBlightTowers.Value = true;
+        settings.ClickBlight.Value = false;
+        overlay.IsEnabled(settings).Should().BeTrue();
+
+        settings.ClickBlight.Value = true;
+        settings.ClickBlightTowers.Value = false;
+        overlay.IsEnabled(settings).Should().BeFalse();
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void ShouldRenderDebugLaneLabels_RequiresDebugMode()
     {
         var settings = new ClickItSettings();

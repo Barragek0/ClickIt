@@ -1,4 +1,4 @@
-﻿namespace ClickIt.Features.Blight;
+namespace ClickIt.Features.Blight;
 
 public sealed class BlightService
 {
@@ -19,6 +19,9 @@ public sealed class BlightService
     internal string DumpPumpStateMachine()
         => PumpEntity is { } pump ? BlightEncounter.DumpPumpStateMachine(pump) : "Pump: (none)";
     internal bool IsEncounterActive => _encounter.IsActive;
+    internal bool IsTowerBuildingEnabled => AreTowerBuildsEnabled(_settings);
+    internal static bool AreTowerBuildsEnabled(ClickItSettings settings)
+        => settings.ClickBlightTowers.Value;
     internal IReadOnlyList<BlightCachedTower> KnownTowers => _cache.KnownTowers;
     internal IReadOnlyDictionary<NumVector2, System.Numerics.Vector3> PathwayWorldPositions => _cache.PathwayWorldPositions;
 
@@ -315,7 +318,7 @@ public sealed class BlightService
     internal BlightBuildAction TryProgressBlightBuilding(IReadOnlyList<LabelOnGround>? allLabels)
     {
         _lastLabels = allLabels;
-        if (!_settings.ClickBlightTowers.Value || !IsEncounterActive)
+        if (!IsTowerBuildingEnabled || !IsEncounterActive)
             return new BlightBuildAction(BlightBuildActionKind.None, DebugMessage: "Inactive");
 
         long executorStart = Stopwatch.GetTimestamp();

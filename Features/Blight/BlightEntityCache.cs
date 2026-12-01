@@ -877,7 +877,7 @@ internal sealed class BlightEntityCache
     {
         _gameController = gameController;
 
-        if (!_settings.ClickBlightTowers.Value)
+        if (!BlightService.AreTowerBuildsEnabled(_settings))
         {
             ClearRequested?.Invoke();
             return;
@@ -1356,7 +1356,7 @@ internal sealed class BlightEntityCache
 
     internal void ScanFoundations(IReadOnlyList<LabelOnGround>? allLabels)
     {
-        if (!_settings.ClickBlightTowers.Value)
+        if (!BlightService.AreTowerBuildsEnabled(_settings))
         {
             ClearRequested?.Invoke();
             return;

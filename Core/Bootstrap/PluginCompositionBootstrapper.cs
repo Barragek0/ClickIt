@@ -143,7 +143,8 @@ namespace ClickIt.Core.Bootstrap
                 clickAutomationPort.GetBlightPathfindTarget
                     = () => services.BlightService.GetPathfindingTargetEntity();
                 clickAutomationPort.IsBlightEncounterActive
-                    = () => services.BlightService.IsEncounterActive
+                    = () => services.BlightService.IsTowerBuildingEnabled
+                        && services.BlightService.IsEncounterActive
                         && (services.BlightService.KnownTowers.Count > 0
                             || services.BlightService.TowerEntities.Count > 0);
             }

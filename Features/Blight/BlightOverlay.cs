@@ -65,7 +65,7 @@ namespace ClickIt.Features.Blight
         public ProcessingSection ProcessingSection => ProcessingSection.Blight;
 
         public bool IsEnabled(ClickItSettings settings)
-            => settings.ClickBlightTowers.Value;
+            => BlightService.AreTowerBuildsEnabled(settings);
 
         // Coroutine thread — entity refresh + foundation scanning + lane coverage, off the render thread (reported as one Scan stage).
         public void Refresh(OverlayRefreshContext ctx)
