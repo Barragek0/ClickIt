@@ -280,19 +280,19 @@ namespace ClickIt.Tests.Features.Labels.Classification
         }
 
         [TestMethod]
-        public void ShouldClickChest_UsesHeistToggle_ForLeagueHeistMetadataPath()
+        public void ShouldClickChest_AllowsUnidentifiedHeistChestWhenBothTypesAreEnabled()
         {
             const string heistPath = "Metadata/Chests/LeagueHeist/MilitaryChests/HeistChestPathMilitary";
 
             var disabled = InvokeChestMechanicFromConfiguredRules(false, true, true, true, true, true, false, false, false, true, true, true, EntityType.Chest, heistPath, "Military Supplies");
-            var enabled = InvokeChestMechanicFromConfiguredRules(false, true, true, true, true, true, true, false, false, true, true, true, EntityType.Chest, heistPath, "Military Supplies");
+            var enabled = InvokeChestMechanicFromConfiguredRules(false, true, true, true, true, true, true, true, false, true, true, true, EntityType.Chest, heistPath, "Military Supplies");
 
             disabled.Should().BeNull();
             enabled.Should().Be("league-chests");
         }
 
         [TestMethod]
-        public void ShouldClickChest_UsesEitherHeistSecureToggle_ForLeagueHeistMetadataPathWithoutSpecificName()
+        public void ShouldClickChest_RequiresBothHeistSecureToggles_WhenChestTypeIsUnknown()
         {
             const string heistPath = "Metadata/Chests/LeagueHeist/MilitaryChests/HeistChestPathMilitary";
 
@@ -301,8 +301,8 @@ namespace ClickIt.Tests.Features.Labels.Classification
             var repositoryEnabled = InvokeChestMechanicFromConfiguredRules(false, true, true, true, true, true, false, true, false, true, true, true, EntityType.Chest, heistPath, "Military Supplies");
 
             disabled.Should().BeNull();
-            lockerEnabled.Should().Be("league-chests");
-            repositoryEnabled.Should().Be("league-chests");
+            lockerEnabled.Should().BeNull();
+            repositoryEnabled.Should().BeNull();
         }
 
         [TestMethod]

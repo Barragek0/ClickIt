@@ -28,14 +28,13 @@ namespace ClickIt.Tests.Features.Labels.Classification.Policies
         }
 
         [TestMethod]
-        public void IsEnabled_ReturnsFalse_WhenSettlersOreIsDisabled_ForClickSettings()
+        public void IsEnabled_UsesCopperToggle_WhenHourglassIsDisabled_ForClickSettings()
         {
             ClickSettings settings = CreateClickSettings();
             settings.ClickSettlersOre = false;
+            settings.ClickSettlersCopper = true;
 
-            bool result = SettlersMechanicPolicy.IsEnabled(SettlersClickFlags.From(settings), MechanicIds.SettlersCopper);
-
-            result.Should().BeFalse();
+            SettlersMechanicPolicy.IsEnabled(SettlersClickFlags.From(settings), MechanicIds.SettlersCopper).Should().BeTrue();
         }
 
         [TestMethod]
@@ -81,14 +80,13 @@ namespace ClickIt.Tests.Features.Labels.Classification.Policies
         }
 
         [TestMethod]
-        public void IsEnabled_ReturnsFalse_WhenSettlersOreIsDisabled_ForClickItSettings()
+        public void IsEnabled_UsesCopperToggle_WhenHourglassIsDisabled_ForClickItSettings()
         {
             ClickItSettings settings = CreateRootSettings();
             settings.ClickSettlersOre.Value = false;
+            settings.ClickSettlersCopper.Value = true;
 
-            bool result = SettlersMechanicPolicy.IsEnabled(SettlersClickFlags.From(settings), MechanicIds.SettlersCopper);
-
-            result.Should().BeFalse();
+            SettlersMechanicPolicy.IsEnabled(SettlersClickFlags.From(settings), MechanicIds.SettlersCopper).Should().BeTrue();
         }
 
         [TestMethod]

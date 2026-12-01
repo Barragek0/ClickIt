@@ -16,7 +16,7 @@ namespace ClickIt.Features.Click.Selection
 
         internal SettlersOreCandidate? ResolveNextSettlersOreCandidate()
         {
-            if (!_dependencies.Settings.ClickSettlersOre.Value)
+            if (!SettlersClickFlags.From(_dependencies.Settings).AnyEnabled)
                 return null;
 
             bool captureClickDebug = _dependencies.ClickDebugPublisher.ShouldCaptureClickDebug();

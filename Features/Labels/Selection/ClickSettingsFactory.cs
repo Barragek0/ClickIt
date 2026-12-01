@@ -18,7 +18,7 @@ namespace ClickIt.Features.Labels.Selection
             bool hotkeyHeld = _isClickHotkeyHeld(_settings.ClickLabelKeyBinding);
             bool applyLazyRestrictions = _settings.LazyMode.Value && hasRestricted && !hotkeyHeld;
 
-            bool settlersOreEnabled = !applyLazyRestrictions && _settings.ClickSettlersOre.Value;
+            bool settlersOreEnabled = !applyLazyRestrictions;
             bool leagueChestsEnabled = !applyLazyRestrictions && _settings.ClickLeagueChests.Value;
             IReadOnlySet<string> enabledLeagueChestSpecificIds = BuildEnabledLeagueChestSpecificIds(_settings, leagueChestsEnabled);
             IReadOnlyList<string> mechanicPriorities = _settings.GetMechanicPriorityOrder();
@@ -58,10 +58,11 @@ namespace ClickIt.Features.Labels.Selection
                 HighlightExarch = _settings.HighlightExarchAltars.Value,
                 ClickEater = _settings.ClickEaterAltars.Value,
                 ClickExarch = _settings.ClickExarchAltars.Value,
+                CorruptEssences = EssenceService.HasCorruptionSelection(_settings),
                 ClickEssences = _settings.ClickEssences.Value,
                 ClickCrafting = _settings.ClickCraftingRecipes.Value,
                 ClickBreach = _settings.ClickBreachNodes.Value,
-                ClickSettlersOre = settlersOreEnabled,
+                ClickSettlersOre = settlersOreEnabled && _settings.ClickSettlersOre.Value,
                 ClickSettlersCrimsonIron = settlersOreEnabled && _settings.ClickSettlersCrimsonIron.Value,
                 ClickSettlersCopper = settlersOreEnabled && _settings.ClickSettlersCopper.Value,
                 ClickSettlersPetrifiedWood = settlersOreEnabled && _settings.ClickSettlersPetrifiedWood.Value,

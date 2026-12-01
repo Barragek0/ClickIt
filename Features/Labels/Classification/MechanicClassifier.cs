@@ -97,7 +97,7 @@ namespace ClickIt.Features.Labels.Classification
                         inventoryInteractionPolicy.ShouldAllowWorldItemWhenInventoryFull))
                     return null;
 
-                if (ShouldClickWorldItemCore(settings.ClickItems, type, item))
+                if (ShouldClickWorldItemCore(settings.ClickItems || (settings.ItemTypeWhitelistMetadata?.Count ?? 0) > 0, type, item))
                     return MechanicIds.Items;
             }
 
@@ -248,7 +248,7 @@ namespace ClickIt.Features.Labels.Classification
             if (!string.IsNullOrWhiteSpace(altar))
                 return altar;
 
-            if (ShouldClickEssence(settings.ClickEssences, label))
+            if (ShouldClickEssence(settings.ClickEssences || settings.CorruptEssences, label))
                 return MechanicIds.Essences;
 
             return GetRitualMechanicId(settings.ClickRitualInitiate, settings.ClickRitualCompleted, path, label);
@@ -360,8 +360,8 @@ namespace ClickIt.Features.Labels.Classification
                 return true;
             }
 
-            // Path-only heist container remains grouped because locker/repository cannot be inferred safely.
-            mechanicId = (lockerEnabled || repositoryEnabled)
+            // An unidentified container is safe only when both possible types are enabled.
+            mechanicId = (lockerEnabled && repositoryEnabled)
                 ? MechanicIds.LeagueChests
                 : null;
             return true;
@@ -529,7 +529,8 @@ namespace ClickIt.Features.Labels.Classification
 
         internal static bool ShouldClickStrongbox(ClickSettings settings, string path, LabelOnGround label)
         {
-            if (string.IsNullOrEmpty(path) || !TryGetLabelItem(label, out object? item) || item == null)
+            if (string.IsNullOrEmpty(path) || !path.Contains("strongbox", StringComparison.OrdinalIgnoreCase)
+                || !TryGetLabelItem(label, out object? item) || item == null)
                 return false;
 
             // Only reject on a confirmed locked read; an unreadable flag must not hide an openable strongbox.

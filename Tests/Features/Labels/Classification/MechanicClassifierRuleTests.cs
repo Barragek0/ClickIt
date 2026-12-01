@@ -163,8 +163,11 @@ namespace ClickIt.Tests.Features.Labels.Classification
             result.Should().BeFalse();
         }
 
-        [TestMethod]
-        public void ShouldClickStrongbox_ReturnsTrue_ForUniqueStrongbox_WhenClickListContainsUniqueIdentifier()
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("Metadata/Chests/StrongBoxes/Arcanist", true)]
+        [DataRow("Metadata/Monsters/ExampleUnique", false)]
+        public void ShouldClickStrongbox_RequiresStrongboxPath_ForUniqueIdentifier(string path, bool expected)
         {
             var settings = new ClickSettings
             {
@@ -178,9 +181,9 @@ namespace ClickIt.Tests.Features.Labels.Classification
                 RenderName = "Unique Strongbox"
             });
 
-            bool result = MechanicClassifier.ShouldClickStrongbox(settings, "Metadata/Chests/StrongBoxes/Arcanist", label);
+            bool result = MechanicClassifier.ShouldClickStrongbox(settings, path, label);
 
-            result.Should().BeTrue();
+            result.Should().Be(expected);
         }
 
         [TestMethod]

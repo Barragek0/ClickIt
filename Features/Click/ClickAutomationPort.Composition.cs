@@ -206,8 +206,8 @@ namespace ClickIt.Features.Click
             ClickDebugPublisher,
             ClickAutomationSupport.DebugLog)
         {
-            IsEssenceClickingEnabled = () => _settings.ClickEssences.Value,
-            IsStrongboxClickingEnabled = () => _settings.ClickStrongboxes.Value,
+            IsEssenceClickingEnabled = () => _settings.ClickEssences.Value || EssenceService.HasCorruptionSelection(_settings),
+            IsStrongboxClickingEnabled = () => _settings.GetStrongboxClickMetadataIdentifiers().Count > 0,
             ShouldSuppressLockedStrongboxClick = LockedStrongboxLabelSuppression.ShouldSuppress,
             IsClientPointClickable = PointIsInClickableArea
         });

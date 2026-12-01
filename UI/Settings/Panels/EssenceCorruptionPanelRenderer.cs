@@ -21,8 +21,8 @@ namespace ClickIt.UI.Settings.Panels
                 rightHeader: "Don't Corrupt",
                 leftBackground: new Vector4(0.6f, 0.2f, 0.2f, 0.3f),
                 rightBackground: new Vector4(0.2f, 0.6f, 0.2f, 0.3f),
-                drawLeft: () => DrawEssenceCorruptionList("Corrupt##Essence", _settings.EssenceCorruptNames, moveToCorrupt: false, textColor: new Vector4(0.8f, 0.4f, 0.4f, 1.0f)),
-                drawRight: () => DrawEssenceCorruptionList("DontCorrupt##Essence", _settings.EssenceDontCorruptNames, moveToCorrupt: true, textColor: new Vector4(0.4f, 0.8f, 0.4f, 1.0f)));
+                drawLeft: () => DrawEssenceCorruptionList("Corrupt##Essence", _settings.EssenceCorruptNames, moveToCorrupt: false, textColor: SettingsUiPalette.WhitelistTextColor),
+                drawRight: () => DrawEssenceCorruptionList("DontCorrupt##Essence", _settings.EssenceDontCorruptNames, moveToCorrupt: true, textColor: SettingsUiPalette.BlacklistTextColor));
         }
 
         private void DrawEssenceCorruptionList(string id, HashSet<string> sourceSet, bool moveToCorrupt, Vector4 textColor)

@@ -54,8 +54,8 @@ namespace ClickIt.Features.Click.Application
         /// and the player is told rather than left wondering why nothing is being clicked.
         /// </summary>
         internal string? GetVaalOrbWarning()
-            => _dependencies.Settings.ClickEssences.Value
-                && Environment.TickCount64 < Volatile.Read(ref _vaalOrbWarningUntil)
+            => Environment.TickCount64 < Volatile.Read(ref _vaalOrbWarningUntil)
+                && EssenceService.HasCorruptionSelection(_dependencies.Settings)
                 ? "No Vaal Orbs to corrupt essences"
                 : null;
 
@@ -149,7 +149,7 @@ namespace ClickIt.Features.Click.Application
         internal bool TryCorruptEssence(LabelOnGround label, string? mechanicId, Vector2 windowTopLeft)
         {
             if (!string.Equals(mechanicId, MechanicIds.Essences, StringComparison.OrdinalIgnoreCase)
-                || !_dependencies.Settings.ClickEssences.Value)
+                || !EssenceService.HasCorruptionSelection(_dependencies.Settings))
                 return false;
 
             lock (_essenceCorruptionLock)
@@ -162,10 +162,15 @@ namespace ClickIt.Features.Click.Application
                 return DynamicAccess.TryGetLabelItemOnGround(label, out Entity? card)
                     && DynamicAccess.TryReadBool(card, DynamicAccessProfiles.IsTargetable, out bool targetable) && targetable;
 
-            if (!IsEssenceOpeningBlocked(label, mechanicId))
+            if (mechanicId == MechanicIds.Harvest && !_dependencies.Settings.ClickHarvest.Value)
+                return _dependencies.Settings.HarvestBossSeeds.Value
+                    && MechanicClassifier.IsHarvestBossSeedPath(ResolveLabelItemPath(label, explicitPath: null));
+
+            if (mechanicId != MechanicIds.Essences
+                || (_dependencies.Settings.ClickEssences.Value && !IsEssenceOpeningBlocked(label, mechanicId)))
                 return true;
 
-            if (!_dependencies.Settings.ClickEssences.Value)
+            if (!EssenceService.HasCorruptionSelection(_dependencies.Settings))
                 return false;
 
             lock (_essenceCorruptionLock)
@@ -279,8 +284,7 @@ namespace ClickIt.Features.Click.Application
 
                 if (IsRecrystallisationActive() && ShouldCorruptEssenceSecondTime(label))
                 {
-                    if (TryClickVaalOrb(label, windowTopLeft, () => _dependencies.Settings.ClickEssences.Value
-                        && IsRecrystallisationActive() && ShouldCorruptEssenceSecondTime(label)))
+                    if (TryClickVaalOrb(label, windowTopLeft, () => IsRecrystallisationActive() && ShouldCorruptEssenceSecondTime(label)))
                         _essenceSecondCorruptionLabels.Add(id);
                     return true;
                 }
@@ -321,8 +325,7 @@ namespace ClickIt.Features.Click.Application
             => _essenceFirstCorruptionAttempts.GetValueOrDefault(id) < MostFirstCorruptionAttempts;
 
         private bool CanStillCorruptFirstTime(LabelOnGround label)
-            => _dependencies.Settings.ClickEssences.Value
-                && _dependencies.LabelInteractionPort.ShouldCorruptEssence(label);
+            => _dependencies.LabelInteractionPort.ShouldCorruptEssence(label);
 
         /// <summary>
         /// Whether the label reads "Corrupted". False when the label element could not be read, so an unreadable
@@ -654,6 +657,22 @@ namespace ClickIt.Features.Click.Application
 
         private Func<bool>? CreateLabelDispatchCheck(LabelOnGround? label, string? mechanicId, IReadOnlyList<LabelOnGround>? allLabels)
         {
+            if (label != null && mechanicId == MechanicIds.Essences)
+                return () => _dependencies.Settings.ClickEssences.Value && !IsEssenceOpeningBlocked(label, mechanicId);
+            if (label != null && mechanicId == MechanicIds.Harvest)
+            {
+                bool bossSeed = MechanicClassifier.IsHarvestBossSeedPath(ResolveLabelItemPath(label, explicitPath: null));
+                return () => bossSeed ? _dependencies.Settings.HarvestBossSeeds.Value : _dependencies.Settings.ClickHarvest.Value;
+            }
+            if (label != null && mechanicId == MechanicIds.Betrayal)
+            {
+                bool sculpture = ResolveLabelItemPath(label, explicitPath: null).Contains(
+                    MechanicIds.BetrayalCorpseSculpturePath, StringComparison.OrdinalIgnoreCase);
+                return () => sculpture ? _dependencies.Settings.ClickBetrayalCorpseSculpture.Value : _dependencies.Settings.ClickBetrayal.Value;
+            }
+            if (label != null && mechanicId == MechanicIds.Blight)
+                return () => _dependencies.Settings.ClickBlightPump.Value;
+
             if (label != null && AreaClassification.IsAzuriteMine(_dependencies.GameController)
                 && (mechanicId == MechanicIds.Strongboxes
                     || ResolveLabelItemPath(label, explicitPath: null).Contains("strongbox", StringComparison.OrdinalIgnoreCase)))

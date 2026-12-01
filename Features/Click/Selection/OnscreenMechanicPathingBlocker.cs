@@ -17,7 +17,7 @@ namespace ClickIt.Features.Click.Selection
                 prioritizeOnscreen,
                 _dependencies.Settings.ClickShrines.Value,
                 _dependencies.Settings.ClickLostShipmentCrates.Value,
-                _dependencies.Settings.ClickSettlersOre.Value,
+                SettlersClickFlags.From(_dependencies.Settings).AnyEnabled,
                 _dependencies.Settings.ClickEaterAltars.Value,
                 _dependencies.Settings.ClickExarchAltars.Value);
             if (!shouldEvaluateOnscreenMechanicChecks)

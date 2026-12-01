@@ -9,6 +9,8 @@ namespace ClickIt.Features.Labels.Classification.Policies
         bool ClickBismuth,
         bool ClickVerisium)
     {
+        internal bool AnyEnabled => ClickOre || ClickCrimsonIron || ClickCopper || ClickPetrifiedWood || ClickBismuth || ClickVerisium;
+
         internal static SettlersClickFlags From(ClickSettings settings)
             => new(
                 settings.ClickSettlersOre,
@@ -39,7 +41,7 @@ namespace ClickIt.Features.Labels.Classification.Policies
 
         internal static bool IsEnabled(SettlersClickFlags flags, string? mechanicId)
         {
-            if (!flags.ClickOre || string.IsNullOrWhiteSpace(mechanicId))
+            if (string.IsNullOrWhiteSpace(mechanicId))
                 return false;
 
             return mechanicId switch

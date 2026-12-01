@@ -40,7 +40,7 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
-        public void ResolveNextSettlersOreCandidate_ReturnsNull_WithoutCollectingLabels_WhenFeatureDisabled()
+        public void ResolveNextSettlersOreCandidate_ReturnsNull_WithoutCollectingLabels_WhenAllSettlersActionsAreDisabled()
         {
             bool collectedAddresses = false;
             var selector = new SettlersOreTargetSelector(new SettlersOreTargetSelectorDependencies(
@@ -48,6 +48,11 @@ namespace ClickIt.Tests.Features.Click
                 {
                     ClickLostShipmentCrates = new ToggleNode(true),
                     ClickSettlersOre = new ToggleNode(false),
+                    ClickSettlersCrimsonIron = new ToggleNode(false),
+                    ClickSettlersCopper = new ToggleNode(false),
+                    ClickSettlersPetrifiedWood = new ToggleNode(false),
+                    ClickSettlersBismuth = new ToggleNode(false),
+                    ClickSettlersVerisium = new ToggleNode(false),
                     ClickDistance = new RangeNode<int>(600, 0, 1000)
                 },
                 GameController: null!,

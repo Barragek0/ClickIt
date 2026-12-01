@@ -24,14 +24,16 @@ namespace ClickIt.Tests.Features.Mechanics
         [DataTestMethod]
         [TestCategory("Settings")]
         [DataRow(false, false, false)]
-        [DataRow(false, true, false)]
+        [DataRow(false, true, true)]
         [DataRow(true, false, false)]
         [DataRow(true, true, true)]
-        public void TryResolve_CorpseSculptureRequiresBothSettings(bool betrayal, bool sculpture, bool expected)
+        public void TryResolve_BetrayalChoicesAndCorpseSculpturesUseSeparateSettings(bool betrayal, bool sculpture, bool expected)
         {
             ClickSettings settings = new() { ClickBetrayal = betrayal, ClickBetrayalCorpseSculpture = sculpture };
             InteractionMechanicRuleCatalog.TryResolve(settings, "Metadata/Terrain/Leagues/Betrayal/BetrayalCorpseSculpture",
                 DummyLabel, null, CreateInventoryInteractionPolicy()).Should().Be(expected ? MechanicIds.Betrayal : null);
+            InteractionMechanicRuleCatalog.TryResolve(settings, "Metadata/Terrain/BetrayalMakeChoice/Some",
+                DummyLabel, null, CreateInventoryInteractionPolicy()).Should().Be(betrayal ? MechanicIds.Betrayal : null);
         }
 
         [DataTestMethod]
@@ -75,16 +77,18 @@ namespace ClickIt.Tests.Features.Mechanics
         [DataTestMethod]
         [TestCategory("Settings")]
         [DataRow(false, false, false)]
-        [DataRow(false, true, false)]
+        [DataRow(false, true, true)]
         [DataRow(true, false, false)]
         [DataRow(true, true, true)]
-        public void TryResolve_HarvestBossSeedRequiresBothSettings(bool harvest, bool bossSeeds, bool expected)
+        public void TryResolve_HarvestBossSeedUsesItsOwnSetting(bool harvest, bool bossSeeds, bool expected)
         {
             ClickSettings settings = new() { ClickHarvest = harvest, HarvestBossSeeds = bossSeeds };
             string? result = InteractionMechanicRuleCatalog.TryResolve(settings,
                 "Metadata/Terrain/Leagues/Harvest/Objects/BossSeed", DummyLabel, null, CreateInventoryInteractionPolicy());
 
             result.Should().Be(expected ? MechanicIds.Harvest : null);
+            InteractionMechanicRuleCatalog.TryResolve(settings, "Metadata/Terrain/Leagues/Harvest/Objects/HarvestEncounterTree",
+                DummyLabel, null, CreateInventoryInteractionPolicy()).Should().Be(harvest ? MechanicIds.Harvest : null);
         }
 
         [DataTestMethod]
@@ -189,7 +193,7 @@ namespace ClickIt.Tests.Features.Mechanics
         }
 
         [TestMethod]
-        public void TryResolve_RequiresStrongboxMechanicToggle()
+        public void TryResolve_StrongboxClickListWorksInEitherColumn()
         {
             ClickSettings settings = new()
             {
@@ -210,7 +214,7 @@ namespace ClickIt.Tests.Features.Mechanics
                 gameController: null,
                 CreateInventoryInteractionPolicy());
 
-            result.Should().BeNull();
+            result.Should().Be(MechanicIds.Strongboxes);
         }
 
         [TestMethod]
@@ -264,7 +268,7 @@ namespace ClickIt.Tests.Features.Mechanics
 
             ClickSettings pumpEnabled = new()
             {
-                ClickBlight = true,
+                ClickBlight = false,
                 ClickBlightPump = true
             };
 

@@ -11,21 +11,22 @@ namespace ClickIt.Features.Mechanics.Rules
     {
         private static readonly Func<InteractionRuleContext, string?>[] OrderedRules =
         [
-            static ctx => ctx.Settings.ClickHarvest && (MechanicClassifier.IsHarvestPath(ctx.Path)
-                || (ctx.Settings.HarvestBossSeeds && MechanicClassifier.IsHarvestBossSeedPath(ctx.Path)))
+            static ctx => (MechanicClassifier.IsHarvestBossSeedPath(ctx.Path)
+                ? ctx.Settings.HarvestBossSeeds
+                : ctx.Settings.ClickHarvest && MechanicClassifier.IsHarvestPath(ctx.Path))
                 ? MechanicIds.Harvest : null,
             static ctx => ctx.Settings.ClickSulphite && ctx.Path.Contains(Constants.DelveMineral, StringComparison.OrdinalIgnoreCase)
                 ? MechanicIds.DelveSulphiteVeins : null,
-            static ctx => ctx.Settings.ClickStrongboxes
-                && (ctx.Settings.StrongboxClickMetadata?.Count ?? 0) > 0
+            static ctx => (ctx.Settings.StrongboxClickMetadata?.Count ?? 0) > 0
                 && MechanicClassifier.ShouldClickStrongbox(ctx.Settings, ctx.Path, ctx.Label)
                     ? MechanicIds.Strongboxes : null,
             static ctx => ctx.Settings.ClickSanctum && ctx.Path.Contains("Sanctum", StringComparison.OrdinalIgnoreCase)
                 ? MechanicIds.Sanctum : null,
-            static ctx => ctx.Settings.ClickBetrayal && (ctx.Path.Contains("BetrayalMakeChoice", StringComparison.OrdinalIgnoreCase)
-                || (ctx.Settings.ClickBetrayalCorpseSculpture && ctx.Path.Contains(MechanicIds.BetrayalCorpseSculpturePath, StringComparison.OrdinalIgnoreCase)))
+            static ctx => (ctx.Path.Contains(MechanicIds.BetrayalCorpseSculpturePath, StringComparison.OrdinalIgnoreCase)
+                ? ctx.Settings.ClickBetrayalCorpseSculpture
+                : ctx.Settings.ClickBetrayal && ctx.Path.Contains("BetrayalMakeChoice", StringComparison.OrdinalIgnoreCase))
                 ? MechanicIds.Betrayal : null,
-            static ctx => ctx.Settings.ClickBlight && ctx.Settings.ClickBlightPump
+            static ctx => ctx.Settings.ClickBlightPump
                 && ctx.Path.Contains("BlightPump", StringComparison.OrdinalIgnoreCase)
                     ? MechanicIds.Blight : null,
             static ctx => ctx.Settings.ClickAlvaTempleDoors

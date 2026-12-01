@@ -42,6 +42,7 @@ namespace ClickIt.Features.Labels
         public bool HighlightExarch { get; set; }
         public bool ClickEater { get; set; }
         public bool ClickExarch { get; set; }
+        public bool CorruptEssences { get; set; }
         public bool ClickEssences { get; set; }
         public bool ClickCrafting { get; set; }
         public bool ClickBreach { get; set; }

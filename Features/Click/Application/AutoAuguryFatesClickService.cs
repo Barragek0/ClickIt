@@ -30,6 +30,9 @@ internal sealed class AutoAuguryFatesClickService(
     internal readonly record struct Card(string Fate, RectangleF Rect, bool Selected);
     internal readonly record struct PendingClick(bool AtBoss, bool Confirm, string Fate, RectangleF Rect, int SelectedCount);
 
+    internal static bool IsEnabledBySettings(ClickItSettings settings)
+        => settings.ClickRecommendedFates.Value;
+
     internal bool IsPluginAvailable => TryGetBridge(out _, out _);
 
     private bool TryGetBridge(
@@ -56,7 +59,7 @@ internal sealed class AutoAuguryFatesClickService(
 
     internal bool TryHandlePanel()
     {
-        if (!_settings.ClickFates.Value || !_settings.ClickRecommendedFates.Value)
+        if (!IsEnabledBySettings(_settings))
         {
             _pending = null;
             _absentSince = null;
@@ -160,6 +163,9 @@ internal sealed class AutoAuguryFatesClickService(
             // Fate cards and their confirmation remain interactive while the paused game displays this UI.
             Func<Element?, bool> validateSettledHover = hover =>
             {
+                if (!IsEnabledBySettings(_settings))
+                    return false;
+
                 SystemDrawingPoint cursor = Mouse.GetCursorPosition();
                 RectangleF currentWindow = GameWindowRectResolver.Resolve(_gameController);
                 if (_gameController.Window?.IsForeground() != true || !_isClickable(point, MechanicIds.Fates))

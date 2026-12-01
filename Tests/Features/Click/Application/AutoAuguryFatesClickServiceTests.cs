@@ -6,6 +6,21 @@ public sealed class AutoAuguryFatesClickServiceTests
     private static readonly RectangleF CardRect = new(50, 60, 100, 120);
     private static readonly RectangleF ConfirmRect = new(400, 500, 100, 40);
 
+    [DataTestMethod]
+    [TestCategory("Settings")]
+    [DataRow(false, false, false)]
+    [DataRow(false, true, true)]
+    [DataRow(true, false, false)]
+    [DataRow(true, true, true)]
+    public void IsEnabledBySettings_UsesRecommendationToggleInEitherColumn(bool clickFates, bool recommendations, bool expected)
+    {
+        var settings = new ClickItSettings();
+        settings.ClickFates.Value = clickFates;
+        settings.ClickRecommendedFates.Value = recommendations;
+
+        AutoAuguryFatesClickService.IsEnabledBySettings(settings).Should().Be(expected);
+    }
+
     [TestMethod]
     [TestCategory("Regression")]
     public void OpeningAndHover_RequireASettledPanelAndReadableTarget()

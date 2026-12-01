@@ -11,6 +11,16 @@ namespace ClickIt.Features.Essence
 
         private readonly ClickItSettings _settings = settings;
 
+        internal static bool HasCorruptionSelection(ClickItSettings settings)
+        {
+            if (settings.CorruptAllEssences.Value || (settings.EssenceCorruptNames?.Count ?? 0) > 0)
+                return true;
+
+            // An empty pair means the corruption settings have not been initialized yet.
+            return (settings.EssenceDontCorruptNames?.Count ?? 0) == 0
+                && settings.GetCorruptEssenceNames().Count > 0;
+        }
+
         public bool ShouldCorruptEssence(Element? label)
             => ShouldCorruptEssence(label == null ? null : new ElementAdapter(label));
 
