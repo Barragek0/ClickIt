@@ -492,12 +492,12 @@ namespace ClickIt.Features.Labels.Classification
             if (string.IsNullOrWhiteSpace(path))
                 return null;
 
-            if ((settings.HighlightExarch || settings.ClickExarch)
+            if (settings.ClickExarch
                 && path.Contains(Constants.CleansingFireAltar, StringComparison.OrdinalIgnoreCase))
                 return MechanicIds.AltarsSearingExarch;
 
 
-            if ((settings.HighlightEater || settings.ClickEater)
+            if (settings.ClickEater
                 && path.Contains(Constants.TangleAltar, StringComparison.OrdinalIgnoreCase))
                 return MechanicIds.AltarsEaterOfWorlds;
 

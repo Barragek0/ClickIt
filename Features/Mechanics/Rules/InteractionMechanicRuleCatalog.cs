@@ -62,6 +62,7 @@ namespace ClickIt.Features.Mechanics.Rules
                 && MechanicIds.IsIceCavesFossilPath(ctx.Path)
                     ? MechanicIds.IceCavesFossil : null,
             static ctx => ctx.Settings.ClickDelveSpawners
+                && !ctx.Path.Contains(Constants.AzuriteEncounterController, StringComparison.OrdinalIgnoreCase)
                 && (ctx.Path.Contains(Constants.DelveEncounter, StringComparison.OrdinalIgnoreCase)
                     || MechanicIds.IsTangledFossilInitiatorPath(ctx.Path))
                     ? MechanicIds.DelveEncounterInitiators : null,

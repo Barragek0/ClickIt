@@ -3,6 +3,84 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class ClickLabelInteractionServiceTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CrawlerChartCheck_RequiresAReadableValidClosedChart()
+        {
+            var chart = new ChartVisibilityProbe { IsValid = true, IsVisible = false };
+            ClickLabelInteractionService.IsDelveChartConfirmedClosed(chart).Should().BeTrue();
+            chart.IsVisible = true;
+            ClickLabelInteractionService.IsDelveChartConfirmedClosed(chart).Should().BeFalse();
+            chart.IsValid = false;
+            chart.IsVisible = false;
+            ClickLabelInteractionService.IsDelveChartConfirmedClosed(chart).Should().BeFalse();
+            ClickLabelInteractionService.IsDelveChartConfirmedClosed(null).Should().BeFalse();
+            ClickLabelInteractionService.IsDelveChartConfirmedClosed(new object()).Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(false, MechanicIds.DelveCrawler)]
+        [DataRow(true, MechanicIds.DelveCrawler)]
+        [DataRow(true, null)]
+        public void CrawlerDispatch_BlocksWhenChartCannotBeRead(bool manual, string? mechanicId)
+        {
+            var label = OffscreenStickyTargetGraphShaper.CreateVisibleLabel(
+                EntityProbeFactory.Create(path: "Metadata/Terrain/Leagues/Delve/Objects/DelveNode"));
+            var port = new MutableMechanicPort { MechanicId = mechanicId };
+            var service = CreateService(request => request.CanDispatchClick?.Invoke() == true,
+                labelInteractionPort: port, settings: new ClickItSettings());
+
+            bool clicked = manual
+                ? service.PerformManualCursorInteraction(Vector2.Zero, false, label: label, mechanicId: mechanicId)
+                : service.PerformResolvedLabelInteraction(Vector2.Zero, label, mechanicId);
+
+            clicked.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CrawlerDispatch_RechecksChartAfterItOpens()
+        {
+            var chart = new ChartVisibilityProbe { IsValid = true, IsVisible = false };
+            var label = OffscreenStickyTargetGraphShaper.CreateVisibleLabel(
+                EntityProbeFactory.Create(path: "Metadata/Terrain/Leagues/Delve/Objects/DelveNode"));
+            var service = CreateService(request =>
+            {
+                request.CanDispatchClick!().Should().BeTrue();
+                chart.IsVisible = true;
+                return request.CanDispatchClick();
+            }, labelInteractionPort: new MutableMechanicPort { MechanicId = MechanicIds.DelveCrawler },
+                settings: new ClickItSettings(), getDelveChart: () => chart);
+
+            service.PerformResolvedLabelInteraction(Vector2.Zero, label, MechanicIds.DelveCrawler).Should().BeFalse();
+        }
+
+        public sealed class ChartVisibilityProbe
+        {
+            public bool IsValid { get; set; }
+            public bool IsVisible { get; set; }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ResolvedLabel_RechecksMechanicBeforeDispatch()
+        {
+            var port = new MutableMechanicPort { MechanicId = MechanicIds.CraftingRecipes };
+            var label = OffscreenStickyTargetGraphShaper.CreateVisibleLabel(EntityProbeFactory.Create(path: "Metadata/CraftingUnlocks/Recipe"));
+            IReadOnlyList<LabelOnGround> labels = [label];
+            var service = CreateService(request =>
+            {
+                request.CanDispatchClick.Should().NotBeNull();
+                request.CanDispatchClick!().Should().BeTrue();
+                port.Labels.Should().BeSameAs(labels);
+                port.MechanicId = null;
+                return request.CanDispatchClick();
+            }, labelInteractionPort: port, settings: new ClickItSettings());
+
+            service.PerformResolvedLabelInteraction(Vector2.Zero, label, MechanicIds.CraftingRecipes, allLabels: labels).Should().BeFalse();
+        }
+
         [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow(false, MechanicIds.DelveAzuriteOnGround, false)]
@@ -255,7 +333,8 @@ namespace ClickIt.Tests.Features.Click
             Func<LabelOnGround, Vector2, IReadOnlyList<LabelOnGround>?, Func<Vector2, bool>?, (bool Success, Vector2 ClickPos)>? tryResolveClickPosition = null,
             ILabelInteractionPort? labelInteractionPort = null,
             Func<bool>? groundItemsVisible = null,
-            ClickItSettings? settings = null)
+            ClickItSettings? settings = null,
+            Func<object?>? getDelveChart = null)
         {
             return new ClickLabelInteractionService(new ClickLabelInteractionServiceDependencies(
                 Settings: settings ?? (ClickItSettings)RuntimeHelpers.GetUninitializedObject(typeof(ClickItSettings)),
@@ -266,7 +345,8 @@ namespace ClickIt.Tests.Features.Click
                 IsInsideWindowInEitherSpace: static _ => true,
                 ExecuteInteraction: executeInteraction,
                 GroundItemsVisible: groundItemsVisible ?? (static () => true),
-                DebugLog: static _ => { }));
+                DebugLog: static _ => { },
+                GetDelveChart: getDelveChart ?? (static () => null)));
         }
 
         private static LabelOnGround CreateOpaqueLabel()
@@ -286,6 +366,21 @@ namespace ClickIt.Tests.Features.Click
 
             public bool ShouldCorruptEssence(LabelOnGround label)
                 => false;
+        }
+
+        private sealed class MutableMechanicPort : ILabelInteractionPort
+        {
+            internal string? MechanicId { get; set; }
+            internal IReadOnlyList<LabelOnGround>? Labels { get; private set; }
+            public SelectionDebugSummary GetSelectionDebugSummary(IReadOnlyList<LabelOnGround>? labels, int startIndex, int maxCount) => default;
+            public void LogSelectionDiagnostics(IReadOnlyList<LabelOnGround>? labels, int startIndex, int maxCount) { }
+            public string? GetMechanicIdForLabel(LabelOnGround? label) => MechanicId;
+            public string? GetMechanicIdForLabelInContext(LabelOnGround? label, IReadOnlyList<LabelOnGround>? labels)
+            {
+                Labels = labels;
+                return MechanicId;
+            }
+            public bool ShouldCorruptEssence(LabelOnGround label) => false;
         }
     }
 }

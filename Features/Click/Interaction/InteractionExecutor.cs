@@ -102,9 +102,10 @@ namespace ClickIt.Features.Click.Interaction
             GameController? gameController = null,
             bool forceUiHoverVerification = false,
             bool allowWhenHotkeyInactive = false,
-            bool avoidCursorMove = false)
+            bool avoidCursorMove = false,
+            Func<bool>? canDispatchClick = null)
         {
-            if (GameInputSafety.ShouldBlockInput(gameController, _settings))
+            if (GameInputSafety.ShouldBlockInput(gameController, _settings) || canDispatchClick?.Invoke() == false)
                 return false;
 
             _clickSleepStartMs = ClickPipelineTiming.ReadSleepTimeMs();
@@ -131,7 +132,7 @@ namespace ClickIt.Features.Click.Interaction
 
             try
             {
-                if (GameInputSafety.ShouldBlockInput(gameController, _settings))
+                if (GameInputSafety.ShouldBlockInput(gameController, _settings) || canDispatchClick?.Invoke() == false)
                     return false;
 
                 bool rightButton = _settings?.LeftHanded?.Value == true;
@@ -142,7 +143,8 @@ namespace ClickIt.Features.Click.Interaction
 
                 try
                 {
-                    while (Keyboard.IsKeyDown(clickKey) && !GameInputSafety.ShouldBlockInput(gameController, _settings))
+                    while (Keyboard.IsKeyDown(clickKey) && !GameInputSafety.ShouldBlockInput(gameController, _settings)
+                        && canDispatchClick?.Invoke() != false)
                         ClickPipelineTiming.Sleep(10);
                 }
                 finally

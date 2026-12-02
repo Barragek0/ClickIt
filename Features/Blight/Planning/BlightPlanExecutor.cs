@@ -742,7 +742,8 @@ internal sealed class BlightPlanExecutor
         return new BlightBuildAction(BlightBuildActionKind.ClickPosition, clickPos, message, IsMenuClick: true,
             ValidateHover: hover =>
             {
-                if (!ReferenceEquals(plan, CurrentPlan)
+                if (!service.IsTowerBuildingEnabled || !service.IsEncounterActive
+                    || !ReferenceEquals(plan, CurrentPlan)
                     || NumVector2.DistanceSquared(playerPosition, gc.Player.GridPosNum) > 0.01f
                     || !expected.IsVisible
                     || BlightMenuInteractions.GetControlRect(expected) is not { } region

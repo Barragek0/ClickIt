@@ -125,7 +125,7 @@ namespace ClickIt.Tests.Features.Labels.Application
         [TestMethod]
         public void GetNextLabelToClick_ReusesCache_WhenLabelsReferenceUnchanged()
         {
-            LabelOnGround label = CreateOpaqueLabel();
+            LabelOnGround label = CreateOpaqueLabel(address: 0x1000);
             int scanCount = 0;
             var service = new LabelSelectionService(new LabelSelectionServiceDependencies(
                 GameController: null,
@@ -151,7 +151,33 @@ namespace ClickIt.Tests.Features.Labels.Application
             first.Should().BeSameAs(label);
             second.Should().BeSameAs(label);
             third.Should().BeSameAs(label);
-            scanCount.Should().Be(1, "the full scan must run once per labels reference, then be cached");
+            scanCount.Should().Be(3, "the cached target must be revalidated before reuse");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void GetNextLabelToClick_RejectsCachedTargetWhenItsSettingIsDisabled()
+        {
+            LabelOnGround label = CreateOpaqueLabel(address: 0x1000);
+            bool enabled = true;
+            var service = new LabelSelectionService(new LabelSelectionServiceDependencies(
+                GameController: null,
+                CreateClickSettings: _ => TestClickSettings(),
+                ShouldCaptureLabelDebug: static () => false,
+                PublishLabelDebugStage: static _ => { },
+                TryBuildLabelCandidate: (LabelOnGround _, ClickSettings _, out Entity? item, out string? mechanicId, out LabelCandidateRejectReason rejectReason) =>
+                {
+                    item = EntityProbeFactory.Create();
+                    mechanicId = enabled ? MechanicIds.Items : null;
+                    rejectReason = enabled ? LabelCandidateRejectReason.None : LabelCandidateRejectReason.NoMechanic;
+                    return enabled;
+                },
+                GetMechanicIdForLabelCore: static _ => null));
+            IReadOnlyList<LabelOnGround> labels = [label];
+
+            service.GetNextLabelToClick(labels, 0, 10, null).Should().BeSameAs(label);
+            enabled = false;
+            service.GetNextLabelToClick(labels, 0, 10, null).Should().BeNull();
         }
 
         [TestMethod]

@@ -82,6 +82,7 @@ namespace ClickIt.Features.Click.Selection
                     && (!AreaClassification.IsAzuriteMine(_dependencies.GameController)
                         || !cachedPath.Contains("strongbox", StringComparison.OrdinalIgnoreCase)
                         || !_dependencies.LabelInteraction.IsLockedStrongbox(_cachedWalkTarget, _dependencies.VisibleLabelSnapshots.GetCachedLabels()))
+                    && IsCachedTargetEnabled(_cachedWalkTarget, cachedPath)
                     && OffscreenPathingMath.IsEligibleDelveTraversalTarget(_cachedWalkTarget, cachedPath))
                     return _cachedWalkTarget;
             }
@@ -90,6 +91,39 @@ namespace ClickIt.Features.Click.Selection
             _cachedWalkTarget = resolved;
             _cachedWalkTargetAtMs = now;
             return resolved;
+        }
+
+        private bool IsCachedTargetEnabled(Entity target, string path)
+        {
+            ClickItSettings settings = _dependencies.Settings;
+            if (MechanicIds.IsTangledFossilInitiatorPath(path))
+                return settings.ClickDelveSpawners.Value;
+            if (MechanicIds.IsDelveRewardChestPath(path))
+                return ResolveDelveChestMechanic(target, path) != null;
+            if (MechanicIds.IsDelveOffscreenWalkTargetPath(path))
+                return settings.ClickAzuriteVeins.Value;
+            if (OffscreenPathingMath.IsEldritchAltarPath(path))
+                return OffscreenPathingMath.GetEldritchAltarMechanicIdForPath(settings.ClickExarchAltars.Value, settings.ClickEaterAltars.Value, path) != null;
+            if (EntityEventHub.IsShrineEntity(path, target))
+                return settings.ClickShrines.Value;
+            if (DynamicAccess.TryGetDynamicValue(target, DynamicAccessProfiles.Type, out object? type)
+                && type is EntityType entityType
+                && (entityType == EntityType.AreaTransition || path.Contains("AreaTransition", StringComparison.OrdinalIgnoreCase)))
+                return MechanicClassifier.GetAreaTransitionMechanicId(settings.ClickAreaTransitions.Value, settings.ClickLabyrinthTrials.Value, entityType, path) != null;
+
+            IReadOnlyList<LabelOnGround>? labels = _dependencies.VisibleLabelSnapshots.GetCachedLabels();
+            if (labels == null || !DynamicAccess.TryReadEntityAddress(target, out long targetAddress) || targetAddress == 0)
+                return false;
+            foreach (LabelOnGround label in labels)
+            {
+                if (DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item)
+                    && DynamicAccess.TryReadEntityAddress(item, out long address) && address == targetAddress)
+                {
+                    string? mechanicId = _dependencies.LabelInteractionPort.GetMechanicIdForLabel(label);
+                    return !string.IsNullOrWhiteSpace(mechanicId) && _dependencies.LabelInteraction.CanSelectLabel(label, mechanicId);
+                }
+            }
+            return false;
         }
 
         private Entity? ResolveNearestOffscreenWalkTargetCore(TraversalProbe probe)
@@ -181,7 +215,10 @@ namespace ClickIt.Features.Click.Selection
         private (Entity? Target, string? MechanicId) ResolveNearestOffscreenDelveTarget(TraversalProbe probe)
         {
             if (!_dependencies.Settings.ClickDelveSpawners.Value
-                && !_dependencies.Settings.ClickLeagueChests.Value)
+                && !_dependencies.Settings.ClickAzuriteVeins.Value
+                && !_dependencies.Settings.ClickBasicChests.Value
+                && !_dependencies.Settings.ClickLeagueChestsOther.Value
+                && ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(_dependencies.Settings, true).Count == 0)
                 return (null, null);
 
             return ResolveNearestOffscreenEntityTarget(
@@ -190,7 +227,7 @@ namespace ClickIt.Features.Click.Selection
                 resolveMechanicId: (entity, path) => MechanicIds.IsTangledFossilInitiatorPath(path)
                     ? (_dependencies.Settings.ClickDelveSpawners.Value ? MechanicIds.DelveEncounterInitiators : null)
                     : path.Contains("/DelveChests/", StringComparison.OrdinalIgnoreCase) ? ResolveDelveChestMechanic(entity, path)
-                    : _dependencies.Settings.ClickDelveSpawners.Value ? MechanicIds.DelveAzuriteVeins : null);
+                    : _dependencies.Settings.ClickAzuriteVeins.Value ? MechanicIds.DelveAzuriteVeins : null);
         }
 
         private string? ResolveDelveChestMechanic(Entity entity, string path)
@@ -199,8 +236,8 @@ namespace ClickIt.Features.Click.Selection
             string name = DynamicAccess.TryReadString(entity, DynamicAccessProfiles.RenderName, out string renderName)
                 ? renderName : string.Empty;
             return MechanicClassifier.GetChestMechanicIdFromConfiguredRules(
-                settings.ClickBasicChests.Value, settings.ClickLeagueChests.Value, settings.ClickLeagueChestsOther.Value,
-                ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, settings.ClickLeagueChests.Value),
+                settings.ClickBasicChests.Value, true, settings.ClickLeagueChestsOther.Value,
+                ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true),
                 EntityType.Chest, path, name);
         }
         private Entity? ResolveNearestOffscreenShrineTarget(TraversalProbe probe)

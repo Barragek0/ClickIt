@@ -404,8 +404,8 @@ namespace ClickIt.Tests.Features.Labels.Classification
         }
 
         [DataTestMethod]
-        [DataRow(true, false, false, false, Constants.CleansingFireAltar, MechanicIds.AltarsSearingExarch)]
-        [DataRow(false, true, false, false, Constants.TangleAltar, MechanicIds.AltarsEaterOfWorlds)]
+        [DataRow(true, false, false, false, Constants.CleansingFireAltar, null)]
+        [DataRow(false, true, false, false, Constants.TangleAltar, null)]
         [DataRow(false, false, true, false, Constants.CleansingFireAltar, MechanicIds.AltarsSearingExarch)]
         [DataRow(false, false, false, true, Constants.TangleAltar, MechanicIds.AltarsEaterOfWorlds)]
         [DataRow(false, false, false, false, Constants.CleansingFireAltar, null)]

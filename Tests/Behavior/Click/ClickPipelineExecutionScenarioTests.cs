@@ -159,6 +159,26 @@ namespace ClickIt.Tests.Behavior.Click
 
         [DataTestMethod]
         [TestCategory("Scenario")]
+        [DataRow(false, 1)]
+        [DataRow(true, 0)]
+        public void CrawlerAlone_OnlyClicksWhenDelveChartIsClosed(bool chartOpen, int expectedClicks)
+        {
+            var config = BaseConfig();
+            config.ClickDelveCrawler = true;
+            config.WalkTowardOffscreenLabels = false;
+            config.DelveChartOpen = chartOpen;
+            var harness = new ClickPipelineScenarioFactory.ScenarioHarness(config);
+            var crawler = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(500, 300, 160, 40),
+                EntityProbeFactory.Create(path: "Metadata/Terrain/Leagues/Delve/Objects/DelveNode", distancePlayer: 1, address: 1), 0x1001);
+
+            harness.ExecutionEngine.Execute(harness.CreateContext(true, [crawler]),
+                harness.CreateCandidates(crawler, MechanicIds.DelveCrawler), GroundItemsDecision());
+
+            harness.InteractionsExecuted.Should().Be(expectedClicks);
+        }
+
+        [DataTestMethod]
+        [TestCategory("Scenario")]
         [DataRow("DelveNode", false)]
         [DataRow("DelveNodeNoEncounter", false)]
         [DataRow("DelveNode", true)]

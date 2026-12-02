@@ -7,6 +7,33 @@ namespace ClickIt.Tests.Features.Labels.Classification
             (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
 
         [DataTestMethod]
+        [TestCategory("Settings")]
+        [DataRow("Metadata/Terrain/Leagues/Harvest/Objects/HarvestEncounterTree", "ClickHarvest", MechanicIds.Harvest)]
+        [DataRow("Metadata/Terrain/DelveMineral/Node", "ClickSulphite", MechanicIds.DelveSulphiteVeins)]
+        [DataRow("Metadata/Terrain/Sanctum/Door", "ClickSanctum", MechanicIds.Sanctum)]
+        [DataRow("Metadata/Terrain/BetrayalMakeChoice/Some", "ClickBetrayal", MechanicIds.Betrayal)]
+        [DataRow("Metadata/Terrain/BlightPump/Core", "ClickBlightPump", MechanicIds.Blight)]
+        [DataRow("Metadata/Terrain/LegionInitiator/Pillar", "ClickLegionPillars", MechanicIds.LegionPillars)]
+        [DataRow("Metadata/Terrain/AzuriteEncounterController/Node", "ClickAzurite", MechanicIds.DelveAzuriteVeins)]
+        [DataRow("Metadata/Leagues/Ultimatum/Objects/UltimatumChallengeInteractable", "ClickInitialUltimatum", MechanicIds.UltimatumInitialOverlay)]
+        [DataRow("Metadata/MiscellaneousObjects/Ultimatum/UltimatumCursedCurrency/UltimatumCursedCurrencyChaos", "ClickUltimatumCursedCurrency", MechanicIds.UltimatumCursedCurrency)]
+        [DataRow("Metadata/Terrain/Delve/Objects/Encounter/Node", "ClickDelveSpawners", MechanicIds.DelveEncounterInitiators)]
+        [DataRow("Metadata/Terrain/CraftingUnlocks/Something", "ClickCrafting", MechanicIds.CraftingRecipes)]
+        [DataRow("Metadata/Terrain/Brequel/Some", "ClickBreach", MechanicIds.BreachNodes)]
+        public void InteractionRuleCatalog_RequiresEachMechanicSetting(string path, string settingName, string expected)
+        {
+            object settings = new ClickSettings();
+            var property = typeof(ClickSettings).GetProperty(settingName)!;
+            var policy = CreateInventoryInteractionPolicy(allowClosedDoorPast: false);
+
+            InteractionMechanicRuleCatalog.TryResolve((ClickSettings)settings, path, DummyLabel, null, policy).Should().BeNull();
+            property.SetValue(settings, true);
+            InteractionMechanicRuleCatalog.TryResolve((ClickSettings)settings, path, DummyLabel, null, policy).Should().Be(expected);
+            property.SetValue(settings, false);
+            InteractionMechanicRuleCatalog.TryResolve((ClickSettings)settings, path, DummyLabel, null, policy).Should().BeNull();
+        }
+
+        [DataTestMethod]
         [DataRow("Metadata/Terrain/Leagues/Harvest/Objects/HarvestEncounterTree", MechanicIds.Harvest)]
         [DataRow("Metadata/Terrain/DelveMineral/Node", MechanicIds.DelveSulphiteVeins)]
         [DataRow("Metadata/Terrain/Sanctum/Door", MechanicIds.Sanctum)]
@@ -36,7 +63,7 @@ namespace ClickIt.Tests.Features.Labels.Classification
         [TestMethod]
         [TestCategory("Parity")]
         [DataRow("Metadata/Terrain/Leagues/Delve/Objects/EncounterControlObjects/AzuriteEncounterController", true, MechanicIds.DelveAzuriteVeins, true)]
-        [DataRow("metadata/terrain/leagues/delve/objects/encountercontrolobjects/azuriteencountercontroller", false, MechanicIds.DelveEncounterInitiators, true)]
+        [DataRow("metadata/terrain/leagues/delve/objects/encountercontrolobjects/azuriteencountercontroller", false, null, true)]
         [DataRow("Other/AzuriteEncounterController", true, MechanicIds.DelveAzuriteVeins, false)]
         [DataRow("Other/AzuriteEncounterController", false, null, false)]
         [DataRow("Metadata/Terrain/Leagues/Delve/Objects/EncounterSpawners/WaterSpawnerEffect", true, MechanicIds.DelveEncounterInitiators, false)]

@@ -66,9 +66,6 @@ namespace ClickIt.Features.Labels.Application
 
                     ClickSettings cachedClickSettings = _dependencies.CreateClickSettings(allLabels);
                     _activeClickSettings = cachedClickSettings;
-                    if (isAcceptable == null && !cachedClickSettings.ClickDistanceEnabled)
-                        return cached.Selected;
-
                     CachedLabelScanEntry cachedEntry = GetOrBuildScanEntry(cached.Selected, cachedClickSettings, GetWindowArea());
                     if (MechanicIds.GetFallbackTier(cachedEntry.Candidate.MechanicId) > 0)
                         _buildCache.Clear();

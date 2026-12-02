@@ -19,7 +19,7 @@ namespace ClickIt.Features.Labels.Selection
             bool applyLazyRestrictions = _settings.LazyMode.Value && hasRestricted && !hotkeyHeld;
 
             bool settlersOreEnabled = !applyLazyRestrictions;
-            bool leagueChestsEnabled = !applyLazyRestrictions && _settings.ClickLeagueChests.Value;
+            bool leagueChestsEnabled = !applyLazyRestrictions;
             IReadOnlySet<string> enabledLeagueChestSpecificIds = BuildEnabledLeagueChestSpecificIds(_settings, leagueChestsEnabled);
             IReadOnlyList<string> mechanicPriorities = _settings.GetMechanicPriorityOrder();
             IReadOnlyCollection<string> ignoreDistance = _settings.GetMechanicPriorityIgnoreDistanceIds();
@@ -96,53 +96,41 @@ namespace ClickIt.Features.Labels.Selection
 
         private static readonly HashSet<string> s_emptyEnabledLeagueChestIds = new(StringComparer.OrdinalIgnoreCase);
 
-        // League-chest-specific-id HashSet cache: the 25 booleans change only when the user edits settings, so the 25-bool snapshot is a stable cache key. Saves the per-scan HashSet allocation when the scan runs repeatedly with the same settings.
-        private static HashSet<string>? s_cachedLeagueChestIds;
-        private static long s_cachedLeagueChestFlags;
+        // Publish flags and IDs together so concurrent click paths cannot observe mismatched snapshots.
+        private sealed record LeagueChestSnapshot(long Flags, HashSet<string> Ids);
+        private static LeagueChestSnapshot? s_cachedLeagueChestSnapshot;
+        private static readonly string[] s_leagueChestIdsByBit =
+        [
+            MechanicIds.MirageGoldenDjinnCache, MechanicIds.MirageSilverDjinnCache, MechanicIds.MirageBronzeDjinnCache,
+            MechanicIds.HeistSecureLocker, MechanicIds.HeistSecureRepository, MechanicIds.HeistHazards,
+            MechanicIds.BlightCyst, MechanicIds.LegionChest, MechanicIds.BreachGraspingCoffers,
+            MechanicIds.SynthesisSynthesisedStash, MechanicIds.AllflameCursedTreasure, MechanicIds.AllflameBrinerotPlunder,
+            MechanicIds.AllflameCoralNest, MechanicIds.DelveResonatorStash, MechanicIds.DelveMaps,
+            MechanicIds.DelveSpecialArmour, MechanicIds.DelveSpecialWeapon, MechanicIds.DelveSpecialTrinket,
+            MechanicIds.DelveCurrency, MechanicIds.DelveFallbackJewellery, MechanicIds.DelveFallbackArmour,
+            MechanicIds.DelveFallbackWeapons, MechanicIds.DelveFlareChests, MechanicIds.DelveDynamiteChests,
+            MechanicIds.DelveFossil, MechanicIds.DelveEssence
+        ];
 
         internal static IReadOnlySet<string> BuildEnabledLeagueChestSpecificIds(ClickItSettings settings, bool leagueChestsEnabled)
         {
             if (!leagueChestsEnabled)
                 return s_emptyEnabledLeagueChestIds;
 
-            // Pack the 25 booleans into a snapshot key (1 bit per value). When the snapshot matches the cache, return the cached HashSet without re-allocating.
             long flags = PackLeagueChestFlags(settings);
-            if (flags == s_cachedLeagueChestFlags && s_cachedLeagueChestIds != null)
-                return s_cachedLeagueChestIds;
+            LeagueChestSnapshot? snapshot = Volatile.Read(ref s_cachedLeagueChestSnapshot);
+            if (snapshot != null && flags == snapshot.Flags)
+                return snapshot.Ids;
 
             HashSet<string> enabled = new(StringComparer.OrdinalIgnoreCase);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickMirageGoldenDjinnCache.Value, MechanicIds.MirageGoldenDjinnCache);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickMirageSilverDjinnCache.Value, MechanicIds.MirageSilverDjinnCache);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickMirageBronzeDjinnCache.Value, MechanicIds.MirageBronzeDjinnCache);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickHeistSecureLocker.Value, MechanicIds.HeistSecureLocker);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickHeistSecureRepository.Value, MechanicIds.HeistSecureRepository);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickHeistHazards.Value, MechanicIds.HeistHazards);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickBlightCyst.Value, MechanicIds.BlightCyst);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickLegionChest.Value, MechanicIds.LegionChest);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickBreachGraspingCoffers.Value, MechanicIds.BreachGraspingCoffers);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickDelveResonatorStash.Value, MechanicIds.DelveResonatorStash);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickDelveFossil.Value, MechanicIds.DelveFossil);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickDelveEssence.Value, MechanicIds.DelveEssence);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickDelveMaps.Value, MechanicIds.DelveMaps);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickDelveFlareChests.Value, MechanicIds.DelveFlareChests);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickDelveDynamiteChests.Value, MechanicIds.DelveDynamiteChests);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickDelveSpecialArmour.Value, MechanicIds.DelveSpecialArmour);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickDelveSpecialWeapon.Value, MechanicIds.DelveSpecialWeapon);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickDelveSpecialTrinket.Value, MechanicIds.DelveSpecialTrinket);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickDelveCurrency.Value, MechanicIds.DelveCurrency);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickDelveFallbackJewellery.Value, MechanicIds.DelveFallbackJewellery);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickDelveFallbackArmour.Value, MechanicIds.DelveFallbackArmour);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickDelveFallbackWeapons.Value, MechanicIds.DelveFallbackWeapons);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickSynthesisSynthesisedStash.Value, MechanicIds.SynthesisSynthesisedStash);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickAllflameCursedTreasure.Value, MechanicIds.AllflameCursedTreasure);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickAllflameBrinerotPlunder.Value, MechanicIds.AllflameBrinerotPlunder);
-            AddEnabledLeagueChestSpecificId(enabled, settings.ClickAllflameCoralNest.Value, MechanicIds.AllflameCoralNest);
-            s_cachedLeagueChestFlags = flags;
-            s_cachedLeagueChestIds = enabled;
+            for (int i = 0; i < s_leagueChestIdsByBit.Length; i++)
+                if ((flags & (1L << i)) != 0)
+                    enabled.Add(s_leagueChestIdsByBit[i]);
+            Volatile.Write(ref s_cachedLeagueChestSnapshot, new LeagueChestSnapshot(flags, enabled));
             return enabled;
         }
 
-        // 25 booleans packed into a long: 1 bit per flag, occupying the bits 0 through 24 with deterministic ordering so the bit positions are stable. The cache treats the long as a content hash of the input set.
+        // Keep the bit order aligned with s_leagueChestIdsByBit.
         private static long PackLeagueChestFlags(ClickItSettings settings)
         {
             long flags = 0;
@@ -175,12 +163,5 @@ namespace ClickIt.Features.Labels.Selection
             return flags;
         }
 
-        private static void AddEnabledLeagueChestSpecificId(HashSet<string> enabledIds, bool isEnabled, string specificId)
-        {
-            if (!isEnabled || string.IsNullOrWhiteSpace(specificId))
-                return;
-
-            enabledIds.Add(specificId);
-        }
     }
 }

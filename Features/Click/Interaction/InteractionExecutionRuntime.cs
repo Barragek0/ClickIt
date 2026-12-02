@@ -19,7 +19,7 @@ namespace ClickIt.Features.Click.Interaction
         Func<Vector2, bool> IsClickPositionAllowed,
         Action<string> DebugLog,
         Func<Vector2, Element?, GameController?, bool, bool, bool, IntervalKind, Func<bool>?, bool> PerformLockedClick,
-        Func<Vector2, Element?, GameController?, bool, bool, bool, bool> PerformLockedHoldClick,
+        Func<Vector2, Element?, GameController?, bool, bool, bool, Func<bool>?, bool> PerformLockedHoldClick,
         Action RecordClickInterval,
         Func<Vector2, GameController?, IntervalKind, Func<Element?, bool>, bool, bool>? PerformGuardedClick = null);
 
@@ -38,7 +38,7 @@ namespace ClickIt.Features.Click.Interaction
 
         public bool Execute(InteractionExecutionRequest request)
         {
-            if (request.CanDispatchClick != null && (request.UseHoldClick || request.ValidateSettledHover != null))
+            if (request.CanDispatchClick != null && request.ValidateSettledHover != null)
                 return false;
 
             if (!_dependencies.EnsureCursorInsideGameWindowForClick(request.OutsideWindowLogMessage))
@@ -61,7 +61,8 @@ namespace ClickIt.Features.Click.Interaction
                     request.Controller,
                     request.ForceUiHoverVerification,
                     request.AllowWhenHotkeyInactive,
-                    request.AvoidCursorMove)
+                    request.AvoidCursorMove,
+                    request.CanDispatchClick)
                 : _dependencies.PerformLockedClick(
                     request.ClickPosition,
                     request.ExpectedElement,

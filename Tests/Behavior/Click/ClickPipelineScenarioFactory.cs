@@ -9,6 +9,7 @@ namespace ClickIt.Tests.Behavior.Click
             public bool ClickItems { get; set; } = true;
             public bool ClickStrongboxes { get; set; } = true;
             public bool ClickDelveCrawler { get; set; }
+            public bool DelveChartOpen { get; set; }
             public bool ClickAzuriteOnGround { get; set; } = true;
             public bool ClickDelveSpawners { get; set; }
             public bool ClickEssences { get; set; }
@@ -27,6 +28,12 @@ namespace ClickIt.Tests.Behavior.Click
             public bool SettlersClickable { get; set; } = true;
             public LostShipmentCandidate? LostShipmentCandidate { get; set; }
             public bool LostShipmentClickable { get; set; } = true;
+        }
+
+        public sealed class ScenarioDelveChart
+        {
+            public bool IsValid => true;
+            public bool IsVisible { get; set; }
         }
 
         public sealed class ScenarioLabelElement(RectangleF clientRect, bool isGroundLabel = false) : Element
@@ -275,7 +282,8 @@ namespace ClickIt.Tests.Behavior.Click
                         return true;
                     },
                     GroundItemsVisible: static () => true,
-                    DebugLog: static _ => { }));
+                    DebugLog: static _ => { },
+                    GetDelveChart: () => new ScenarioDelveChart { IsVisible = config.DelveChartOpen }));
 
                 var mechanicPriorityContextProvider = new MechanicPriorityContextProvider(
                     Settings,
@@ -414,7 +422,8 @@ namespace ClickIt.Tests.Behavior.Click
                     IsInsideWindowInEitherSpace: ClickableArea,
                     ExecuteInteraction: static _ => false,
                     GroundItemsVisible: static () => true,
-                    DebugLog: static _ => { }));
+                    DebugLog: static _ => { },
+                    GetDelveChart: () => new ScenarioDelveChart { IsVisible = config.DelveChartOpen }));
                 var chestLootSettlement = new ChestLootSettlementTracker(new ChestLootSettlementTrackerDependencies(
                     Settings,
                     new ChestLootSettlementState(),

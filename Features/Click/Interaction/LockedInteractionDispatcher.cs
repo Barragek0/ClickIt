@@ -40,13 +40,15 @@ namespace ClickIt.Features.Click.Interaction
             GameController? controller,
             bool forceUiHoverVerification = false,
             bool allowWhenHotkeyInactive = false,
-            bool avoidCursorMove = false)
+            bool avoidCursorMove = false,
+            Func<bool>? canDispatchClick = null)
         {
             using (LockManager.AcquireStatic(ElementLock))
             {
                 if (isPortalWaiting?.Invoke() == true)
                     return false;
-                return _interactionExecutor.PerformClickAndHold(clickPos, expectedElement, controller, forceUiHoverVerification, allowWhenHotkeyInactive, avoidCursorMove);
+                return _interactionExecutor.PerformClickAndHold(clickPos, expectedElement, controller, forceUiHoverVerification, allowWhenHotkeyInactive, avoidCursorMove,
+                    () => isPortalWaiting?.Invoke() != true && (canDispatchClick?.Invoke() != false));
             }
         }
     }

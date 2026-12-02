@@ -72,6 +72,7 @@ namespace ClickIt.Features.Click
             InteractionExecutionRuntime.Execute,
             _groundItemsVisible,
             ClickAutomationSupport.DebugLog,
+            () => _gameController?.IngameState?.IngameUi?.DelveWindow,
             BlightChestDebug,
             message => _errorHandler.LogError(message),
             HarvestUpgrade,

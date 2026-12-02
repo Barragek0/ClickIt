@@ -41,7 +41,8 @@ namespace ClickIt.Tests.Features.Click
                 IsInsideWindowInEitherSpace: isInsideWindowInEitherSpace ?? (static _ => false),
                 ExecuteInteraction: executeInteraction ?? (static _ => false),
                 GroundItemsVisible: groundItemsVisible ?? (static () => false),
-                DebugLog: static _ => { }));
+                DebugLog: static _ => { },
+                GetDelveChart: static () => null));
         }
 
         internal static UltimatumAutomationService CreateUltimatumAutomationService(ClickItSettings settings)

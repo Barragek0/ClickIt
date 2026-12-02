@@ -12,6 +12,9 @@ namespace ClickIt.Features.Labels.Application
         private readonly InventoryInteractionPolicy _inventoryInteractionPolicy = inventoryInteractionPolicy;
 
         public string? GetMechanicIdForLabel(LabelOnGround? label)
+            => GetMechanicIdForLabel(label, null);
+
+        public string? GetMechanicIdForLabel(LabelOnGround? label, IReadOnlyList<LabelOnGround>? labels)
         {
             Entity? item = label?.ItemOnGround;
             if (label == null || item == null)
@@ -19,7 +22,7 @@ namespace ClickIt.Features.Labels.Application
             if (!LabelTargetabilityPolicy.IsEntityTargetableForClick(label, item))
                 return null;
 
-            ClickSettings clickSettings = _createClickSettings(null);
+            ClickSettings clickSettings = _createClickSettings(labels);
             return ResolveMechanicId(label, item, clickSettings);
         }
 

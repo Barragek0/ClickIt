@@ -28,6 +28,9 @@ namespace ClickIt.Features.Labels
         public string? GetMechanicIdForLabel(LabelOnGround? label)
             => LabelMechanicResolutionService.GetMechanicIdForLabel(label);
 
+        public string? GetMechanicIdForLabelInContext(LabelOnGround? label, IReadOnlyList<LabelOnGround>? labels)
+            => LabelMechanicResolutionService.GetMechanicIdForLabel(label, labels);
+
         public bool ShouldCorruptEssence(LabelOnGround label)
             => _essenceService.ShouldCorruptEssence(label.Label);
 

@@ -5,6 +5,26 @@ namespace ClickIt.Tests.Features.Click
     {
         [DataTestMethod]
         [TestCategory("Regression")]
+        [DataRow(true, false, true)]
+        [DataRow(false, true, false)]
+        [DataRow(false, false, false)]
+        public void CachedAzuriteController_UsesAzuriteVeinSetting(bool azurite, bool initiators, bool expected)
+        {
+            var settings = new ClickItSettings();
+            settings.ClickAzuriteVeins.Value = azurite;
+            settings.ClickDelveSpawners.Value = initiators;
+            var resolver = CreateResolver(settings, new CountingMechanicPrioritySnapshotProvider());
+            Entity target = EntityProbeFactory.Create(
+                path: "Metadata/Terrain/Leagues/Delve/Objects/EncounterControlObjects/AzuriteEncounterController",
+                address: 42, isTargetable: true);
+            RuntimeMemberAccessor.SetRequiredMember(resolver, "_cachedWalkTarget", target);
+            RuntimeMemberAccessor.SetRequiredMember(resolver, "_cachedWalkTargetAtMs", Environment.TickCount64);
+
+            (resolver.ResolveNearestOffscreenWalkTarget() == target).Should().Be(expected);
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
         [DataRow(0, true)]
         [DataRow(1, false)]
         [DataRow(-1, false)]

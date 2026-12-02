@@ -4,6 +4,43 @@ namespace ClickIt.Tests.Features.Click
     public class VisibleMechanicCoordinatorTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void DirectCandidates_AreRejectedWhenTheirSettingsAreDisabled()
+        {
+            var settings = new ClickItSettings();
+            settings.ClickShrines.Value = false;
+            settings.ClickLostShipmentCrates.Value = false;
+            settings.ClickSettlersCopper.Value = false;
+            bool dispatched = false;
+            var (_, coordinator) = CreateCoordinator(settings, new ClickRuntimeState(), executeInteraction: _ =>
+            {
+                dispatched = true;
+                return true;
+            });
+
+            coordinator.TryClickShrineInteraction(EntityProbeFactory.Create()).Should().BeFalse();
+            coordinator.TryClickLostShipmentInteraction(CreateLostShipmentCandidate(new Vector2(33f, 44f))).Should().BeFalse();
+            coordinator.TryClickSettlersOre(CreateSettlersCandidate(MechanicIds.SettlersCopper)).Should().BeFalse();
+            dispatched.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void LostShipment_RechecksItsSettingBeforeDispatch()
+        {
+            var settings = new ClickItSettings();
+            var (_, coordinator) = CreateCoordinator(settings, new ClickRuntimeState(), executeInteraction: request =>
+            {
+                request.CanDispatchClick.Should().NotBeNull();
+                request.CanDispatchClick!().Should().BeTrue();
+                settings.ClickLostShipmentCrates.Value = false;
+                return request.CanDispatchClick();
+            });
+
+            coordinator.TryClickLostShipmentInteraction(CreateLostShipmentCandidate(new Vector2(33f, 44f))).Should().BeFalse();
+        }
+
+        [TestMethod]
         public void TryClickLostShipment_PerformsMechanicClickAtCandidatePosition()
         {
             var settings = new ClickItSettings();

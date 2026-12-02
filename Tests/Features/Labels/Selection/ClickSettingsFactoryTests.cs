@@ -19,11 +19,30 @@ namespace ClickIt.Tests.Features.Labels.Selection
 
             result.ClickDistanceEnabled.Should().BeFalse("Search Radius is optional and disabled by default");
             result.ClickDistance.Should().Be(100);
-            result.ClickLeagueChests.Should().Be(settings.ClickLeagueChests.Value);
+            result.ClickLeagueChests.Should().BeTrue();
             result.ClickSettlersOre.Should().Be(settings.ClickSettlersOre.Value);
             result.ClickStrongboxes.Should().Be(settings.ClickStrongboxes.Value);
             result.ClickLabyrinthTrials.Should().Be(settings.ClickLabyrinthTrials.Value);
             result.ClickHeistDoors.Should().Be(settings.ClickHeistDoors.Value);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void Create_UsesVisibleChestSettingsWhenLegacyLeagueChestSettingIsDisabled()
+        {
+            var settings = new ClickItSettings();
+            settings.ClickLeagueChests.Value = false;
+            settings.ClickHeistSecureLocker.Value = true;
+            settings.ClickHeistSecureRepository.Value = false;
+            settings.ClickLeagueChestsOther.Value = false;
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+
+            ClickSettings result = factory.Create(null);
+
+            result.ClickLeagueChests.Should().BeTrue();
+            result.ClickLeagueChestsOther.Should().BeFalse();
+            result.EnabledLeagueChestSpecificIds.Should().Contain(MechanicIds.HeistSecureLocker);
+            result.EnabledLeagueChestSpecificIds.Should().NotContain(MechanicIds.HeistSecureRepository);
         }
 
         [TestMethod]
@@ -103,6 +122,27 @@ namespace ClickIt.Tests.Features.Labels.Selection
             enabled.Should().Contain(MechanicIds.HeistHazards);
             enabled.Should().Contain(MechanicIds.LegionChest);
             enabled.Should().NotContain(MechanicIds.MirageSilverDjinnCache);
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void BuildEnabledLeagueChestSpecificIds_TracksEverySpecificTableRow()
+        {
+            var settings = new ClickItSettings();
+            var entries = settings.GetMechanicTableEntries().Where(entry =>
+                (entry.GroupId == "league-chests" && entry.Id != MechanicIds.LeagueChests)
+                || entry.Id is MechanicIds.HeistSecureLocker or MechanicIds.HeistSecureRepository or MechanicIds.HeistHazards).ToArray();
+            entries.Should().HaveCount(26);
+            foreach (var entry in entries)
+                entry.Node.Value = false;
+
+            foreach (var entry in entries)
+            {
+                entry.Node.Value = true;
+                ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true).Should().BeEquivalentTo(new[] { entry.Id });
+                entry.Node.Value = false;
+            }
+            ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true).Should().BeEmpty();
         }
 
         [TestMethod]

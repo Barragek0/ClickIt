@@ -133,7 +133,7 @@ namespace ClickIt.Features.Click.Runtime
 
         public bool TryClickShrineInteraction(Entity shrine)
         {
-            if (!IsWithinSearchRadius(shrine))
+            if (!_dependencies.Settings.ClickShrines.Value || !IsWithinSearchRadius(shrine))
                 return false;
 
             if (!TryProjectEntityScreenRaw(shrine, out Vector2 shrineClickPos))
@@ -145,23 +145,24 @@ namespace ClickIt.Features.Click.Runtime
 
             return TryClickDirectMechanic(shrineClickPos + new Vector2(window.X, window.Y),
                 onSuccess: () => TryHandleSuccessfulMechanicAftermath(shrine, invalidateShrineCache: true),
-                clientPosition: shrineClickPos);
+                clientPosition: shrineClickPos, canDispatchClick: () => _dependencies.Settings.ClickShrines.Value);
         }
 
         public bool TryClickLostShipmentInteraction(LostShipmentCandidate candidate)
         {
-            if (!IsWithinSearchRadius(candidate.Entity))
+            if (!_dependencies.Settings.ClickLostShipmentCrates.Value || !IsWithinSearchRadius(candidate.Entity))
                 return false;
 
             _dependencies.DebugLog("[ProcessRegularClick] Clicking Lost Shipment candidate via ItemOnGround position.");
             return TryClickDirectMechanic(candidate.ClickPosition,
                 onSuccess: () => TryHandleSuccessfulMechanicAftermath(candidate.Entity, invalidateShrineCache: false),
-                clientPosition: ToClientClickPosition(candidate.ClickPosition));
+                clientPosition: ToClientClickPosition(candidate.ClickPosition), canDispatchClick: () => _dependencies.Settings.ClickLostShipmentCrates.Value);
         }
 
         public bool TryClickSettlersOre(SettlersOreCandidate candidate)
         {
-            if (!IsWithinSearchRadius(candidate.Entity))
+            if (!SettlersMechanicPolicy.IsEnabled(SettlersClickFlags.From(_dependencies.Settings), candidate.MechanicId)
+                || !IsWithinSearchRadius(candidate.Entity))
                 return false;
 
             if (!TryBuildSettlersClickPlan(candidate, out SettlersClickPlan plan))
@@ -217,7 +218,8 @@ namespace ClickIt.Features.Click.Runtime
             bool clicked = _dependencies.LabelInteraction.PerformMechanicInteraction(
                 candidate.ClickPosition,
                 plan.UseHoldClick,
-                clientClickPosition: ToClientClickPosition(candidate.ClickPosition));
+                clientClickPosition: ToClientClickPosition(candidate.ClickPosition),
+                canDispatchClick: () => SettlersMechanicPolicy.IsEnabled(SettlersClickFlags.From(_dependencies.Settings), candidate.MechanicId));
 
             if (!clicked)
                 return false;
@@ -228,9 +230,9 @@ namespace ClickIt.Features.Click.Runtime
             return true;
         }
 
-        private bool TryClickDirectMechanic(Vector2 clickPosition, Action onSuccess, Vector2? clientPosition = null)
+        private bool TryClickDirectMechanic(Vector2 clickPosition, Action onSuccess, Vector2? clientPosition = null, Func<bool>? canDispatchClick = null)
         {
-            if (!_dependencies.LabelInteraction.PerformMechanicClick(clickPosition, clientClickPosition: clientPosition))
+            if (!_dependencies.LabelInteraction.PerformMechanicClick(clickPosition, clientClickPosition: clientPosition, canDispatchClick: canDispatchClick))
                 return false;
 
             onSuccess();

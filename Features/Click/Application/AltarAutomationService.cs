@@ -33,7 +33,7 @@ namespace ClickIt.Features.Click.Application
                 if (!TryGetClickableAltarElement(altar, clickEater, clickExarch, out Element? boxToClick))
                     continue;
 
-                foreach (object? step in ClickAltarElement(boxToClick!, altar.AltarType.ToString()))
+                foreach (object? step in ClickAltarElement(boxToClick!, altar.AltarType))
                     yield return step;
             }
         }
@@ -78,7 +78,7 @@ namespace ClickIt.Features.Click.Application
                 if (!_dependencies.EnsureCursorInsideGameWindowForClick("[TryClickManualCursorPreferredAltarOption] Skipping click - cursor is outside the PoE window"))
                     return false;
 
-                return TryPerformClick(boxToClick, windowTopLeft, altarSnapshot[i].AltarType.ToString(), allowWhenHotkeyInactive: true, avoidCursorMove: true, cursorAbsolute: cursorAbsolute);
+                return TryPerformClick(boxToClick, windowTopLeft, altarSnapshot[i].AltarType, allowWhenHotkeyInactive: true, avoidCursorMove: true, cursorAbsolute: cursorAbsolute);
             }
 
             return false;
@@ -183,7 +183,7 @@ namespace ClickIt.Features.Click.Application
             return true;
         }
 
-        private IEnumerable ClickAltarElement(Element element, string altarPath)
+        private IEnumerable ClickAltarElement(Element element, AltarType altarType)
         {
             _dependencies.DebugLog("[ClickAltarElement] Starting");
 
@@ -205,7 +205,7 @@ namespace ClickIt.Features.Click.Application
             if (!_dependencies.EnsureCursorInsideGameWindowForClick("[ClickAltarElement] Skipping click - cursor is outside the PoE window"))
                 yield break;
 
-            if (!TryPerformClick(element, windowTopLeft, altarPath))
+            if (!TryPerformClick(element, windowTopLeft, altarType))
                 yield break;
 
             yield return new WaitTime(70);
@@ -285,8 +285,9 @@ namespace ClickIt.Features.Click.Application
             }
         }
 
-        private bool TryPerformClick(Element element, Vector2 windowTopLeft, string altarPath, bool allowWhenHotkeyInactive = false, bool avoidCursorMove = false, Vector2 cursorAbsolute = default)
+        private bool TryPerformClick(Element element, Vector2 windowTopLeft, AltarType altarType, bool allowWhenHotkeyInactive = false, bool avoidCursorMove = false, Vector2 cursorAbsolute = default)
         {
+            string altarPath = altarType.ToString();
             using (LockManager.AcquireStatic(_dependencies.ElementAccessLock))
             {
                 if (!IsValidVisible(element))
@@ -318,7 +319,8 @@ namespace ClickIt.Features.Click.Application
                     AllowWhenHotkeyInactive: allowWhenHotkeyInactive,
                     AvoidCursorMove: avoidCursorMove,
                     OutsideWindowLogMessage: "[ClickAltarElement] Skipping altar click - cursor outside PoE window",
-                    ClientClickPosition: clientPoint));
+                    ClientClickPosition: clientPoint,
+                    CanDispatchClick: () => AltarClickPolicy.IsEnabledForType(altarType, _dependencies.Settings.ClickEaterAltars.Value, _dependencies.Settings.ClickExarchAltars.Value)));
 
                 if (!executed)
                     return false;

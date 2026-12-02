@@ -10,6 +10,7 @@ namespace ClickIt.Features.Click.Application
         Func<InteractionExecutionRequest, bool> ExecuteInteraction,
         Func<bool> GroundItemsVisible,
         Action<Func<string>> DebugLog,
+        Func<object?> GetDelveChart,
         ElementTreeInspector? BlightChestDebug = null,
         Action<string>? LogError = null,
         HarvestEncounterUpgrade? HarvestUpgrade = null,
@@ -615,12 +616,13 @@ namespace ClickIt.Features.Click.Application
                 forceUiHoverVerification);
         }
 
-        internal bool PerformMechanicClick(Vector2 clickPos, IntervalKind interval = IntervalKind.Click, Func<Element?, bool>? validateSettledHover = null, Vector2? clientClickPosition = null)
+        internal bool PerformMechanicClick(Vector2 clickPos, IntervalKind interval = IntervalKind.Click, Func<Element?, bool>? validateSettledHover = null, Vector2? clientClickPosition = null, Func<bool>? canDispatchClick = null)
             => ExecuteInteraction(clickPos, null, _dependencies.GameController, false,
-                interval: interval, validateSettledHover: validateSettledHover, clientClickPosition: clientClickPosition);
+                interval: interval, validateSettledHover: validateSettledHover, clientClickPosition: clientClickPosition, canDispatchClick: canDispatchClick);
 
-        internal bool PerformMechanicInteraction(Vector2 clickPos, bool useHoldClick, Vector2? clientClickPosition = null)
-            => ExecuteInteraction(clickPos, null, _dependencies.GameController, useHoldClick, clientClickPosition: clientClickPosition);
+        internal bool PerformMechanicInteraction(Vector2 clickPos, bool useHoldClick, Vector2? clientClickPosition = null, Func<bool>? canDispatchClick = null)
+            => ExecuteInteraction(clickPos, null, _dependencies.GameController, useHoldClick, clientClickPosition: clientClickPosition,
+                canDispatchClick: canDispatchClick);
 
         internal bool PerformManualCursorInteraction(Vector2 clickPos, bool useHoldClick, Vector2? clientClickPosition = null,
             LabelOnGround? label = null, string? mechanicId = null, IReadOnlyList<LabelOnGround>? allLabels = null)
@@ -657,6 +659,31 @@ namespace ClickIt.Features.Click.Application
 
         private Func<bool>? CreateLabelDispatchCheck(LabelOnGround? label, string? mechanicId, IReadOnlyList<LabelOnGround>? allLabels)
         {
+            Func<bool>? specialCheck = CreateSpecialLabelDispatchCheck(label, mechanicId, allLabels);
+            if (label == null || string.IsNullOrWhiteSpace(mechanicId)
+                || mechanicId == MechanicIds.DelveAzuriteOnGround
+                || (mechanicId == MechanicIds.Items && MechanicIds.IsDelveAzuriteShardPath(ResolveLabelItemPath(label, explicitPath: null))))
+                return specialCheck;
+
+            return () =>
+            {
+                try
+                {
+                    return specialCheck?.Invoke() != false
+                        && string.Equals(_dependencies.LabelInteractionPort.GetMechanicIdForLabelInContext(label, allLabels), mechanicId, StringComparison.OrdinalIgnoreCase);
+                }
+                catch
+                {
+                    return false;
+                }
+            };
+        }
+
+        private Func<bool>? CreateSpecialLabelDispatchCheck(LabelOnGround? label, string? mechanicId, IReadOnlyList<LabelOnGround>? allLabels)
+        {
+            if (label != null && (mechanicId == MechanicIds.DelveCrawler
+                || MechanicIds.IsDelveCrawlerPath(ResolveLabelItemPath(label, explicitPath: null))))
+                return IsDelveChartClosed;
             if (label != null && mechanicId == MechanicIds.Essences)
                 return () => _dependencies.Settings.ClickEssences.Value && !IsEssenceOpeningBlocked(label, mechanicId);
             if (label != null && mechanicId == MechanicIds.Harvest)
@@ -684,6 +711,22 @@ namespace ClickIt.Features.Click.Application
             }
             return CreateGroundAzuriteDispatchCheck(label, mechanicId);
         }
+
+        private bool IsDelveChartClosed()
+        {
+            try
+            {
+                return IsDelveChartConfirmedClosed(_dependencies.GetDelveChart());
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        internal static bool IsDelveChartConfirmedClosed(object? chart)
+            => DynamicAccess.TryReadBool(chart, DynamicAccessProfiles.IsValid, out bool valid) && valid
+                && DynamicAccess.TryReadBool(chart, DynamicAccessProfiles.IsVisible, out bool visible) && !visible;
 
         private Func<bool>? CreateGroundAzuriteDispatchCheck(LabelOnGround? label, string? mechanicId)
         {
