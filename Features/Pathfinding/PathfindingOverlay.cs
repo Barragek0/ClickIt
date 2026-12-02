@@ -16,8 +16,7 @@ namespace ClickIt.Features.Pathfinding
         private readonly PathfindingService _pathfindingService;
         private long _heightDataOwnerAddress;
         private TerrainOwnerChangeConfirmation _heightOwnerChange;
-        private float[][]? _cachedHeightData;
-        private object? _playerHeightOwner;
+        private WeakReference<float[][]>? _cachedHeightData;
         private long _playerHeightOwnerAddress;
         private float _cachedPlayerHeight;
 
@@ -191,13 +190,16 @@ namespace ClickIt.Features.Pathfinding
 
             long address = data.Address;
             bool waitForOwner = _heightOwnerChange.ShouldWait(_heightDataOwnerAddress, address, Environment.TickCount64);
-            if (address != _heightDataOwnerAddress && !waitForOwner)
+            bool hasCached = _cachedHeightData?.TryGetTarget(out _) == true;
+            if ((address != _heightDataOwnerAddress && !waitForOwner)
+                || (address == _heightDataOwnerAddress && !hasCached))
             {
-                _cachedHeightData = data.RawTerrainHeightData;
+                float[][]? heightData = data.RawTerrainHeightData;
+                _cachedHeightData = heightData == null ? null : new WeakReference<float[][]>(heightData);
                 _heightDataOwnerAddress = address;
                 _heightOwnerChange = default;
             }
-            return _cachedHeightData;
+            return _cachedHeightData?.TryGetTarget(out float[][]? cached) == true ? cached : null;
         }
 
         private float GetPlayerHeightEstimate(GameController gameController)
@@ -207,9 +209,8 @@ namespace ClickIt.Features.Pathfinding
                 return 0f;
 
             long address = player.Address;
-            if (!ReferenceEquals(player, _playerHeightOwner) && address != _playerHeightOwnerAddress)
+            if (address != _playerHeightOwnerAddress)
             {
-                _playerHeightOwner = player;
                 _playerHeightOwnerAddress = address;
                 Render render = player.GetComponent<Render>();
                 _cachedPlayerHeight = render == null ? 0f : -render.RenderStruct.Height;

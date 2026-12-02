@@ -366,6 +366,16 @@ namespace ClickIt.Tests.Features.Click
                 .BeFalse();
         }
 
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(0, 1000, false)]
+        [DataRow(1, 1000, true)]
+        [DataRow(1000, 1000, false)]
+        public void NoRouteIsConfirmedOnlyWhenSearchActuallyFinishes(int expandedNodes, int budget, bool confirmed)
+        {
+            OffscreenPathingMath.IsNoRouteConfirmed(expandedNodes, budget).Should().Be(confirmed);
+        }
+
         [TestMethod]
         public void ShouldApplyNoRouteBackoff_ReturnsTrue_ForSameTargetWithinWindow()
         {

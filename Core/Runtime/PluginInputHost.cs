@@ -8,6 +8,7 @@ namespace ClickIt.Core.Runtime
             if (runtime.IsShuttingDown)
                 return;
 
+            state.Services.PathfindingService?.ReleasePreviousArea(EntityEventHub.Instance.AreaRevision);
             state.Services.ClickAutomationPort?.UpdatePortalScrollAutomation();
 
             bool enabled = settings?.DebugMode.Value == true;

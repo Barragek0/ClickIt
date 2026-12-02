@@ -13,6 +13,8 @@ namespace ClickIt.Features.Pathfinding.Terrain
         // IngameData.Address is the authoritative per-area cache key (the wrapper churns every ~25ms and can flap in-map).
         internal long DataOwnerAddress;
         internal TerrainOwnerChangeConfirmation OwnerChange;
+        internal int NextValidationRow;
+        internal bool UsingUnconfirmedOwner;
         // Rebuilds caused purely by wrapper recreation (same address, different reference).
         internal long ChurnRebuildCount;
     }
@@ -44,16 +46,16 @@ namespace ClickIt.Features.Pathfinding.Terrain
 
     internal static class PathTerrainSnapshotProvider
     {
-        internal static bool TryRefreshTerrainData(GameController gameController, PathfindingTerrainCache cache, out bool[][] walkable, out PathfindingService.GridPoint dims, out bool fromCache)
+        internal static bool TryRefreshTerrainData(GameController gameController, PathfindingTerrainCache cache, out bool[][] walkable, out PathfindingService.GridPoint dims, out bool fromCache, bool forceRefresh = false, PathfindingService.GridPoint? start = null, PathfindingService.GridPoint? goal = null)
         {
             IngameData? data = gameController.IngameState?.Data ?? gameController.Game?.IngameState?.Data;
             object? rawPathData = data?.RawPathfindingData;
             return TryRefreshTerrainData(cache, data, rawPathData, data?.Address ?? 0, Environment.TickCount64,
-                out walkable, out dims, out fromCache);
+                out walkable, out dims, out fromCache, forceRefresh, start, goal);
         }
 
         internal static bool TryRefreshTerrainData(PathfindingTerrainCache cache, IngameData? data, object? rawPathData,
-            long dataAddress, long now, out bool[][] walkable, out PathfindingService.GridPoint dims, out bool fromCache)
+            long dataAddress, long now, out bool[][] walkable, out PathfindingService.GridPoint dims, out bool fromCache, bool forceRefresh = false, PathfindingService.GridPoint? start = null, PathfindingService.GridPoint? goal = null)
         {
             walkable = [];
             dims = default;
@@ -67,7 +69,10 @@ namespace ClickIt.Features.Pathfinding.Terrain
                 && cache.GridHeight == gridHeight)
             {
                 bool waitForOwner = cache.OwnerChange.ShouldWait(cache.DataOwnerAddress, dataAddress, now);
-                if (dataAddress == cache.DataOwnerAddress || waitForOwner)
+                bool sameOwner = dataAddress == cache.DataOwnerAddress;
+                cache.UsingUnconfirmedOwner = !sameOwner && waitForOwner;
+                if ((sameOwner && !forceRefresh && !HasChangedNear(rawPathData, cache, start) && !HasChangedNear(rawPathData, cache, goal)
+                    && !HasChangedRows(rawPathData, cache)) || (!sameOwner && waitForOwner))
                 {
                     dims = new PathfindingService.GridPoint(gridWidth, gridHeight);
                     walkable = cache.Walkable;
@@ -97,9 +102,53 @@ namespace ClickIt.Features.Pathfinding.Terrain
                 cache.DataOwner.SetTarget(data);
             cache.DataOwnerAddress = dataAddress;
             cache.OwnerChange = default;
+            cache.NextValidationRow = 0;
+            cache.UsingUnconfirmedOwner = false;
             cache.Walkable = converted;
             walkable = converted;
             return true;
+        }
+
+        private static bool HasChangedNear(object? rawPathData, PathfindingTerrainCache cache, PathfindingService.GridPoint? point)
+        {
+            if (rawPathData is not int[][] rows || cache.Walkable is not { } walkable || point is not { } position)
+                return false;
+            int top = SystemMath.Max(0, position.Y - 8);
+            int bottom = SystemMath.Min(rows.Length - 1, position.Y + 8);
+            for (int y = top; y <= bottom; y++)
+            {
+                int[]? source = rows[y];
+                bool[]? target = walkable[y];
+                if (source == null || target == null || source.Length != target.Length)
+                    return true;
+                int left = SystemMath.Max(0, position.X - 8);
+                int right = SystemMath.Min(source.Length - 1, position.X + 8);
+                for (int x = left; x <= right; x++)
+                    if ((source[x] > 0) != target[x])
+                        return true;
+            }
+            return false;
+        }
+
+        // Validate a bounded slice on each use; the raw grid can change in place in Delve.
+        private static bool HasChangedRows(object? rawPathData, PathfindingTerrainCache cache)
+        {
+            if (rawPathData is not int[][] rows || cache.Walkable is not { } walkable)
+                return false;
+            int count = SystemMath.Min(32, rows.Length);
+            for (int i = 0; i < count; i++)
+            {
+                int y = (cache.NextValidationRow + i) % rows.Length;
+                int[]? source = rows[y];
+                bool[]? target = walkable[y];
+                if (source == null || target == null || source.Length != target.Length)
+                    return true;
+                for (int x = 0; x < source.Length; x++)
+                    if ((source[x] > 0) != target[x])
+                        return true;
+            }
+            cache.NextValidationRow = (cache.NextValidationRow + count) % rows.Length;
+            return false;
         }
 
         // Cheap shape read of the raw pathfinding array (no per-cell conversion) so the cache key never pays the rebuild cost just to decide whether to rebuild.
@@ -255,6 +304,10 @@ namespace ClickIt.Features.Pathfinding.Terrain
             width = rows[0]?.Length ?? 0;
             if (width <= 0)
                 return false;
+
+            for (int y = 0; y < height; y++)
+                if (rows[y] == null || rows[y].Length != width)
+                    return false;
 
             bool[][] target = AcquireGrid(height, width, existing);
             for (int y = 0; y < height; y++)

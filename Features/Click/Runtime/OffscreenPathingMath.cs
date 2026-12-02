@@ -55,7 +55,11 @@ namespace ClickIt.Features.Click.Runtime
             => ritualActive;
 
         internal static bool ShouldBlockOffscreenTraversalAfterPathBuildFailure(string? failureReason)
-            => string.Equals(failureReason, PathfindingService.AStarNoRouteFailureReason, StringComparison.Ordinal);
+            => string.Equals(failureReason, PathfindingService.AStarNoRouteFailureReason, StringComparison.Ordinal)
+                || string.Equals(failureReason, PathfindingService.UnconfirmedTerrainFailureReason, StringComparison.Ordinal);
+
+        internal static bool IsNoRouteConfirmed(int expandedNodes, int searchBudget)
+            => expandedNodes > 0 && expandedNodes < SystemMath.Max(100, searchBudget);
 
         // Suppress a repeat A* search only while both the target and player tile still match the failed attempt.
         internal static bool ShouldApplyNoRouteBackoff(

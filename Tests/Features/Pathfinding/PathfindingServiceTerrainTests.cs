@@ -5,6 +5,97 @@
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void AreaChange_ReleasesRetainedTerrainAndPath()
+        {
+            var service = new PathfindingService();
+            var cache = (PathfindingTerrainCache)typeof(PathfindingService)
+                .GetField("_terrainCache", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(service)!;
+            cache.Walkable = [[true, false]];
+            cache.GridWidth = 2;
+            cache.GridHeight = 1;
+
+            service.ReleasePreviousArea(EntityEventHub.Instance.AreaRevision + 1);
+
+            cache.Walkable.Should().BeNull();
+            cache.GridWidth.Should().Be(0);
+            cache.GridHeight.Should().Be(0);
+            service.GetLatestGridPath().Should().BeEmpty();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TerrainRefresh_DetectsChangesWithinSameOwnerAndDimensions()
+        {
+            PathfindingTerrainCache cache = new();
+            IngameData owner = ExileCoreOpaqueFactory.CreateOpaque<IngameData>();
+            int[][] raw = [[1, 0], [1, 1]];
+            PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, owner, raw, 10, 1_000,
+                out bool[][] original, out _, out _).Should().BeTrue();
+
+            raw[0][1] = 1;
+            PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, owner, raw, 10, 1_001,
+                out bool[][] updated, out _, out bool fromCache).Should().BeTrue();
+
+            fromCache.Should().BeFalse();
+            updated.Should().BeSameAs(original);
+            updated[0].Should().Equal(true, true);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TerrainRefresh_ForcedRefreshFindsChangesOutsideNextValidationSlice()
+        {
+            PathfindingTerrainCache cache = new();
+            IngameData owner = ExileCoreOpaqueFactory.CreateOpaque<IngameData>();
+            int[][] raw = Enumerable.Range(0, 100).Select(_ => new[] { 1 }).ToArray();
+            PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, owner, raw, 10, 1_000,
+                out bool[][] original, out _, out _).Should().BeTrue();
+            raw[90][0] = 0;
+            PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, owner, raw, 10, 1_001,
+                out _, out _, out bool fromCache).Should().BeTrue();
+            fromCache.Should().BeTrue();
+
+            PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, owner, raw, 10, 1_002,
+                out bool[][] updated, out _, out fromCache, forceRefresh: true).Should().BeTrue();
+            fromCache.Should().BeFalse();
+            updated.Should().BeSameAs(original);
+            updated[90][0].Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TerrainRefresh_DetectsChangesNearPlayerBeforeTheScheduledSlice()
+        {
+            PathfindingTerrainCache cache = new();
+            IngameData owner = ExileCoreOpaqueFactory.CreateOpaque<IngameData>();
+            int[][] raw = Enumerable.Range(0, 100).Select(_ => new[] { 1 }).ToArray();
+            PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, owner, raw, 10, 1_000,
+                out _, out _, out _).Should().BeTrue();
+            raw[90][0] = 0;
+
+            PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, owner, raw, 10, 1_001,
+                out bool[][] updated, out _, out bool fromCache, start: new PathfindingService.GridPoint(0, 90)).Should().BeTrue();
+
+            fromCache.Should().BeFalse();
+            updated[90][0].Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TerrainRefresh_RaggedIntRowsDoNotPartiallyOverwriteTheExistingGrid()
+        {
+            PathfindingTerrainCache cache = new();
+            IngameData owner = ExileCoreOpaqueFactory.CreateOpaque<IngameData>();
+            PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, owner, new int[][] { [1, 0], [1, 1] }, 10, 1_000,
+                out bool[][] original, out _, out _).Should().BeTrue();
+            PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, owner, new int[][] { [0, 1], [1] }, 10, 1_001,
+                out _, out _, out _, forceRefresh: true).Should().BeFalse();
+            original[0].Should().Equal(true, false);
+            original[1].Should().Equal(true, true);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void TerrainRefresh_SameShapeKeepsTheLastGoodGridUntilTheNewOwnerIsConfirmed()
         {
             PathfindingTerrainCache cache = new();
@@ -22,6 +113,11 @@
                 out bool[][] pending, out _, out fromCache).Should().BeTrue();
             fromCache.Should().BeTrue();
             pending.Should().BeSameAs(original);
+            pending[0].Should().Equal(true, false);
+
+            PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, next, nextTerrain, 20, 2_100,
+                out pending, out _, out fromCache, forceRefresh: true).Should().BeTrue();
+            fromCache.Should().BeTrue("an unconfirmed owner must not replace the last good terrain");
             pending[0].Should().Equal(true, false);
 
             PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, next, nextTerrain, 20, 2_150,

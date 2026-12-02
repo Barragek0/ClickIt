@@ -39,6 +39,7 @@ namespace ClickIt.Features.Click.Runtime
         private long _blockedAtMs;
         private Vector2? _blockedPlayerGrid;
         private bool _walkRejectedNoRoute;
+        private bool _blockedNoRouteWasConfirmed;
 
         // The traversal target's per-tick validation reads (Path/DistancePlayer/IsValid/IsHidden) are DLR-bound dynamic reads (~9-14KB each). While walking, the same target persists across ticks, so cache them keyed by the target's address for a short window.
         private readonly record struct CachedTraversalReads(long Address, string? Path, float Distance, bool IsValid, bool IsHidden, long AtMs);
@@ -408,7 +409,7 @@ namespace ClickIt.Features.Click.Runtime
         internal bool TryBlightGroundClick(Vector2 point, IntervalKind interval)
         {
             GameController controller = _dependencies.GameController;
-            if (controller.Player == null || _dependencies.IsSafeBlightWalkHover is not { } isSafeHover)
+            if (!_dependencies.Settings.ClickBlightTowers.Value || controller.Player == null || _dependencies.IsSafeBlightWalkHover is not { } isSafeHover)
                 return false;
             var before = controller.Player.PosNum;
             string? rejection = null;
@@ -417,7 +418,7 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
             bool clicked = _dependencies.LabelInteraction.PerformMechanicClick(point + new Vector2(window.X, window.Y), interval, hover =>
             {
-                if (controller.Player == null || controller.IngameState?.Camera is not { } camera)
+                if (!_dependencies.Settings.ClickBlightTowers.Value || controller.Player == null || controller.IngameState?.Camera is not { } camera)
                     return false;
                 var groundLabels = controller.IngameState.IngameUi?.ItemsOnGroundLabelElement;
                 if (groundLabels == null || IsAuguryCardHoverPath(groundLabels.ItemOnHoverPath))
@@ -916,7 +917,7 @@ namespace ClickIt.Features.Click.Runtime
                 AddPathfindingStage($"Walk: A* no-route backoff active retryInMs={retryInMs} target={context.TargetPath}");
                 PublishOffscreenMovementDebug(context.Target, context.TargetPath, false, false, false, default, default, "BlockedNoRoute", PathfindingService.AStarNoRouteFailureReason);
                 _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("OffscreenPathingBlockedNoRoute", $"target={context.TargetPath}");
-                _walkRejectedNoRoute = true;
+                _walkRejectedNoRoute = _blockedNoRouteWasConfirmed;
                 builtPath = false;
                 return false;
             }
@@ -947,7 +948,10 @@ namespace ClickIt.Features.Click.Runtime
                 _blockedTargetAddress = context.Target.Address;
                 _blockedAtMs = Environment.TickCount64;
                 _blockedPlayerGrid = playerGrid;
-                _walkRejectedNoRoute = true;
+                // Zero expanded nodes means the start or goal was unusable, not that the target is unreachable.
+                _blockedNoRouteWasConfirmed = pathfindingSnapshot.LastFailureReason == PathfindingService.AStarNoRouteFailureReason
+                    && OffscreenPathingMath.IsNoRouteConfirmed(pathfindingSnapshot.LastExpandedNodes, _dependencies.Settings.OffscreenPathfindingSearchBudget.Value);
+                _walkRejectedNoRoute = _blockedNoRouteWasConfirmed;
                 AddPathfindingStage($"Walk: BLOCKED - A* did not find a route retryMs={retryIntervalMs} expanded={pathfindingSnapshot.LastExpandedNodes} target={context.TargetPath}");
                 PublishOffscreenMovementDebug(context.Target, context.TargetPath, builtPath, false, false, default, default, "BlockedNoRoute", pathfindingSnapshot.LastFailureReason);
                 _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("OffscreenPathingBlockedNoRoute", $"target={context.TargetPath}");
@@ -980,6 +984,7 @@ namespace ClickIt.Features.Click.Runtime
             _blockedTargetAddress = 0;
             _blockedAtMs = 0;
             _blockedPlayerGrid = null;
+            _blockedNoRouteWasConfirmed = false;
         }
 
         private bool TryResolveTraversalClick(

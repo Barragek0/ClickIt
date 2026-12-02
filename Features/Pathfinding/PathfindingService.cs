@@ -7,6 +7,7 @@ namespace ClickIt.Features.Pathfinding
         BreakdownRecorder? recordBreakdown = null)
     {
         public const string AStarNoRouteFailureReason = "A* did not find a route.";
+        public const string UnconfirmedTerrainFailureReason = "Terrain replacement is not yet confirmed.";
 
         private readonly ErrorHandler? _errorHandler = errorHandler;
         private readonly Action<double>? _recordProcessingMs = recordProcessingMs;
@@ -16,6 +17,8 @@ namespace ClickIt.Features.Pathfinding
         private readonly PathfindingTerrainCache _terrainCache = new();
         private readonly PathGridSearch _gridSearch = new();
         private readonly Lock _gridSearchLock = new();
+        private long _lastNoRouteTerrainRefreshMs;
+        private int _areaRevision = EntityEventHub.Instance.AreaRevision;
         private readonly DedupEventBuffer _debugEvents = new();
 
         internal PathfindingRuntimeState RuntimeState { get; } = new();
@@ -43,6 +46,29 @@ namespace ClickIt.Features.Pathfinding
 
         public void ClearLatestPath()
             => RuntimeState.ClearLatestPath();
+
+        internal void ReleasePreviousArea(int areaRevision)
+        {
+            if (areaRevision == Volatile.Read(ref _areaRevision))
+                return;
+            lock (_gridSearchLock)
+            {
+                if (areaRevision == _areaRevision)
+                    return;
+                _terrainCache.Walkable = null;
+                _terrainCache.DataOwner = null;
+                _terrainCache.DataOwnerAddress = 0;
+                _terrainCache.GridWidth = 0;
+                _terrainCache.GridHeight = 0;
+                _terrainCache.NextValidationRow = 0;
+                _terrainCache.UsingUnconfirmedOwner = false;
+                _terrainCache.OwnerChange = default;
+                _gridSearch.ReleaseStorage();
+                _lastNoRouteTerrainRefreshMs = 0;
+                RuntimeState.ClearTerrain();
+                Volatile.Write(ref _areaRevision, areaRevision);
+            }
+        }
 
         internal bool ClearPathIfStale(int staleTimeoutMs)
             => RuntimeState.ClearPathIfStale(staleTimeoutMs);
@@ -93,7 +119,8 @@ namespace ClickIt.Features.Pathfinding
             long allocStart = GC.GetAllocatedBytesForCurrentThread();
             try
             {
-                return TryBuildPathToTargetCore(gameController, target, maxExpandedNodes);
+                lock (_gridSearchLock)
+                    return TryBuildPathToTargetCore(gameController, target, maxExpandedNodes);
             }
             finally
             {
@@ -102,7 +129,7 @@ namespace ClickIt.Features.Pathfinding
             }
         }
 
-        private bool TryBuildPathToTargetCore(GameController? gameController, Entity? target, int maxExpandedNodes)
+        private bool TryBuildPathToTargetCore(GameController? gameController, Entity? target, int maxExpandedNodes, bool forceTerrainRefresh = false)
         {
             MarkPathBuildAttempt();
 
@@ -112,9 +139,14 @@ namespace ClickIt.Features.Pathfinding
                 return Fail("GameController/target unavailable.");
             }
 
+            if (!PathGridSearch.TryGetGridPos(gameController.Player, out GridPoint start))
+                return Fail("Unable to resolve player grid position.");
+            if (!PathGridSearch.TryGetGridPos(target, out GridPoint goal))
+                return Fail("Unable to resolve target grid position.");
+
             long terrainStart = Stopwatch.GetTimestamp();
             long terrainAllocStart = GC.GetAllocatedBytesForCurrentThread();
-            if (!PathTerrainSnapshotProvider.TryRefreshTerrainData(gameController, _terrainCache, out bool[][] walkable, out GridPoint dims, out bool terrainFromCache))
+            if (!PathTerrainSnapshotProvider.TryRefreshTerrainData(gameController, _terrainCache, out bool[][] walkable, out GridPoint dims, out bool terrainFromCache, forceTerrainRefresh, start, goal))
             {
                 AddDebugStage("Pathfind: aborted - terrain/pathfinding data unavailable");
                 return Fail("Terrain/pathfinding data unavailable.");
@@ -130,18 +162,6 @@ namespace ClickIt.Features.Pathfinding
 
             long goalStart = Stopwatch.GetTimestamp();
             long goalAllocStart = GC.GetAllocatedBytesForCurrentThread();
-
-            if (!PathGridSearch.TryGetGridPos(gameController.Player, out GridPoint start))
-            {
-                AddDebugStage("Pathfind: aborted - player grid position unavailable");
-                return Fail("Unable to resolve player grid position.");
-            }
-
-            if (!PathGridSearch.TryGetGridPos(target, out GridPoint goal))
-            {
-                AddDebugStage("Pathfind: aborted - target grid position unavailable");
-                return Fail("Unable to resolve target grid position.");
-            }
 
             if (!PathGridSearch.TryResolveBestEffortGoal(
                     walkable,
@@ -175,17 +195,25 @@ namespace ClickIt.Features.Pathfinding
             Stopwatch sw = Stopwatch.StartNew();
             List<GridPoint>? gridPath;
             int expandedNodes;
-            lock (_gridSearchLock)
-                gridPath = _gridSearch.FindPathAStar(walkable, start, walkableGoal, SystemMath.Max(100, maxExpandedNodes), out expandedNodes);
+            gridPath = _gridSearch.FindPathAStar(walkable, start, walkableGoal, SystemMath.Max(100, maxExpandedNodes), out expandedNodes);
             sw.Stop();
             double astarMs = (Stopwatch.GetTimestamp() - astarStart) * 1000.0 / Stopwatch.Frequency;
             long astarBytes = GC.GetAllocatedBytesForCurrentThread() - astarAllocStart;
 
             if (gridPath == null || gridPath.Count == 0)
             {
+                long now = Environment.TickCount64;
+                if (terrainFromCache && !forceTerrainRefresh
+                    && (_lastNoRouteTerrainRefreshMs == 0 || now - _lastNoRouteTerrainRefreshMs >= 1000))
+                {
+                    _lastNoRouteTerrainRefreshMs = now;
+                    AddDebugStage("Pathfind: refreshing cached terrain after no route");
+                    return TryBuildPathToTargetCore(gameController, target, maxExpandedNodes, forceTerrainRefresh: true);
+                }
                 RecordBreakdown(terrainBytes, terrainMs, goalBytes, goalMs, astarBytes, astarMs, 0, 0);
                 AddDebugStage($"Pathfind: A* NO ROUTE start=({start.X},{start.Y}) goal=({walkableGoal.X},{walkableGoal.Y}) nodes={expandedNodes} ms={sw.ElapsedMilliseconds}");
-                SetFailedPathBuildSnapshot(expandedNodes, sw.ElapsedMilliseconds, target.Path ?? string.Empty, AStarNoRouteFailureReason);
+                SetFailedPathBuildSnapshot(expandedNodes, sw.ElapsedMilliseconds, target.Path ?? string.Empty,
+                    _terrainCache.UsingUnconfirmedOwner ? UnconfirmedTerrainFailureReason : AStarNoRouteFailureReason);
                 return false;
             }
 

@@ -32,6 +32,14 @@ namespace ClickIt.Features.Pathfinding.Grid
         private readonly Dictionary<int, SearchNode> _nodes = [];
         private readonly PriorityQueue<int, float> _open = new();
 
+        internal void ReleaseStorage()
+        {
+            _nodes.Clear();
+            _nodes.TrimExcess();
+            _open.Clear();
+            _open.TrimExcess();
+        }
+
         internal List<PathfindingService.GridPoint>? FindPathAStar(bool[][] walkable, PathfindingService.GridPoint start, PathfindingService.GridPoint goal, int maxExpandedNodes, out int expandedNodes)
         {
             expandedNodes = 0;

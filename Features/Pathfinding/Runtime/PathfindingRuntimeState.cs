@@ -66,6 +66,17 @@ namespace ClickIt.Features.Pathfinding.Runtime
             });
         }
 
+        internal void ClearTerrain()
+        {
+            UpdateState(() =>
+            {
+                _terrainLoaded = false;
+                _areaDimensions = default;
+                ClearPathDataUnsafe(clearFailureReason: true);
+                _lastOffscreenMovementDebug = OffscreenMovementDebugSnapshot.Empty;
+            });
+        }
+
         internal void SetLatestPathState(
             IReadOnlyList<PathfindingService.GridPoint>? gridPath,
             IReadOnlyList<Vector2>? screenPath,
