@@ -206,10 +206,12 @@ namespace ClickIt.Tests.Core.Runtime
             snapshot.Click.Settings.SummaryLines.Should().HaveCount(2);
             snapshot.Click.Settings.SummaryLines[0].Should().Contain("HT=T");
             snapshot.Click.Settings.SummaryLines[0].Should().Contain("search=viewport");
-            snapshot.Click.Settings.SummaryLines[0].Should().NotContain("R=91", "the legacy radius value is no longer used for click selection");
             snapshot.Click.Settings.SummaryLines[0].Should().Contain("f=222ms");
             snapshot.Click.Settings.InitialUltimatumClickEnabled.Should().BeTrue();
             snapshot.Click.Settings.OtherUltimatumClickEnabled.Should().BeFalse();
+
+            settings.ClickDistanceEnabled.Value = true;
+            ClickSettingsTelemetrySnapshot.FromSettings(settings).SummaryLines[0].Should().Contain("search=radius:91");
         }
 
         [TestMethod]

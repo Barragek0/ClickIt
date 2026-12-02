@@ -256,9 +256,10 @@ namespace ClickIt.UI.Settings.Panels
 
         private void ApplyRecommended()
         {
-            _applyResult = ExileCorePerformanceApplier.TryApplyRecommended()
-                ? ""
-                : "Could not apply the settings automatically; please set them manually in the ExileAPI menu.";
+            bool applied = ExileCorePerformanceApplier.TryApplyRecommended();
+            if (applied)
+                s_forceShowSetup = false;
+            _applyResult = applied ? "" : "Could not apply the settings automatically; please set them manually in the ExileAPI menu.";
         }
 
         private void DrawApplyResult()

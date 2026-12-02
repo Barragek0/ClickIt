@@ -3,6 +3,23 @@ namespace ClickIt.Tests.Features.Labels
     [TestClass]
     public class LazyModeOverlayLogicTests
     {
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(true, false, true)]
+        [DataRow(false, true, true)]
+        [DataRow(true, false, false)]
+        public void ComposeLazyModeStatus_ReflectsHotkeyOverrideAndOtherClickGates(bool disableKey, bool mouseBlocked, bool canClick)
+        {
+            var result = InvokeComposeLazyModeStatus(CreateOverlay(), hasRestrictedItems: false,
+                restrictionReason: string.Empty, hotkeyHeld: true, lazyModeDisableHeld: disableKey,
+                lazyModeDisableToggleMode: false, mouseButtonBlocks: mouseBlocked, leftClickBlocks: mouseBlocked,
+                rightClickBlocks: false, clickLabelKey: Keys.T, canActuallyClick: canClick,
+                clickFailureReason: "Panel is open.");
+
+            result.color.Should().Be(canClick ? Color.LawnGreen : Color.Red);
+            result.line1.Should().Be(canClick ? "Blocking overridden by hotkey." : "Panel is open.");
+        }
+
         [TestMethod]
         public void ComposeLazyModeStatus_ReturnsRestrictionAndOverrideHint_WhenRestrictedAndHotkeyNotHeld()
         {

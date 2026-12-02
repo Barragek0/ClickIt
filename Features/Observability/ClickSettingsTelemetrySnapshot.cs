@@ -15,11 +15,12 @@ namespace ClickIt.Features.Observability
         public static ClickSettingsTelemetrySnapshot FromSettings(ClickItSettings? settings)
         {
             settings ??= new ClickItSettings();
+            string search = settings.ClickDistanceEnabled.Value ? $"radius:{settings.ClickDistance.Value}" : "viewport";
 
             string line1 = string.Join("  ", new[]
             {
                 $"Toggle:HT={F(settings.ClickHotkeyToggleMode.Value)} MC={F(settings.ClickOnManualUiHoverOnly.Value)} LM={F(settings.LazyMode.Value)} LH={F(settings.LeftHanded.Value)}",
-                $"Click:search=viewport f={settings.ClickFrequencyTarget.Value}ms vW={F(settings.VerifyCursorInGameWindowBeforeClick.Value)} vH={F(settings.VerifyUIHoverWhenNotLazy.Value)} aO={F(settings.AvoidOverlappingLabelClickPoints.Value)}",
+                $"Click:search={search} f={settings.ClickFrequencyTarget.Value}ms vW={F(settings.VerifyCursorInGameWindowBeforeClick.Value)} vH={F(settings.VerifyUIHoverWhenNotLazy.Value)} aO={F(settings.AvoidOverlappingLabelClickPoints.Value)}",
                 $"Safety:bP={F(settings.BlockOnOpenLeftRightPanel.Value)} tI={F(settings.ToggleItems.Value)} ti={settings.ToggleItemsIntervalMs.Value} pT={settings.ToggleItemsPostToggleClickBlockMs.Value}"
             });
 

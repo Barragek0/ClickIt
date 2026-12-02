@@ -61,7 +61,7 @@ namespace ClickIt.Features.Labels
                 InputHandler.GetMouseButtonBlockingState(ctx.Settings, Input.GetKeyState);
 
             Keys clickLabelKey = ctx.Settings.ClickLabelKeyBinding;
-            bool hotkeyHeld = Input.GetKeyState(clickLabelKey);
+            bool hotkeyHeld = _inputHandler.IsClickHotkeyActiveForCurrentInputState();
             bool lazyModeDisableHeld = _inputHandler.IsLazyModeDisableActiveForCurrentInputState();
             bool lazyModeDisableToggleMode = ctx.Settings.IsLazyModeDisableHotkeyToggleModeEnabled();
             GameController? gameController = ctx.GameController;
@@ -103,11 +103,14 @@ namespace ClickIt.Features.Labels
             bool canActuallyClick,
             string? clickFailureReason)
         {
+            if (hotkeyHeld && (hasRestrictedItems || lazyModeDisableHeld || mouseButtonBlocks || isRitualActive))
+                return canActuallyClick
+                    ? BuildBlockedOverrideStatus()
+                    : (Color.Red, clickFailureReason ?? "Clicking disabled.", string.Empty, string.Empty);
+
             if (hasRestrictedItems)
             {
-                return hotkeyHeld
-                    ? BuildBlockedOverrideStatus()
-                    : (Color.Red, restrictionReason, GetHoldClickLabelHint(clickLabelKey), string.Empty);
+                return (Color.Red, restrictionReason, GetHoldClickLabelHint(clickLabelKey), string.Empty);
             }
 
             if (lazyModeDisableHeld)
@@ -126,9 +129,7 @@ namespace ClickIt.Features.Labels
 
             if (isRitualActive)
             {
-                return hotkeyHeld
-                    ? BuildBlockedOverrideStatus()
-                    : (Color.Red, RitualInProgressText, CompleteRitualToResumeText, string.Empty);
+                return (Color.Red, RitualInProgressText, CompleteRitualToResumeText, string.Empty);
             }
 
             if (!canActuallyClick)
