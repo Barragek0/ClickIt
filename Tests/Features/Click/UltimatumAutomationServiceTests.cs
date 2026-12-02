@@ -49,7 +49,7 @@ namespace ClickIt.Tests.Features.Click
                 _ => true,
                 (_, _) => true,
                 _ => { },
-                (_, _, _) => { },
+                (_, _, _) => true,
                 () => { },
                 () => false,
                 debugEvents.Add));
@@ -185,6 +185,7 @@ namespace ClickIt.Tests.Features.Click
         {
             List<string> logs = [];
             UltimatumAutomationService service = CreateService(
+                settings: CreateInitialUltimatumEnabledSettings(),
                 ensureCursorInsideGameWindowForClick: static _ => true,
                 isClickableInEitherSpace: static (_, _) => false);
             SetDebugLog(service, messageFactory => logs.Add(messageFactory()));
@@ -210,6 +211,7 @@ namespace ClickIt.Tests.Features.Click
             bool? allowWhenPaused = null;
             int clickIntervals = 0;
             UltimatumAutomationService service = CreateService(
+                settings: CreateInitialUltimatumEnabledSettings(),
                 ensureCursorInsideGameWindowForClick: static _ => true,
                 isClickableInEitherSpace: static (_, _) => true,
                 performClick: (clickPosition, element, allowPaused) =>
@@ -254,6 +256,7 @@ namespace ClickIt.Tests.Features.Click
         {
             LabelOnGround label = CreateUltimatumLabel(beginButton: new TestOptionElement(new RectangleF(10f, 20f, 30f, 40f)));
             UltimatumAutomationService service = CreateService(
+                settings: CreateInitialUltimatumEnabledSettings(),
                 ensureCursorInsideGameWindowForClick: static _ => true,
                 isClickableInEitherSpace: static (_, _) => false);
 
@@ -270,6 +273,7 @@ namespace ClickIt.Tests.Features.Click
             TestOptionElement beginButton = new(new RectangleF(10f, 20f, 30f, 40f));
             LabelOnGround label = CreateUltimatumLabel(beginButton: beginButton);
             UltimatumAutomationService service = CreateService(
+                settings: CreateInitialUltimatumEnabledSettings(),
                 ensureCursorInsideGameWindowForClick: static _ => true,
                 isClickableInEitherSpace: static (_, _) => true,
                 performClick: (clickPosition, element, _) => clicks.Add((clickPosition, element)),
@@ -616,7 +620,7 @@ namespace ClickIt.Tests.Features.Click
                 ensureCursorInsideGameWindowForClick,
                 isClickableInEitherSpace,
                 _ => { },
-                performClick,
+                (position, element, allowPaused) => { performClick(position, element, allowPaused); return true; },
                 recordClickInterval,
                 shouldCaptureUltimatumDebug,
                 publishUltimatumDebug));

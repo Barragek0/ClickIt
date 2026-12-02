@@ -203,6 +203,8 @@ namespace ClickIt.Features.Click.Application
         private bool TryClickPanelTakeRewards(UltimatumPanel panelObj, Vector2 windowTopLeft)
         {
             UltimatumAutomationServiceDependencies automation = _dependencies.Automation;
+            if (!automation.Settings.IsOtherUltimatumClickEnabled() || !automation.Settings.IsUltimatumTakeRewardButtonClickEnabled())
+                return false;
             if (!_panelRuntimeSeam.TryResolveTakeRewardsButton(panelObj, message => automation.DebugLog(() => message), out Element resolvedTakeRewardsElement))
                 return false;
 
@@ -212,6 +214,8 @@ namespace ClickIt.Features.Click.Application
         private bool TryClickPanelConfirm(UltimatumPanel panelObj, Vector2 windowTopLeft)
         {
             UltimatumAutomationServiceDependencies automation = _dependencies.Automation;
+            if (!automation.Settings.IsOtherUltimatumClickEnabled())
+                return false;
             if (!_panelRuntimeSeam.TryResolveConfirmButton(panelObj, message => automation.DebugLog(() => message), out Element confirmElement))
                 return false;
 

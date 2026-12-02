@@ -12,7 +12,7 @@ namespace ClickIt.Features.Click.Runtime
             Func<string, bool> ensureCursorInsideGameWindowForClick,
             Func<Vector2, string, bool> isClickableInEitherSpace,
             Action<string> debugLog,
-            Action<Vector2, Element, bool> performLockedClick,
+            Func<Vector2, Element, bool, bool> performLockedClick,
             Action recordClickInterval,
             bool allowWhenPaused = false)
         {
@@ -29,7 +29,8 @@ namespace ClickIt.Features.Click.Runtime
             Vector2 clickPos = clientPoint + windowTopLeft;
             debugLog($"{clickLog} {clickPos}");
 
-            performLockedClick(clickPos, element, allowWhenPaused);
+            if (!performLockedClick(clickPos, element, allowWhenPaused))
+                return false;
             recordClickInterval();
             return true;
         }

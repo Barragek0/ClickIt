@@ -8,7 +8,7 @@ namespace ClickIt.Features.Click.Application
         Func<string, bool> EnsureCursorInsideGameWindowForClick,
         Func<Vector2, string, bool> IsClickableInEitherSpace,
         Action<Func<string>> DebugLog,
-        Action<Vector2, Element?, bool> PerformClick,
+        Func<Vector2, Element?, bool, bool> PerformClick,
         Action RecordClickInterval,
         Func<bool> ShouldCaptureUltimatumDebug,
         Action<UltimatumDebugEvent> PublishUltimatumDebug,
@@ -216,6 +216,8 @@ namespace ClickIt.Features.Click.Application
 
         private bool TryClickElement(Element element, Vector2 windowTopLeft, string outsideWindowLog, string rejectedClickableAreaLogPrefix, string clickLog, bool allowWhenPaused = false)
         {
+            if (allowWhenPaused ? !_dependencies.Settings.IsOtherUltimatumClickEnabled() : !_dependencies.Settings.IsInitialUltimatumClickEnabled())
+                return false;
             RectangleF rect = element.GetClientRect();
 
             return UltimatumElementClickExecutor.TryClickElement(
