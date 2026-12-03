@@ -93,24 +93,6 @@ namespace ClickIt.Features.Pathfinding
             return true;
         }
 
-        private static int FindClosestGridPathIndex(IReadOnlyList<PathfindingService.GridPoint> path, PathfindingService.GridPoint player)
-        {
-            int bestIndex = -1;
-            int bestDistance = int.MaxValue;
-
-            for (int i = 0; i < path.Count; i++)
-            {
-                int distance = SystemMath.Abs(path[i].X - player.X) + SystemMath.Abs(path[i].Y - player.Y);
-                if (distance >= bestDistance)
-                    continue;
-
-                bestDistance = distance;
-                bestIndex = i;
-            }
-
-            return bestIndex;
-        }
-
         private static void DrawLine(DeferredDrawQueue queue, Vector2 start, Vector2 end, int thickness, Color color)
             => queue.EnqueueLine(new NumVector2(start.X, start.Y), new NumVector2(end.X, end.Y), thickness, color);
 
@@ -128,7 +110,7 @@ namespace ClickIt.Features.Pathfinding
             if (!TryGetPlayerGrid(gameController!, out PathfindingService.GridPoint playerGrid))
                 return false;
 
-            int startIndex = FindClosestGridPathIndex(gridPath, playerGrid);
+            int startIndex = PathGridSearch.FindClosestPathIndex(gridPath, playerGrid);
             if (startIndex < 0 || startIndex >= gridPath.Count)
                 return false;
 

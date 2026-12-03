@@ -22,7 +22,7 @@ namespace ClickIt.Features.Click.Runtime
             if (!_runtimeSeam.TryGetGridPosition(player, out Vector2 playerGridPosition))
                 return 0;
 
-            int nearest = FindClosestPathIndexToPlayer(
+            int nearest = PathGridSearch.FindClosestPathIndex(
                 path,
                 new PathfindingService.GridPoint((int)playerGridPosition.X, (int)playerGridPosition.Y));
 
@@ -47,7 +47,7 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
 
             PathfindingService.GridPoint playerGrid = new((int)playerGridPosition.X, (int)playerGridPosition.Y);
-            int nearestIndex = FindClosestPathIndexToPlayer(path, playerGrid);
+            int nearestIndex = PathGridSearch.FindClosestPathIndex(path, playerGrid);
             if (nearestIndex < 0)
                 return false;
 
@@ -189,28 +189,6 @@ namespace ClickIt.Features.Click.Runtime
             float invLength = 1f / MathF.Sqrt(lengthSquared);
             point = center + new Vector2(axis.X * invLength * radius, axis.Y * invLength * radius);
             return true;
-        }
-
-        internal static int FindClosestPathIndexToPlayer(IReadOnlyList<PathfindingService.GridPoint> path, PathfindingService.GridPoint playerGrid)
-        {
-            if (path == null || path.Count == 0)
-                return -1;
-
-
-            int bestIndex = -1;
-            int bestDistance = int.MaxValue;
-            for (int i = 0; i < path.Count; i++)
-            {
-                int distance = SystemMath.Abs(path[i].X - playerGrid.X) + SystemMath.Abs(path[i].Y - playerGrid.Y);
-                if (distance >= bestDistance)
-                    continue;
-
-
-                bestDistance = distance;
-                bestIndex = i;
-            }
-
-            return bestIndex;
         }
 
         internal static bool IsInsideWindow(RectangleF window, Vector2 point)
