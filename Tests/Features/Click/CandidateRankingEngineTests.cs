@@ -3,6 +3,21 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class CandidateRankingEngineTests
     {
+        [TestMethod]
+        [TestCategory("Parity")]
+        public void FallbackTier_TakesPrecedenceOverCloserCandidate()
+        {
+            MechanicPriorityContext context = CreateContext(new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+            {
+                [MechanicIds.LostShipment] = 0,
+                [MechanicIds.DelveCrawler] = 1,
+            }, priorityDistancePenalty: 0);
+            CandidateRankingEngine.ShouldPreferLostShipmentOverCandidates(
+                new MechanicCandidateSignal(MechanicIds.LostShipment, 50f, 50f),
+                new MechanicCandidateSignal(MechanicIds.DelveCrawler, 1f, 1f),
+                MechanicCandidateSignal.None, context).Should().BeTrue();
+        }
+
         [DataTestMethod]
         [TestCategory("Parity")]
         [DataRow(true, false, false, false, false, false)]
@@ -180,6 +195,69 @@ namespace ClickIt.Tests.Features.Click
             result.TryLostShipment.Should().BeFalse();
             result.TryShrine.Should().BeFalse();
             result.GroundItemsVisible.Should().BeTrue();
+            result.TryCursedCurrency.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void Rank_SelectsCursedCurrency_WhenItsPriorityBeatsOtherMechanics()
+        {
+            MechanicPriorityContext context = CreateContext(new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+            {
+                [MechanicIds.UltimatumCursedCurrency] = 0,
+                [MechanicIds.LostShipment] = 1,
+            });
+            (LabelSelectionScanEngine scan, ClickLabelInteractionService interaction) = CreateEngine();
+            ClickCandidates candidates = new(
+                LostShipment: CreateLostShipmentCandidate(Vector2.One, 10f),
+                SettlersOre: null,
+                NextLabel: null,
+                NextLabelMechanicId: null,
+                CursedCurrency: CreateCursedCurrencyCandidate(new Vector2(2f, 2f), 20f));
+
+            DecisionResult result = CandidateRankingEngine.Rank(scan, interaction, new ClickTickContext(
+                WindowTopLeft: Vector2.Zero,
+                CursorAbsolute: Vector2.Zero,
+                IsPostChestLootSettleBlocking: false,
+                ChestLootSettleReason: string.Empty,
+                AllLabels: null,
+                NextShrine: null,
+                MechanicPriorityContext: context,
+                GroundItemsVisible: false), candidates);
+
+            result.TryCursedCurrency.Should().BeTrue();
+            result.TryLostShipment.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void Rank_PrioritizesCursedCurrencyOverCloserMechanics_WhenPriorityPenaltyIsZero()
+        {
+            MechanicPriorityContext context = CreateContext(new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+            {
+                [MechanicIds.UltimatumCursedCurrency] = 10,
+                [MechanicIds.LostShipment] = 0,
+            }, priorityDistancePenalty: 0);
+            (LabelSelectionScanEngine scan, ClickLabelInteractionService interaction) = CreateEngine();
+            ClickCandidates candidates = new(
+                LostShipment: CreateLostShipmentCandidate(Vector2.One, 10f),
+                SettlersOre: null,
+                NextLabel: null,
+                NextLabelMechanicId: null,
+                CursedCurrency: CreateCursedCurrencyCandidate(new Vector2(2f, 2f), 20f));
+
+            DecisionResult result = CandidateRankingEngine.Rank(scan, interaction, new ClickTickContext(
+                WindowTopLeft: Vector2.Zero,
+                CursorAbsolute: Vector2.Zero,
+                IsPostChestLootSettleBlocking: false,
+                ChestLootSettleReason: string.Empty,
+                AllLabels: null,
+                NextShrine: null,
+                MechanicPriorityContext: context,
+                GroundItemsVisible: false), candidates);
+
+            result.TryCursedCurrency.Should().BeTrue();
+            result.TryLostShipment.Should().BeFalse();
         }
 
         [TestMethod]
@@ -338,6 +416,15 @@ namespace ClickIt.Tests.Features.Click
             RuntimeMemberAccessor.SetRequiredMember(boxed, nameof(LostShipmentCandidate.ClickPosition), clickPosition);
             RuntimeMemberAccessor.SetRequiredMember(boxed, nameof(LostShipmentCandidate.Distance), distance);
             return (LostShipmentCandidate)boxed;
+        }
+
+        private static CursedCurrencyCandidate CreateCursedCurrencyCandidate(Vector2 clickPosition, float distance)
+        {
+            object boxed = default(CursedCurrencyCandidate);
+            RuntimeMemberAccessor.SetRequiredMember(boxed, nameof(CursedCurrencyCandidate.Entity), ExileCoreOpaqueFactory.CreateOpaqueEntity());
+            RuntimeMemberAccessor.SetRequiredMember(boxed, nameof(CursedCurrencyCandidate.ClickPosition), clickPosition);
+            RuntimeMemberAccessor.SetRequiredMember(boxed, nameof(CursedCurrencyCandidate.Distance), distance);
+            return (CursedCurrencyCandidate)boxed;
         }
 
         private static SettlersOreCandidate CreateSettlersCandidate(Vector2 clickPosition, string mechanicId, float distance)

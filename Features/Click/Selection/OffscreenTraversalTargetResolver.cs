@@ -18,7 +18,7 @@ namespace ClickIt.Features.Click.Selection
     {
         private readonly OffscreenTraversalTargetResolverDependencies _dependencies = dependencies;
 
-        // Offscreen-walkable structures (eldritch altars, area transitions, shrines) are retained by the shared EntityEventHub with ONE subscription and ONE path read per event. The resolution re-reads each retained entity's fresh dynamic state (distance/targetable/clickable) because that changes in place and does not fire events. The offscreen walk-target scan runs every click tick whenever no label is clickable and walks all enabled entity categories (altars/shrines/transitions) with per-entity DLR reads — the dominant click-processing cost in that state. Cache the resolution for a short window; entities stream in/out within 250ms and the sticky-target gate bounds walk decisions.
+        // EntityEventHub retains offscreen structures with one subscription and one path read per event. Their live state is re-read during resolution. Cursed Currency is checked ahead of the short cached result so an unrelated sticky walk cannot continue once an Ultimatum target appears.
         private Entity? _cachedWalkTarget;
         private long _cachedWalkTargetAtMs;
         private const long OffscreenTargetCacheWindowMs = 250;
@@ -26,7 +26,15 @@ namespace ClickIt.Features.Click.Selection
         {
             internal bool IsFallback => Excluded != null;
             internal bool Excludes(Entity entity)
-                => Excluded != null && TryGetAddress(entity, out long address) && Excluded.Contains(address);
+            {
+                if (Excluded == null
+                    || !DynamicAccess.TryGetDynamicValue(entity, DynamicAccessProfiles.Address, out object? value)
+                    || value == null)
+                    return false;
+
+                long address = Convert.ToInt64(value);
+                return address != 0 && Excluded.Contains(address);
+            }
         }
 
         internal Entity? ResolveHigherPriorityWalkTarget(IReadOnlySet<long> excluded, int fallbackTier, string? requiredMechanicId = null)
@@ -69,6 +77,19 @@ namespace ClickIt.Features.Click.Selection
         internal Entity? ResolveNearestOffscreenWalkTarget()
         {
             long now = Environment.TickCount64;
+            EntityEventHub hub = EntityEventHub.Instance;
+            if (_dependencies.Settings.ClickUltimatumCursedCurrency.Value)
+            {
+                hub.EnsureSubscribed(_dependencies.GameController);
+                if (hub.UltimatumCursedCurrency.Count > 0
+                    && ResolveCursedCurrencyWalkTarget(default(TraversalProbe)) is { } urgentCursedCurrency)
+                {
+                    _cachedWalkTarget = urgentCursedCurrency;
+                    _cachedWalkTargetAtMs = now;
+                    return urgentCursedCurrency;
+                }
+            }
+
             if (now - _cachedWalkTargetAtMs < OffscreenTargetCacheWindowMs)
             {
                 if (_cachedWalkTarget == null)
@@ -128,6 +149,13 @@ namespace ClickIt.Features.Click.Selection
 
         private Entity? ResolveNearestOffscreenWalkTargetCore(TraversalProbe probe)
         {
+            Entity? cursedCurrencyTarget = ResolveCursedCurrencyWalkTarget(probe);
+            if (cursedCurrencyTarget != null)
+            {
+                _dependencies.DebugLog?.Invoke("[TraversalResolver] Prioritizing eligible Ultimatum Cursed Currency over other walk targets");
+                return cursedCurrencyTarget;
+            }
+
             (Entity? labelBackedTarget, string? labelMechanicId) = ResolveNearestOffscreenLabelBackedTarget(probe);
             (Entity? eldritchAltarTarget, string? eldritchAltarMechanicId) = ResolveNearestOffscreenEldritchAltarTarget(probe);
             Entity? shrineTarget = ResolveNearestOffscreenShrineTarget(probe);
@@ -173,6 +201,67 @@ namespace ClickIt.Features.Click.Selection
                 _ = OffscreenTargetRanker.TryPromoteRankedCandidate(
                     ref best, ref bestMechanicId, ref bestRank, ref hasBest, candidate, mechanicId, rank);
             }
+        }
+
+        private Entity? ResolveCursedCurrencyWalkTarget(TraversalProbe probe)
+        {
+            ClickItSettings settings = _dependencies.Settings;
+            if (!settings.ClickUltimatumCursedCurrency.Value
+                || (probe.RequiredMechanicId != null && probe.RequiredMechanicId != MechanicIds.UltimatumCursedCurrency))
+                return null;
+
+            EntityEventHub hub = EntityEventHub.Instance;
+            hub.EnsureSubscribed(_dependencies.GameController);
+            List<Entity> entities = hub.UltimatumCursedCurrency.Snapshot();
+            Entity? best = null;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < entities.Count; i++)
+            {
+                Entity entity = entities[i];
+                if (probe.Excludes(entity)
+                    || !DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsValid, out bool isValid)
+                    || !DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsHidden, out bool isHidden)
+                    || !DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsTargetable, out bool isTargetable)
+                    || !DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsOpened, out bool isOpened)
+                    || !DynamicAccess.TryReadString(entity, DynamicAccessProfiles.Path, out string path)
+                    || !DynamicAccess.TryReadFloat(entity, DynamicAccessProfiles.DistancePlayer, out float distance)
+                    || !CursedCurrencyTargetPolicy.ShouldWalkToward(
+                        isValid, isHidden, isTargetable, isOpened, path, distance)
+                    || OffscreenPathingMath.IsEntityHiddenByMinimapIcon(entity)
+                    || !TryProjectEntityScreenPosition(entity, out _)
+                    || (probe.IsFallback && MechanicIds.GetFallbackTier(MechanicIds.UltimatumCursedCurrency) >= probe.FallbackTier))
+                    continue;
+
+                var selector = new CursedCurrencyTargetSelector(new(settings, _dependencies.GameController,
+                    _dependencies.DebugLog ?? (_ => { }), _dependencies.IsClickableInEitherSpace));
+                if (selector.TryRefreshCandidate(entity, out _))
+                    continue;
+
+                if (distance >= bestDistance)
+                    continue;
+
+                best = entity;
+                bestDistance = distance;
+            }
+
+            return best;
+        }
+
+        internal Entity? ResolveCursedCurrencyWalkTarget(IReadOnlySet<long>? excluded = null)
+            => ResolveCursedCurrencyWalkTarget(excluded == null ? default : new TraversalProbe(excluded, 1, null));
+
+        internal bool IsEligibleCursedCurrencyWalkTarget(Entity entity)
+        {
+            if (!_dependencies.Settings.ClickUltimatumCursedCurrency.Value
+                || !DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsValid, out bool valid)
+                || !DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsHidden, out bool hidden)
+                || !DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsTargetable, out bool targetable)
+                || !DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsOpened, out bool opened)
+                || !DynamicAccess.TryReadString(entity, DynamicAccessProfiles.Path, out string path)
+                || !DynamicAccess.TryReadFloat(entity, DynamicAccessProfiles.DistancePlayer, out float distance))
+                return false;
+            return CursedCurrencyTargetPolicy.ShouldWalkToward(valid, hidden, targetable, opened, path, distance)
+                && !OffscreenPathingMath.IsEntityHiddenByMinimapIcon(entity);
         }
 
         private Entity? ResolveNearestOffscreenFateCard(TraversalProbe probe)
@@ -517,15 +606,6 @@ namespace ClickIt.Features.Click.Selection
 
         private static string DescribePath(Entity? entity)
             => entity == null ? "null" : DynamicAccess.TryReadString(entity, DynamicAccessProfiles.Path, out string path) ? path : "?";
-
-        private static bool TryGetAddress(Entity entity, out long address)
-        {
-            address = 0;
-            if (!DynamicAccess.TryGetDynamicValue(entity, DynamicAccessProfiles.Address, out object? value) || value == null)
-                return false;
-            address = Convert.ToInt64(value);
-            return address != 0;
-        }
 
         private static bool TryGetOffscreenCandidateDistance(Entity entity, out float distance)
         {

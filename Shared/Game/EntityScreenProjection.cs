@@ -4,12 +4,22 @@ namespace ClickIt.Shared.Game
     internal static class EntityScreenProjection
     {
         internal static bool TryProjectEntityScreen(GameController? gameController, Entity? entity, out Vector2 screenPosition)
+            => TryProjectEntityPosition(gameController, entity, DynamicAccessProfiles.PosNum, out screenPosition);
+
+        internal static bool TryProjectEntityBoundsCenterScreen(GameController? gameController, Entity? entity, out Vector2 screenPosition)
+            => TryProjectEntityPosition(gameController, entity, DynamicAccessProfiles.BoundsCenterPosNum, out screenPosition);
+
+        private static bool TryProjectEntityPosition(
+            GameController? gameController,
+            Entity? entity,
+            IDynamicMemberReaderProfile positionProfile,
+            out Vector2 screenPosition)
         {
             screenPosition = default;
             if (gameController == null || entity == null)
                 return false;
 
-            if (!DynamicAccess.TryGetDynamicValue(entity, DynamicAccessProfiles.PosNum, out object? rawPosition)
+            if (!DynamicAccess.TryGetDynamicValue(entity, positionProfile, out object? rawPosition)
                 || rawPosition is not System.Numerics.Vector3 position
                 || !DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.Game, out object? rawGame)
                 || !DynamicAccess.TryGetDynamicValue(rawGame, DynamicAccessProfiles.IngameState, out object? rawIngameState)
@@ -20,6 +30,9 @@ namespace ClickIt.Shared.Game
             {
                 return false;
             }
+
+            if (!float.IsFinite(projectedX) || !float.IsFinite(projectedY))
+                return false;
 
             screenPosition = new(projectedX, projectedY);
             return true;

@@ -71,7 +71,7 @@ namespace ClickIt.Features.Click.Core
                     isWorldItemLabel: label?.ItemOnGround?.Type == EntityType.WorldItem,
                     clickItemsEnabled: _dependencies.Policy.Settings.ClickItems.Value);
 
-            return new ClickCandidates(mechanics.LostShipment, mechanics.Settlers, label, mechanicId);
+            return new ClickCandidates(mechanics.LostShipment, mechanics.Settlers, label, mechanicId, mechanics.CursedCurrency);
         }
 
         private void PublishChestSettleRejection(string decision)

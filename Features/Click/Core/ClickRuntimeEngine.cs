@@ -11,24 +11,44 @@ namespace ClickIt.Features.Click.Core
         LostShipmentCandidate? LostShipment,
         SettlersOreCandidate? SettlersOre,
         LabelOnGround? NextLabel,
-        string? NextLabelMechanicId);
+        string? NextLabelMechanicId,
+        CursedCurrencyCandidate? CursedCurrency = null);
 
     internal readonly record struct DecisionResult(
         bool TrySettlers,
         bool TryLostShipment,
         bool TryShrine,
-        bool GroundItemsVisible);
+        bool GroundItemsVisible,
+        bool TryCursedCurrency = false);
 
     internal readonly record struct ExecutionResult(bool ShouldRunPostActions);
 
     internal sealed class ClickRuntimeEngine(ClickRuntimeEngineDependencies dependencies)
     {
+        private readonly struct ClickStageSample(long startBytes, long startTimestamp, double startSleepMs)
+        {
+            internal long StartBytes { get; } = startBytes;
+
+            private long StartTimestamp { get; } = startTimestamp;
+
+            private double StartSleepMs { get; } = startSleepMs;
+
+            internal static ClickStageSample Capture()
+                => new(
+                    GC.GetAllocatedBytesForCurrentThread(),
+                    Stopwatch.GetTimestamp(),
+                    ClickPipelineTiming.ReadSleepTimeMs());
+
+            internal long ReadBytes()
+                => GC.GetAllocatedBytesForCurrentThread() - StartBytes;
+
+            internal double ReadMilliseconds()
+                => StopwatchMath.ElapsedMs(StartTimestamp) - (ClickPipelineTiming.ReadSleepTimeMs() - StartSleepMs);
+        }
+
         private readonly ClickRuntimeEngineDependencies _dependencies = dependencies;
         private readonly CandidateAcquisitionEngine _acquisitionPhase = new(dependencies);
         private readonly InteractionExecutionEngine _executionPhase = new(dependencies);
-
-        private void RecordStage(int stageIndex, long bytes, double ms)
-            => _dependencies.Telemetry.RecordBreakdownStage?.Invoke(stageIndex, bytes, ms);
 
         private static IEnumerator RunPostClickActions(InputHandler inputHandler, ExecutionResult executionResult)
         {
@@ -52,12 +72,10 @@ namespace ClickIt.Features.Click.Core
             if (_dependencies.Mechanics.AltarAutomation.HasClickableAltars())
             {
                 _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("AltarBranch", "Clickable altar detected; regular label click path skipped", null);
-                long altarStart = GC.GetAllocatedBytesForCurrentThread();
-                long altarTimestamp = Stopwatch.GetTimestamp();
-                double altarSleepBefore = ClickPipelineTiming.ReadSleepTimeMs();
+                ClickStageSample altarSample = ClickStageSample.Capture();
                 IEnumerator altar = _dependencies.Mechanics.AltarAutomation.ProcessAltarClicking();
-                long otherBytes = altarStart - runStart;
-                long altarBytes = GC.GetAllocatedBytesForCurrentThread() - altarStart;
+                long otherBytes = altarSample.StartBytes - runStart;
+                long altarBytes = altarSample.ReadBytes();
                 while (true)
                 {
                     long stepStart = GC.GetAllocatedBytesForCurrentThread();
@@ -67,7 +85,7 @@ namespace ClickIt.Features.Click.Core
                         break;
                     yield return altar.Current;
                 }
-                double altarMs = GetElapsedMs(altarTimestamp) - (ClickPipelineTiming.ReadSleepTimeMs() - altarSleepBefore);
+                double altarMs = altarSample.ReadMilliseconds();
                 double totalMs = GetElapsedMs(runTimestamp) - ClickPipelineTiming.ReadSleepTimeMs();
                 // The altar branch replaces the whole click path; its processing time is its own stage and the remainder (run prelude / iterator overhead) lands in Other so the click table accounts for the entire run even when an altar consumes it. Both exclude the intentional safety sleeps.
                 _dependencies.Telemetry.RecordAllocationBreakdown?.Invoke(new ClickAllocationBreakdown(
@@ -86,14 +104,12 @@ namespace ClickIt.Features.Click.Core
 
         private IEnumerator RunCore(long runStart, long runTimestamp)
         {
-            long ctxStart = GC.GetAllocatedBytesForCurrentThread();
-            long ctxTimestamp = Stopwatch.GetTimestamp();
-            double ctxSleepBefore = ClickPipelineTiming.ReadSleepTimeMs();
+            ClickStageSample contextSample = ClickStageSample.Capture();
             if (!_dependencies.Selection.TickContextFactory.TryCreateRegularClickContext(out ClickTickContext context))
             {
-                long earlyCtxBytes = GC.GetAllocatedBytesForCurrentThread() - ctxStart;
+                long earlyCtxBytes = contextSample.ReadBytes();
                 long earlyTotal = GC.GetAllocatedBytesForCurrentThread() - runStart;
-                double earlyCtxMs = GetElapsedMs(ctxTimestamp) - (ClickPipelineTiming.ReadSleepTimeMs() - ctxSleepBefore);
+                double earlyCtxMs = contextSample.ReadMilliseconds();
                 double earlyTotalMs = GetElapsedMs(runTimestamp) - ClickPipelineTiming.ReadSleepTimeMs();
                 _dependencies.Telemetry.RecordAllocationBreakdown?.Invoke(new ClickAllocationBreakdown(
                     earlyCtxBytes, 0, 0, 0, 0, SystemMath.Max(0, earlyTotal - earlyCtxBytes), earlyTotal,
@@ -101,42 +117,34 @@ namespace ClickIt.Features.Click.Core
                     OtherMs: SystemMath.Max(0, earlyTotalMs - earlyCtxMs)));
                 yield break;
             }
-            long ctxBytes = GC.GetAllocatedBytesForCurrentThread() - ctxStart;
-            double ctxMs = GetElapsedMs(ctxTimestamp) - (ClickPipelineTiming.ReadSleepTimeMs() - ctxSleepBefore);
-            RecordStage(PerformanceMonitor.ClickContextStageIndex, ctxBytes, ctxMs);
+            long ctxBytes = contextSample.ReadBytes();
+            double ctxMs = contextSample.ReadMilliseconds();
+            _dependencies.Telemetry.RecordBreakdownStage?.Invoke(PerformanceMonitor.ClickContextStageIndex, ctxBytes, ctxMs);
 
-            long acquireStart = GC.GetAllocatedBytesForCurrentThread();
-            long acquireTimestamp = Stopwatch.GetTimestamp();
-            double acquireSleepBefore = ClickPipelineTiming.ReadSleepTimeMs();
+            ClickStageSample acquireSample = ClickStageSample.Capture();
             ClickCandidates candidates = _acquisitionPhase.Collect(context);
-            long acquireBytes = GC.GetAllocatedBytesForCurrentThread() - acquireStart;
-            double acquireMs = GetElapsedMs(acquireTimestamp) - (ClickPipelineTiming.ReadSleepTimeMs() - acquireSleepBefore);
+            long acquireBytes = acquireSample.ReadBytes();
+            double acquireMs = acquireSample.ReadMilliseconds();
 
-            long rankStart = GC.GetAllocatedBytesForCurrentThread();
-            long rankTimestamp = Stopwatch.GetTimestamp();
-            double rankSleepBefore = ClickPipelineTiming.ReadSleepTimeMs();
+            ClickStageSample rankSample = ClickStageSample.Capture();
             DecisionResult decision = CandidateRankingEngine.Rank(_dependencies.Selection.LabelSelectionScan, _dependencies.Selection.LabelInteraction, context, candidates);
-            long rankBytes = GC.GetAllocatedBytesForCurrentThread() - rankStart;
-            double rankMs = GetElapsedMs(rankTimestamp) - (ClickPipelineTiming.ReadSleepTimeMs() - rankSleepBefore);
-            RecordStage(PerformanceMonitor.ClickRankStageIndex, rankBytes, rankMs);
+            long rankBytes = rankSample.ReadBytes();
+            double rankMs = rankSample.ReadMilliseconds();
+            _dependencies.Telemetry.RecordBreakdownStage?.Invoke(PerformanceMonitor.ClickRankStageIndex, rankBytes, rankMs);
 
-            long executeStart = GC.GetAllocatedBytesForCurrentThread();
-            long executeTimestamp = Stopwatch.GetTimestamp();
-            double executeSleepBefore = ClickPipelineTiming.ReadSleepTimeMs();
+            ClickStageSample executeSample = ClickStageSample.Capture();
             ExecutionResult executionResult = _executionPhase.Execute(context, candidates, decision);
-            long executeBytes = GC.GetAllocatedBytesForCurrentThread() - executeStart;
-            double executeMs = GetElapsedMs(executeTimestamp) - (ClickPipelineTiming.ReadSleepTimeMs() - executeSleepBefore);
+            long executeBytes = executeSample.ReadBytes();
+            double executeMs = executeSample.ReadMilliseconds();
 
             long postBytes = 0;
             double postMs = 0;
             long bytesBeforePost = GC.GetAllocatedBytesForCurrentThread() - runStart;
             if (executionResult.ShouldRunPostActions)
             {
-                long postStart = GC.GetAllocatedBytesForCurrentThread();
-                long postTimestamp = Stopwatch.GetTimestamp();
-                double postSleepBefore = ClickPipelineTiming.ReadSleepTimeMs();
+                ClickStageSample postSample = ClickStageSample.Capture();
                 IEnumerator postActions = RunPostClickActions(_dependencies.Policy.InputHandler, executionResult);
-                postBytes = GC.GetAllocatedBytesForCurrentThread() - postStart;
+                postBytes = postSample.ReadBytes();
                 while (true)
                 {
                     long stepStart = GC.GetAllocatedBytesForCurrentThread();
@@ -146,8 +154,8 @@ namespace ClickIt.Features.Click.Core
                         break;
                     yield return postActions.Current;
                 }
-                postMs = GetElapsedMs(postTimestamp) - (ClickPipelineTiming.ReadSleepTimeMs() - postSleepBefore);
-                RecordStage(PerformanceMonitor.ClickPostStageIndex, postBytes, postMs);
+                postMs = postSample.ReadMilliseconds();
+                _dependencies.Telemetry.RecordBreakdownStage?.Invoke(PerformanceMonitor.ClickPostStageIndex, postBytes, postMs);
             }
 
             long total = bytesBeforePost + postBytes;

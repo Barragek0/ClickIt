@@ -26,13 +26,15 @@ namespace ClickIt.Features.Click.Runtime
             bool hasClickableAltar,
             bool hasClickableShrine,
             bool hasClickableLostShipment,
-            bool hasClickableSettlersOre)
+            bool hasClickableSettlersOre,
+            bool hasClickableCursedCurrency = false)
         {
             return prioritizeOnscreenClickableMechanics
                 && (hasClickableAltar
                     || hasClickableShrine
                     || hasClickableLostShipment
-                    || hasClickableSettlersOre);
+                    || hasClickableSettlersOre
+                    || hasClickableCursedCurrency);
         }
 
         internal static bool ShouldEvaluateOnscreenMechanicChecks(
@@ -41,12 +43,14 @@ namespace ClickIt.Features.Click.Runtime
             bool clickLostShipmentEnabled,
             bool clickSettlersOreEnabled,
             bool clickEaterAltarsEnabled,
-            bool clickExarchAltarsEnabled)
+            bool clickExarchAltarsEnabled,
+            bool clickCursedCurrencyEnabled = false)
         {
             return prioritizeOnscreenClickableMechanics
                 && (clickShrinesEnabled
                 || clickLostShipmentEnabled
                 || clickSettlersOreEnabled
+                || clickCursedCurrencyEnabled
                 || clickEaterAltarsEnabled
                 || clickExarchAltarsEnabled);
         }
@@ -376,26 +380,6 @@ namespace ClickIt.Features.Click.Runtime
 
             int index = SystemMath.Min(path.Count - 1, nearestIndex);
             return SystemMath.Max(0, path.Count - (index + 1));
-        }
-
-        internal static int FindClosestPathIndexToPlayer(IReadOnlyList<PathfindingService.GridPoint> path, PathfindingService.GridPoint playerGrid)
-        {
-            if (path == null || path.Count == 0)
-                return -1;
-
-            int bestIndex = -1;
-            int bestDistance = int.MaxValue;
-            for (int i = 0; i < path.Count; i++)
-            {
-                int distance = SystemMath.Abs(path[i].X - playerGrid.X) + SystemMath.Abs(path[i].Y - playerGrid.Y);
-                if (distance >= bestDistance)
-                    continue;
-
-                bestDistance = distance;
-                bestIndex = i;
-            }
-
-            return bestIndex;
         }
 
         internal static bool TryGetSmoothedPathDirection(

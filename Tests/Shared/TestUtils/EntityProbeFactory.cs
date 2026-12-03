@@ -66,6 +66,8 @@ namespace ClickIt.Tests.Shared.TestUtils
 
         public new System.Numerics.Vector3 PosNum { get; set; }
 
+        public new System.Numerics.Vector3 BoundsCenterPosNum { get; set; }
+
         public new bool IsOpened { get; set; }
 
         public new bool IsTransitioned { get; set; }

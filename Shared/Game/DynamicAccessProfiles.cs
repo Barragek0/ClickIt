@@ -31,6 +31,7 @@ namespace ClickIt.Shared.Game
         internal static readonly IDynamicMemberReaderProfile OpenOnDamage = new DynamicMemberReaderProfile(static source => source.OpenOnDamage);
         internal static readonly IDynamicMemberReaderProfile Path = new DynamicMemberReaderProfile(static source => source.Path);
         internal static readonly IDynamicMemberReaderProfile PosNum = new DynamicMemberReaderProfile(static source => source.PosNum);
+        internal static readonly IDynamicMemberReaderProfile BoundsCenterPosNum = new DynamicMemberReaderProfile(static source => source.BoundsCenterPosNum);
         internal static readonly IDynamicMemberReaderProfile Rarity = new DynamicMemberReaderProfile(static source => source.Rarity);
         internal static readonly IDynamicMemberReaderProfile RenderName = new DynamicMemberReaderProfile(static source => source.RenderName);
         internal static readonly IDynamicMemberReaderProfile Type = new DynamicMemberReaderProfile(static source => source.Type);

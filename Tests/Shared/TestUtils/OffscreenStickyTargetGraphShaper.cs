@@ -65,6 +65,8 @@ namespace ClickIt.Tests.Shared.TestUtils
 
         public new bool IsTargetable { get; set; }
 
+        public new bool IsOpened { get; set; }
+
         public new float DistancePlayer { get; set; }
 
         public new string RenderName { get; set; } = string.Empty;

@@ -32,6 +32,28 @@ namespace ClickIt.Features.Pathfinding.Grid
         private readonly Dictionary<int, SearchNode> _nodes = [];
         private readonly PriorityQueue<int, float> _open = new();
 
+        internal static int FindClosestPathIndex(
+            IReadOnlyList<PathfindingService.GridPoint>? path,
+            PathfindingService.GridPoint player)
+        {
+            if (path == null || path.Count == 0)
+                return -1;
+
+            int bestIndex = -1;
+            int bestDistance = int.MaxValue;
+            for (int i = 0; i < path.Count; i++)
+            {
+                int distance = SystemMath.Abs(path[i].X - player.X) + SystemMath.Abs(path[i].Y - player.Y);
+                if (distance >= bestDistance)
+                    continue;
+
+                bestDistance = distance;
+                bestIndex = i;
+            }
+
+            return bestIndex;
+        }
+
         internal void ReleaseStorage()
         {
             _nodes.Clear();

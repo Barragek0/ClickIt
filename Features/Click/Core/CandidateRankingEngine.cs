@@ -9,6 +9,14 @@ namespace ClickIt.Features.Click.Core
             in MechanicPriorityContext context)
             => ShouldPreferCandidate(lostShipment, context, [label, shrine]);
 
+        private static bool ShouldPreferLostShipmentOverCandidates(
+            in MechanicCandidateSignal lostShipment,
+            in MechanicCandidateSignal label,
+            in MechanicCandidateSignal shrine,
+            in MechanicCandidateSignal cursedCurrency,
+            in MechanicPriorityContext context)
+            => ShouldPreferCandidate(lostShipment, context, [label, shrine, cursedCurrency]);
+
         internal static bool ShouldPreferSettlersOreOverCandidates(
             in MechanicCandidateSignal settlers,
             in MechanicCandidateSignal label,
@@ -17,11 +25,27 @@ namespace ClickIt.Features.Click.Core
             in MechanicPriorityContext context)
             => ShouldPreferCandidate(settlers, context, [label, shrine, lostShipment]);
 
+        private static bool ShouldPreferSettlersOreOverCandidates(
+            in MechanicCandidateSignal settlers,
+            in MechanicCandidateSignal label,
+            in MechanicCandidateSignal shrine,
+            in MechanicCandidateSignal lostShipment,
+            in MechanicCandidateSignal cursedCurrency,
+            in MechanicPriorityContext context)
+            => ShouldPreferCandidate(settlers, context, [label, shrine, lostShipment, cursedCurrency]);
+
         internal static bool ShouldPreferShrineOverLabel(
             in MechanicCandidateSignal shrine,
             in MechanicCandidateSignal label,
             in MechanicPriorityContext context)
             => ShouldPreferCandidate(shrine, context, [label]);
+
+        private static bool ShouldPreferShrineOverCandidates(
+            in MechanicCandidateSignal shrine,
+            in MechanicCandidateSignal label,
+            in MechanicCandidateSignal cursedCurrency,
+            in MechanicPriorityContext context)
+            => ShouldPreferCandidate(shrine, context, [label, cursedCurrency]);
 
         internal static MechanicRank BuildRank(float distance, string? mechanicId, in MechanicPriorityContext context)
             => BuildRank(new MechanicCandidateSignal(mechanicId, distance, null), context);
@@ -34,23 +58,39 @@ namespace ClickIt.Features.Click.Core
             ClickLabelInteractionService labelInteraction,
             ClickTickContext context,
             ClickCandidates candidates)
-            => new(
+        {
+            MechanicCandidateSignal cursedCurrency = ReadCursedCurrencyRankSignal(context, candidates.CursedCurrency);
+            MechanicCandidateSignal label = ReadLabelRankSignal(context, candidates);
+            MechanicCandidateSignal shrine = ReadShrineRankSignal(labelInteraction, context);
+            MechanicCandidateSignal shipment = ReadShipmentRankSignal(context, candidates.LostShipment);
+
+            return new DecisionResult(
                 TrySettlers: candidates.SettlersOre is { } settlers && ShouldPreferSettlersOreOverCandidates(
                     new MechanicCandidateSignal(settlers.MechanicId, settlers.Distance,
                         ManualCursorSelectionMath.GetCursorDistanceSquaredToPoint(settlers.ClickPosition, context.CursorAbsolute, context.WindowTopLeft)),
-                    ReadLabelRankSignal(context, candidates),
-                    ReadShrineRankSignal(labelInteraction, context),
-                    ReadShipmentRankSignal(context, candidates.LostShipment),
+                    label,
+                    shrine,
+                    shipment,
+                    cursedCurrency,
                     context.MechanicPriorityContext),
                 TryLostShipment: candidates.LostShipment.HasValue && ShouldPreferLostShipmentOverCandidates(
-                    ReadShipmentRankSignal(context, candidates.LostShipment),
-                    ReadLabelRankSignal(context, candidates),
-                    ReadShrineRankSignal(labelInteraction, context),
+                    shipment,
+                    label,
+                    shrine,
+                    cursedCurrency,
                     context.MechanicPriorityContext),
-                TryShrine: context.GroundItemsVisible
-                    ? labelSelectionScan.ShouldPreferShrineOverLabel(candidates.NextLabel, context.NextShrine)
-                    : context.NextShrine != null,
-                GroundItemsVisible: context.GroundItemsVisible);
+                TryShrine: context.NextShrine != null && (context.GroundItemsVisible
+                    ? ShouldPreferShrineOverCandidates(shrine, label, cursedCurrency, context.MechanicPriorityContext)
+                    : ShouldPreferCandidate(shrine, context.MechanicPriorityContext, [cursedCurrency])),
+                GroundItemsVisible: context.GroundItemsVisible,
+                TryCursedCurrency: candidates.CursedCurrency is { } cursed && ShouldPreferCandidate(
+                    cursedCurrency,
+                    context.MechanicPriorityContext,
+                    [label, shrine, shipment, candidates.SettlersOre is { } settlersCandidate
+                        ? new MechanicCandidateSignal(settlersCandidate.MechanicId, settlersCandidate.Distance,
+                            ManualCursorSelectionMath.GetCursorDistanceSquaredToPoint(settlersCandidate.ClickPosition, context.CursorAbsolute, context.WindowTopLeft))
+                        : MechanicCandidateSignal.None]));
+        }
 
         private static MechanicCandidateSignal ReadLabelRankSignal(in ClickTickContext context, in ClickCandidates candidates)
             => context.GroundItemsVisible
@@ -69,6 +109,11 @@ namespace ClickIt.Features.Click.Core
                 ? ManualCursorSelectionMath.GetCursorDistanceSquaredToPoint(candidate.ClickPosition, context.CursorAbsolute, context.WindowTopLeft)
                 : null);
 
+        private static MechanicCandidateSignal ReadCursedCurrencyRankSignal(in ClickTickContext context, CursedCurrencyCandidate? cursedCurrency)
+            => new(MechanicIds.UltimatumCursedCurrency, cursedCurrency?.Distance, cursedCurrency is { } candidate
+                ? ManualCursorSelectionMath.GetCursorDistanceSquaredToPoint(candidate.ClickPosition, context.CursorAbsolute, context.WindowTopLeft)
+                : null);
+
         private static bool ShouldPreferCandidate(
             in MechanicCandidateSignal candidate,
             in MechanicPriorityContext context,
@@ -77,14 +122,21 @@ namespace ClickIt.Features.Click.Core
             if (!candidate.Exists)
                 return false;
 
+            // Currency is encounter-bound; do not let global distance ranking send the player to an unrelated target.
+            if (candidate.MechanicId == MechanicIds.UltimatumCursedCurrency)
+                return true;
+
             MechanicRank candidateRank = BuildRank(candidate, context);
+            int tier = MechanicIds.GetFallbackTier(candidate.MechanicId);
             for (int i = 0; i < others.Length; i++)
             {
                 MechanicCandidateSignal other = others[i];
                 if (!other.Exists)
                     continue;
+                // Keep every other candidate behind Cursed Currency while the entity remains eligible.
+                if (other.MechanicId == MechanicIds.UltimatumCursedCurrency)
+                    return false;
 
-                int tier = MechanicIds.GetFallbackTier(candidate.MechanicId);
                 int otherTier = MechanicIds.GetFallbackTier(other.MechanicId);
                 if (tier < otherTier)
                     continue;

@@ -40,6 +40,8 @@ namespace ClickIt.Features.Click.Runtime
         private Vector2? _blockedPlayerGrid;
         private bool _walkRejectedNoRoute;
         private bool _blockedNoRouteWasConfirmed;
+        private readonly Dictionary<long, long> _unreachableCurrency = [];
+        private Vector2? _unreachableCurrencyPlayerGrid;
 
         // The traversal target's per-tick validation reads (Path/DistancePlayer/IsValid/IsHidden) are DLR-bound dynamic reads (~9-14KB each). While walking, the same target persists across ticks, so cache them keyed by the target's address for a short window.
         private readonly record struct CachedTraversalReads(long Address, string? Path, float Distance, bool IsValid, bool IsHidden, long AtMs);
@@ -105,6 +107,32 @@ namespace ClickIt.Features.Click.Runtime
                     null,
                     null);
 
+            if (!walkingToBlightTower && _dependencies.Settings.WalkTowardOffscreenLabels.Value
+                && _dependencies.TraversalTargetResolver != null)
+            {
+                Vector2? playerGrid = ReadPlayerGridForNoRouteBackoff();
+                if (playerGrid != _unreachableCurrencyPlayerGrid)
+                {
+                    _unreachableCurrency.Clear();
+                    _unreachableCurrencyPlayerGrid = playerGrid;
+                }
+                long currencyNow = Environment.TickCount64;
+                // Allow the next candidate time to pass the 50 ms confirmation on a subsequent click tick.
+                int retryMs = SystemMath.Max(250, 3 * OffscreenPathingMath.ResolveNoRouteRetryIntervalMs(
+                    _dependencies.Settings.ClickFrequencyTarget?.Value ?? 80) + 100);
+                if (_unreachableCurrency.Count > 0)
+                    foreach (long address in _unreachableCurrency.Where(pair => currencyNow - pair.Value >= retryMs).Select(pair => pair.Key).ToArray())
+                        _unreachableCurrency.Remove(address);
+
+                Entity? currency = _dependencies.TraversalTargetResolver.ResolveCursedCurrencyWalkTarget(
+                    _unreachableCurrency.Count == 0 ? null : _unreachableCurrency.Keys.ToHashSet());
+                if (currency != null)
+                    preferredTarget = currency;
+                else if (_unreachableCurrency.Count > 0
+                    && _dependencies.TraversalTargetResolver.ResolveCursedCurrencyWalkTarget() != null)
+                    return false;
+            }
+
             if (!TryStartTraversal(preferredTarget, out OffscreenTraversalTargetContext context))
             {
                 if (_dependencies.ClickDebugPublisher.ShouldCaptureClickDebug())
@@ -117,7 +145,15 @@ namespace ClickIt.Features.Click.Runtime
             }
 
             if (!TryBuildTraversalPath(context, out bool builtPath))
+            {
+                if (_walkRejectedNoRoute && MechanicIds.IsUltimatumCursedCurrencyPath(context.TargetPath)
+                    && DynamicAccess.TryReadEntityAddress(context.Target, out long address) && address != 0)
+                {
+                    _unreachableCurrency[address] = Environment.TickCount64;
+                    ClearStickyOffscreenTarget();
+                }
                 return false;
+            }
 
             if (walkingToBlightTower || _dependencies.IsBlightActive?.Invoke() == true)
             {
@@ -134,6 +170,10 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
 
             if (!TryResolveTraversalClick(context, builtPath, crawlerRect, out bool resolvedFromPath, out Vector2 targetScreen, out Vector2 walkClick))
+                return false;
+
+            bool isCursedCurrency = MechanicIds.IsUltimatumCursedCurrencyPath(context.TargetPath);
+            if (isCursedCurrency && _dependencies.TraversalTargetResolver?.IsEligibleCursedCurrencyWalkTarget(context.Target) != true)
                 return false;
 
             bool movementSkillUsed = _dependencies.MovementSkills.TryUseMovementSkillForOffscreenPathing(context.TargetPath, targetScreen, builtPath, out Vector2 movementSkillCastPoint, out string movementSkillDebug);
@@ -180,7 +220,10 @@ namespace ClickIt.Features.Click.Runtime
             };
             bool clicked = _dependencies.LabelInteraction.PerformMechanicClick(
                 clickPos + new Vector2(window.X, window.Y), interval: IntervalKind.Walk,
-                validateSettledHover: validateSettledHover, clientClickPosition: clickPos);
+                validateSettledHover: validateSettledHover, clientClickPosition: clickPos,
+                canDispatchClick: isCursedCurrency
+                    ? () => _dependencies.TraversalTargetResolver?.IsEligibleCursedCurrencyWalkTarget(context.Target) == true
+                    : null);
             AddPathfindingStage(clicked
                 ? $"Walk: click executed ({clickPos.X:F0},{clickPos.Y:F0})"
                 : $"Walk: click REJECTED ({clickPos.X:F0},{clickPos.Y:F0})");
@@ -594,11 +637,30 @@ namespace ClickIt.Features.Click.Runtime
 
         public bool TryHandleStickyOffscreenTarget(Vector2 windowTopLeft, IReadOnlyList<LabelOnGround>? allLabels)
         {
+            if (_dependencies.Settings.WalkTowardOffscreenLabels.Value && _dependencies.TraversalTargetResolver != null
+                && _dependencies.TraversalTargetResolver.ResolveCursedCurrencyWalkTarget() != null)
+            {
+                _ = TryWalkTowardOffscreenTarget();
+                return true;
+            }
+
             if (!_dependencies.StickyTargetHandler.TryResolveStickyOffscreenTarget(out Entity? stickyTarget) || stickyTarget == null)
                 return false;
 
             if (DynamicAccess.TryReadString(stickyTarget, DynamicAccessProfiles.Path, out string stickyPath))
             {
+                if (MechanicIds.IsUltimatumCursedCurrencyPath(stickyPath)
+                    && _dependencies.TraversalTargetResolver?.IsEligibleCursedCurrencyWalkTarget(stickyTarget) != true)
+                {
+                    ClearStickyOffscreenTarget();
+                    return false;
+                }
+                if (MechanicIds.IsUltimatumCursedCurrencyPath(stickyPath)
+                    && ClickSafetyPolicy.IsWithinSearchRadius(_dependencies.Settings, stickyTarget))
+                {
+                    ClearStickyOffscreenTarget();
+                    return false;
+                }
                 string? fallbackId = MechanicIds.IsDelveCrawlerPath(stickyPath) ? MechanicIds.DelveCrawler
                     : MechanicIds.IsIceCavesFossilPath(stickyPath) ? MechanicIds.IceCavesFossil
                     : MechanicIds.IsFatesBossPath(stickyPath) ? MechanicIds.FatesBoss : null;
@@ -667,7 +729,11 @@ namespace ClickIt.Features.Click.Runtime
             => _dependencies.StickyTargetHandler.ClearStickyOffscreenTarget();
 
         public void CancelTraversalState()
-            => ResetTraversalState(resetConfirmation: true, clearStickyTarget: true, clearLatestPath: true);
+        {
+            _unreachableCurrency.Clear();
+            _unreachableCurrencyPlayerGrid = null;
+            ResetTraversalState(resetConfirmation: true, clearStickyTarget: true, clearLatestPath: true);
+        }
 
         public bool IsStickyTarget(Entity? entity)
             => _dependencies.StickyTargetHandler.IsStickyTarget(entity);
@@ -767,7 +833,7 @@ namespace ClickIt.Features.Click.Runtime
             if (!_runtimeSeam.TryGetGridPosition(player, out Vector2 playerGridPosition))
                 return 0;
 
-            int nearest = OffscreenPathingMath.FindClosestPathIndexToPlayer(
+            int nearest = PathGridSearch.FindClosestPathIndex(
                 path,
                 new PathfindingService.GridPoint((int)playerGridPosition.X, (int)playerGridPosition.Y));
 
@@ -790,7 +856,7 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
 
             PathfindingService.GridPoint playerGrid = new((int)playerGridPosition.X, (int)playerGridPosition.Y);
-            int nearestIndex = OffscreenPathingMath.FindClosestPathIndexToPlayer(path, playerGrid);
+            int nearestIndex = PathGridSearch.FindClosestPathIndex(path, playerGrid);
             if (nearestIndex < 0)
                 return false;
 
@@ -881,7 +947,8 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
 
             string targetPath = ReadTraversalTarget(target).Path ?? string.Empty;
-            if (preferredTarget == null && _traversalConfirmationGate.ShouldDelay(target, targetPath, out long remainingDelayMs))
+            if ((preferredTarget == null || MechanicIds.IsUltimatumCursedCurrencyPath(targetPath))
+                && _traversalConfirmationGate.ShouldDelay(target, targetPath, out long remainingDelayMs))
             {
                 _dependencies.PathfindingService.ClearLatestPath();
                 _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage(
@@ -1062,6 +1129,8 @@ namespace ClickIt.Features.Click.Runtime
             bool isValid = reads.IsValid;
             bool isHidden = reads.IsHidden;
             if (!isValid || isHidden || OffscreenPathingMath.IsEntityHiddenByMinimapIcon(target)
+                || (MechanicIds.IsUltimatumCursedCurrencyPath(targetPath)
+                    && _dependencies.TraversalTargetResolver?.IsEligibleCursedCurrencyWalkTarget(target) != true)
                 || !OffscreenPathingMath.IsEligibleDelveTraversalTarget(target, targetPath))
             {
                 AddPathfindingStage($"Walk: target REJECTED path={targetPath} valid={isValid} hidden={isHidden} minimap={OffscreenPathingMath.IsEntityHiddenByMinimapIcon(target)}");

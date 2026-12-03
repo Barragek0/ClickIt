@@ -13,6 +13,7 @@ internal sealed class EntityEventHub
     private readonly Dictionary<long, Entity> _shrines = [];
     private readonly Dictionary<long, Entity> _ritualBlockers = [];
     private readonly Dictionary<long, Entity> _lostShipment = [];
+    private readonly Dictionary<long, Entity> _ultimatumCursedCurrency = [];
     private readonly Dictionary<long, Entity> _mercenaries = [];
     private readonly Dictionary<long, Entity> _animateGuardians = [];
     private readonly Dictionary<long, Entity> _spectres = [];
@@ -35,6 +36,7 @@ internal sealed class EntityEventHub
     internal TrackedEntityView Shrines { get; }
     internal TrackedEntityView RitualBlockers { get; }
     internal TrackedEntityView LostShipment { get; }
+    internal TrackedEntityView UltimatumCursedCurrency { get; }
     internal TrackedEntityView Mercenaries { get; }
     internal TrackedEntityView AnimateGuardians { get; }
     internal TrackedEntityView Spectres { get; }
@@ -49,6 +51,7 @@ internal sealed class EntityEventHub
         Shrines = new TrackedEntityView(_lock, _shrines);
         RitualBlockers = new TrackedEntityView(_lock, _ritualBlockers);
         LostShipment = new TrackedEntityView(_lock, _lostShipment);
+        UltimatumCursedCurrency = new TrackedEntityView(_lock, _ultimatumCursedCurrency);
         Mercenaries = new TrackedEntityView(_lock, _mercenaries);
         AnimateGuardians = new TrackedEntityView(_lock, _animateGuardians);
         Spectres = new TrackedEntityView(_lock, _spectres);
@@ -154,6 +157,7 @@ internal sealed class EntityEventHub
         _shrines.Clear();
         _ritualBlockers.Clear();
         _lostShipment.Clear();
+        _ultimatumCursedCurrency.Clear();
         _mercenaries.Clear();
         _animateGuardians.Clear();
         _spectres.Clear();
@@ -238,6 +242,7 @@ internal sealed class EntityEventHub
                 _shrines.Remove(id);
                 _ritualBlockers.Remove(id);
                 _lostShipment.Remove(id);
+                _ultimatumCursedCurrency.Remove(id);
                 _mercenaries.Remove(id);
                 _animateGuardians.Remove(id);
                 _spectres.Remove(id);
@@ -271,6 +276,7 @@ internal sealed class EntityEventHub
         bool isShrine = IsShrineEntity(path, entity);
         bool isRitual = path.Contains(RitualBlockerMarker, StringComparison.Ordinal);
         bool isLostShipment = IsLostShipmentPath(path);
+        bool isUltimatumCursedCurrency = MechanicIds.IsUltimatumCursedCurrencyPath(path);
         bool isMercenary = IsMercenaryPath(path);
         bool isAnimateGuardian = IsAnimateGuardianPath(path);
         bool isSpectre = IsSpectrePath(path);
@@ -294,6 +300,7 @@ internal sealed class EntityEventHub
             if (isShrine) _shrines[id] = entity;
             if (isRitual) _ritualBlockers[id] = entity;
             if (isLostShipment) _lostShipment[id] = entity;
+            if (isUltimatumCursedCurrency) _ultimatumCursedCurrency[id] = entity;
             if (isMercenary) _mercenaries[id] = entity;
             if (isAnimateGuardian) _animateGuardians[id] = entity;
             if (isSpectre) _spectres[id] = entity;

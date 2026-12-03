@@ -256,6 +256,7 @@ namespace ClickIt.Features.Click
             _pathfindingService,
             ClickAutomationSupport.DebugLog,
             ClickAutomationSupport.HoldDebugTelemetryAfterSuccessfulInteraction,
-            ClickDebugPublisher));
+            ClickDebugPublisher,
+            IsClientPointClickable: ForceRefreshPointIsInClickableArea));
     }
 }

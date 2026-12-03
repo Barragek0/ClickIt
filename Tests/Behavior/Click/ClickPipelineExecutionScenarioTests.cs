@@ -33,6 +33,115 @@ namespace ClickIt.Tests.Behavior.Click
         private static DecisionResult HiddenGroundItemsDecision()
             => new(TrySettlers: false, TryLostShipment: false, TryShrine: false, GroundItemsVisible: false);
 
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(true, true, 1)]
+        [DataRow(false, true, 0)]
+        [DataRow(true, false, 0)]
+        public void CursedCurrencyEntityCandidate_IsDispatchedOnlyWhenEnabledAndStillEligible(
+            bool enabled,
+            bool stillEligible,
+            int expectedClicks)
+        {
+            var config = BaseConfig();
+            config.ClickUltimatumCursedCurrency = enabled;
+            config.CursedCurrencyClickable = stillEligible;
+            var harness = new ClickPipelineScenarioFactory.ScenarioHarness(config);
+            Entity entity = EntityProbeFactory.Create(
+                path: "Metadata/MiscellaneousObjects/Ultimatum/UltimatumCursedCurrency/UltiimatumCursedCurrencyChaos",
+                address: 0x21);
+            var candidate = new CursedCurrencyCandidate(entity, new Vector2(640f, 480f), 10f);
+
+            harness.ExecutionEngine.Execute(
+                harness.CreateContext(groundItemsVisible: false, allLabels: null),
+                harness.CreateCandidates(null, null, null, null, candidate),
+                new DecisionResult(TrySettlers: false, TryLostShipment: false, TryShrine: false,
+                    GroundItemsVisible: false, TryCursedCurrency: true));
+
+            harness.VisibleMechanics.CursedCurrencyClicks.Should().Be(expectedClicks);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void FailedCursedCurrencyClick_DoesNotFallThroughToAnUnrelatedLabel()
+        {
+            var config = BaseConfig();
+            config.ClickUltimatumCursedCurrency = true;
+            config.CursedCurrencyClickable = false;
+            var harness = new ClickPipelineScenarioFactory.ScenarioHarness(config);
+            LabelOnGround harvest = ClickPipelineScenarioFactory.CreateLabel(
+                new RectangleF(500f, 300f, 160f, 40f),
+                ClickPipelineScenarioFactory.CreateWorldItem(1f, 0x41),
+                0x1041);
+            Entity currencyEntity = EntityProbeFactory.Create(
+                path: "Metadata/MiscellaneousObjects/Ultimatum/UltimatumCursedCurrency/UltiimatumCursedCurrencyChaos",
+                address: 0x21);
+            var currencyCandidate = new CursedCurrencyCandidate(currencyEntity, new Vector2(640f, 480f), 10f);
+
+            ExecutionResult result = harness.ExecutionEngine.Execute(
+                harness.CreateContext(groundItemsVisible: true, allLabels: [harvest]),
+                harness.CreateCandidates(harvest, MechanicIds.Items, null, null, currencyCandidate),
+                new DecisionResult(TrySettlers: false, TryLostShipment: false, TryShrine: false,
+                    GroundItemsVisible: true, TryCursedCurrency: true));
+
+            harness.VisibleMechanics.CursedCurrencyClicks.Should().Be(0);
+            harness.InteractionsExecuted.Should().Be(0, "a stale or temporarily unclickable Cursed Currency must not let the tick fall through to another mechanic");
+            result.ShouldRunPostActions.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void FailedCursedCurrencyClick_DoesNotFallThroughToOffscreenTraversal()
+        {
+            var config = BaseConfig();
+            config.ClickUltimatumCursedCurrency = true;
+            config.CursedCurrencyClickable = false;
+            config.WalkTowardOffscreenLabels = true;
+            config.CaptureClickDebug = true;
+            var harness = new ClickPipelineScenarioFactory.ScenarioHarness(config);
+            LabelOnGround harvest = ClickPipelineScenarioFactory.CreateLabel(
+                new RectangleF(500f, 300f, 160f, 40f),
+                ClickPipelineScenarioFactory.CreateWorldItem(1f, 0x41),
+                0x1041);
+            harness.CurrentLabels = [harvest];
+            Entity currencyEntity = EntityProbeFactory.Create(
+                path: "Metadata/MiscellaneousObjects/Ultimatum/UltimatumCursedCurrency/UltiimatumCursedCurrencyChaos",
+                address: 0x21);
+            var currencyCandidate = new CursedCurrencyCandidate(currencyEntity, new Vector2(640f, 480f), 10f);
+
+            harness.ExecutionEngine.Execute(
+                harness.CreateContext(groundItemsVisible: true, allLabels: [harvest]),
+                harness.CreateCandidates(harvest, MechanicIds.Items, null, null, currencyCandidate),
+                new DecisionResult(TrySettlers: false, TryLostShipment: false, TryShrine: false,
+                    GroundItemsVisible: true, TryCursedCurrency: true));
+
+            harness.VisibleMechanics.CursedCurrencyClicks.Should().Be(0);
+            harness.InteractionsExecuted.Should().Be(0);
+            harness.ClickDebugSnapshots.Should().Contain(snapshot => snapshot.Stage == "UltimatumCursedCurrencyClickRetry");
+        }
+
+        [TestMethod]
+        public void SelectedItem_IsNotClicked_WhenItsSettingChangesBeforeDispatch()
+        {
+            var config = BaseConfig();
+            var harness = new ClickPipelineScenarioFactory.ScenarioHarness(config);
+            LabelOnGround item = WorldItem(10f, 0x21, new RectangleF(500f, 300f, 160f, 40f));
+            var labels = new List<LabelOnGround> { item };
+            harness.CurrentLabels = labels;
+            var selected = harness.ScanEngine.ResolveNextLabelCandidate(labels);
+            selected.Label.Should().BeSameAs(item);
+            selected.MechanicId.Should().Be(MechanicIds.Items);
+
+            config.ClickItems = false;
+            ExecutionResult result = harness.ExecutionEngine.Execute(
+                harness.CreateContext(true, labels),
+                harness.CreateCandidates(selected.Label, selected.MechanicId),
+                GroundItemsDecision());
+
+            harness.InteractionsExecuted.Should().Be(0);
+            result.ShouldRunPostActions.Should().BeTrue("the existing execution path requests post actions after a rejected dispatch");
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         [DataRow(true, false)]

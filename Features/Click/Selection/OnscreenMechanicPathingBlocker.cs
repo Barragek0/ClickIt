@@ -19,7 +19,8 @@ namespace ClickIt.Features.Click.Selection
                 _dependencies.Settings.ClickLostShipmentCrates.Value,
                 SettlersClickFlags.From(_dependencies.Settings).AnyEnabled,
                 _dependencies.Settings.ClickEaterAltars.Value,
-                _dependencies.Settings.ClickExarchAltars.Value);
+                _dependencies.Settings.ClickExarchAltars.Value,
+                _dependencies.Settings.ClickUltimatumCursedCurrency.Value);
             if (!shouldEvaluateOnscreenMechanicChecks)
                 return false;
 
@@ -32,12 +33,13 @@ namespace ClickIt.Features.Click.Selection
                 hasClickableAltars,
                 hasClickableShrine,
                 visibleMechanicAvailability.HasLostShipment,
-                visibleMechanicAvailability.HasSettlers);
+                visibleMechanicAvailability.HasSettlers,
+                visibleMechanicAvailability.HasCursedCurrency);
 
             if (shouldAvoid)
                 _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage(
         "OffscreenPathingBlocked",
-        $"onscreen clickable mechanic detected (altar={hasClickableAltars}, shrine={hasClickableShrine}, lost={visibleMechanicAvailability.HasLostShipment}, settlers={visibleMechanicAvailability.HasSettlers})");
+        $"onscreen clickable mechanic detected (altar={hasClickableAltars}, shrine={hasClickableShrine}, lost={visibleMechanicAvailability.HasLostShipment}, settlers={visibleMechanicAvailability.HasSettlers}, cursedCurrency={visibleMechanicAvailability.HasCursedCurrency})");
 
 
             return shouldAvoid;

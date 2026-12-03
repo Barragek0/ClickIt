@@ -3,6 +3,98 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class OffscreenTraversalTargetResolverTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CurrencyTraversal_PrefersTrackedOffscreenObjectAndRechecksState()
+        {
+            var settings = new ClickItSettings();
+            settings.ClickUltimatumCursedCurrency.Value = true;
+            var currency = (EntityProbe)EntityProbeFactory.Create(
+                path: "Metadata/MiscellaneousObjects/Ultimatum/UltimatumCursedCurrency/UltiimatumCursedCurrencyChaos",
+                address: 42, distancePlayer: 100f);
+            GameController source = ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(currency);
+            var controller = (ManualCursorLabelSelectorTests.FakeGameControllerShim)RuntimeHelpers.GetUninitializedObject(
+                typeof(ManualCursorLabelSelectorTests.FakeGameControllerShim));
+            RuntimeMemberAccessor.SetRequiredMember(controller, nameof(GameController.Window), RuntimeMemberAccessor.GetRequiredMemberValue(source, nameof(GameController.Window)));
+            RuntimeMemberAccessor.SetRequiredMember(controller, nameof(GameController.EntityListWrapper), RuntimeMemberAccessor.GetRequiredMemberValue(source, nameof(GameController.EntityListWrapper)));
+            var camera = new ManualCursorLabelSelectorTests.FakeCameraShim
+            {
+                Projection = new ManualCursorLabelSelectorTests.FakeProjectedPoint { X = 2000f, Y = 1000f }
+            };
+            controller.Game = new ManualCursorLabelSelectorTests.FakeGameShim
+            {
+                IngameState = new ManualCursorLabelSelectorTests.FakeIngameStateShim
+                {
+                    Camera = camera
+                }
+            };
+            var resolver = CreateResolver(settings, new CountingMechanicPrioritySnapshotProvider(), controller,
+                static (_, _) => true);
+            try
+            {
+                resolver.ResolveCursedCurrencyWalkTarget().Should().BeSameAs(currency);
+                (resolver.ResolveCursedCurrencyWalkTarget(new HashSet<long> { 42 }) == null).Should().BeTrue();
+                resolver.ResolveCursedCurrencyWalkTarget(new HashSet<long> { 43 }).Should().BeSameAs(currency);
+                var second = (EntityProbe)EntityProbeFactory.Create(
+                    path: "Metadata/MiscellaneousObjects/Ultimatum/UltimatumCursedCurrency/Other", address: 43, distancePlayer: 150f);
+                var tracked = (Dictionary<long, Entity>)RuntimeMemberAccessor.GetRequiredMemberValue(EntityEventHub.Instance, "_ultimatumCursedCurrency")!;
+                tracked[43] = second;
+                resolver.ResolveCursedCurrencyWalkTarget(new HashSet<long> { 42 }).Should().BeSameAs(second);
+                tracked.Remove(43);
+                currency.IsOpened = true;
+                resolver.ResolveCursedCurrencyWalkTarget().Should().BeNull();
+                currency.IsOpened = false;
+                settings.ClickUltimatumCursedCurrency.Value = false;
+                resolver.ResolveCursedCurrencyWalkTarget().Should().BeNull();
+            }
+            finally
+            {
+                EntityEventHub.Instance.Dispose();
+            }
+        }
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CursedCurrencyWalkEligibility_RechecksLiveSettingAndEntityState()
+        {
+            var settings = new ClickItSettings();
+            settings.ClickUltimatumCursedCurrency.Value = true;
+            var resolver = CreateResolver(settings, new CountingMechanicPrioritySnapshotProvider());
+            var target = (EntityProbe)EntityProbeFactory.Create(
+                path: "Metadata/MiscellaneousObjects/Ultimatum/UltimatumCursedCurrency/UltiimatumCursedCurrencyChaos",
+                address: 42, distancePlayer: 100f);
+
+            resolver.IsEligibleCursedCurrencyWalkTarget(target).Should().BeTrue();
+            settings.ClickUltimatumCursedCurrency.Value = false;
+            resolver.IsEligibleCursedCurrencyWalkTarget(target).Should().BeFalse();
+            settings.ClickUltimatumCursedCurrency.Value = true;
+            target.IsOpened = true;
+            resolver.IsEligibleCursedCurrencyWalkTarget(target).Should().BeFalse();
+            target.IsOpened = false;
+            target.IsTargetable = false;
+            resolver.IsEligibleCursedCurrencyWalkTarget(target).Should().BeFalse();
+            target.IsTargetable = true;
+            target.IsHidden = true;
+            resolver.IsEligibleCursedCurrencyWalkTarget(target).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Parity")]
+        public void CachedAzuriteController_RechecksSettingBeforeReuse()
+        {
+            var settings = new ClickItSettings();
+            settings.ClickAzuriteVeins.Value = true;
+            var resolver = CreateResolver(settings, new CountingMechanicPrioritySnapshotProvider());
+            Entity target = EntityProbeFactory.Create(
+                path: "Metadata/Terrain/Leagues/Delve/Objects/EncounterControlObjects/AzuriteEncounterController",
+                address: 42, isTargetable: true);
+            RuntimeMemberAccessor.SetRequiredMember(resolver, "_cachedWalkTarget", target);
+            RuntimeMemberAccessor.SetRequiredMember(resolver, "_cachedWalkTargetAtMs", Environment.TickCount64);
+
+            resolver.ResolveNearestOffscreenWalkTarget().Should().BeSameAs(target);
+            settings.ClickAzuriteVeins.Value = false;
+            resolver.ResolveNearestOffscreenWalkTarget().Should().BeNull();
+        }
+
         [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow(true, false, true)]
@@ -166,9 +258,9 @@ namespace ClickIt.Tests.Features.Click
             snapshotProvider.RefreshCalls.Should().Be(0);
         }
 
-        private static OffscreenTraversalTargetResolver CreateResolver(ClickItSettings settings, CountingMechanicPrioritySnapshotProvider snapshotProvider)
+        private static OffscreenTraversalTargetResolver CreateResolver(ClickItSettings settings, CountingMechanicPrioritySnapshotProvider snapshotProvider, GameController? controller = null, Func<Vector2, string, bool>? isClickable = null)
         {
-            GameController gameController = ExileCoreVisibleObjectBuilder.CreateGameControllerWithWindow(new RectangleF(100f, 200f, 1280f, 720f));
+            GameController gameController = controller ?? ExileCoreVisibleObjectBuilder.CreateGameControllerWithWindow(new RectangleF(100f, 200f, 1280f, 720f));
             var runtimeState = new ClickRuntimeState();
             var pathfindingLabelSuppression = new PathfindingLabelSuppressionEvaluator(new PathfindingLabelSuppressionEvaluatorDependencies(settings, runtimeState));
 
@@ -179,7 +271,7 @@ namespace ClickIt.Tests.Features.Click
                 LabelInteraction: ClickTestServiceFactory.CreateLabelInteractionService(gameController: gameController),
                 LabelInteractionPort: ClickTestServiceFactory.CreateNoOpLabelInteractionPort(),
                 VisibleLabelSnapshots: new VisibleLabelSnapshotProvider(new TimeCache<List<LabelOnGround>>(() => [], 50)),
-                IsClickableInEitherSpace: static (_, _) => false,
+                IsClickableInEitherSpace: isClickable ?? (static (_, _) => false),
                 PathfindingLabelSuppression: pathfindingLabelSuppression));
         }
 

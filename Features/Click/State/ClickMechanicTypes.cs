@@ -1,5 +1,12 @@
 namespace ClickIt.Features.Click.State
 {
+    internal readonly struct CursedCurrencyCandidate(Entity entity, Vector2 clickPosition, float distance)
+    {
+        public Entity Entity { get; } = entity;
+        public Vector2 ClickPosition { get; } = clickPosition;
+        public float Distance { get; } = distance;
+    }
+
     internal readonly struct LostShipmentCandidate(Entity entity, Vector2 clickPosition, float distance)
     {
         public LostShipmentCandidate(Entity entity, Vector2 clickPosition)

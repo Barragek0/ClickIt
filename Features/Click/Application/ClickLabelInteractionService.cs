@@ -625,10 +625,14 @@ namespace ClickIt.Features.Click.Application
                 canDispatchClick: canDispatchClick);
 
         internal bool PerformManualCursorInteraction(Vector2 clickPos, bool useHoldClick, Vector2? clientClickPosition = null,
-            LabelOnGround? label = null, string? mechanicId = null, IReadOnlyList<LabelOnGround>? allLabels = null)
+            LabelOnGround? label = null, string? mechanicId = null, IReadOnlyList<LabelOnGround>? allLabels = null,
+            Func<bool>? canDispatchClick = null)
             => ExecuteInteraction(clickPos, null, _dependencies.GameController, useHoldClick, allowWhenHotkeyInactive: true,
                 avoidCursorMove: true, clientClickPosition: clientClickPosition,
-                canDispatchClick: CreateLabelDispatchCheck(label, mechanicId, allLabels));
+                canDispatchClick: CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels), canDispatchClick));
+
+        private static Func<bool>? CombineDispatchChecks(Func<bool>? first, Func<bool>? second)
+            => first == null ? second : second == null ? first : () => first() && second();
 
         internal bool PerformResolvedLabelInteraction(Vector2 clickPos, LabelOnGround label, string? mechanicId,
             bool allowWhenHotkeyInactive = false, Vector2? clientClickPosition = null, IReadOnlyList<LabelOnGround>? allLabels = null)

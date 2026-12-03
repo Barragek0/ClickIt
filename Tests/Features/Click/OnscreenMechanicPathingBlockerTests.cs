@@ -62,7 +62,30 @@ namespace ClickIt.Tests.Features.Click
             blocked.Should().BeFalse();
             published.Should().BeFalse();
         }
-        private sealed class StubVisibleMechanicSelectionSource(bool hasClickableShrine, bool hasLostShipment, bool hasSettlers) : IVisibleMechanicQueryPort
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ShouldAvoidOffscreenPathfindingBecauseOnscreenMechanicIsClickable_WhenCursedCurrencyIsTheOnlyClickableMechanic()
+        {
+            var settings = new ClickItSettings
+            {
+                PrioritizeOnscreenClickableMechanicsOverPathfinding = new ToggleNode(true),
+                ClickShrines = new ToggleNode(false),
+                ClickLostShipmentCrates = new ToggleNode(false),
+                ClickSettlersOre = new ToggleNode(false),
+                ClickEaterAltars = new ToggleNode(false),
+                ClickExarchAltars = new ToggleNode(false),
+                ClickUltimatumCursedCurrency = new ToggleNode(true)
+            };
+            var blocker = new OnscreenMechanicPathingBlocker(new OnscreenMechanicPathingBlockerDependencies(
+                settings,
+                ClickTestServiceFactory.CreateAltarAutomationService(settings),
+                new StubVisibleMechanicSelectionSource(hasClickableShrine: false, hasLostShipment: false, hasSettlers: false, hasCursedCurrency: true),
+                ClickTestDebugPublisherFactory.Create(() => false, _ => { })));
+
+            blocker.ShouldAvoidOffscreenPathfindingBecauseOnscreenMechanicIsClickable().Should().BeTrue();
+        }
+        private sealed class StubVisibleMechanicSelectionSource(bool hasClickableShrine, bool hasLostShipment, bool hasSettlers, bool hasCursedCurrency = false) : IVisibleMechanicQueryPort
         {
             public Entity? ResolveNextShrineCandidate()
                 => null;
@@ -86,7 +109,7 @@ namespace ClickIt.Tests.Features.Click
             }
 
             public VisibleMechanicAvailabilitySnapshot GetVisibleMechanicAvailabilitySnapshot()
-                => new(hasLostShipment, hasSettlers);
+                => new(hasLostShipment, hasSettlers, hasCursedCurrency);
         }
     }
 }

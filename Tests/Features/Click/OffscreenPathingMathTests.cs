@@ -116,7 +116,7 @@ namespace ClickIt.Tests.Features.Click
                 new PathfindingService.GridPoint(7, 7)
             };
 
-            int index = OffscreenPathingMath.FindClosestPathIndexToPlayer(path, new PathfindingService.GridPoint(5, 5));
+            int index = PathGridSearch.FindClosestPathIndex(path, new PathfindingService.GridPoint(5, 5));
 
             index.Should().Be(1);
         }
@@ -124,7 +124,26 @@ namespace ClickIt.Tests.Features.Click
         [TestMethod]
         public void FindClosestPathIndexToPlayer_ReturnsMinusOne_WhenPathIsEmpty()
         {
-            OffscreenPathingMath.FindClosestPathIndexToPlayer([], new PathfindingService.GridPoint(5, 5)).Should().Be(-1);
+            PathGridSearch.FindClosestPathIndex([], new PathfindingService.GridPoint(5, 5)).Should().Be(-1);
+        }
+
+        [TestMethod]
+        [TestCategory("Parity")]
+        public void FindClosestPathIndexToPlayer_PreservesNullTieOrderAndOverflow()
+        {
+            PathGridSearch.FindClosestPathIndex(null!, new PathfindingService.GridPoint(0, 0)).Should().Be(-1);
+
+            PathfindingService.GridPoint[] path =
+            [
+                new(2, 0),
+                new(0, 2),
+                new(2, 0),
+            ];
+            PathGridSearch.FindClosestPathIndex(path, new PathfindingService.GridPoint(1, 1)).Should().Be(0);
+            PathGridSearch.FindClosestPathIndex(
+                [new(-2, -3), new(0, 0)], new PathfindingService.GridPoint(-1, -2)).Should().Be(0);
+            FluentActions.Invoking(() => PathGridSearch.FindClosestPathIndex(
+                [new(int.MinValue, 0)], new PathfindingService.GridPoint(0, 0))).Should().Throw<OverflowException>();
         }
 
         [TestMethod]

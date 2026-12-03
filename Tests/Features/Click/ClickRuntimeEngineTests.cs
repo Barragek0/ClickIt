@@ -21,12 +21,62 @@ namespace ClickIt.Tests.Features.Click
             snapshots.Select(static snapshot => snapshot.Stage).Should().Equal("TickStart");
         }
 
+        [TestMethod]
+        [TestCategory("Parity")]
+        public void Run_RecordsContextOnlyBreakdown_WhenRegularContextCannotBeCreated()
+        {
+            ClickAllocationBreakdown? breakdown = null;
+            var engine = CreateEngine(
+                tryHandleUltimatumPanelUi: static _ => true,
+                recordAllocationBreakdown: value => breakdown = value);
+
+            Drain(engine.Run());
+
+            breakdown.Should().NotBeNull();
+            breakdown!.Value.ContextBytes.Should().BeGreaterThanOrEqualTo(0);
+            breakdown.Value.AcquireBytes.Should().Be(0);
+            breakdown.Value.RankBytes.Should().Be(0);
+            breakdown.Value.ExecuteBytes.Should().Be(0);
+            breakdown.Value.PostBytes.Should().Be(0);
+            breakdown.Value.TotalBytes.Should().BeGreaterThanOrEqualTo(breakdown.Value.ContextBytes);
+            breakdown.Value.ContextMs.Should().BeGreaterThanOrEqualTo(0);
+        }
+
+        [TestMethod]
+        [TestCategory("Parity")]
+        public void Run_RecordsRegularStageBreakdown_WhenHiddenLabelsHaveNoCandidates()
+        {
+            var harness = new global::ClickIt.Tests.Behavior.Click.ClickPipelineScenarioFactory.ScenarioHarness(
+                new global::ClickIt.Tests.Behavior.Click.ClickPipelineScenarioFactory.ScenarioConfig { WalkTowardOffscreenLabels = false });
+            ClickAllocationBreakdown? breakdown = null;
+            var stages = new List<int>();
+            var engine = CreateEngine(
+                labelSelectionScan: harness.ScanEngine,
+                groundItemsVisible: false,
+                recordAllocationBreakdown: value => breakdown = value,
+                recordBreakdownStage: (stageIndex, _, _) => stages.Add(stageIndex));
+
+            Drain(engine.Run());
+
+            breakdown.Should().NotBeNull();
+            breakdown!.Value.ContextBytes.Should().BeGreaterThanOrEqualTo(0);
+            breakdown.Value.AcquireBytes.Should().BeGreaterThanOrEqualTo(0);
+            breakdown.Value.RankBytes.Should().BeGreaterThanOrEqualTo(0);
+            breakdown.Value.ExecuteBytes.Should().BeGreaterThanOrEqualTo(0);
+            breakdown.Value.PostBytes.Should().Be(0);
+            stages.Should().ContainInOrder(PerformanceMonitor.ClickContextStageIndex, PerformanceMonitor.ClickRankStageIndex);
+        }
+
         private static ClickRuntimeEngine CreateEngine(
             ClickItSettings? settings = null,
             StubVisibleMechanicInteractionPort? visibleMechanics = null,
             Func<Vector2, bool>? tryHandleUltimatumPanelUi = null,
             MechanicPrioritySnapshot? prioritySnapshot = null,
-            Action<ClickDebugSnapshot>? setLatestClickDebug = null)
+            Action<ClickDebugSnapshot>? setLatestClickDebug = null,
+            Action<ClickAllocationBreakdown>? recordAllocationBreakdown = null,
+            Action<int, long, double>? recordBreakdownStage = null,
+            LabelSelectionScanEngine? labelSelectionScan = null,
+            bool groundItemsVisible = false)
         {
             ClickItSettings resolvedSettings = settings ?? new ClickItSettings();
             resolvedSettings.WalkTowardOffscreenLabels.Value = false;
@@ -42,7 +92,7 @@ namespace ClickIt.Tests.Features.Click
                 debugLog: static _ => { },
                 movementSkills: CreateMovementSkillCoordinator(),
                 chestLootSettlement: CreateChestLootSettlementTracker(),
-                getLabelsForRegularSelection: static () => null,
+                getLabelsForRegularSelection: static () => [],
                 visibleMechanics: resolvedVisibleMechanics,
                 mechanicPriorityContextProvider: new MechanicPriorityContextProvider(
                     resolvedSettings,
@@ -50,7 +100,7 @@ namespace ClickIt.Tests.Features.Click
                         new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase),
                         new HashSet<string>(StringComparer.OrdinalIgnoreCase),
                         new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)))),
-                groundItemsVisible: static () => false,
+                groundItemsVisible: () => groundItemsVisible,
                 clickDebugPublisher: debugPublisher));
 
             return new ClickRuntimeEngine(new ClickRuntimeEngineDependencies(
@@ -59,8 +109,8 @@ namespace ClickIt.Tests.Features.Click
                     ShouldCaptureClickDebug: static () => true,
                     HoldDebugTelemetryAfterSuccess: static _ => { },
                     DebugLog: static _ => { },
-                    RecordAllocationBreakdown: null,
-                    RecordBreakdownStage: null),
+                    RecordAllocationBreakdown: recordAllocationBreakdown,
+                    RecordBreakdownStage: recordBreakdownStage),
                 Policy: new ClickPolicyDependencies(
                     Settings: resolvedSettings,
                     InputHandler: new InputHandler(resolvedSettings),
@@ -70,7 +120,7 @@ namespace ClickIt.Tests.Features.Click
                     TickContextFactory: tickContextFactory,
                     LabelInteractionPort: ClickTestServiceFactory.CreateNoOpLabelInteractionPort(),
                     VisibleMechanics: resolvedVisibleMechanics,
-                    LabelSelectionScan: null!,
+                    LabelSelectionScan: labelSelectionScan!,
                     SpecialLabelInteraction: null!,
                     LabelInteraction: ClickTestServiceFactory.CreateLabelInteractionService(),
                     ChestLootSettlement: CreateChestLootSettlementTracker()),

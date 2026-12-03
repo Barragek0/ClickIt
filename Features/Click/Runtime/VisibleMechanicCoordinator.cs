@@ -2,18 +2,23 @@ namespace ClickIt.Features.Click.Runtime
 {
     internal readonly record struct VisibleMechanicSelectionSnapshot(
         LostShipmentCandidate? LostShipment,
-        SettlersOreCandidate? Settlers)
+        SettlersOreCandidate? Settlers,
+        CursedCurrencyCandidate? CursedCurrency = null)
     {
         internal bool HasLostShipment
             => LostShipment.HasValue;
 
         internal bool HasSettlers
             => Settlers.HasValue;
+
+        internal bool HasCursedCurrency
+            => CursedCurrency.HasValue;
     }
 
     internal readonly record struct VisibleMechanicAvailabilitySnapshot(
         bool HasLostShipment,
-        bool HasSettlers);
+        bool HasSettlers,
+        bool HasCursedCurrency = false);
 
     internal interface IVisibleMechanicQueryPort
     {
@@ -23,8 +28,10 @@ namespace ClickIt.Features.Click.Runtime
         VisibleMechanicSelectionSnapshot GetVisibleMechanicSelectionSnapshotForLabels(IReadOnlyList<LabelOnGround>? labelsOverride)
         {
             ResolveVisibleMechanicCandidates(out LostShipmentCandidate? lostShipment, out SettlersOreCandidate? settlers, labelsOverride);
-            return new VisibleMechanicSelectionSnapshot(lostShipment, settlers);
+            return new VisibleMechanicSelectionSnapshot(lostShipment, settlers, ResolveNextCursedCurrencyCandidate());
         }
+
+        CursedCurrencyCandidate? ResolveNextCursedCurrencyCandidate() => null;
 
         VisibleMechanicSelectionSnapshot GetVisibleMechanicSelectionSnapshot()
         {
@@ -34,13 +41,13 @@ namespace ClickIt.Features.Click.Runtime
         VisibleMechanicSelectionSnapshot GetHiddenFallbackSelectionSnapshot()
         {
             ResolveHiddenFallbackCandidates(out LostShipmentCandidate? lostShipment, out SettlersOreCandidate? settlers);
-            return new VisibleMechanicSelectionSnapshot(lostShipment, settlers);
+            return new VisibleMechanicSelectionSnapshot(lostShipment, settlers, ResolveNextCursedCurrencyCandidate());
         }
 
         VisibleMechanicAvailabilitySnapshot GetVisibleMechanicAvailabilitySnapshot()
         {
             VisibleMechanicSelectionSnapshot snapshot = GetVisibleMechanicSelectionSnapshot();
-            return new VisibleMechanicAvailabilitySnapshot(snapshot.HasLostShipment, snapshot.HasSettlers);
+            return new VisibleMechanicAvailabilitySnapshot(snapshot.HasLostShipment, snapshot.HasSettlers, snapshot.HasCursedCurrency);
         }
 
         void ResolveVisibleMechanicCandidates(
@@ -54,6 +61,8 @@ namespace ClickIt.Features.Click.Runtime
     {
         bool TryClickSettlersOre(SettlersOreCandidate candidate);
         bool TryClickLostShipmentInteraction(LostShipmentCandidate candidate);
+        bool TryClickCursedCurrency(CursedCurrencyCandidate candidate) => false;
+        bool CanClickCursedCurrency(Entity? entity, Vector2 expectedPosition, float tolerancePx) => false;
         bool TryClickShrineInteraction(Entity shrine);
 
         void HandleSuccessfulMechanicEntityClick(Entity? entity);
@@ -76,7 +85,8 @@ namespace ClickIt.Features.Click.Runtime
         PathfindingService PathfindingService,
         Action<string> DebugLog,
         Action<string> HoldDebugTelemetryAfterSuccess,
-        ClickDebugPublicationService ClickDebugPublisher);
+        ClickDebugPublicationService ClickDebugPublisher,
+        Func<Vector2, string, bool>? IsClientPointClickable = null);
 
     internal sealed class VisibleMechanicCoordinator(VisibleMechanicCoordinatorDependencies dependencies) : IVisibleMechanicRuntimePort
     {
@@ -87,6 +97,12 @@ namespace ClickIt.Features.Click.Runtime
 
         private readonly VisibleMechanicCacheState cacheState = new();
         private readonly VisibleMechanicCoordinatorDependencies _dependencies = dependencies;
+        private CursedCurrencyTargetSelector CursedCurrencyTargets => field ??= new(new CursedCurrencyTargetSelectorDependencies(
+            _dependencies.Settings,
+            _dependencies.GameController,
+            _dependencies.DebugLog,
+            _dependencies.PointIsInClickableArea,
+            _dependencies.IsClientPointClickable));
 
         public Entity? ResolveNextShrineCandidate()
         {
@@ -111,6 +127,24 @@ namespace ClickIt.Features.Click.Runtime
 
         public bool HasClickableShrine()
             => ResolveNextShrineCandidate() != null;
+
+        public CursedCurrencyCandidate? ResolveNextCursedCurrencyCandidate()
+            => CursedCurrencyTargets.ResolveNextCandidate();
+
+        public bool TryClickCursedCurrency(CursedCurrencyCandidate candidate)
+        {
+            if (!CursedCurrencyTargets.TryRefreshCandidate(candidate.Entity, out CursedCurrencyCandidate refreshed))
+                return false;
+
+            return TryClickDirectMechanic(refreshed.ClickPosition,
+                onSuccess: () => TryHandleSuccessfulMechanicAftermath(refreshed.Entity, invalidateShrineCache: false),
+                clientPosition: ToClientClickPosition(refreshed.ClickPosition),
+                canDispatchClick: () => CursedCurrencyTargets.IsCurrentTargetAtPosition(
+                    refreshed.Entity, refreshed.ClickPosition, tolerancePx: 2f));
+        }
+
+        public bool CanClickCursedCurrency(Entity? entity, Vector2 expectedPosition, float tolerancePx)
+            => CursedCurrencyTargets.IsCurrentTargetAtPosition(entity, expectedPosition, tolerancePx);
 
         public void ResolveVisibleMechanicCandidates(
             out LostShipmentCandidate? lostShipmentCandidate,

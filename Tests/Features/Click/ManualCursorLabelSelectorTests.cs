@@ -501,6 +501,7 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
         public void TryGetGroundProjectionPoint_ReturnsFalse_WhenProjectionIsNotFinite()
         {
             GameController gameController = CreateProjectionGameController(new FakeProjectedPoint { X = float.NaN, Y = 15f });
@@ -510,8 +511,25 @@ namespace ClickIt.Tests.Features.Click
             bool resolved = InvokeTryGetGroundProjectionPoint(selector, item, Vector2.Zero, out Vector2 projectedPoint);
 
             resolved.Should().BeFalse();
-            projectedPoint.X.Should().Be(float.NaN);
-            float.IsFinite(projectedPoint.X).Should().BeFalse();
+            projectedPoint.Should().Be(Vector2.Zero, "failed projections return the safe default point, like other projection failures");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void EntityBoundsCenterProjection_ProjectsBoundsCenterInsteadOfEntityOrigin()
+        {
+            GameController gameController = CreateProjectionGameController(new FakeProjectedPoint { X = 32f, Y = 48f });
+            var entity = (EntityProbe)EntityProbeFactory.Create(isValid: true, posX: 1f, posY: 2f, posZ: 3f);
+            entity.BoundsCenterPosNum = new System.Numerics.Vector3(11f, 22f, 33f);
+
+            bool projected = EntityScreenProjection.TryProjectEntityBoundsCenterScreen(gameController, entity, out Vector2 position);
+
+            projected.Should().BeTrue();
+            position.Should().Be(new Vector2(32f, 48f));
+            FakeGameControllerShim controller = (FakeGameControllerShim)gameController;
+            FakeCameraShim camera = (FakeCameraShim)((FakeIngameStateShim)((FakeGameShim)controller.Game!).IngameState!).Camera!;
+            camera.LastWorldPosition.Should().Be(entity.BoundsCenterPosNum);
+            camera.LastWorldPosition.Should().NotBe(entity.PosNum);
         }
 
         [TestMethod]
@@ -747,8 +765,11 @@ namespace ClickIt.Tests.Features.Click
 
             public bool ThrowOnProject { get; set; }
 
+            public System.Numerics.Vector3 LastWorldPosition { get; private set; }
+
             public object? WorldToScreen(System.Numerics.Vector3 position)
             {
+                LastWorldPosition = position;
                 if (ThrowOnProject)
                     throw new InvalidOperationException("Projection failed.");
 

@@ -146,6 +146,22 @@ namespace ClickIt.Tests.Shared.Game
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void Reseed_ClassifiesUltimatumCursedCurrency_AndRemovalDropsIt()
+        {
+            Entity currency = EntityProbeFactory.Create(
+                path: "Metadata/MiscellaneousObjects/Ultimatum/UltimatumCursedCurrency/UltiimatumCursedCurrencyChaos");
+            GameController controller = ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(currency);
+
+            EntityEventHub.Instance.EnsureSubscribed(controller);
+
+            EntityEventHub.Instance.UltimatumCursedCurrency.Snapshot()
+                .Should().ContainSingle().Which.Should().BeSameAs(currency);
+            InvokeEntityCallback("OnEntityRemoved", currency);
+            EntityEventHub.Instance.UltimatumCursedCurrency.Count.Should().Be(0);
+        }
+
+        [TestMethod]
         [TestCategory("Scenario")]
         public void Reseed_ClassifiesFlameLinkTargets_IntoTheirSeparateSharedViews()
         {

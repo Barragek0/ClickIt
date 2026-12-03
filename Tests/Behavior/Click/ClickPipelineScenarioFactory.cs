@@ -12,6 +12,7 @@ namespace ClickIt.Tests.Behavior.Click
             public bool DelveChartOpen { get; set; }
             public bool ClickAzuriteOnGround { get; set; } = true;
             public bool ClickDelveSpawners { get; set; }
+            public bool ClickUltimatumCursedCurrency { get; set; }
             public bool ClickEssences { get; set; }
             public bool ClickFates { get; set; }
             public bool ClickDelveRewardChests { get; set; }
@@ -28,6 +29,8 @@ namespace ClickIt.Tests.Behavior.Click
             public bool SettlersClickable { get; set; } = true;
             public LostShipmentCandidate? LostShipmentCandidate { get; set; }
             public bool LostShipmentClickable { get; set; } = true;
+            public CursedCurrencyCandidate? CursedCurrencyCandidate { get; set; }
+            public bool CursedCurrencyClickable { get; set; } = true;
         }
 
         public sealed class ScenarioDelveChart
@@ -235,6 +238,7 @@ namespace ClickIt.Tests.Behavior.Click
                 Settings.ClickDelveCrawler.Value = config.ClickDelveCrawler;
                 Settings.ClickAzuriteOnGround.Value = config.ClickAzuriteOnGround;
                 Settings.ClickDelveSpawners.Value = config.ClickDelveSpawners;
+                Settings.ClickUltimatumCursedCurrency.Value = config.ClickUltimatumCursedCurrency;
                 Settings.ClickEssences.Value = config.ClickEssences;
                 Settings.ClickFates.Value = config.ClickFates;
                 ClickableArea = CreateClickableArea(config);
@@ -345,8 +349,9 @@ namespace ClickIt.Tests.Behavior.Click
                 LabelOnGround? nextLabel,
                 string? mechanicId,
                 SettlersOreCandidate? settlers,
-                LostShipmentCandidate? lostShipment)
-                => new(lostShipment, settlers, nextLabel, mechanicId);
+                LostShipmentCandidate? lostShipment,
+                CursedCurrencyCandidate? cursedCurrency = null)
+                => new(lostShipment, settlers, nextLabel, mechanicId, cursedCurrency);
 
             private InteractionExecutionEngine CreateExecutionEngine(
                 ScenarioConfig config,
@@ -505,6 +510,8 @@ namespace ClickIt.Tests.Behavior.Click
 
             public int LostShipmentClicks { get; private set; }
 
+            public int CursedCurrencyClicks { get; private set; }
+
             public bool TryClickSettlersOre(SettlersOreCandidate candidate)
             {
                 if (!config.SettlersClickable)
@@ -520,6 +527,17 @@ namespace ClickIt.Tests.Behavior.Click
                 LostShipmentClicks++;
                 return true;
             }
+
+            public bool TryClickCursedCurrency(CursedCurrencyCandidate candidate)
+            {
+                if (!config.ClickUltimatumCursedCurrency || !config.CursedCurrencyClickable)
+                    return false;
+                CursedCurrencyClicks++;
+                return true;
+            }
+
+            public bool CanClickCursedCurrency(Entity? entity, Vector2 expectedPosition, float tolerancePx)
+                => config.ClickUltimatumCursedCurrency && config.CursedCurrencyClickable;
 
             public bool TryClickShrineInteraction(Entity shrine)
             {
@@ -542,6 +560,11 @@ namespace ClickIt.Tests.Behavior.Click
 
             public bool HasClickableShrine()
                 => false;
+
+            public CursedCurrencyCandidate? ResolveNextCursedCurrencyCandidate()
+                => config.ClickUltimatumCursedCurrency && config.CursedCurrencyClickable
+                    ? config.CursedCurrencyCandidate
+                    : null;
 
             public void ResolveVisibleMechanicCandidates(
                 out LostShipmentCandidate? lostShipmentCandidate,

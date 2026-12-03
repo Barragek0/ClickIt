@@ -3,7 +3,8 @@ namespace ClickIt.Features.Click.Selection
     internal readonly record struct ManualCursorVisibleMechanicSelection(
         Entity? Entity,
         string? SettlersMechanicId,
-        bool IsShrine);
+        bool IsShrine,
+        bool IsCursedCurrency = false);
 
     internal readonly record struct ManualCursorVisibleMechanicSelectorDependencies(
         GameController GameController,
@@ -28,6 +29,7 @@ namespace ClickIt.Features.Click.Selection
                     shrine,
                     settlersMechanicId: null,
                     isShrine: true,
+                    isCursedCurrency: false,
                     ref bestDistanceSq,
                     ref selected);
             }
@@ -42,6 +44,7 @@ namespace ClickIt.Features.Click.Selection
                     candidate.Entity,
                     settlersMechanicId: null,
                     isShrine: false,
+                    isCursedCurrency: false,
                     ref bestDistanceSq,
                     ref selected);
             }
@@ -55,6 +58,21 @@ namespace ClickIt.Features.Click.Selection
                     candidate.Entity,
                     candidate.MechanicId,
                     isShrine: false,
+                    isCursedCurrency: false,
+                    ref bestDistanceSq,
+                    ref selected);
+            }
+
+            if (visibleMechanicSelection.CursedCurrency.HasValue)
+            {
+                CursedCurrencyCandidate candidate = visibleMechanicSelection.CursedCurrency.Value;
+                TrySelectCandidate(
+                    cursorAbsolute,
+                    candidate.ClickPosition,
+                    candidate.Entity,
+                    settlersMechanicId: null,
+                    isShrine: false,
+                    isCursedCurrency: true,
                     ref bestDistanceSq,
                     ref selected);
             }
@@ -66,7 +84,13 @@ namespace ClickIt.Features.Click.Selection
             bool clicked = _dependencies.LabelInteraction.PerformManualCursorInteraction(
                 cursorAbsolute,
                 !resolvedSelection.IsShrine && SettlersMechanicPolicy.RequiresHoldClick(resolvedSelection.SettlersMechanicId),
-                clientClickPosition: cursorAbsolute - windowTopLeft);
+                clientClickPosition: cursorAbsolute - windowTopLeft,
+                canDispatchClick: resolvedSelection.IsCursedCurrency
+                    ? () => _dependencies.VisibleMechanics.CanClickCursedCurrency(
+                        resolvedSelection.Entity,
+                        ManualCursorSelectionMath.GetCursorAbsolutePosition(),
+                        ManualCursorSelectionMath.TargetSnapDistancePx)
+                    : null);
 
             if (!clicked)
                 return false;
@@ -74,6 +98,12 @@ namespace ClickIt.Features.Click.Selection
             if (resolvedSelection.IsShrine)
             {
                 _dependencies.VisibleMechanics.HandleSuccessfulShrineClick(resolvedSelection.Entity);
+                return true;
+            }
+
+            if (resolvedSelection.IsCursedCurrency)
+            {
+                _dependencies.VisibleMechanics.HandleSuccessfulMechanicEntityClick(resolvedSelection.Entity);
                 return true;
             }
 
@@ -87,6 +117,7 @@ namespace ClickIt.Features.Click.Selection
             Entity? entity,
             string? settlersMechanicId,
             bool isShrine,
+            bool isCursedCurrency,
             ref float bestDistanceSq,
             ref ManualCursorVisibleMechanicSelection? selected)
         {
@@ -96,7 +127,7 @@ namespace ClickIt.Features.Click.Selection
                 return;
 
             bestDistanceSq = distanceSquared;
-            selected = new ManualCursorVisibleMechanicSelection(entity, settlersMechanicId, isShrine);
+            selected = new ManualCursorVisibleMechanicSelection(entity, settlersMechanicId, isShrine, isCursedCurrency);
         }
 
         private static bool TryProjectEntityScreenPosition(GameController gameController, Entity entity, out Vector2 clickPosition)

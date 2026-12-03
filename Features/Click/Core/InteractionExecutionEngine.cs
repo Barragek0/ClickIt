@@ -86,6 +86,14 @@ namespace ClickIt.Features.Click.Core
             return _dependencies.Selection.VisibleMechanics.TryClickLostShipmentInteraction(candidate);
         }
 
+        private bool TryExecuteCursedCurrency(ClickTickContext context, CursedCurrencyCandidate candidate)
+        {
+            if (IsBlockedByPostChestLootSettlement(context, MechanicIds.UltimatumCursedCurrency, candidate.Entity))
+                return false;
+
+            return _dependencies.Selection.VisibleMechanics.TryClickCursedCurrency(candidate);
+        }
+
         private bool TryExecuteShrine(ClickTickContext context)
         {
             if (context.NextShrine == null)
@@ -104,6 +112,17 @@ namespace ClickIt.Features.Click.Core
         private bool TryExecuteMechanicSelections(ClickTickContext context, ClickCandidates candidates, DecisionResult decision, bool hiddenFallback)
         {
             bool fallback = MechanicIds.GetFallbackTier(candidates.NextLabelMechanicId) > 0;
+            if (decision.TryCursedCurrency && candidates.CursedCurrency is { } cursedCurrency)
+            {
+                bool clicked = TryExecuteCursedCurrency(context, cursedCurrency);
+                _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage(
+                    clicked ? "UltimatumCursedCurrencyClicked" : "UltimatumCursedCurrencyClickRetry",
+                    clicked ? "Cursed Currency was clicked" : "Cursed Currency remained the selected target; retrying next tick",
+                    MechanicIds.UltimatumCursedCurrency);
+                // A stale click point must not let an unrelated action or traversal steal this encounter's tick.
+                return true;
+            }
+
             if ((decision.TrySettlers || fallback) && candidates.SettlersOre.HasValue)
             {
                 bool clicked = hiddenFallback
