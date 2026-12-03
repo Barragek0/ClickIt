@@ -77,39 +77,5 @@ namespace ClickIt.Features.Observability.Performance
                 _ => (0, 0, 0, 0, 0)
             };
         }
-
-        private sealed class PeriodTrackedBuffer
-        {
-            private readonly RollingSampleBuffer _samples = new();
-            private readonly ExpiringSampleBuffer _periods = new();
-            private readonly object _lock = new();
-            private long _lastTimestampMs;
-            private bool _hasPrevious;
-
-            public void Record(double ms)
-            {
-                lock (_lock)
-                {
-                    long now = Environment.TickCount64;
-                    if (_hasPrevious)
-                        _periods.Record(SystemMath.Max(1, now - _lastTimestampMs));
-                    _lastTimestampMs = now;
-                    _hasPrevious = true;
-                    _samples.Record(ms);
-                }
-            }
-
-            public (double LastMs, double AverageMs, double MaxMs, long SampleCount, double AveragePeriodMs) Stats
-            {
-                get
-                {
-                    lock (_lock)
-                    {
-                        (double last, double avg, double max, long count) = _samples.Stats;
-                        return (last, avg, max, count, _periods.Stats.Average);
-                    }
-                }
-            }
-        }
     }
 }

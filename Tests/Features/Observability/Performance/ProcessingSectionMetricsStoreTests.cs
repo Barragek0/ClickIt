@@ -1,6 +1,7 @@
 namespace ClickIt.Tests.Features.Observability.Performance
 {
     [TestClass]
+    [TestCategory("Parity")]
     public class ProcessingSectionMetricsStoreTests
     {
         [TestMethod]
@@ -67,6 +68,35 @@ namespace ClickIt.Tests.Features.Observability.Performance
                     continue;
                 store.GetStats(section).SampleCount.Should().Be(1, $"{section} should have one sample");
             }
+        }
+
+        [TestMethod]
+        public void InvalidSections_AreIgnoredAndReturnZeroStats()
+        {
+            var store = new ProcessingSectionMetricsStore();
+
+            store.Record((ProcessingSection)(-1), 8.0);
+            store.Record((ProcessingSection)int.MaxValue, 9.0);
+
+            store.GetStats((ProcessingSection)(-1)).Should().Be((0, 0, 0, 0, 0));
+            store.GetStats((ProcessingSection)int.MaxValue).Should().Be((0, 0, 0, 0, 0));
+            store.GetStats(ProcessingSection.Unknown).Should().Be((0, 0, 0, 0, 0));
+        }
+
+        [TestMethod]
+        public void RecordAndGetStats_AreSafeDuringConcurrentAccess()
+        {
+            var store = new ProcessingSectionMetricsStore();
+
+            Parallel.For(0, 1000, i =>
+            {
+                ProcessingSection section = (i & 1) == 0 ? ProcessingSection.Click : ProcessingSection.Label;
+                store.Record(section, i);
+                _ = store.GetStats(section);
+            });
+
+            store.GetStats(ProcessingSection.Click).SampleCount.Should().Be(500);
+            store.GetStats(ProcessingSection.Label).SampleCount.Should().Be(500);
         }
     }
 }
