@@ -2,6 +2,10 @@ namespace ClickIt.UI.Settings.Panels
 {
     internal sealed class StrongboxFilterPanelRenderer(ClickItSettings settings)
     {
+        private static readonly Func<ClickItSettings.StrongboxFilterEntry, string> s_getId = static entry => entry.Id;
+        private static readonly Func<ClickItSettings.StrongboxFilterEntry, string> s_getDisplayName = static entry => entry.DisplayName;
+        private static readonly Func<ClickItSettings.StrongboxFilterEntry, string, bool> s_matchesSearch = static (entry, filter) => MatchesStrongboxSearch(entry, filter);
+
         private readonly ClickItSettings _settings = settings;
 
         public void DrawPanel()
@@ -27,38 +31,18 @@ namespace ClickIt.UI.Settings.Panels
 
         private void DrawStrongboxFilterList(string id, HashSet<string> sourceSet, bool moveToClick, Vector4 textColor)
         {
-            ImGui.PushID(id);
-
-            bool hasEntries = false;
-            foreach (ClickItSettings.StrongboxFilterEntry entry in ClickItSettings.StrongboxTableEntries)
-            {
-                if (!sourceSet.Contains(entry.Id))
-                    continue;
-                if (!MatchesStrongboxSearch(entry, _settings.UiState.StrongboxSearchFilter))
-                    continue;
-
-                hasEntries = true;
-                bool arrowClicked = SettingsUiRenderHelpers.DrawTransferListRow(id, entry.Id, entry.DisplayName, moveToClick, textColor);
-
-                if (arrowClicked)
-                {
-                    MoveStrongboxFilter(entry.Id, moveToClick);
-                    break;
-                }
-            }
-
-            SettingsUiRenderHelpers.DrawNoEntriesPlaceholder(hasEntries);
-
-            ImGui.PopID();
-        }
-
-        private void MoveStrongboxFilter(string strongboxId, bool moveToClick)
-        {
-            HashSet<string> source = moveToClick ? _settings.StrongboxDontClickIds : _settings.StrongboxClickIds;
-            HashSet<string> target = moveToClick ? _settings.StrongboxClickIds : _settings.StrongboxDontClickIds;
-
-            source.Remove(strongboxId);
-            target.Add(strongboxId);
+            HashSet<string> targetSet = moveToClick ? _settings.StrongboxClickIds : _settings.StrongboxDontClickIds;
+            SettingsUiRenderHelpers.DrawSimpleTransferList(
+                id,
+                ClickItSettings.StrongboxTableEntries,
+                sourceSet,
+                targetSet,
+                _settings.UiState.StrongboxSearchFilter,
+                moveToClick,
+                textColor,
+                s_getId,
+                s_getDisplayName,
+                s_matchesSearch);
         }
 
         private static bool MatchesStrongboxSearch(ClickItSettings.StrongboxFilterEntry entry, string filter)

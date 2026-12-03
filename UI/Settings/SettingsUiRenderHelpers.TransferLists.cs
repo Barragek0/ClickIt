@@ -86,6 +86,50 @@ namespace ClickIt.UI.Settings
             return ImGui.Button($"->##Move_{listId}_{key}", new NumVector2(arrowWidth, 0));
         }
 
+        internal static void DrawSimpleTransferList<T>(
+            string id,
+            T[] entries,
+            HashSet<string> source,
+            HashSet<string> target,
+            string filter,
+            bool moveToPrimaryList,
+            Vector4 textColor,
+            Func<T, string> getId,
+            Func<T, string> getDisplayName,
+            Func<T, string, bool> matchesSearch)
+        {
+            ImGui.PushID(id);
+
+            bool hasEntries = false;
+            foreach (T entry in entries)
+            {
+                string entryId = getId(entry);
+                if (!source.Contains(entryId))
+                    continue;
+                if (!matchesSearch(entry, filter))
+                    continue;
+
+                hasEntries = true;
+                bool arrowClicked = DrawTransferListRow(id, entryId, getDisplayName(entry), moveToPrimaryList, textColor);
+
+                if (arrowClicked)
+                {
+                    MoveTransferListEntry(source, target, entryId);
+                    break;
+                }
+            }
+
+            DrawNoEntriesPlaceholder(hasEntries);
+
+            ImGui.PopID();
+        }
+
+        internal static void MoveTransferListEntry(HashSet<string> source, HashSet<string> target, string entryId)
+        {
+            source.Remove(entryId);
+            target.Add(entryId);
+        }
+
         internal static ExpandableTransferRowState DrawExpandableTransferListRow(
             string moveButtonId,
             string label,
