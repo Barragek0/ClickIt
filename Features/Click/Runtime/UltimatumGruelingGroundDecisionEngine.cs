@@ -1,19 +1,8 @@
 namespace ClickIt.Features.Click.Runtime
 {
-    internal readonly record struct UltimatumGruelingGroundDecision(
-        UltimatumGruelingSaturationSummary Saturation,
-        bool HasBestChoice,
-        Element? BestChoiceElement,
-        string BestModifier,
-        int BestPriority)
-    {
-        internal static UltimatumGruelingGroundDecision Empty
-            => new(UltimatumGruelingSaturationSummary.Empty, false, null, string.Empty, int.MaxValue);
-    }
-
     internal static class UltimatumGruelingGroundDecisionEngine
     {
-        internal static UltimatumGruelingGroundDecision Resolve(
+        internal static UltimatumGruelingDecision Resolve(
             IReadOnlyList<UltimatumGroundOptionCandidate> candidates,
             bool isGruelingGauntletActive,
             Func<string, bool> shouldTakeRewardForModifier,
@@ -40,7 +29,7 @@ namespace ClickIt.Features.Click.Runtime
             }
 
             bool hasBestChoice = UltimatumChoiceSelector<UltimatumGroundOptionCandidate>.TryGetSelected(candidates, isGruelingGauntletActive, out UltimatumGroundOptionCandidate best);
-            return new UltimatumGruelingGroundDecision(
+            return new UltimatumGruelingDecision(
                 saturation,
                 hasBestChoice,
                 hasBestChoice ? best.OptionElement : null,

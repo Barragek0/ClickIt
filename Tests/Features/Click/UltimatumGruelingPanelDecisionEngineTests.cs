@@ -1,8 +1,21 @@
 namespace ClickIt.Tests.Features.Click
 {
     [TestClass]
+    [TestCategory("Parity")]
     public class UltimatumGruelingPanelDecisionEngineTests
     {
+        [TestMethod]
+        public void Empty_CarriesTheCurrentNoSelectionDefaults()
+        {
+            UltimatumGruelingDecision empty = UltimatumGruelingDecision.Empty;
+
+            empty.Saturation.Should().Be(UltimatumGruelingSaturationSummary.Empty);
+            empty.HasBestChoice.Should().BeFalse();
+            empty.BestChoiceElement.Should().BeNull();
+            empty.BestModifier.Should().BeEmpty();
+            empty.BestPriority.Should().Be(int.MaxValue);
+        }
+
         [TestMethod]
         public void Resolve_SelectsSaturatedChoice_WhenGruelingGauntletIsActive()
         {
@@ -12,7 +25,7 @@ namespace ClickIt.Tests.Features.Click
                 new UltimatumPanelChoiceCandidate(null!, "B", 5, true)
             };
 
-            UltimatumGruelingPanelDecision decision = UltimatumGruelingPanelDecisionEngine.Resolve(
+            UltimatumGruelingDecision decision = UltimatumGruelingPanelDecisionEngine.Resolve(
                 candidates,
                 isGruelingGauntletActive: true,
                 modifier => modifier == "B",
@@ -33,7 +46,7 @@ namespace ClickIt.Tests.Features.Click
                 new UltimatumPanelChoiceCandidate(null!, "B", 5, true)
             };
 
-            UltimatumGruelingPanelDecision decision = UltimatumGruelingPanelDecisionEngine.Resolve(
+            UltimatumGruelingDecision decision = UltimatumGruelingPanelDecisionEngine.Resolve(
                 candidates,
                 isGruelingGauntletActive: false,
                 modifier => modifier == "B",
@@ -55,7 +68,7 @@ namespace ClickIt.Tests.Features.Click
                 new UltimatumPanelChoiceCandidate(null!, "B", 5, true)
             };
 
-            UltimatumGruelingPanelDecision decision = UltimatumGruelingPanelDecisionEngine.Resolve(
+            UltimatumGruelingDecision decision = UltimatumGruelingPanelDecisionEngine.Resolve(
                 candidates,
                 isGruelingGauntletActive: false,
                 _ => false,
@@ -75,7 +88,7 @@ namespace ClickIt.Tests.Features.Click
                 new UltimatumPanelChoiceCandidate(null!, "B", 5, false)
             };
 
-            UltimatumGruelingPanelDecision decision = UltimatumGruelingPanelDecisionEngine.Resolve(
+            UltimatumGruelingDecision decision = UltimatumGruelingPanelDecisionEngine.Resolve(
                 candidates,
                 isGruelingGauntletActive: true,
                 _ => false,
@@ -91,7 +104,7 @@ namespace ClickIt.Tests.Features.Click
         [TestMethod]
         public void Resolve_ReturnsEmptyBestChoice_WhenCandidateListIsEmpty()
         {
-            UltimatumGruelingPanelDecision decision = UltimatumGruelingPanelDecisionEngine.Resolve(
+            UltimatumGruelingDecision decision = UltimatumGruelingPanelDecisionEngine.Resolve(
                 [],
                 isGruelingGauntletActive: true,
                 _ => false,

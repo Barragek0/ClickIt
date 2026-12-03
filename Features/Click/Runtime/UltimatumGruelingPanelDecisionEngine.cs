@@ -1,19 +1,8 @@
 namespace ClickIt.Features.Click.Runtime
 {
-    internal readonly record struct UltimatumGruelingPanelDecision(
-        UltimatumGruelingSaturationSummary Saturation,
-        bool HasBestChoice,
-        Element? BestChoiceElement,
-        string BestModifier,
-        int BestPriority)
-    {
-        internal static UltimatumGruelingPanelDecision Empty
-            => new(UltimatumGruelingSaturationSummary.Empty, false, null, string.Empty, int.MaxValue);
-    }
-
     internal static class UltimatumGruelingPanelDecisionEngine
     {
-        internal static UltimatumGruelingPanelDecision Resolve(
+        internal static UltimatumGruelingDecision Resolve(
             IReadOnlyList<UltimatumPanelChoiceCandidate> candidates,
             bool isGruelingGauntletActive,
             Func<string, bool> shouldTakeRewardForModifier,
@@ -25,7 +14,7 @@ namespace ClickIt.Features.Click.Runtime
                 canClickTakeReward);
 
             bool hasBestChoice = UltimatumChoiceSelector<UltimatumPanelChoiceCandidate>.TryGetSelected(candidates, isGruelingGauntletActive, out UltimatumPanelChoiceCandidate best);
-            return new UltimatumGruelingPanelDecision(
+            return new UltimatumGruelingDecision(
                 saturation,
                 hasBestChoice,
                 hasBestChoice ? best.ChoiceElement : null,

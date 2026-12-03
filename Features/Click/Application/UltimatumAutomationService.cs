@@ -115,7 +115,7 @@ namespace ClickIt.Features.Click.Application
                     message => _dependencies.DebugLog(() => message),
                     out List<UltimatumGroundOptionCandidate> candidates);
 
-                UltimatumGruelingGroundDecision decision = UltimatumGruelingGroundDecisionEngine.Resolve(
+                UltimatumGruelingDecision decision = UltimatumGruelingGroundDecisionEngine.Resolve(
                     candidates,
                     isGruelingGauntletActive: true,
                     _dependencies.Settings.ShouldTakeRewardForGruelingGauntletModifier,
@@ -158,7 +158,7 @@ namespace ClickIt.Features.Click.Application
 
             _dependencies.DebugLog(() => $"[TryClickPreferredUltimatumModifier] Found {rankedCandidates.Count} ranked Ultimatum option(s).");
 
-            UltimatumGruelingGroundDecision bestDecision = UltimatumGruelingGroundDecisionEngine.Resolve(
+            UltimatumGruelingDecision bestDecision = UltimatumGruelingGroundDecisionEngine.Resolve(
                 rankedCandidates,
                 isGruelingGauntletActive: false,
                 static _ => false,

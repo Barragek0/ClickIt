@@ -159,7 +159,69 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
-        public void TryGetOptionPreview_ReusesGroundLabelResult_WhenLabelListReferenceUnchanged()
+        [TestCategory("Regression")]
+        public void TryGetOptionPreview_DoesNotReturnHiddenGroundOptions()
+        {
+            RectangleF window = new(100f, 100f, 1280f, 720f);
+            var hiddenOption = new PreviewOptionElement(new RectangleF(150f, 200f, 300f, 40f))
+            {
+                IsVisible = false
+            };
+            List<LabelOnGround> labels =
+            [
+                CreateUltimatumLabelWithOptions(
+                    new RectangleF(50f, 60f, 300f, 40f),
+                    [(hiddenOption, "Ruin II")])
+            ];
+            UltimatumPreviewService service = CreateService(cachedLabels: new TimeCache<List<LabelOnGround>>(() => labels, 50));
+
+            service.Refresh(window);
+
+            service.TryGetOptionPreview(out List<UltimatumPanelOptionPreview> previews).Should().BeFalse();
+            previews.Should().BeEmpty();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TryGetOptionPreview_SelectsVisibleChoiceWhenHigherPriorityChoiceIsHidden()
+        {
+            var settings = new ClickItSettings { UltimatumModifierPriority = ["Ruin", "Razor Dance"] };
+            var hidden = new PreviewOptionElement(new RectangleF(150f, 200f, 100f, 40f)) { IsVisible = false };
+            var visible = new PreviewOptionElement(new RectangleF(260f, 200f, 100f, 40f));
+            List<LabelOnGround> labels = [CreateUltimatumLabelWithOptions(
+                new RectangleF(50f, 60f, 300f, 40f), [(hidden, "Ruin II"), (visible, "Razor Dance II")])];
+            UltimatumPreviewService service = CreateService(settings: settings,
+                cachedLabels: new TimeCache<List<LabelOnGround>>(() => labels, 50));
+
+            service.Refresh(new RectangleF(100f, 100f, 1280f, 720f));
+
+            service.TryGetOptionPreview(out List<UltimatumPanelOptionPreview> previews).Should().BeTrue();
+            previews.Should().ContainSingle().Which.IsSelected.Should().BeTrue();
+            previews[0].ModifierName.Should().Be("Razor Dance II");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TryGetOptionPreview_SelectsDrawableChoiceWhenHigherPriorityChoiceHasEmptyRect()
+        {
+            var settings = new ClickItSettings { UltimatumModifierPriority = ["Ruin", "Razor Dance"] };
+            var empty = new PreviewOptionElement(new RectangleF(150f, 200f, 0f, 40f));
+            var visible = new PreviewOptionElement(new RectangleF(260f, 200f, 100f, 40f));
+            List<LabelOnGround> labels = [CreateUltimatumLabelWithOptions(
+                new RectangleF(50f, 60f, 300f, 40f), [(empty, "Ruin II"), (visible, "Razor Dance II")])];
+            UltimatumPreviewService service = CreateService(settings: settings,
+                cachedLabels: new TimeCache<List<LabelOnGround>>(() => labels, 50));
+
+            service.Refresh(new RectangleF(100f, 100f, 1280f, 720f));
+
+            service.TryGetOptionPreview(out List<UltimatumPanelOptionPreview> previews).Should().BeTrue();
+            previews.Should().ContainSingle().Which.IsSelected.Should().BeTrue();
+            previews[0].ModifierName.Should().Be("Razor Dance II");
+        }
+
+        [TestMethod]
+        [TestCategory("Parity")]
+        public void TryGetOptionPreview_KeepsVisibleChoices_WhenLabelListAndOptionTreeAreUnchanged()
         {
             RectangleF window = new(100f, 100f, 1280f, 720f);
             List<LabelOnGround> labels =
@@ -168,6 +230,26 @@ namespace ClickIt.Tests.Features.Click
                     new RectangleF(50f, 60f, 300f, 40f),
                     [(new PreviewOptionElement(new RectangleF(150f, 200f, 300f, 40f)), "Ruin II")])
             ];
+            UltimatumPreviewService service = CreateService(cachedLabels: new TimeCache<List<LabelOnGround>>(() => labels, 50));
+
+            service.Refresh(window);
+            service.TryGetOptionPreview(out List<UltimatumPanelOptionPreview> first).Should().BeTrue();
+            first.Should().ContainSingle().Which.ModifierName.Should().Be("Ruin II");
+
+            service.Refresh(window);
+            service.TryGetOptionPreview(out List<UltimatumPanelOptionPreview> second).Should().BeTrue();
+            second.Should().ContainSingle().Which.ModifierName.Should().Be("Ruin II");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TryGetOptionPreview_DropsInitialOptions_WhenUiTreeChangesButLabelListReferenceStaysSame()
+        {
+            RectangleF window = new(100f, 100f, 1280f, 720f);
+            LabelOnGround label = CreateUltimatumLabelWithOptions(
+                new RectangleF(50f, 60f, 300f, 40f),
+                [(new PreviewOptionElement(new RectangleF(150f, 200f, 300f, 40f)), "Ruin II")]);
+            List<LabelOnGround> labels = [label];
             var cached = new TimeCache<List<LabelOnGround>>(() => labels, 50);
             UltimatumPreviewService service = CreateService(cachedLabels: cached);
 
@@ -175,10 +257,14 @@ namespace ClickIt.Tests.Features.Click
             service.TryGetOptionPreview(out List<UltimatumPanelOptionPreview> first).Should().BeTrue();
             first.Should().HaveCount(1);
 
+            PreviewTreeElement root = (PreviewTreeElement)((PreviewLabelProbe)label).Label!;
+            PreviewTreeElement rootChild = (PreviewTreeElement)root.Children![0]!;
+            PreviewTreeElement branch = (PreviewTreeElement)rootChild.Children![0]!;
+            branch.Children![2] = null;
+
             service.Refresh(window);
-            service.TryGetOptionPreview(out List<UltimatumPanelOptionPreview> second).Should().BeTrue();
-            second.Should().HaveCount(1);
-            second[0].ModifierName.Should().Be("Ruin II");
+            service.TryGetOptionPreview(out List<UltimatumPanelOptionPreview> second).Should().BeFalse();
+            second.Should().BeEmpty();
         }
 
         [TestMethod]

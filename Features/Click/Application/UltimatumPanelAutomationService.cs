@@ -78,7 +78,7 @@ namespace ClickIt.Features.Click.Application
             UltimatumAutomationServiceDependencies automation = _dependencies.Automation;
             int candidateCount = 0;
             bool canClickTakeRewards = automation.Settings.IsUltimatumTakeRewardButtonClickEnabled();
-            UltimatumGruelingPanelDecision decision = UltimatumGruelingPanelDecision.Empty;
+            UltimatumGruelingDecision decision = UltimatumGruelingDecision.Empty;
 
             if (_panelRuntimeSeam.TryCollectPanelChoiceCandidates(
                 panelObj,

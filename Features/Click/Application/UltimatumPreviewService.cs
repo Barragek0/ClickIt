@@ -13,9 +13,6 @@ namespace ClickIt.Features.Click.Application
         private bool _snapshotFound;
 
         // The panel walk and ground-label scan run on the background UltimatumPreviewRefresh coroutine (fixed cadence), never the render thread; the renderer only reads the snapshot.
-        private IReadOnlyList<LabelOnGround>? _groundPreviewLabelsSource;
-        private List<UltimatumPanelOptionPreview>? _cachedGroundPreviews;
-        private bool _cachedGroundPreviewFound;
         private readonly UltimatumHoverPreview _hoverPreview = new(dependencies.Automation);
 
         internal void Refresh()
@@ -31,7 +28,7 @@ namespace ClickIt.Features.Click.Application
             if (isPanel && panel != null)
                 found = TryGetPanelOptionPreview(panel, out computed);
             else
-                found = TryGetGroundLabelOptionPreviewCached(windowArea, out computed);
+                found = TryGetGroundLabelOptionPreview(windowArea, out computed);
 
             computed = _hoverPreview.Resolve(computed, panel?.Address ?? 0,
                 isPanel && _dependencies.IsGruelingGauntletPassiveActive());
@@ -72,27 +69,6 @@ namespace ClickIt.Features.Click.Application
         internal string ReadProbedModifier(long panelAddress, Element element)
             => _hoverPreview.ReadProbedModifier(panelAddress, element);
 
-        private bool TryGetGroundLabelOptionPreviewCached(RectangleF windowArea, out List<UltimatumPanelOptionPreview> previews)
-        {
-            // The 50ms label cache returns a fresh List reference when its window expires, so re-scanning only on a reference change keeps the ground-label scan from running on every refresh tick when the labels are unchanged.
-            IReadOnlyList<LabelOnGround>? labels = _dependencies.Automation.CachedLabels?.Value;
-            if (!ReferenceEquals(labels, _groundPreviewLabelsSource))
-            {
-                _groundPreviewLabelsSource = labels;
-                _cachedGroundPreviewFound = TryGetGroundLabelOptionPreview(windowArea, out List<UltimatumPanelOptionPreview> freshPreviews);
-                _cachedGroundPreviews = freshPreviews;
-            }
-
-            if (!_cachedGroundPreviewFound)
-            {
-                previews = [];
-                return false;
-            }
-
-            previews = _cachedGroundPreviews!;
-            return true;
-        }
-
         private RectangleF ResolveWindowArea()
             => GameWindowRectResolver.Resolve(_dependencies.Automation.GameController);
 
@@ -112,7 +88,8 @@ namespace ClickIt.Features.Click.Application
                 || candidates.Count == 0)
                 return false;
 
-            UltimatumGruelingPanelDecision decision = UltimatumGruelingPanelDecisionEngine.Resolve(
+            candidates.RemoveAll(candidate => !IsDrawableOption(candidate.ChoiceElement));
+            UltimatumGruelingDecision decision = UltimatumGruelingPanelDecisionEngine.Resolve(
                 candidates,
                 isGruelingGauntletActive,
                 automation.Settings.ShouldTakeRewardForGruelingGauntletModifier,
@@ -136,7 +113,7 @@ namespace ClickIt.Features.Click.Application
 
             foreach (UltimatumPanelChoiceCandidate candidate in candidates)
             {
-                if (!candidate.ChoiceElement.IsValid)
+                if (!candidate.ChoiceElement.IsValid || !IsOptionVisible(candidate.ChoiceElement))
                     continue;
 
                 RectangleF rect = candidate.ChoiceElement.GetClientRect();
@@ -172,7 +149,8 @@ namespace ClickIt.Features.Click.Application
                 return false;
             }
 
-            UltimatumGruelingGroundDecision decision = UltimatumGruelingGroundDecisionEngine.Resolve(
+            candidates.RemoveAll(candidate => !IsDrawableOption(candidate.OptionElement));
+            UltimatumGruelingDecision decision = UltimatumGruelingGroundDecisionEngine.Resolve(
                 candidates,
                 isGruelingGauntletActive: false,
                 static _ => false,
@@ -181,6 +159,8 @@ namespace ClickIt.Features.Click.Application
             for (int i = 0; i < candidates.Count; i++)
             {
                 UltimatumGroundOptionCandidate candidate = candidates[i];
+                if (!candidate.OptionElement.IsValid || !IsOptionVisible(candidate.OptionElement))
+                    continue;
 
                 RectangleF rect = candidate.OptionElement.GetClientRect();
                 if (rect.Width <= 0 || rect.Height <= 0)
@@ -191,6 +171,19 @@ namespace ClickIt.Features.Click.Application
             }
 
             return previews.Count > 0;
+        }
+
+        private static bool IsOptionVisible(Element optionElement)
+            => DynamicAccess.TryReadBool(optionElement, DynamicAccessProfiles.IsVisible, out bool isVisible)
+                ? isVisible
+                : optionElement.IsVisible;
+
+        private static bool IsDrawableOption(Element element)
+        {
+            if (!element.IsValid || !IsOptionVisible(element))
+                return false;
+            RectangleF rect = element.GetClientRect();
+            return rect.Width > 0 && rect.Height > 0;
         }
 
         private bool TryGetActiveGroundLabel(RectangleF windowArea, out LabelOnGround? ultimatumLabel)
@@ -206,9 +199,9 @@ namespace ClickIt.Features.Click.Application
                 LabelOnGround? label = labels[i];
                 if (label == null)
                     continue;
-                if (!LabelGeometry.TryGetLabelRectOnScreen(label, windowArea, out _))
-                    continue;
                 if (!UltimatumLabelMath.IsUltimatumLabel(label))
+                    continue;
+                if (!LabelGeometry.TryGetLabelRectOnScreen(label, windowArea, out _))
                     continue;
 
                 ultimatumLabel = label;

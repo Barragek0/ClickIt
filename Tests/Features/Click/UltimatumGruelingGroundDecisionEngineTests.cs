@@ -1,8 +1,21 @@
 namespace ClickIt.Tests.Features.Click
 {
     [TestClass]
+    [TestCategory("Parity")]
     public class UltimatumGruelingGroundDecisionEngineTests
     {
+        [TestMethod]
+        public void Empty_CarriesTheCurrentNoSelectionDefaults()
+        {
+            UltimatumGruelingDecision empty = UltimatumGruelingDecision.Empty;
+
+            empty.Saturation.Should().Be(UltimatumGruelingSaturationSummary.Empty);
+            empty.HasBestChoice.Should().BeFalse();
+            empty.BestChoiceElement.Should().BeNull();
+            empty.BestModifier.Should().BeEmpty();
+            empty.BestPriority.Should().Be(int.MaxValue);
+        }
+
         [TestMethod]
         public void Resolve_SelectsLowestPriorityCandidate_WhenGruelingIsInactive()
         {
@@ -13,7 +26,7 @@ namespace ClickIt.Tests.Features.Click
                 new UltimatumGroundOptionCandidate(null!, "C", 4, false)
             };
 
-            UltimatumGruelingGroundDecision decision = UltimatumGruelingGroundDecisionEngine.Resolve(
+            UltimatumGruelingDecision decision = UltimatumGruelingGroundDecisionEngine.Resolve(
                 candidates,
                 isGruelingGauntletActive: false,
                 static _ => true,
@@ -34,7 +47,7 @@ namespace ClickIt.Tests.Features.Click
                 new UltimatumGroundOptionCandidate(null!, "B", 9, true)
             };
 
-            UltimatumGruelingGroundDecision decision = UltimatumGruelingGroundDecisionEngine.Resolve(
+            UltimatumGruelingDecision decision = UltimatumGruelingGroundDecisionEngine.Resolve(
                 candidates,
                 isGruelingGauntletActive: true,
                 modifier => modifier == "B",
@@ -58,7 +71,7 @@ namespace ClickIt.Tests.Features.Click
                 new UltimatumGroundOptionCandidate(null!, "B", 1, false)
             };
 
-            UltimatumGruelingGroundDecision decision = UltimatumGruelingGroundDecisionEngine.Resolve(
+            UltimatumGruelingDecision decision = UltimatumGruelingGroundDecisionEngine.Resolve(
                 candidates,
                 isGruelingGauntletActive: true,
                 static _ => true,
