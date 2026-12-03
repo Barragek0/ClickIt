@@ -570,13 +570,13 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
         {
             lines = lines with
             {
-                Revealed = MergeStraightRuns(lines.Revealed),
-                Target = MergeStraightRuns(lines.Target),
-                FracturedWalls = MergeStraightRuns(lines.FracturedWalls),
-                LegLines = lines.LegLines?.Select(MergeStraightRuns).ToArray()
+                Revealed = DelveRouteLineMerger.MergeStraightRuns(lines.Revealed),
+                Target = DelveRouteLineMerger.MergeStraightRuns(lines.Target),
+                FracturedWalls = DelveRouteLineMerger.MergeStraightRuns(lines.FracturedWalls),
+                LegLines = lines.LegLines?.Select(DelveRouteLineMerger.MergeStraightRuns).ToArray()
             };
             if (lines.LegDrawing is { } drawing)
-                lines = lines with { LegDrawing = drawing with { Lines = drawing.Lines.Select(MergeStraightRuns).ToArray() } };
+                lines = lines with { LegDrawing = drawing with { Lines = drawing.Lines.Select(DelveRouteLineMerger.MergeStraightRuns).ToArray() } };
         }
 
         ChartCapture capture = new(grid.Address, coverage, [.. markers], lines, targets, now, showTargetCounts, routeOptions)
@@ -940,52 +940,6 @@ internal sealed class DelveRevealOverlay(Func<string> getConfigDirectory) : IOve
                 if (next.TryGetValue(address, out long after) && positions.TryAdd(after, position))
                     pending.Enqueue(after);
             }
-        }
-    }
-
-    // Combine collinear segments once per capture so panning and drawing process one line per straight run.
-    internal static ScreenLine[] MergeStraightRuns(ScreenLine[] lines)
-    {
-        if (lines.Length < 2)
-            return lines;
-
-        for (int i = 0; i < lines.Length; i++)
-        {
-            ScreenLine line = lines[i];
-            lines[i] = new ScreenLine(NumVector2.Min(line.Start, line.End), NumVector2.Max(line.Start, line.End));
-        }
-
-        Array.Sort(lines, static (a, b) =>
-        {
-            bool horizontal = a.Start.Y == a.End.Y;
-            int order = horizontal.CompareTo(b.Start.Y == b.End.Y);
-            if (order != 0) return order;
-
-            return horizontal
-                ? CompareCoordinates(a.Start.Y, b.Start.Y, a.Start.X, b.Start.X)
-                : CompareCoordinates(a.Start.X, b.Start.X, a.Start.Y, b.Start.Y);
-        });
-
-        int count = 1;
-        for (int i = 1; i < lines.Length; i++)
-        {
-            ScreenLine prior = lines[count - 1];
-            ScreenLine next = lines[i];
-            bool joins = prior.Start.Y == prior.End.Y
-                ? next.Start.Y == prior.Start.Y && next.End.Y == prior.Start.Y && next.Start.X <= prior.End.X
-                : next.Start.X == prior.Start.X && next.End.X == prior.Start.X && next.Start.Y <= prior.End.Y;
-            if (joins)
-                lines[count - 1] = new ScreenLine(prior.Start, NumVector2.Max(prior.End, next.End));
-            else
-                lines[count++] = next;
-        }
-
-        return count == lines.Length ? lines : lines[..count];
-
-        static int CompareCoordinates(float aFixed, float bFixed, float aAlong, float bAlong)
-        {
-            int order = aFixed.CompareTo(bFixed);
-            return order != 0 ? order : aAlong.CompareTo(bAlong);
         }
     }
 

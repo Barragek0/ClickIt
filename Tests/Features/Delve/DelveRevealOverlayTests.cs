@@ -1442,12 +1442,35 @@ public sealed class DelveRevealOverlayTests
         segments[256] = new ScreenLine(new NumVector2(256, 10), new NumVector2(256, 25));
         segments[257] = new ScreenLine(new NumVector2(260, 10), new NumVector2(280, 10));
 
-        DelveRevealOverlay.MergeStraightRuns(segments).Should().BeEquivalentTo(new ScreenLine[]
+        DelveRouteLineMerger.MergeStraightRuns(segments).Should().BeEquivalentTo(new ScreenLine[]
         {
             new(new NumVector2(0, 10), new NumVector2(256, 10)),
             new(new NumVector2(256, 10), new NumVector2(256, 25)),
             new(new NumVector2(260, 10), new NumVector2(280, 10))
         });
+    }
+
+    [TestMethod]
+    [TestCategory("Parity")]
+    public void MergeStraightRuns_PreservesIdentityMutationAndSortingWhenNoMergeOccurs()
+    {
+        ScreenLine[] empty = [];
+        DelveRouteLineMerger.MergeStraightRuns(empty).Should().BeSameAs(empty);
+
+        ScreenLine[] one = [new(new NumVector2(3, 4), new NumVector2(1, 2))];
+        DelveRouteLineMerger.MergeStraightRuns(one).Should().BeSameAs(one);
+        one[0].Should().Be(new ScreenLine(new NumVector2(3, 4), new NumVector2(1, 2)),
+            "the fewer-than-two fast path returns without canonicalizing or sorting");
+
+        ScreenLine[] disjoint =
+        [
+            new(new NumVector2(8, 0), new NumVector2(7, 0)),
+            new(new NumVector2(0, 5), new NumVector2(0, 4)),
+        ];
+        DelveRouteLineMerger.MergeStraightRuns(disjoint).Should().BeSameAs(disjoint);
+        disjoint.Should().Equal(
+            new ScreenLine(new NumVector2(0, 4), new NumVector2(0, 5)),
+            new ScreenLine(new NumVector2(7, 0), new NumVector2(8, 0)));
     }
 
     [TestMethod]
