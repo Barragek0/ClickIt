@@ -34,7 +34,7 @@ namespace ClickIt.Features.Mechanics
             {
                 _cachedIgnoreDistanceIds = ignoreDistance;
                 HashSet<string> expandedIgnoreDistanceSet = new(ignoreDistance, StringComparer.OrdinalIgnoreCase);
-                ExpandGroupIgnoreDistanceAliases(expandedIgnoreDistanceSet);
+                AddIgnoreDistanceAliasesFromGroups(expandedIgnoreDistanceSet);
                 _ignoreDistanceSet = expandedIgnoreDistanceSet;
             }
 
@@ -42,7 +42,7 @@ namespace ClickIt.Features.Mechanics
             {
                 _cachedIgnoreDistanceWithinById = ignoreDistanceWithinByMechanicId;
                 Dictionary<string, int> expandedIgnoreDistanceWithinMap = new(ignoreDistanceWithinByMechanicId, StringComparer.OrdinalIgnoreCase);
-                ExpandGroupIgnoreDistanceWithinAliases(expandedIgnoreDistanceWithinMap);
+                AddGroupAliasesToIndexMap(expandedIgnoreDistanceWithinMap);
                 _ignoreDistanceWithinMap = expandedIgnoreDistanceWithinMap;
             }
 
@@ -74,16 +74,6 @@ namespace ClickIt.Features.Mechanics
             AddGroupAliasesToIndexMap(map);
 
             return map;
-        }
-
-        private static void ExpandGroupIgnoreDistanceAliases(HashSet<string> ignoreDistanceSet)
-        {
-            AddIgnoreDistanceAliasesFromGroups(ignoreDistanceSet);
-        }
-
-        private static void ExpandGroupIgnoreDistanceWithinAliases(Dictionary<string, int> ignoreDistanceWithinMap)
-        {
-            AddGroupAliasesToIndexMap(ignoreDistanceWithinMap);
         }
 
         private static readonly (string Group, string Specific)[] GroupAliases =

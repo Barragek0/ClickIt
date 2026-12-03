@@ -4,6 +4,7 @@ namespace ClickIt.Tests.Features.Mechanics
     public class MechanicPrioritySnapshotServiceTests
     {
         [TestMethod]
+        [TestCategory("Parity")]
         public void Refresh_MapsGroupPriorityIndexToSpecificMechanicIds()
         {
             var service = new MechanicPrioritySnapshotService();
@@ -38,6 +39,7 @@ namespace ClickIt.Tests.Features.Mechanics
         }
 
         [TestMethod]
+        [TestCategory("Parity")]
         public void Refresh_MapsGroupIgnoreDistanceSettingsToSpecificMechanicIds()
         {
             var service = new MechanicPrioritySnapshotService();
@@ -70,6 +72,37 @@ namespace ClickIt.Tests.Features.Mechanics
         }
 
         [TestMethod]
+        [TestCategory("Parity")]
+        public void Refresh_PreservesSpecificOverridesAndReusesMapsForSameInputs()
+        {
+            var service = new MechanicPrioritySnapshotService();
+            string[] priorities = [MechanicIds.LeagueChests, MechanicIds.HeistHazards, MechanicIds.Doors, MechanicIds.HeistDoors];
+            string[] ignoreDistance = [MechanicIds.LeagueChests, MechanicIds.Doors];
+            var ignoreDistanceWithin = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+            {
+                [MechanicIds.LeagueChests] = 77,
+                [MechanicIds.HeistHazards] = 11,
+                [MechanicIds.Doors] = 33
+            };
+
+            MechanicPrioritySnapshot first = service.Refresh(priorities, ignoreDistance, ignoreDistanceWithin);
+            MechanicPrioritySnapshot second = service.Refresh(priorities, ignoreDistance, ignoreDistanceWithin);
+
+            first.PriorityIndexMap[MechanicIds.LeagueChests].Should().Be(0);
+            first.PriorityIndexMap[MechanicIds.HeistHazards].Should().Be(1);
+            first.PriorityIndexMap[MechanicIds.Doors].Should().Be(2);
+            first.PriorityIndexMap[MechanicIds.HeistDoors].Should().Be(3);
+            first.IgnoreDistanceSet.Should().Contain(MechanicIds.HeistHazards);
+            first.IgnoreDistanceSet.Should().Contain(MechanicIds.HeistDoors);
+            first.IgnoreDistanceWithinByMechanicId[MechanicIds.HeistHazards].Should().Be(11);
+            first.IgnoreDistanceWithinByMechanicId[MechanicIds.HeistDoors].Should().Be(33);
+            second.PriorityIndexMap.Should().BeSameAs(first.PriorityIndexMap);
+            second.IgnoreDistanceSet.Should().BeSameAs(first.IgnoreDistanceSet);
+            second.IgnoreDistanceWithinByMechanicId.Should().BeSameAs(first.IgnoreDistanceWithinByMechanicId);
+        }
+
+        [TestMethod]
+        [TestCategory("Parity")]
         public void Refresh_CoversEverySpecificLeagueChestAndDoorId_WithGroupPriority()
         {
             var service = new MechanicPrioritySnapshotService();
