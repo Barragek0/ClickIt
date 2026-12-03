@@ -52,6 +52,93 @@ public class ImGuiDebugOverlayHelperTests
     }
 
     [TestMethod]
+    [TestCategory("Parity")]
+    public void CopyAllDelve_PreservesExactTextAndBranches()
+    {
+        AppendDelve(null).Should().Be(string.Join(Environment.NewLine, ["--- Delve ---", "  Service Available: False", "", ""]));
+
+        DelveTelemetrySnapshot unavailable = DelveTelemetrySnapshot.Empty with { Notes = "not loaded" };
+        AppendDelve(DebugTelemetrySnapshot.Empty with { Delve = unavailable }).Should()
+            .Be(string.Join(Environment.NewLine, ["--- Delve ---", "  Service Available: False", "", ""]));
+
+        DelveTelemetrySnapshot hiddenChart = DelveTelemetrySnapshot.Empty with
+        {
+            ServiceAvailable = true,
+            Stage = "Idle",
+            Notes = "chart hidden",
+            ChartVisible = false,
+        };
+        AppendDelve(DebugTelemetrySnapshot.Empty with { Delve = hiddenChart }).Should()
+            .Be(string.Join(Environment.NewLine, ["--- Delve ---", "  Service Available: True", "  Stage: Idle", "  Notes: chart hidden", "  Chart Visible: False", "", ""]));
+
+        DelveTelemetrySnapshot populated = DelveTelemetrySnapshot.Empty with
+        {
+            ServiceAvailable = true,
+            Stage = "Captured",
+            Notes = "stable",
+            ChartVisible = true,
+            Targets = "Aul",
+            RouteOptions = "combined",
+            ChunksSeen = 2,
+            CellsCaptured = 3,
+            ExploredCells = 4,
+            GoalCells = 5,
+            TargetsFilteredByViewport = 6,
+            RouteSegments = 7,
+            GoalDetail = "goal",
+            GoalLinks = "links",
+            Starts = 8,
+            RouteCount = 9,
+            Reachable = 10,
+            GoalEdges = 11,
+            Viewport = new RectangleF(1.25f, 2.5f, 640.75f, 480.5f),
+            VisibleArea = new RectangleF(3.25f, 4.5f, 320.75f, 240.5f),
+            ChartScale = 1.25f,
+            CapturedAtMs = 12,
+            AgeMs = 13,
+            Moved = true,
+            CaptureDue = false,
+            PannedSinceCapture = true,
+        };
+        string[] expectedLines =
+        [
+            "--- Delve ---",
+            "  Service Available: True",
+            "  Stage: Captured",
+            "  Notes: stable",
+            "  Chart Visible: True",
+            "  Targets: Aul",
+            "  Options: combined",
+            "  Captured: chunks=2 cells=3 explored=4",
+            "  Goal Cells: matched=5 viewportFiltered=6 routeSegments=7",
+            "  Goals: goal",
+            "  Goal Links: links",
+            "  Starts: 8 RouteCount: 9",
+            "  Reachable: 10 GoalEdges: 11",
+            "  Route Capture Viewport: (1.2,2.5) 640.8x480.5",
+            "  Visible Area: (3.2,4.5) 320.8x240.5",
+            "  Chart Scale: 1.250",
+            "  Capture Age: 13ms capturedAt=12",
+            "  Moved: True CaptureDue: False PannedSinceCapture: True",
+            "",
+            "",
+        ];
+        AppendDelve(DebugTelemetrySnapshot.Empty with { Delve = populated })
+            .Should().Be(string.Join(Environment.NewLine, expectedLines));
+    }
+
+    private static string AppendDelve(DebugTelemetrySnapshot? snapshot)
+    {
+        var overlay = new ImGuiDebugOverlay(new ClickItSettings());
+        if (snapshot != null)
+            RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", snapshot);
+        var buffer = new System.Text.StringBuilder();
+        typeof(ImGuiDebugOverlay).GetMethod("AppendDelve", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(overlay, [buffer]);
+        return buffer.ToString();
+    }
+
+    [TestMethod]
     public void SanitizeText_ReplacesSpecialGlyphs_WithAscii()
     {
         ImGuiDebugOverlay.SanitizeText("\u2192 arrow \u2713 check").Should().Be("> arrow + check");
