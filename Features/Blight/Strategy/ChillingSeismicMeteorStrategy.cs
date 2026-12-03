@@ -2,38 +2,14 @@ namespace ClickIt.Features.Blight.Strategy;
 
 internal sealed class ChillingSeismicMeteorStrategy : IBlightTowerStrategy
 {
-    private static readonly TowerBuildRule[] s_rules =
-    [
-        TowerStrategyBuilder.CreateRule()
-            .SetTower(BlightTowerType.Chilling)
-            .SetPriority(TowerBuildPriority.Critical)
-            .SetMaxUpgradeLevel(3)
-            .TreatAsCoverageTower()
-            .PreferCloseFoundationToPump()
-            .UpgradeOnlyWhenNeededForCoverage()
-            .UpgradeBeforeMovingOntoLowerPriority(),
-        TowerStrategyBuilder.CreateRule()
-            .SetTower(BlightTowerType.Seismic)
-            .SetPriority(TowerBuildPriority.Critical)
-            .SetMaxUpgradeLevel(3)
-            .TreatAsCoverageTower()
-            .PreferCloseFoundationToPump()
-            .UpgradeOnlyWhenNeededForCoverage()
-            .UpgradeBeforeMovingOntoLowerPriority(),
-        TowerStrategyBuilder.CreateRule()
-            .SetTower(BlightTowerType.Fireball)
-            .SetPriority(TowerBuildPriority.High)
-            .SetMaxUpgradeLevel(4)
-            .SetSpecialization(TowerSpecialization.Meteor)
-            .PreferCloseFoundationToPump()
-            .AlwaysUpgradeBeforeBuildingNew(),
-        TowerStrategyBuilder.CreateRule()
-            .SetTower(BlightTowerType.Empowering)
-            .SetPriority(TowerBuildPriority.High)
-            .SetMaxUpgradeLevel(3)
-            .AlwaysUpgradeBeforeBuildingNew()
-            .BuildUntilTowersAreEmpowered(BlightTowerType.Seismic, BlightTowerType.Chilling),
-    ];
+    private static readonly TowerBuildRule[] s_rules = LockdownStrategyRules.Create(static () => TowerStrategyBuilder.CreateRule()
+        .SetTower(BlightTowerType.Fireball)
+        .SetPriority(TowerBuildPriority.High)
+        .SetMaxUpgradeLevel(4)
+        .SetSpecialization(TowerSpecialization.Meteor)
+        .PreferCloseFoundationToPump()
+        .AlwaysUpgradeBeforeBuildingNew()
+        .Build());
 
     public string Name => "Empowered Lockdown + Meteor";
     public bool UsesPhasedLockdown => true;

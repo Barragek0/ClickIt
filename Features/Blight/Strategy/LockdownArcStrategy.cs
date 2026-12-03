@@ -2,38 +2,14 @@ namespace ClickIt.Features.Blight.Strategy;
 
 internal sealed class LockdownArcStrategy : IBlightTowerStrategy
 {
-    private static readonly TowerBuildRule[] s_rules =
-    [
-        TowerStrategyBuilder.CreateRule()
-            .SetTower(BlightTowerType.Chilling)
-            .SetPriority(TowerBuildPriority.Critical)
-            .SetMaxUpgradeLevel(3)
-            .TreatAsCoverageTower()
-            .PreferCloseFoundationToPump()
-            .UpgradeOnlyWhenNeededForCoverage()
-            .UpgradeBeforeMovingOntoLowerPriority(),
-        TowerStrategyBuilder.CreateRule()
-            .SetTower(BlightTowerType.Seismic)
-            .SetPriority(TowerBuildPriority.Critical)
-            .SetMaxUpgradeLevel(3)
-            .TreatAsCoverageTower()
-            .PreferCloseFoundationToPump()
-            .UpgradeOnlyWhenNeededForCoverage()
-            .UpgradeBeforeMovingOntoLowerPriority(),
-        TowerStrategyBuilder.CreateRule()
-            .SetTower(BlightTowerType.ShockNova)
-            .SetPriority(TowerBuildPriority.High)
-            .SetMaxUpgradeLevel(4)
-            .SetSpecialization(TowerSpecialization.ArcTower)
-            .PreferCloseFoundationToPump()
-            .AlwaysUpgradeBeforeBuildingNew(),
-        TowerStrategyBuilder.CreateRule()
-            .SetTower(BlightTowerType.Empowering)
-            .SetPriority(TowerBuildPriority.High)
-            .SetMaxUpgradeLevel(3)
-            .AlwaysUpgradeBeforeBuildingNew()
-            .BuildUntilTowersAreEmpowered(BlightTowerType.Seismic, BlightTowerType.Chilling),
-    ];
+    private static readonly TowerBuildRule[] s_rules = LockdownStrategyRules.Create(static () => TowerStrategyBuilder.CreateRule()
+        .SetTower(BlightTowerType.ShockNova)
+        .SetPriority(TowerBuildPriority.High)
+        .SetMaxUpgradeLevel(4)
+        .SetSpecialization(TowerSpecialization.ArcTower)
+        .PreferCloseFoundationToPump()
+        .AlwaysUpgradeBeforeBuildingNew()
+        .Build());
 
     public string Name => "Empowered Lockdown + Arc";
     public bool UsesPhasedLockdown => true;

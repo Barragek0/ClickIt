@@ -4,6 +4,43 @@ namespace ClickIt.Tests.Features.Blight;
 public class BlightPlannerTests
 {
     [TestMethod]
+    [TestCategory("Parity")]
+    public void LockdownStrategies_PreserveRuleOrderFlagsAndDescriptions()
+    {
+        IBlightTowerStrategy meteor = new ChillingSeismicMeteorStrategy();
+        IBlightTowerStrategy arc = new LockdownArcStrategy();
+        BlightTowerType[] expectedTypes = [BlightTowerType.Chilling, BlightTowerType.Seismic, BlightTowerType.Fireball, BlightTowerType.Empowering];
+
+        meteor.Rules.Select(rule => rule.TowerType).Should().Equal(expectedTypes);
+        arc.Rules.Select(rule => rule.TowerType).Should().Equal(BlightTowerType.Chilling, BlightTowerType.Seismic, BlightTowerType.ShockNova, BlightTowerType.Empowering);
+        meteor.Rules[0].Should().Be(arc.Rules[0]);
+        meteor.Rules[1].Should().Be(arc.Rules[1]);
+
+        foreach (IBlightTowerStrategy strategy in new[] { meteor, arc })
+        {
+            strategy.UsesPhasedLockdown.Should().BeTrue();
+            strategy.Rules[0].Priority.Should().Be(TowerBuildPriority.Critical);
+            strategy.Rules[0].MaxUpgradeLevel.Should().Be(3);
+            strategy.Rules[0].IsCoverageTower.Should().BeTrue();
+            strategy.Rules[0].UpgradePolicy.Should().Be(TowerUpgradePolicy.BuildThenUpgradeForCoverage);
+            strategy.Rules[0].UpgradeBeforeMovingOntoLowerPriority.Should().BeTrue();
+            strategy.Rules[1].Should().Be(strategy.Rules[0] with { TowerType = BlightTowerType.Seismic });
+            strategy.Rules[2].Priority.Should().Be(TowerBuildPriority.High);
+            strategy.Rules[2].MaxUpgradeLevel.Should().Be(4);
+            strategy.Rules[2].AlwaysUpgradeBeforeBuildingNew.Should().BeTrue();
+            strategy.Rules[3].EmpowerTargets.Should().Equal(BlightTowerType.Seismic, BlightTowerType.Chilling);
+        }
+
+        meteor.Rules[2].Specialization.Should().Be((int)TowerSpecialization.Meteor);
+        arc.Rules[2].Specialization.Should().Be((int)TowerSpecialization.ArcTower);
+        meteor.Description.Should().Contain("Covers every lane segment with Meteors");
+        arc.Description.Should().Contain("Covers every lane segment with Arc Towers");
+        meteor.Description.Should().EndWith("- Indigo + Violet -> Meteor Tower (Burning Ground)\n");
+        arc.Description.Should().EndWith("- Silver + Clear -> Arc Tower (+1 repeat)");
+        meteor.Rules[3].TowersToEmpower.Should().NotBeSameAs(arc.Rules[3].TowersToEmpower);
+    }
+
+    [TestMethod]
     public void CoverageRule_TowersPerBranch2_PlacesTwoTowersOnBranch()
     {
         var lane = CreateChain((0, 0), (10, 0), (20, 0), (30, 0));
