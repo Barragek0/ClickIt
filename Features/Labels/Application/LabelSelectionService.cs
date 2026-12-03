@@ -174,6 +174,12 @@ namespace ClickIt.Features.Labels.Application
             return new LabelCandidateBuildResult(success, item, mechanicId, entityPath, rejectReason);
         }
 
+        private LabelCandidateBuildResult BuildFreshCandidate(LabelOnGround label, ClickSettings settings)
+        {
+            bool success = _dependencies.TryBuildLabelCandidate(label, settings, out Entity? item, out string? mechanicId, out LabelCandidateRejectReason rejectReason);
+            return BuildResult(success, item, mechanicId, success ? LabelCandidateRejectReason.None : rejectReason);
+        }
+
         private CachedLabelScanEntry GetOrBuildScanEntry(LabelOnGround label, ClickSettings clickSettings, RectangleF windowArea)
         {
             long address = label.Address;
@@ -200,9 +206,7 @@ namespace ClickIt.Features.Labels.Application
                         || candidate.RejectReason == LabelCandidateRejectReason.LockedChest
                         || candidate.RejectReason == LabelCandidateRejectReason.NullItem))
                 {
-                    candidate = _dependencies.TryBuildLabelCandidate(label, clickSettings, out Entity? freshItem, out string? freshMechanicId, out LabelCandidateRejectReason freshRejectReason)
-                        ? BuildResult(true, freshItem, freshMechanicId, LabelCandidateRejectReason.None)
-                        : BuildResult(false, freshItem, freshMechanicId, freshRejectReason);
+                    candidate = BuildFreshCandidate(label, clickSettings);
                     _buildCache[address] = (candidate, now);
                 }
 
@@ -211,17 +215,13 @@ namespace ClickIt.Features.Labels.Application
             }
 
             // Cache miss or expired: build fresh.
-            LabelCandidateBuildResult freshCandidate = _dependencies.TryBuildLabelCandidate(label, clickSettings, out Entity? item, out string? mechanicId, out LabelCandidateRejectReason rejectReason)
-                ? BuildResult(true, item, mechanicId, LabelCandidateRejectReason.None)
-                : BuildResult(false, item, mechanicId, rejectReason);
+            LabelCandidateBuildResult freshCandidate = BuildFreshCandidate(label, clickSettings);
             _buildCache[address] = (freshCandidate, now);
 
             // A NullItem rejection is usually a transient item read failure and must not pin the label as unclickable for the rest of the window.
             if (!freshCandidate.Success && freshCandidate.RejectReason == LabelCandidateRejectReason.NullItem)
             {
-                freshCandidate = _dependencies.TryBuildLabelCandidate(label, clickSettings, out Entity? freshItem, out string? freshMechanicId, out LabelCandidateRejectReason freshRejectReason)
-                    ? BuildResult(true, freshItem, freshMechanicId, LabelCandidateRejectReason.None)
-                    : BuildResult(false, freshItem, freshMechanicId, freshRejectReason);
+                freshCandidate = BuildFreshCandidate(label, clickSettings);
                 _buildCache[address] = (freshCandidate, now);
             }
 
@@ -230,9 +230,7 @@ namespace ClickIt.Features.Labels.Application
                 && (freshCandidate.RejectReason == LabelCandidateRejectReason.Untargetable
                     || freshCandidate.RejectReason == LabelCandidateRejectReason.LockedChest))
             {
-                freshCandidate = _dependencies.TryBuildLabelCandidate(label, clickSettings, out Entity? freshItem2, out string? freshMechanicId2, out LabelCandidateRejectReason freshRejectReason2)
-                    ? BuildResult(true, freshItem2, freshMechanicId2, LabelCandidateRejectReason.None)
-                    : BuildResult(false, freshItem2, freshMechanicId2, freshRejectReason2);
+                freshCandidate = BuildFreshCandidate(label, clickSettings);
                 _buildCache[address] = (freshCandidate, now);
             }
 

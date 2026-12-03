@@ -1,5 +1,11 @@
 namespace ClickIt.Features.Labels.Inventory
 {
+    internal delegate bool InventoryOccupiedCellsResolver(
+        IReadOnlyList<InventoryLayoutEntry> entries,
+        int width,
+        int height,
+        out int occupiedCellCount);
+
     internal readonly record struct InventorySnapshotProviderDependencies(
         Func<GameController?, (bool Success, object? PrimaryInventory)> TryGetPrimaryServerInventory,
         Func<object, (bool Success, int CapacityCells)> TryResolveInventoryCapacity,
@@ -7,7 +13,7 @@ namespace ClickIt.Features.Labels.Inventory
         Func<object, int, int, (bool Success, IReadOnlyList<InventoryLayoutEntry> Entries, string Source, string DebugDetails, bool IsReliable, int RawEntryCount)> TryResolveInventoryLayoutEntries,
         Func<object, (bool Success, bool Full, string Source)> TryReadInventoryFullFlag,
         Func<bool, string, InventoryFullProbe> CreateInventoryFullFlagProbe,
-        Func<IReadOnlyList<InventoryLayoutEntry>, int, int, (bool Success, int OccupiedCellCount)> TryResolveOccupiedInventoryCellsFromLayout,
+        InventoryOccupiedCellsResolver TryResolveOccupiedInventoryCellsFromLayout,
         Func<int, int, bool> IsInventoryCellUsageFull,
         Func<object, (bool Success, IReadOnlyList<Entity> Entities)> TryEnumeratePrimaryInventoryItemEntitiesFast);
 
@@ -102,7 +108,7 @@ namespace ClickIt.Features.Labels.Inventory
                 return true;
             }
 
-            (bool hasOccupiedCellCount, int occupiedCellCount) = _dependencies.TryResolveOccupiedInventoryCellsFromLayout(layoutEntries, inventoryWidth, inventoryHeight);
+            bool hasOccupiedCellCount = _dependencies.TryResolveOccupiedInventoryCellsFromLayout(layoutEntries, inventoryWidth, inventoryHeight, out int occupiedCellCount);
             if (!hasOccupiedCellCount)
             {
                 InventoryFullProbe occupiedCellFailureProbe = InventoryFullProbe.Empty with

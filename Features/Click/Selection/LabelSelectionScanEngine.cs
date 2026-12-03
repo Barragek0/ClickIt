@@ -207,16 +207,8 @@ namespace ClickIt.Features.Click.Selection
             if (allLabels == null || allLabels.Count == 0)
                 return null;
 
-            int searchLimit = SystemMath.Max(0, allLabels.Count);
-            return FindLabelInRange(allLabels, 0, searchLimit, additionalEligibility);
-        }
-
-        private LabelOnGround? FindLabelInRange(
-            IReadOnlyList<LabelOnGround> allLabels,
-            int start,
-            int endExclusive,
-            Func<Entity?, string?, bool>? additionalEligibility)
-        {
+            const int start = 0;
+            int endExclusive = SystemMath.Max(0, allLabels.Count);
             int examined = 0;
             int leverSuppressed = 0;
             int ultimatumSuppressed = 0;

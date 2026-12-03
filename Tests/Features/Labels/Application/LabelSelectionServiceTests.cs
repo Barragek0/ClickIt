@@ -4,6 +4,47 @@ namespace ClickIt.Tests.Features.Labels.Application
     [TestCategory("Parity")]
     public class LabelSelectionServiceTests
     {
+        [DataTestMethod]
+        [DataRow("success", "", "", 1, true)]
+        [DataRow("null", "success", "", 2, true)]
+        [DataRow("null", "locked", "success", 3, true)]
+        [DataRow("locked", "success", "", 2, true)]
+        [DataRow("locked", "locked", "", 2, false)]
+        public void GetNextLabelToClick_PreservesCandidateRetrySequence(
+            string first, string second, string third, int expectedCalls, bool expectedSelected)
+        {
+            LabelOnGround label = CreateOpaqueLabel(address: 0x1000);
+            Entity itemProbe = EntityProbeFactory.Create();
+            string[] outcomes = [first, second, third];
+            var observed = new List<string>();
+            var service = new LabelSelectionService(new LabelSelectionServiceDependencies(
+                GameController: null,
+                CreateClickSettings: static _ => TestClickSettings(),
+                ShouldCaptureLabelDebug: static () => false,
+                PublishLabelDebugStage: static _ => { },
+                TryBuildLabelCandidate: (LabelOnGround candidate, ClickSettings _, out Entity? item, out string? mechanicId, out LabelCandidateRejectReason rejectReason) =>
+                {
+                    candidate.Should().BeSameAs(label);
+                    string outcome = outcomes[observed.Count];
+                    observed.Add(outcome);
+                    item = outcome == "success" ? itemProbe : null;
+                    mechanicId = outcome == "success" ? MechanicIds.Items : null;
+                    rejectReason = outcome switch
+                    {
+                        "null" => LabelCandidateRejectReason.NullItem,
+                        "locked" => LabelCandidateRejectReason.LockedChest,
+                        _ => LabelCandidateRejectReason.None,
+                    };
+                    return outcome == "success";
+                },
+                GetMechanicIdForLabelCore: static _ => null));
+
+            LabelOnGround? selected = service.GetNextLabelToClick([label], 0, 1, null);
+
+            (selected == label).Should().Be(expectedSelected);
+            observed.Should().Equal(outcomes.Take(expectedCalls));
+        }
+
         [TestMethod]
         public void GetNextLabelToClick_PublishesNoLabelsDebugEvent_WhenInputIsNull()
         {

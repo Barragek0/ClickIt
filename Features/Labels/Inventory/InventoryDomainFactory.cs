@@ -1,12 +1,7 @@
 namespace ClickIt.Features.Labels.Inventory
 {
     internal readonly record struct InventoryDomainServices(
-        InventoryDynamicAdapter DynamicAdapter,
         InventoryProbeService ProbeService,
-        InventoryReadModelService SnapshotProvider,
-        InventoryLayoutParser LayoutParser,
-        InventoryPickupPolicyEngine PickupPolicy,
-        InventoryStackMatchService StackMatchService,
         InventoryInteractionPolicy InteractionPolicy);
 
     internal readonly record struct InventoryDomainFactoryDependencies(

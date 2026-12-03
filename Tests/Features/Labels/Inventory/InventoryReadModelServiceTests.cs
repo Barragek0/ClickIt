@@ -61,6 +61,7 @@ namespace ClickIt.Tests.Features.Labels.Inventory
         }
 
         [TestMethod]
+        [TestCategory("Parity")]
         public void TryBuild_UsesCellOccupancyProbe_WhenLayoutIsReliable_AndNoFullFlagExists()
         {
             object primaryInventory = new();
@@ -71,7 +72,11 @@ namespace ClickIt.Tests.Features.Labels.Inventory
                 tryResolveInventoryDimensions: _ => (true, 12, 5),
                 tryResolveInventoryLayoutEntries: (_, _, _) => (true, entries, "slot-items", "raw:2 parsed:2", true, 2),
                 tryReadInventoryFullFlag: _ => (false, false, string.Empty),
-                tryResolveOccupiedInventoryCellsFromLayout: (_, _, _) => (true, 5),
+                tryResolveOccupiedInventoryCellsFromLayout: (IReadOnlyList<InventoryLayoutEntry> _, int _, int _, out int occupiedCellCount) =>
+                {
+                    occupiedCellCount = 5;
+                    return true;
+                },
                 isInventoryCellUsageFull: (occupied, capacity) => occupied >= capacity,
                 tryEnumeratePrimaryInventoryItemEntitiesFast: _ => (false, Array.Empty<Entity>()));
 
@@ -87,6 +92,34 @@ namespace ClickIt.Tests.Features.Labels.Inventory
             snapshot.FullProbe.Notes.Should().Contain("raw:2 parsed:2");
         }
 
+        [TestMethod]
+        [TestCategory("Parity")]
+        public void TryBuild_PreservesOccupiedCellFailureSnapshot_WhenLayoutResolverFails()
+        {
+            object primaryInventory = new();
+            var service = CreateService(
+                tryGetPrimaryServerInventory: _ => (true, primaryInventory),
+                tryResolveInventoryCapacity: _ => (true, 60),
+                tryResolveInventoryDimensions: _ => (true, 12, 5),
+                tryResolveInventoryLayoutEntries: (_, _, _) => (true, [new InventoryLayoutEntry(0, 0, 1, 1)], "slot-items", "raw:1 parsed:1", true, 1),
+                tryReadInventoryFullFlag: _ => (false, false, string.Empty),
+                tryResolveOccupiedInventoryCellsFromLayout: (IReadOnlyList<InventoryLayoutEntry> _, int _, int _, out int occupiedCellCount) =>
+                {
+                    occupiedCellCount = 0;
+                    return false;
+                });
+
+            bool success = service.TryBuild(null, out InventorySnapshot snapshot);
+
+            success.Should().BeTrue();
+            snapshot.HasPrimaryInventory.Should().BeTrue();
+            snapshot.PrimaryInventory.Should().BeSameAs(primaryInventory);
+            snapshot.Layout.IsReliable.Should().BeTrue();
+            snapshot.OccupiedCells.Should().Be(0);
+            snapshot.FullProbe.UsedCellOccupancy.Should().BeFalse();
+            snapshot.FullProbe.Notes.Should().Be("Unable to resolve occupied cells from slot-items");
+        }
+
         private static InventoryReadModelService CreateService(
             Func<GameController?, (bool Success, object? PrimaryInventory)>? tryGetPrimaryServerInventory = null,
             Func<object, (bool Success, int CapacityCells)>? tryResolveInventoryCapacity = null,
@@ -94,7 +127,7 @@ namespace ClickIt.Tests.Features.Labels.Inventory
             Func<object, int, int, (bool Success, IReadOnlyList<InventoryLayoutEntry> Entries, string Source, string DebugDetails, bool IsReliable, int RawEntryCount)>? tryResolveInventoryLayoutEntries = null,
             Func<object, (bool Success, bool Full, string Source)>? tryReadInventoryFullFlag = null,
             Func<bool, string, InventoryFullProbe>? createInventoryFullFlagProbe = null,
-            Func<IReadOnlyList<InventoryLayoutEntry>, int, int, (bool Success, int OccupiedCellCount)>? tryResolveOccupiedInventoryCellsFromLayout = null,
+            InventoryOccupiedCellsResolver? tryResolveOccupiedInventoryCellsFromLayout = null,
             Func<int, int, bool>? isInventoryCellUsageFull = null,
             Func<object, (bool Success, IReadOnlyList<Entity> Entities)>? tryEnumeratePrimaryInventoryItemEntitiesFast = null)
         {
@@ -116,7 +149,12 @@ namespace ClickIt.Tests.Features.Labels.Inventory
                     IsFull: isFull,
                     Source: source,
                     Notes: string.Empty)),
-                TryResolveOccupiedInventoryCellsFromLayout: tryResolveOccupiedInventoryCellsFromLayout ?? ((_, _, _) => (false, 0)),
+                TryResolveOccupiedInventoryCellsFromLayout: tryResolveOccupiedInventoryCellsFromLayout
+                    ?? (static (IReadOnlyList<InventoryLayoutEntry> entries, int width, int height, out int occupiedCellCount) =>
+                    {
+                        occupiedCellCount = 0;
+                        return false;
+                    }),
                 IsInventoryCellUsageFull: isInventoryCellUsageFull ?? ((_, _) => false),
                 TryEnumeratePrimaryInventoryItemEntitiesFast: tryEnumeratePrimaryInventoryItemEntitiesFast ?? (_ => (false, Array.Empty<Entity>()))));
         }

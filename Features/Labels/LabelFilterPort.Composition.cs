@@ -3,8 +3,8 @@ namespace ClickIt.Features.Labels
     public sealed partial class LabelFilterPort
     {
         // Keep LabelFilterPort merge-first and lazy: eager constructor collaborators, then the composition layer fans out in a stable order.
-        private LabelClickSettingsService ClickSettingsService
-            => field ??= new LabelClickSettingsService(
+        private ClickSettingsFactory ClickSettingsFactory
+            => field ??= new ClickSettingsFactory(
                 _settings,
                 _mechanicPrioritySnapshotService,
                 LazyModeBlockerService.HasRestrictedItemsOnScreen,
@@ -37,7 +37,7 @@ namespace ClickIt.Features.Labels
                 _settings,
                 _errorHandler,
                 _gameController,
-                ClickSettingsService.Create,
+                ClickSettingsFactory.Create,
                 (settings, item, gameController, label) => _worldItemMetadataPolicy.ShouldAllowWorldItemByMetadata(
                     settings,
                     item,
@@ -50,7 +50,7 @@ namespace ClickIt.Features.Labels
         private LabelMechanicResolutionService LabelMechanicResolutionService
             => field ??= new LabelMechanicResolutionService(
                 _gameController,
-                ClickSettingsService.Create,
+                ClickSettingsFactory.Create,
                 _worldItemMetadataPolicy,
                 InventoryInteractionPolicy);
 
@@ -71,7 +71,7 @@ namespace ClickIt.Features.Labels
         private LabelSelectionServiceDependencies CreateLabelSelectionServiceDependencies()
             => new(
                 _gameController,
-                ClickSettingsService.Create,
+                ClickSettingsFactory.Create,
                 ShouldCaptureLabelDebug,
                 _labelSelectionDiagnostics.PublishEvent,
                 (LabelOnGround label, ClickSettings settings, out Entity? item, out string? mechanicId, out LabelCandidateRejectReason rejectReason)

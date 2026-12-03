@@ -4,6 +4,7 @@ namespace ClickIt.Tests.Core.Bootstrap
     public class DomainAssemblerTests
     {
         [TestMethod]
+        [TestCategory("Parity")]
         public void CoreDomainAssembler_AssembleInternal_CreatesServicesAndRefreshesAreaState_WhenStartupDependenciesAreInjected()
         {
             var owner = new ClickIt();
@@ -33,6 +34,10 @@ namespace ClickIt.Tests.Core.Bootstrap
             core.LazyModeBlockerService.Should().NotBeNull();
             core.InventoryProbeService.Should().NotBeNull();
             core.InventoryInteractionPolicy.Should().NotBeNull();
+            core.LabelFilterPort.InventoryProbeService.Should().BeSameAs(core.InventoryProbeService);
+            core.LabelFilterPort.InventoryInteractionPolicy.Should().BeSameAs(core.InventoryInteractionPolicy);
+            core.InventoryProbeService.IsInventoryFull(null, out InventoryFullProbe probe).Should().BeFalse();
+            probe.Notes.Should().Be("Primary server inventory missing");
             core.ShrineService.Should().NotBeNull();
             core.InputHandler.Should().NotBeNull();
             core.PathfindingService.Should().NotBeNull();

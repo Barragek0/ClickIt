@@ -103,6 +103,48 @@ namespace ClickIt.Tests.Features.Labels.Selection
         }
 
         [TestMethod]
+        [TestCategory("Parity")]
+        public void Create_ReflectsLiveLazySettingsHotkeyAndChestToggles()
+        {
+            var settings = new ClickItSettings();
+            settings.LazyMode.Value = true;
+            settings.ClickLeagueChestsOther.Value = true;
+            settings.ClickSettlersOre.Value = true;
+            settings.ClickHeistSecureLocker.Value = true;
+            bool restricted = true;
+            bool hotkeyHeld = false;
+            IReadOnlyList<LabelOnGround>? observedLabels = null;
+            Keys observedHotkey = Keys.None;
+            var factory = new ClickSettingsFactory(
+                settings,
+                new MechanicPrioritySnapshotService(),
+                labels => { observedLabels = labels; return restricted; },
+                key => { observedHotkey = key; return hotkeyHeld; });
+
+            List<LabelOnGround> labels = [];
+            ClickSettings restrictedResult = factory.Create(labels);
+            observedLabels.Should().BeSameAs(labels);
+            observedHotkey.Should().Be(settings.ClickLabelKeyBinding);
+            restrictedResult.ClickLeagueChests.Should().BeFalse();
+            restrictedResult.ClickSettlersOre.Should().BeFalse();
+            restrictedResult.EnabledLeagueChestSpecificIds.Should().BeEmpty();
+
+            hotkeyHeld = true;
+            ClickSettings overrideResult = factory.Create(null);
+            overrideResult.ClickLeagueChests.Should().BeTrue();
+            overrideResult.ClickSettlersOre.Should().BeTrue();
+            overrideResult.EnabledLeagueChestSpecificIds.Should().Contain(MechanicIds.HeistSecureLocker);
+
+            settings.ClickHeistSecureLocker.Value = false;
+            hotkeyHeld = false;
+            restricted = false;
+            ClickSettings refreshedResult = factory.Create(null);
+            refreshedResult.ClickLeagueChests.Should().BeTrue();
+            refreshedResult.EnabledLeagueChestSpecificIds.Should().NotContain(MechanicIds.HeistSecureLocker);
+            observedLabels.Should().BeNull();
+        }
+
+        [TestMethod]
         public void BuildEnabledLeagueChestSpecificIds_ReflectsSpecificSettings()
         {
             var settings = new ClickItSettings();
@@ -126,6 +168,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
 
         [TestMethod]
         [TestCategory("Settings")]
+        [TestCategory("Parity")]
         public void BuildEnabledLeagueChestSpecificIds_TracksEverySpecificTableRow()
         {
             var settings = new ClickItSettings();

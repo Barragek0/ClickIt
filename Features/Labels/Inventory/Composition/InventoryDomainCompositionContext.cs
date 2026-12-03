@@ -47,7 +47,7 @@ namespace ClickIt.Features.Labels.Inventory.Composition
                 TryResolveInventoryLayoutEntries,
                 InventoryDynamicAccess.TryReadInventoryFullFlag,
                 InventoryDomainFactory.CreateInventoryFullFlagProbe,
-                TryResolveOccupiedInventoryCellsFromLayout,
+                InventoryCapacityEngine.TryResolveOccupiedInventoryCellsFromLayout,
                 InventoryCapacityEngine.IsInventoryCellUsageFull,
                 TryEnumeratePrimaryInventoryItemEntitiesFast));
 
@@ -80,12 +80,7 @@ namespace ClickIt.Features.Labels.Inventory.Composition
                 _dependencies.StoneOfPassageMetadataIdentifier);
 
             return new InventoryDomainServices(
-                _dynamicAdapter,
                 _probeService,
-                _snapshotProvider,
-                _layoutParser,
-                pickupPolicy,
-                stackMatchService,
                 interactionPolicy);
         }
 
@@ -134,15 +129,6 @@ namespace ClickIt.Features.Labels.Inventory.Composition
                 out bool isReliable,
                 out int rawEntryCount);
             return (success, entries, source, debugDetails, isReliable, rawEntryCount);
-        }
-
-        private static (bool Success, int OccupiedCellCount) TryResolveOccupiedInventoryCellsFromLayout(
-            IReadOnlyList<InventoryLayoutEntry> layoutEntries,
-            int inventoryWidth,
-            int inventoryHeight)
-        {
-            bool success = InventoryCapacityEngine.TryResolveOccupiedInventoryCellsFromLayout(layoutEntries, inventoryWidth, inventoryHeight, out int occupiedCellCount);
-            return (success, occupiedCellCount);
         }
 
         private (bool Success, IReadOnlyList<Entity> Entities) TryEnumeratePrimaryInventoryItemEntitiesFast(object primaryInventory)
