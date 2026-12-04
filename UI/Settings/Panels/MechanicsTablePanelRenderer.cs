@@ -32,6 +32,7 @@ namespace ClickIt.UI.Settings.Panels
             MechanicIds.Essences,
             MechanicIds.Strongboxes,
             MechanicIds.Harvest,
+            MechanicIds.Simulacrum,
             MechanicIds.Blight,
             "heist",
             "doors",
@@ -525,6 +526,7 @@ namespace ClickIt.UI.Settings.Panels
                 || string.Equals(entryId, MechanicIds.Fates, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(entryId, MechanicIds.Strongboxes, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(entryId, MechanicIds.Harvest, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(entryId, MechanicIds.Simulacrum, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(entryId, MechanicIds.Blight, StringComparison.OrdinalIgnoreCase);
 
         private void DrawMechanicEntrySubmenu(string entryId)

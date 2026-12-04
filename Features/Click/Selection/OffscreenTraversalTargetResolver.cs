@@ -42,6 +42,7 @@ namespace ClickIt.Features.Click.Selection
             var probe = new TraversalProbe(excluded, fallbackTier, requiredMechanicId);
             return requiredMechanicId == MechanicIds.Fates
                 ? ResolveNearestOffscreenLabelBackedTarget(probe).Target ?? ResolveNearestOffscreenFateCard(probe)
+                : requiredMechanicId == MechanicIds.Items ? ResolveNearestOffscreenLabelBackedTarget(probe).Target
                 : ResolveNearestOffscreenWalkTargetCore(probe);
         }
 
@@ -97,6 +98,7 @@ namespace ClickIt.Features.Click.Selection
                 if (DynamicAccess.TryReadString(_cachedWalkTarget, DynamicAccessProfiles.Path, out string cachedPath)
                     && !MechanicIds.IsIceCavesFossilPath(cachedPath)
                     && !MechanicIds.IsDelveCrawlerPath(cachedPath)
+                    && !MechanicIds.IsSimulacrumPath(cachedPath)
                     && !MechanicIds.IsFatesBossPath(cachedPath)
                     && (!MechanicIds.IsFatesCardPath(cachedPath)
                         || (_dependencies.Settings.ClickFates.Value && IsTargetableFateCard(_cachedWalkTarget, cachedPath)))

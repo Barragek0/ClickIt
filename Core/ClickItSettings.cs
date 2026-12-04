@@ -321,6 +321,16 @@ namespace ClickIt
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickDelveCrawler { get; set; } = new ToggleNode(false);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickSimulacrum { get; set; } = new(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode WaitForSimulacrumDropsToSettle { get; set; } = new(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public RangeNode<int> SimulacrumInitialDelayMs { get; set; } = new(500, 100, 1500);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public RangeNode<int> SimulacrumPollIntervalMs { get; set; } = new(100, 50, 500);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public RangeNode<int> SimulacrumQuietWindowMs { get; set; } = new(1000, 100, 2000);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode RevealDelveMap { get; set; } = new ToggleNode(false);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ShowDelveTargetRoutes { get; set; } = new ToggleNode(true);

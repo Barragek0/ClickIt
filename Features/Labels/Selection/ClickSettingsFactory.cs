@@ -54,6 +54,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickAzuriteOnGround = _settings.ClickAzuriteOnGround.Value,
                 ClickDelveSpawners = _settings.ClickDelveSpawners.Value,
                 ClickDelveCrawler = _settings.ClickDelveCrawler.Value,
+                ClickSimulacrum = _settings.ClickSimulacrum.Value,
                 HighlightEater = _settings.HighlightEaterAltars.Value,
                 HighlightExarch = _settings.HighlightExarchAltars.Value,
                 ClickEater = _settings.ClickEaterAltars.Value,

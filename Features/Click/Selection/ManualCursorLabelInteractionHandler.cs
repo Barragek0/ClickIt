@@ -7,7 +7,8 @@ namespace ClickIt.Features.Click.Selection
         ChestLootSettlementTracker ChestLootSettlement,
         PathfindingLabelSuppressionEvaluator PathfindingLabelSuppression,
         PathfindingService PathfindingService,
-        UltimatumAutomationService UltimatumAutomation);
+        UltimatumAutomationService UltimatumAutomation,
+        Func<bool>? HasOffscreenLoot = null);
 
     internal sealed class ManualCursorLabelInteractionHandler(ManualCursorLabelInteractionHandlerDependencies dependencies)
     {
@@ -29,6 +30,11 @@ namespace ClickIt.Features.Click.Selection
 
             if (hoveredItem != null && _dependencies.LabelInteraction.IsLockedDelveChest(hoveredItem)
                 && !MechanicClassifier.HasVisibleDelveCompletionLabel(allLabels))
+                return false;
+
+            if (mechanicId == MechanicIds.Simulacrum
+                && (_dependencies.LabelInteraction.HasClickableGroundLoot(allLabels, windowTopLeft)
+                    || _dependencies.HasOffscreenLoot?.Invoke() == true))
                 return false;
 
             // Altars are only ever clicked via the altar automation (which evaluates the top/bottom options). A hovered altar label must never fall through to the generic click - a blind click lands on a fixed label point (an arbitrary altar option), not the evaluated best choice.

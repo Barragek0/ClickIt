@@ -120,6 +120,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.Memories, "Memories", settings.ClickMemories, null, true),
                 new(MechanicIds.Harvest, "Harvest", settings.ClickHarvest, null, true),
                 new(MechanicIds.Sanctum, "Sanctum", settings.ClickSanctum, null, true),
+                new(MechanicIds.Simulacrum, "Simulacrum", settings.ClickSimulacrum, null, true, Tooltip: "Starts the next round after eligible loot and other targets."),
                 new(MechanicIds.Items, "Items", settings.ClickItems, null, true),
                 new(MechanicIds.Essences, "Essences", settings.ClickEssences, null, true),
                 new(MechanicIds.Strongboxes, "Strongboxes", settings.ClickStrongboxes, null, true),

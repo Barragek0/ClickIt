@@ -6,7 +6,11 @@ namespace ClickIt.Features.Click.Runtime
         GroundLabelEntityAddressProvider GroundLabelEntityAddresses,
         ClickDebugPublicationService ClickDebugPublisher,
         ClickLabelInteractionService LabelInteraction,
-        Func<LabelOnGround, string?, bool>? ShouldSuppressBlightChestClick = null);
+        Func<LabelOnGround, string?, bool>? ShouldSuppressBlightChestClick = null,
+        Func<IReadOnlyList<LabelOnGround>?>? GetSimulacrumLabels = null,
+        Func<int>? GetAreaRevision = null,
+        Func<bool>? HasSeenSimulacrumStarter = null,
+        Func<long>? GetLastSimulacrumDropAt = null);
 
     internal readonly struct ChestLootSettlementTiming(int initialDelayMs, int pollIntervalMs, int quietWindowMs)
     {
@@ -24,6 +28,126 @@ namespace ClickIt.Features.Click.Runtime
     {
         private readonly ChestLootSettlementTrackerDependencies _dependencies = dependencies;
         private readonly Func<LabelOnGround, string?, bool> _shouldSuppressBlightChestClick = dependencies.ShouldSuppressBlightChestClick ?? (static (_, _) => false);
+
+        private readonly HashSet<long> _simulacrumGroundItems = [];
+        private long _simulacrumNextPoll;
+        private long _simulacrumQuietUntil;
+        private bool _simulacrumHasBaseline;
+        private bool _simulacrumPollSucceeded;
+        private int _simulacrumAreaRevision;
+
+        internal void ObserveSimulacrumRound(long now)
+        {
+            ClickItSettings settings = _dependencies.Settings;
+            int areaRevision = _dependencies.GetAreaRevision?.Invoke() ?? 0;
+            bool enabled = settings.ClickSimulacrum.Value && settings.WaitForSimulacrumDropsToSettle.Value;
+            if (areaRevision != _simulacrumAreaRevision || (!enabled && _simulacrumNextPoll != 0))
+            {
+                _simulacrumAreaRevision = areaRevision;
+                _simulacrumNextPoll = 0;
+                _simulacrumQuietUntil = 0;
+                _simulacrumHasBaseline = false;
+                _simulacrumPollSucceeded = false;
+                _simulacrumGroundItems.Clear();
+            }
+
+            if (!enabled || now < _simulacrumNextPoll)
+                return;
+
+            _simulacrumNextPoll = now + settings.SimulacrumPollIntervalMs.Value;
+            if (_simulacrumHasBaseline || _dependencies.HasSeenSimulacrumStarter?.Invoke() == true
+                || FindSimulacrumStarterAddress(_dependencies.GetSimulacrumLabels?.Invoke()) != 0)
+                ObserveSimulacrumDrops(now);
+        }
+
+        private void ObserveSimulacrumDrops(long now)
+        {
+            bool wasUnreadable = _simulacrumHasBaseline && !_simulacrumPollSucceeded;
+            _simulacrumPollSucceeded = _dependencies.GroundLabelEntityAddresses
+                .TryObserveNewWorldItems(_simulacrumGroundItems, out bool foundNew);
+            if (!_simulacrumPollSucceeded)
+                return;
+
+            _simulacrumHasBaseline = true;
+            if (foundNew || wasUnreadable)
+            {
+                ClickItSettings settings = _dependencies.Settings;
+                _simulacrumQuietUntil = now + Math.Max(settings.SimulacrumInitialDelayMs.Value, settings.SimulacrumQuietWindowMs.Value);
+            }
+        }
+
+        internal bool CanStartSimulacrumRound(LabelOnGround label, long now)
+            => CanStartSimulacrumRound(label, now, out _);
+
+        internal bool CanStartSimulacrumRound(LabelOnGround label, long now, out string reason, bool refreshDrops = false)
+        {
+            if (!TryReadSimulacrumStarterAddress(label, out _))
+            {
+                reason = "Simulacrum round starter is unavailable";
+                return false;
+            }
+
+            return CanApproachSimulacrum(now, out reason, refreshDrops);
+        }
+
+        internal bool CanApproachSimulacrum(long now, out string reason, bool refreshDrops = false)
+        {
+            reason = string.Empty;
+            ClickItSettings settings = _dependencies.Settings;
+            if (!settings.ClickSimulacrum.Value)
+            {
+                reason = "Simulacrum clicking is disabled";
+                return false;
+            }
+            if (!settings.WaitForSimulacrumDropsToSettle.Value)
+                return true;
+
+            if ((_dependencies.GetAreaRevision?.Invoke() ?? 0) != _simulacrumAreaRevision
+                || !_simulacrumHasBaseline)
+            {
+                reason = "Waiting for the first Simulacrum drop observation";
+                return false;
+            }
+
+            // Check again at dispatch even if the previous poll saw nothing new.
+            if (refreshDrops && now >= _simulacrumQuietUntil)
+                ObserveSimulacrumDrops(now);
+
+            if (!_simulacrumPollSucceeded || now > _simulacrumNextPoll + settings.SimulacrumPollIntervalMs.Value)
+            {
+                reason = "Waiting for a readable Simulacrum drop sample";
+                return false;
+            }
+            long lastEntityDrop = _dependencies.GetLastSimulacrumDropAt?.Invoke() ?? 0;
+            int waitMs = Math.Max(settings.SimulacrumInitialDelayMs.Value, settings.SimulacrumQuietWindowMs.Value);
+            if (now < _simulacrumQuietUntil || (lastEntityDrop > 0 && now - lastEntityDrop < waitMs))
+            {
+                reason = "Waiting for the Simulacrum drop quiet window";
+                return false;
+            }
+            return true;
+        }
+
+        private static long FindSimulacrumStarterAddress(IReadOnlyList<LabelOnGround>? labels)
+        {
+            if (labels == null)
+                return 0;
+            for (int i = 0; i < labels.Count; i++)
+            {
+                if (TryReadSimulacrumStarterAddress(labels[i], out long address))
+                    return address;
+            }
+            return 0;
+        }
+
+        private static bool TryReadSimulacrumStarterAddress(LabelOnGround label, out long address)
+        {
+            address = 0;
+            return DynamicAccess.TryGetLabelItemOnGround(label, out Entity? entity)
+                && DynamicAccess.TryReadString(entity, DynamicAccessProfiles.Path, out string path)
+                && MechanicIds.IsSimulacrumPath(path)
+                && DynamicAccess.TryReadEntityAddress(entity, out address) && address != 0;
+        }
 
         public void StartPostChestLootSettlementWatch(string? mechanicId)
         {
@@ -118,6 +242,9 @@ namespace ClickIt.Features.Click.Runtime
         {
             ClickItSettings settings = _dependencies.Settings;
             ChestLootSettlementState state = _dependencies.State;
+            if (mechanicId == MechanicIds.Simulacrum)
+                return;
+
             DynamicAccess.TryGetLabelItemOnGround(chestLabel, out Entity? chestItem);
 
             string? resolvedMechanicId = ChestLootSettlementMath.ResolveChestLootSettlementMechanicIdForOpenedLabel(

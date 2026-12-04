@@ -235,11 +235,33 @@ namespace ClickIt.Tests.Shared.Game
 
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             typeof(EntityEventHub).GetMethod("OnAreaChanged", flags)!.Invoke(hub, [null]);
-            typeof(EntityEventHub).GetMethod("Classify", flags)!.Invoke(hub, [shrine, previousRevision]);
+            typeof(EntityEventHub).GetMethod("Classify", flags)!.Invoke(hub, [shrine, previousRevision, false]);
 
             hub.Shrines.Count.Should().Be(0);
             InvokeEntityCallback("OnEntityAdded", shrine);
             hub.Shrines.Count.Should().Be(1);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SimulacrumDropSignal_SurvivesReseedAndClearsOnAreaChange()
+        {
+            var hub = EntityEventHub.Instance;
+            Entity starter = EntityProbeFactory.Create(
+                path: "Metadata/Terrain/Leagues/Affliction/Act4_DeliriumTown/Objects/AfflictionatorAct4");
+            Entity drop = EntityProbeFactory.Create(path: "Metadata/MiscellaneousObjects/WorldItem", type: EntityType.WorldItem);
+            hub.EnsureSubscribed(ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(starter, drop));
+            hub.HasSeenSimulacrumStarter.Should().BeTrue();
+            hub.LastSimulacrumDropAt.Should().Be(0);
+
+            InvokeEntityCallback("OnEntityAdded", drop);
+            long seenAt = hub.LastSimulacrumDropAt;
+            seenAt.Should().BeGreaterThan(0);
+            hub.Reseed();
+            hub.LastSimulacrumDropAt.Should().Be(seenAt);
+            typeof(EntityEventHub).GetMethod("OnAreaChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(hub, [null]);
+            hub.LastSimulacrumDropAt.Should().Be(0);
+            hub.HasSeenSimulacrumStarter.Should().BeFalse();
         }
 
         private static void InvokeEntityCallback(string methodName, Entity entity)

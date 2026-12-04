@@ -82,6 +82,15 @@ namespace ClickIt.UI.Settings.Panels
             else if (string.Equals(entryId, MechanicIds.Strongboxes, StringComparison.OrdinalIgnoreCase))
                 DrawStrongboxSettings();
 
+            else if (string.Equals(entryId, MechanicIds.Simulacrum, StringComparison.OrdinalIgnoreCase))
+            {
+                ImGui.Spacing();
+                SettingsUiRenderHelpers.DrawToggleNodeControl("Wait for Drops to Settle##Simulacrum", _settings.WaitForSimulacrumDropsToSettle,
+                    "Wait for loot from the previous round to finish dropping.\nEligible loot still takes priority.");
+                SettingsUiRenderHelpers.DrawRangeNodeControl("Initial delay (ms)##Simulacrum", _settings.SimulacrumInitialDelayMs, 100, 1500, "Time to wait before polling for drops.");
+                SettingsUiRenderHelpers.DrawRangeNodeControl("Poll interval (ms)##Simulacrum", _settings.SimulacrumPollIntervalMs, 50, 500, "How often to check for new drops.");
+                SettingsUiRenderHelpers.DrawRangeNodeControl("Quiet window (ms)##Simulacrum", _settings.SimulacrumQuietWindowMs, 100, 2000, "Time without new drops required to start the next round.");
+            }
             else if (string.Equals(entryId, MechanicIds.Harvest, StringComparison.OrdinalIgnoreCase))
             {
                 SettingsUiRenderHelpers.DrawToggleNodeControl(

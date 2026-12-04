@@ -5,6 +5,8 @@ namespace ClickIt.Features.Click.State
         private const int CacheWindowMs = 150;
 
         private readonly Func<IList<LabelOnGround>?> _getLabels;
+        private readonly Func<IList<LabelOnGround>?>? _getVisibleLabels;
+        private readonly HashSet<long> _observedWorldItemAddresses = [];
         private readonly HashSet<long> _cachedGroundLabelEntityAddresses = [];
         private readonly TimedValueCache<int, IReadOnlySet<long>> _cachedGroundLabelEntityAddressesCache = new(
             CacheWindowMs,
@@ -12,9 +14,12 @@ namespace ClickIt.Features.Click.State
                 RequireNonNegativeAge: true,
                 RequirePositiveCachedTimestamp: true));
 
-        internal GroundLabelEntityAddressProvider(Func<IList<LabelOnGround>?> getLabels)
+        internal GroundLabelEntityAddressProvider(
+            Func<IList<LabelOnGround>?> getLabels,
+            Func<IList<LabelOnGround>?>? getVisibleLabels = null)
         {
             _getLabels = getLabels ?? throw new ArgumentNullException(nameof(getLabels));
+            _getVisibleLabels = getVisibleLabels;
         }
 
         internal IReadOnlySet<long> Collect()
@@ -56,6 +61,51 @@ namespace ClickIt.Features.Click.State
             }
 
             return _cachedGroundLabelEntityAddresses;
+        }
+
+        internal bool TryObserveNewWorldItems(HashSet<long> knownAddresses, out bool foundNew)
+        {
+            foundNew = false;
+            // Keep a failed read from consuming the addresses seen before the failure.
+            HashSet<long> observed = _observedWorldItemAddresses;
+            observed.Clear();
+            if (!TryCollectWorldItems(_getLabels, observed))
+            {
+                observed.Clear();
+                if (_getVisibleLabels == null || !TryCollectWorldItems(_getVisibleLabels, observed))
+                    return false;
+            }
+
+            foreach (long address in observed)
+                foundNew |= knownAddresses.Add(address);
+            return true;
+        }
+
+        private static bool TryCollectWorldItems(Func<IList<LabelOnGround>?> getLabels, HashSet<long> observed)
+        {
+            try
+            {
+                if (getLabels() is not { } labels)
+                    return false;
+
+                int count = labels.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    LabelOnGround label = labels[i];
+                    if (DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item)
+                        && DynamicAccess.TryGetDynamicValue(item, DynamicAccessProfiles.Type, out object? type)
+                        && type is EntityType.WorldItem
+                        && DynamicAccess.TryReadEntityAddress(item, out long address) && address != 0)
+                        observed.Add(address);
+                }
+
+                return labels.Count == count;
+            }
+            catch
+            {
+                // A changing or unreadable list cannot establish a quiet window.
+                return false;
+            }
         }
 
         private static long TryResolveEntityAddress(LabelOnGround? label)

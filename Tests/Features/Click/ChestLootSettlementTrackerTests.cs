@@ -333,6 +333,111 @@ namespace ClickIt.Tests.Features.Click
             handled.Should().BeTrue("a non-blight pending chest still gets the reclick retry");
         }
 
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SimulacrumSettlement_WaitsForLateDropsAndResetsOnAreaChange()
+        {
+            var settings = new ClickItSettings();
+            settings.ClickSimulacrum.Value.Should().BeTrue();
+            settings.WaitForSimulacrumDropsToSettle.Value.Should().BeTrue();
+            settings.SimulacrumInitialDelayMs.Value.Should().Be(500);
+            settings.SimulacrumPollIntervalMs.Value.Should().Be(100);
+            settings.SimulacrumQuietWindowMs.Value.Should().Be(1000);
+            var starter = new LabelProbe
+            {
+                ItemOnGround = EntityProbeFactory.Create(address: 42,
+                    path: "Metadata/Terrain/Leagues/Affliction/Act4_DeliriumTown/Objects/AfflictionatorAct4")
+            };
+            List<LabelOnGround> labels = [];
+            int areaRevision = 0;
+            var tracker = new ChestLootSettlementTracker(new ChestLootSettlementTrackerDependencies(
+                settings, new ChestLootSettlementState(), new GroundLabelEntityAddressProvider(() => labels),
+                ClickTestDebugPublisherFactory.Create(), ClickTestServiceFactory.CreateLabelInteractionService(),
+                GetSimulacrumLabels: () => labels, GetAreaRevision: () => areaRevision,
+                HasSeenSimulacrumStarter: static () => true));
+
+            tracker.ObserveSimulacrumRound(1000);
+            labels.Add(new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 43, type: EntityType.WorldItem) });
+            tracker.ObserveSimulacrumRound(1100);
+            labels.Clear();
+            labels.Add(starter);
+            tracker.ObserveSimulacrumRound(1200);
+            tracker.CanStartSimulacrumRound(starter, 1200).Should().BeFalse();
+            labels.Add(new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 44, type: EntityType.WorldItem) });
+            tracker.ObserveSimulacrumRound(1300);
+            tracker.ObserveSimulacrumRound(2200);
+            tracker.CanStartSimulacrumRound(starter, 2200).Should().BeFalse();
+            tracker.ObserveSimulacrumRound(2300);
+            tracker.CanStartSimulacrumRound(starter, 2300).Should().BeTrue();
+            areaRevision++;
+            tracker.CanStartSimulacrumRound(starter, 2300).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SimulacrumSettlement_UsesVisibleDropsWhenAllLabelsAreUnavailable()
+        {
+            var settings = new ClickItSettings();
+            var starter = new LabelProbe
+            {
+                ItemOnGround = EntityProbeFactory.Create(address: 42,
+                    path: "Metadata/Terrain/Leagues/Affliction/Act4_DeliriumTown/Objects/AfflictionatorAct4")
+            };
+            List<LabelOnGround>? visible = null;
+            var tracker = new ChestLootSettlementTracker(new ChestLootSettlementTrackerDependencies(
+                settings, new ChestLootSettlementState(),
+                new GroundLabelEntityAddressProvider(static () => null, () => visible),
+                ClickTestDebugPublisherFactory.Create(), ClickTestServiceFactory.CreateLabelInteractionService(),
+                GetSimulacrumLabels: () => [starter]));
+
+            tracker.ObserveSimulacrumRound(1000);
+            tracker.CanStartSimulacrumRound(starter, 1000, out string reason).Should().BeFalse();
+            reason.Should().Contain("first Simulacrum drop observation");
+
+            visible = [starter];
+            tracker.ObserveSimulacrumRound(1100);
+            tracker.CanStartSimulacrumRound(starter, 1100).Should().BeTrue("no new loot was observed");
+            visible.Add(new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 43, type: EntityType.WorldItem) });
+            tracker.ObserveSimulacrumRound(1200);
+            tracker.CanStartSimulacrumRound(starter, 1200).Should().BeFalse();
+            visible.RemoveAt(1);
+            tracker.ObserveSimulacrumRound(2100);
+            tracker.CanStartSimulacrumRound(starter, 2100).Should().BeFalse();
+            tracker.ObserveSimulacrumRound(2200);
+            tracker.CanStartSimulacrumRound(starter, 2200).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SimulacrumSettlement_FinalCheckRejectsDropsBetweenPollsAndItemsPickedUpBetweenPolls()
+        {
+            var settings = new ClickItSettings();
+            var starter = new LabelProbe
+            {
+                ItemOnGround = EntityProbeFactory.Create(address: 42,
+                    path: "Metadata/Terrain/Leagues/Affliction/Act4_DeliriumTown/Objects/AfflictionatorAct4")
+            };
+            List<LabelOnGround> labels = [starter];
+            long lastDropEvent = 0;
+            var tracker = new ChestLootSettlementTracker(new ChestLootSettlementTrackerDependencies(
+                settings, new ChestLootSettlementState(), new GroundLabelEntityAddressProvider(() => labels),
+                ClickTestDebugPublisherFactory.Create(), ClickTestServiceFactory.CreateLabelInteractionService(),
+                GetSimulacrumLabels: () => labels, GetLastSimulacrumDropAt: () => lastDropEvent));
+
+            tracker.ObserveSimulacrumRound(1000);
+            tracker.CanApproachSimulacrum(1000, out _).Should().BeTrue();
+            labels.Add(new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 43, type: EntityType.WorldItem) });
+            tracker.CanStartSimulacrumRound(starter, 1050, out _, refreshDrops: true).Should().BeFalse();
+            tracker.CanApproachSimulacrum(1050, out _).Should().BeFalse();
+            labels.RemoveAt(1);
+            tracker.ObserveSimulacrumRound(2050);
+            tracker.CanStartSimulacrumRound(starter, 2050, out _, refreshDrops: true).Should().BeTrue();
+
+            lastDropEvent = 2075;
+            tracker.CanStartSimulacrumRound(starter, 2080, out _, refreshDrops: true).Should().BeFalse();
+            tracker.CanApproachSimulacrum(2080, out _).Should().BeFalse();
+        }
+
         private static ChestLootSettlementTracker CreateTracker(
             ClickItSettings settings,
             ChestLootSettlementState state,

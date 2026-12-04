@@ -137,6 +137,9 @@ namespace ClickIt.Features.Click
             ChestLootSettlement.ClearPostChestLootSettlementWatch();
         }
 
+        internal void ObserveSimulacrumRound()
+            => ChestLootSettlement.ObserveSimulacrumRound(Environment.TickCount64);
+
         internal bool TryClickManualUiHoverLabel(IReadOnlyList<LabelOnGround>? allLabels)
         {
             if (_gameController.Window == null)

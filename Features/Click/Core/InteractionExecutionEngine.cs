@@ -274,6 +274,7 @@ namespace ClickIt.Features.Click.Core
             {
                 bool enabled = fallbackId switch
                 {
+                    MechanicIds.Simulacrum => _dependencies.Policy.Settings.ClickSimulacrum.Value,
                     MechanicIds.DelveCrawler => _dependencies.Policy.Settings.ClickDelveCrawler.Value,
                     MechanicIds.IceCavesFossil => _dependencies.Policy.Settings.ClickDelveSpawners.Value,
                     _ => _dependencies.Policy.Settings.ClickFates.Value
@@ -286,12 +287,25 @@ namespace ClickIt.Features.Click.Core
                     return StopExecution();
                 if (_dependencies.Pathing.OffscreenPathing.TryHandleHigherPriorityWalkTarget(fallbackId))
                     return StopExecution();
+                if (fallbackId == MechanicIds.Simulacrum
+                    && !_dependencies.Selection.ChestLootSettlement.CanStartSimulacrumRound(
+                        candidates.NextLabel, Environment.TickCount64, out string settlementReason))
+                {
+                    _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage(
+                        "SimulacrumDropsSettling", settlementReason, fallbackId);
+                    return StopExecution();
+                }
             }
 
             // Unified clickability check: if the selected label's click position is not in a clickable area, pathfind toward its entity instead of attempting a click that would fail.
             DynamicAccess.TryGetLabelItemOnGround(candidates.NextLabel, out Entity? nextLabelItem);
             if (!IsWithinSearchRadius(nextLabelItem, candidates.NextLabelMechanicId))
+            {
+                if (fallbackId == MechanicIds.Simulacrum && nextLabelItem != null
+                    && _dependencies.Policy.Settings.WalkTowardOffscreenLabels.Value)
+                    WalkTowardEntity(nextLabelItem, fallbackId);
                 return StopExecution();
+            }
             if (TryPathfindToLabelInsteadOfClick(context, candidates.NextLabel, candidates.NextLabelMechanicId, nextLabelItem,
                 out bool hasClickableClickPos, out Vector2 clientClickPos, out _))
                 return StopExecution();

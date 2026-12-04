@@ -362,6 +362,89 @@ namespace ClickIt.Tests.Behavior.Click
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        [DataRow(true, false, false, false, 1)]
+        [DataRow(false, false, false, false, 0)]
+        [DataRow(true, true, false, false, 0)]
+        [DataRow(true, true, true, false, 1)]
+        [DataRow(true, false, true, true, 0)]
+        public void SimulacrumFallback_RespectsLootSettlementAndSettings(
+            bool enabled, bool waitForDrops, bool hasLoot, bool offscreen, int expectedClicks)
+        {
+            var config = BaseConfig();
+            config.ClickSimulacrum = enabled;
+            config.WaitForSimulacrumDrops = waitForDrops;
+            config.ClickItems = true;
+            var harness = new ClickPipelineScenarioFactory.ScenarioHarness(config);
+            RectangleF starterRect = new(500, 300, 160, 40);
+            RectangleF lootRect = new(offscreen ? 2200 : 700, 410, 160, 40);
+            LabelOnGround starter = ClickPipelineScenarioFactory.CreateLabel(starterRect,
+                EntityProbeFactory.Create(path: "Metadata/Terrain/DeliriumTown/Objects/RoundStarter", distancePlayer: 1, address: 1), 0x1001);
+            LabelOnGround loot = WorldItem(50, 2, lootRect);
+            harness.CurrentLabels = hasLoot ? [starter, loot] : [starter];
+            if (offscreen)
+            {
+                DynamicAccess.TryGetLabelItemOnGround(loot, out Entity? item).Should().BeTrue();
+                harness.TraversalResolver.ResolveHigherPriorityWalkTarget(
+                    new HashSet<long>(), MechanicIds.GetFallbackTier(MechanicIds.Simulacrum))
+                    .Should().BeSameAs(item);
+            }
+
+            harness.ExecutionEngine.Execute(harness.CreateContext(true, harness.CurrentLabels),
+                harness.CreateCandidates(starter, MechanicIds.Simulacrum), GroundItemsDecision());
+
+            harness.InteractionsExecuted.Should().Be(expectedClicks);
+            if (expectedClicks != 0)
+                AssertPointInside(hasLoot ? lootRect : starterRect, harness.LastClickPosition!.Value);
+        }
+
+        [TestMethod]
+        [TestCategory("Scenario")]
+        public void SimulacrumFallback_ClicksImmediatelyWhenNoDropsAreSpawning()
+        {
+            var harness = new ClickPipelineScenarioFactory.ScenarioHarness(BaseConfig());
+            RectangleF rect = new(500, 300, 160, 40);
+            LabelOnGround starter = ClickPipelineScenarioFactory.CreateLabel(rect,
+                EntityProbeFactory.Create(path: "Metadata/Terrain/DeliriumTown/Objects/RoundStarter", distancePlayer: 1, address: 1), 0x1001);
+            harness.CurrentLabels = [starter];
+
+            long now = Environment.TickCount64;
+            harness.SettlementTracker.ObserveSimulacrumRound(now);
+            harness.ExecutionEngine.Execute(harness.CreateContext(true, harness.CurrentLabels),
+                harness.CreateCandidates(starter, MechanicIds.Simulacrum), GroundItemsDecision());
+
+            harness.InteractionsExecuted.Should().Be(1);
+            AssertPointInside(rect, harness.LastClickPosition!.Value);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void OffscreenSimulacrumStarter_RespectsSettlementBeforeTraversal()
+        {
+            var config = BaseConfig();
+            config.CaptureClickDebug = true;
+            var harness = new ClickPipelineScenarioFactory.ScenarioHarness(config);
+            LabelOnGround starter = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(2200, 300, 160, 40),
+                EntityProbeFactory.Create(path: "Metadata/Terrain/Leagues/Affliction/Act4_DeliriumTown/Objects/AfflictionatorAct4",
+                    distancePlayer: 80, address: 12), 0x1012);
+            harness.CurrentLabels = [starter, WorldItem(20, 13, new RectangleF(700, 410, 160, 40))];
+            long now = Environment.TickCount64;
+            harness.SettlementTracker.ObserveSimulacrumRound(now - 500);
+            harness.CurrentLabels = [starter];
+
+            harness.ExecutionEngine.Execute(harness.CreateContext(true, harness.CurrentLabels),
+                harness.CreateCandidates(null, null), GroundItemsDecision());
+            harness.ClickDebugSnapshots.Should().Contain(snapshot => snapshot.Stage == "SimulacrumApproachBlocked");
+
+            harness.ClickDebugSnapshots.Clear();
+            harness.SettlementTracker.ObserveSimulacrumRound(now);
+            harness.Settings.WaitForSimulacrumDropsToSettle.Value = false;
+            harness.ExecutionEngine.Execute(harness.CreateContext(true, harness.CurrentLabels),
+                harness.CreateCandidates(null, null), GroundItemsDecision());
+            harness.ClickDebugSnapshots.Should().Contain(snapshot => snapshot.Stage == "OffscreenPathingAwaitingConfirmation");
+        }
+
+        [TestMethod]
         public void UnobscuredStrongboxOnScreen_IsClickedInPlace()
         {
             var harness = new ClickPipelineScenarioFactory.ScenarioHarness(BaseConfig());

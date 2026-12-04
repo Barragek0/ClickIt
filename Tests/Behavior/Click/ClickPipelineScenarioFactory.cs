@@ -9,6 +9,8 @@ namespace ClickIt.Tests.Behavior.Click
             public bool ClickItems { get; set; } = true;
             public bool ClickStrongboxes { get; set; } = true;
             public bool ClickDelveCrawler { get; set; }
+            public bool ClickSimulacrum { get; set; } = true;
+            public bool WaitForSimulacrumDrops { get; set; } = true;
             public bool DelveChartOpen { get; set; }
             public bool ClickAzuriteOnGround { get; set; } = true;
             public bool ClickDelveSpawners { get; set; }
@@ -58,6 +60,8 @@ namespace ClickIt.Tests.Behavior.Click
             string path = DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string resolvedPath)
                 ? resolvedPath
                 : string.Empty;
+            if (MechanicIds.IsSimulacrumPath(path))
+                return settings.ClickSimulacrum ? MechanicIds.Simulacrum : null;
             if (MechanicIds.IsDelveCrawlerPath(path))
                 return settings.ClickDelveCrawler ? MechanicIds.DelveCrawler : null;
             if (MechanicIds.IsDelveAzuriteShardPath(path))
@@ -93,6 +97,7 @@ namespace ClickIt.Tests.Behavior.Click
                 ClickItems = config.ClickItems,
                 ClickStrongboxes = config.ClickStrongboxes,
                 ClickDelveCrawler = config.ClickDelveCrawler,
+                ClickSimulacrum = config.ClickSimulacrum,
                 ClickAzuriteOnGround = config.ClickAzuriteOnGround,
                 ClickDelveSpawners = config.ClickDelveSpawners,
                 ClickEssences = config.ClickEssences,
@@ -194,6 +199,7 @@ namespace ClickIt.Tests.Behavior.Click
             public InteractionExecutionEngine ExecutionEngine { get; }
             public ClickLabelInteractionService LabelInteraction { get; }
             public OffscreenTraversalTargetResolver TraversalResolver { get; private set; } = null!;
+            public ChestLootSettlementTracker SettlementTracker { get; private set; } = null!;
             public Func<Vector2, bool> ClickableArea { get; }
 
             // The game's hovered UI element, simulated for the UI-hover essence/strongbox preferences; null means nothing is hovered (the preference is inert).
@@ -236,6 +242,8 @@ namespace ClickIt.Tests.Behavior.Click
                 Settings = new ClickItSettings();
                 Settings.WalkTowardOffscreenLabels.Value = config.WalkTowardOffscreenLabels;
                 Settings.ClickDelveCrawler.Value = config.ClickDelveCrawler;
+                Settings.ClickSimulacrum.Value = config.ClickSimulacrum;
+                Settings.WaitForSimulacrumDropsToSettle.Value = config.WaitForSimulacrumDrops;
                 Settings.ClickAzuriteOnGround.Value = config.ClickAzuriteOnGround;
                 Settings.ClickDelveSpawners.Value = config.ClickDelveSpawners;
                 Settings.ClickUltimatumCursedCurrency.Value = config.ClickUltimatumCursedCurrency;
@@ -287,7 +295,9 @@ namespace ClickIt.Tests.Behavior.Click
                     },
                     GroundItemsVisible: static () => true,
                     DebugLog: static _ => { },
-                    GetDelveChart: () => new ScenarioDelveChart { IsVisible = config.DelveChartOpen }));
+                    GetDelveChart: () => new ScenarioDelveChart { IsVisible = config.DelveChartOpen },
+                    CanStartSimulacrumRound: label => SettlementTracker.CanStartSimulacrumRound(
+                        label, Environment.TickCount64, out _, refreshDrops: true)));
 
                 var mechanicPriorityContextProvider = new MechanicPriorityContextProvider(
                     Settings,
@@ -365,9 +375,11 @@ namespace ClickIt.Tests.Behavior.Click
                 var chestLootSettlement = new ChestLootSettlementTracker(new ChestLootSettlementTrackerDependencies(
                     Settings,
                     new ChestLootSettlementState(),
-                    new GroundLabelEntityAddressProvider(static () => []),
+                    new GroundLabelEntityAddressProvider(() => CurrentLabels),
                     clickDebugPublisher,
-                    LabelInteraction));
+                    LabelInteraction,
+                    GetSimulacrumLabels: () => CurrentLabels));
+                SettlementTracker = chestLootSettlement;
                 var offscreenPathing = CreateOffscreenPathingCoordinator(config, runtimeState, pathfindingService, clickDebugPublisher);
 
                 return new InteractionExecutionEngine(new ClickRuntimeEngineDependencies(
@@ -428,7 +440,8 @@ namespace ClickIt.Tests.Behavior.Click
                     ExecuteInteraction: static _ => false,
                     GroundItemsVisible: static () => true,
                     DebugLog: static _ => { },
-                    GetDelveChart: () => new ScenarioDelveChart { IsVisible = config.DelveChartOpen }));
+                    GetDelveChart: () => new ScenarioDelveChart { IsVisible = config.DelveChartOpen },
+                    CanStartSimulacrumRound: label => SettlementTracker.CanStartSimulacrumRound(label, Environment.TickCount64)));
                 var chestLootSettlement = new ChestLootSettlementTracker(new ChestLootSettlementTrackerDependencies(
                     Settings,
                     new ChestLootSettlementState(),
@@ -477,7 +490,9 @@ namespace ClickIt.Tests.Behavior.Click
                     DebugLog: static _ => { },
                     HoldDebugTelemetryAfterSuccess: static _ => { },
                     ClickDebugPublisher: clickDebugPublisher,
-                    PointIsInClickableArea: (point, _) => ClickableArea(point)));
+                    PointIsInClickableArea: (point, _) => ClickableArea(point),
+                    CanApproachSimulacrum: refresh => SettlementTracker.CanApproachSimulacrum(
+                        Environment.TickCount64, out _, refreshDrops: refresh)));
             }
         }
 

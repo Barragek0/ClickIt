@@ -16,7 +16,8 @@ namespace ClickIt.Features.Click.Application
         HarvestEncounterUpgrade? HarvestUpgrade = null,
         Action<Func<string>>? CraftingLog = null,
         InventoryInteractionPolicy? Inventory = null,
-        Func<Vector2, string, bool>? IsClientPointClickable = null);
+        Func<Vector2, string, bool>? IsClientPointClickable = null,
+        Func<LabelOnGround, bool>? CanStartSimulacrumRound = null);
 
     internal sealed class ClickLabelInteractionService(ClickLabelInteractionServiceDependencies dependencies)
     {
@@ -155,6 +156,25 @@ namespace ClickIt.Features.Click.Application
 
             lock (_essenceCorruptionLock)
                 return TryCorruptEssenceLocked(label, windowTopLeft);
+        }
+
+        internal bool HasClickableGroundLoot(IReadOnlyList<LabelOnGround>? labels, Vector2 windowTopLeft)
+        {
+            if (labels == null)
+                return false;
+            for (int i = 0; i < labels.Count; i++)
+            {
+                LabelOnGround label = labels[i];
+                if (DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item)
+                    && ClickSafetyPolicy.IsWithinSearchRadius(_dependencies.Settings, item)
+                    && DynamicAccess.TryGetDynamicValue(item, DynamicAccessProfiles.Type, out object? type)
+                    && type is EntityType.WorldItem
+                    && _dependencies.LabelInteractionPort.GetMechanicIdForLabelInContext(label, labels) == MechanicIds.Items
+                    && TryResolveLabelClickPosition(label, MechanicIds.Items, windowTopLeft, labels, out _))
+                    return true;
+            }
+
+            return false;
         }
 
         internal bool CanSelectLabel(LabelOnGround label, string? mechanicId)
@@ -688,6 +708,9 @@ namespace ClickIt.Features.Click.Application
             if (label != null && (mechanicId == MechanicIds.DelveCrawler
                 || MechanicIds.IsDelveCrawlerPath(ResolveLabelItemPath(label, explicitPath: null))))
                 return IsDelveChartClosed;
+            if (label != null && (mechanicId == MechanicIds.Simulacrum
+                || MechanicIds.IsSimulacrumPath(ResolveLabelItemPath(label, explicitPath: null))))
+                return () => _dependencies.CanStartSimulacrumRound?.Invoke(label) == true;
             if (label != null && mechanicId == MechanicIds.Essences)
                 return () => _dependencies.Settings.ClickEssences.Value && !IsEssenceOpeningBlocked(label, mechanicId);
             if (label != null && mechanicId == MechanicIds.Harvest)

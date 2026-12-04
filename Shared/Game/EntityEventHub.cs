@@ -24,7 +24,11 @@ internal sealed class EntityEventHub
     private Action? _unsubscribeArea;
     private long _lastReseedMs;
     private volatile int _areaRevision;
+    private volatile bool _hasSeenSimulacrumStarter;
+    private long _lastSimulacrumDropAt;
     internal int AreaRevision => _areaRevision;
+    internal bool HasSeenSimulacrumStarter => _hasSeenSimulacrumStarter;
+    internal long LastSimulacrumDropAt => Interlocked.Read(ref _lastSimulacrumDropAt);
 
     // Accumulated entity-event cost (bytes, ms), polled via TakePendingCost so a walking burst shows as one large sample (the Blight "Events" stage) instead of per-event averages.
     private long _pendingCostBytes;
@@ -145,6 +149,8 @@ internal sealed class EntityEventHub
         lock (_lock)
         {
             _areaRevision++;
+            _hasSeenSimulacrumStarter = false;
+            Interlocked.Exchange(ref _lastSimulacrumDropAt, 0);
             ClearTrackedEntities();
         }
     }
@@ -215,7 +221,7 @@ internal sealed class EntityEventHub
         long allocStart = GC.GetAllocatedBytesForCurrentThread();
         try
         {
-            Classify(entity, _areaRevision);
+            Classify(entity, _areaRevision, added: true);
         }
         finally
         {
@@ -262,7 +268,7 @@ internal sealed class EntityEventHub
         => ClearAll();
 
     // ONE path read shared by every category, plus a direct type read only for the offscreen AreaTransition fallback. This is the only read on the walking-triggered entity-event burst regardless of how many categories are registered.
-    private void Classify(Entity entity, int areaRevision)
+    private void Classify(Entity entity, int areaRevision, bool added = false)
     {
         GameController? controller = _subscribedController;
         if (controller == null)
@@ -294,6 +300,11 @@ internal sealed class EntityEventHub
             if (areaRevision != _areaRevision || !ReferenceEquals(controller, _subscribedController))
                 return;
 
+            if (!_hasSeenSimulacrumStarter && MechanicIds.IsSimulacrumPath(path))
+                _hasSeenSimulacrumStarter = true;
+            if (added && _hasSeenSimulacrumStarter
+                && path.Equals("Metadata/MiscellaneousObjects/WorldItem", StringComparison.OrdinalIgnoreCase))
+                Interlocked.Exchange(ref _lastSimulacrumDropAt, Environment.TickCount64);
             if (isBlight) _blight[id] = entity;
             if (isOffscreen) _offscreenStructures[id] = entity;
             if (isSettlers) _settlersOre[id] = entity;

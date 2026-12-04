@@ -39,7 +39,9 @@ namespace ClickIt.Features.Click
             ClickAutomationSupport.IsClickableInEitherSpace,
             ClickAutomationSupport.IsInsideWindowInEitherSpace));
 
-        private GroundLabelEntityAddressProvider GroundLabelEntityAddresses => field ??= new(() => _gameController.Game?.IngameState?.IngameUi?.ItemsOnGroundLabels);
+        private GroundLabelEntityAddressProvider GroundLabelEntityAddresses => field ??= new(
+            () => _gameController.Game?.IngameState?.IngameUi?.ItemsOnGroundLabels,
+            () => _gameController.Game?.IngameState?.IngameUi?.ItemsOnGroundLabelsVisible);
 
         private VisibleLabelSnapshotProvider VisibleLabelSnapshots => field ??= new(_cachedLabels);
 
@@ -78,7 +80,9 @@ namespace ClickIt.Features.Click
             HarvestUpgrade,
             ClickAutomationSupport.CraftingLog,
             _inventory,
-            IsClientPointClickable: PointIsInClickableArea));
+            IsClientPointClickable: PointIsInClickableArea,
+            CanStartSimulacrumRound: label => ChestLootSettlement.CanStartSimulacrumRound(
+                label, Environment.TickCount64, out _, refreshDrops: true)));
 
         private ChestLootSettlementTracker ChestLootSettlement => field ??= new(new ChestLootSettlementTrackerDependencies(
             _settings,
@@ -86,7 +90,11 @@ namespace ClickIt.Features.Click
             GroundLabelEntityAddresses,
             ClickDebugPublisher,
             LabelInteraction,
-            BlightChestTransitionSuppression.ShouldSuppressBlightChestClick));
+            BlightChestTransitionSuppression.ShouldSuppressBlightChestClick,
+            VisibleLabelSnapshots.GetCachedLabels,
+            static () => EntityEventHub.Instance.AreaRevision,
+            static () => EntityEventHub.Instance.HasSeenSimulacrumStarter,
+            static () => EntityEventHub.Instance.LastSimulacrumDropAt));
 
         private OffscreenStickyTargetHandler OffscreenStickyTargets => field ??= new(new OffscreenStickyTargetHandlerDependencies(
             _gameController,
@@ -138,7 +146,10 @@ namespace ClickIt.Features.Click
             IsBlightActive: () => IsBlightEncounterActive?.Invoke() == true,
             IsSafeBlightWalkHover: (point, hover, drift) => !IsBlightTowerUiAt(point, hover, drift),
             IsBlightMenuRegionClickable: region => IsBlightMenuRegionClickable?.Invoke(region) == true,
-            GetDelveLabels: () => AreaClassification.IsAzuriteMine(_gameController) ? VisibleLabelSnapshots.GetCachedLabels() : null));
+            GetDelveLabels: () => AreaClassification.IsAzuriteMine(_gameController) ? VisibleLabelSnapshots.GetCachedLabels() : null,
+            GetSimulacrumLabels: VisibleLabelSnapshots.GetCachedLabels,
+            CanApproachSimulacrum: refresh => ChestLootSettlement.CanApproachSimulacrum(
+                Environment.TickCount64, out _, refreshDrops: refresh)));
 
         private ClickRuntimeEngine RegularClick => field ??= new(new ClickRuntimeEngineDependencies(
             Telemetry: new ClickTelemetryDependencies(
@@ -193,7 +204,9 @@ namespace ClickIt.Features.Click
             ChestLootSettlement,
             PathfindingLabelSuppression,
             _pathfindingService,
-            UltimatumAutomation));
+            UltimatumAutomation,
+            HasOffscreenLoot: () => _settings.WalkTowardOffscreenLabels.Value
+                && OffscreenTraversalTargets.ResolveHigherPriorityWalkTarget(new HashSet<long>(), MechanicIds.GetFallbackTier(MechanicIds.Simulacrum), MechanicIds.Items) != null));
 
         private LabelSelectionScanEngine LabelSelectionScan => field ??= new(new LabelSelectionScanEngineDependencies(
             _gameController,

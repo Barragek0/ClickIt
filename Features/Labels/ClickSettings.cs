@@ -38,6 +38,7 @@ namespace ClickIt.Features.Labels
         public bool ClickAzuriteOnGround { get; set; }
         public bool ClickDelveSpawners { get; set; }
         public bool ClickDelveCrawler { get; set; }
+        public bool ClickSimulacrum { get; set; }
         public bool HighlightEater { get; set; }
         public bool HighlightExarch { get; set; }
         public bool ClickEater { get; set; }

@@ -10,6 +10,7 @@ namespace ClickIt.Tests.Features.Labels.Classification
         [TestCategory("Settings")]
         [DataRow("Metadata/Terrain/Leagues/Harvest/Objects/HarvestEncounterTree", "ClickHarvest", MechanicIds.Harvest)]
         [DataRow("Metadata/Terrain/DelveMineral/Node", "ClickSulphite", MechanicIds.DelveSulphiteVeins)]
+        [DataRow("Metadata/Terrain/DELIRIUMTOWN/objects/RoundStarter", "ClickSimulacrum", MechanicIds.Simulacrum)]
         [DataRow("Metadata/Terrain/Sanctum/Door", "ClickSanctum", MechanicIds.Sanctum)]
         [DataRow("Metadata/Terrain/BetrayalMakeChoice/Some", "ClickBetrayal", MechanicIds.Betrayal)]
         [DataRow("Metadata/Terrain/BlightPump/Core", "ClickBlightPump", MechanicIds.Blight)]

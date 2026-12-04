@@ -74,7 +74,8 @@ namespace ClickIt.Features.Labels.Classification
             if (!string.IsNullOrWhiteSpace(mechanicId))
                 return mechanicId;
 
-            if (IsHarvestBossSeedPath(path)
+            if (MechanicIds.IsSimulacrumPath(path)
+                || IsHarvestBossSeedPath(path)
                 || MechanicIds.IsDelveAzuriteShardPath(path)
                 || MechanicIds.IsDelveCrawlerPath(path)
                 || MechanicIds.IsIceCavesFossilPath(path)
@@ -241,7 +242,7 @@ namespace ClickIt.Features.Labels.Classification
             InventoryInteractionPolicy inventoryInteractionPolicy)
         {
             string? special = GetSpecialPathMechanicId(settings, path, label, gameController, inventoryInteractionPolicy);
-            if (!string.IsNullOrWhiteSpace(special))
+            if (!string.IsNullOrWhiteSpace(special) || MechanicIds.IsSimulacrumPath(path))
                 return special;
 
             string? altar = GetAltarMechanicId(settings, path);

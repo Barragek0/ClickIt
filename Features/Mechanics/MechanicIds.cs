@@ -80,9 +80,15 @@ namespace ClickIt.Features.Mechanics
             => string.Equals(path, DelveAzuriteShardPath, StringComparison.OrdinalIgnoreCase)
                 || path?.EndsWith("/" + DelveAzuriteShardPath, StringComparison.OrdinalIgnoreCase) == true;
 
+        public const string Simulacrum = "simulacrum";
+
+        internal static bool IsSimulacrumPath(string? path)
+            => path?.Contains("DeliriumTown/Objects", StringComparison.OrdinalIgnoreCase) == true;
+
         internal static int GetFallbackTier(string? mechanicId)
             => mechanicId switch
             {
+                Simulacrum => 3,
                 DelveCrawler => 2,
                 IceCavesFossil or FatesBoss => 1,
                 _ => 0

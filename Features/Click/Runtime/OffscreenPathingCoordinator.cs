@@ -19,7 +19,9 @@ namespace ClickIt.Features.Click.Runtime
         Func<bool>? IsBlightActive = null,
         Func<Vector2, Element?, float, bool>? IsSafeBlightWalkHover = null,
         Func<RectangleF, bool>? IsBlightMenuRegionClickable = null,
-        Func<IReadOnlyList<LabelOnGround>?>? GetDelveLabels = null);
+        Func<IReadOnlyList<LabelOnGround>?>? GetDelveLabels = null,
+        Func<IReadOnlyList<LabelOnGround>?>? GetSimulacrumLabels = null,
+        Func<bool, bool>? CanApproachSimulacrum = null);
 
     internal sealed class OffscreenPathingCoordinator(OffscreenPathingCoordinatorDependencies dependencies)
     {
@@ -163,20 +165,26 @@ namespace ClickIt.Features.Click.Runtime
                 return TryWalkInBlight(target, context.TargetPath, blightRegion, route);
             }
 
-            // A movement click can activate the Crawler even when traversal has selected loot.
-            LabelOnGround? crawler = FindVisibleCrawlerLabel(_dependencies.GetDelveLabels?.Invoke());
+            // A movement click can activate a round starter or the Crawler while approaching loot.
+            LabelOnGround? simulacrum = FindVisibleProtectedLabel(_dependencies.GetSimulacrumLabels?.Invoke(), MechanicIds.IsSimulacrumPath);
+            LabelOnGround? protectedLabel = simulacrum
+                ?? FindVisibleProtectedLabel(_dependencies.GetDelveLabels?.Invoke(), MechanicIds.IsDelveCrawlerPath);
             RectangleF crawlerRect = default;
-            if (crawler != null && !LabelGeometry.TryGetLabelRect(crawler, out crawlerRect))
+            if (protectedLabel != null && !LabelGeometry.TryGetLabelRect(protectedLabel, out crawlerRect))
                 return false;
 
             if (!TryResolveTraversalClick(context, builtPath, crawlerRect, out bool resolvedFromPath, out Vector2 targetScreen, out Vector2 walkClick))
                 return false;
 
             bool isCursedCurrency = MechanicIds.IsUltimatumCursedCurrencyPath(context.TargetPath);
+            bool isSimulacrum = MechanicIds.IsSimulacrumPath(context.TargetPath);
             if (isCursedCurrency && _dependencies.TraversalTargetResolver?.IsEligibleCursedCurrencyWalkTarget(context.Target) != true)
                 return false;
 
-            bool movementSkillUsed = _dependencies.MovementSkills.TryUseMovementSkillForOffscreenPathing(context.TargetPath, targetScreen, builtPath, out Vector2 movementSkillCastPoint, out string movementSkillDebug);
+            string movementSkillDebug = string.Empty;
+            Vector2 movementSkillCastPoint = default;
+            bool movementSkillUsed = !isSimulacrum && _dependencies.MovementSkills.TryUseMovementSkillForOffscreenPathing(
+                context.TargetPath, targetScreen, builtPath, out movementSkillCastPoint, out movementSkillDebug);
             if (movementSkillUsed)
             {
                 AddPathfindingStage($"Walk: movement skill cast toward {context.TargetPath}");
@@ -201,13 +209,15 @@ namespace ClickIt.Features.Click.Runtime
             }
 
             Vector2 clickPos = ResolveBlightIconSafeClickPosition(walkClick, targetScreen, context.TargetPath);
-            if (crawler != null && LabelClickPointSearch.IsPointInsideRect(clickPos, crawlerRect))
+            if (protectedLabel != null && LabelClickPointSearch.IsPointInsideRect(clickPos, crawlerRect))
                 return false;
 
             RectangleF window = _runtimeSeam.GetWindowRectangle(_dependencies.GameController);
-            Func<Element?, bool>? validateSettledHover = crawler == null ? null : _ =>
+            Func<Element?, bool>? validateSettledHover = protectedLabel == null ? null : _ =>
             {
-                if (!LabelGeometry.TryGetLabelRect(crawler, out RectangleF currentRect)
+                if ((isSimulacrum && _dependencies.CanApproachSimulacrum?.Invoke(true) != true)
+                    || (isCursedCurrency && _dependencies.TraversalTargetResolver?.IsEligibleCursedCurrencyWalkTarget(context.Target) != true)
+                    || !LabelGeometry.TryGetLabelRect(protectedLabel, out RectangleF currentRect)
                     || LabelClickPointSearch.IsPointInsideRect(clickPos, currentRect))
                     return false;
 
@@ -221,8 +231,9 @@ namespace ClickIt.Features.Click.Runtime
             bool clicked = _dependencies.LabelInteraction.PerformMechanicClick(
                 clickPos + new Vector2(window.X, window.Y), interval: IntervalKind.Walk,
                 validateSettledHover: validateSettledHover, clientClickPosition: clickPos,
-                canDispatchClick: isCursedCurrency
-                    ? () => _dependencies.TraversalTargetResolver?.IsEligibleCursedCurrencyWalkTarget(context.Target) == true
+                canDispatchClick: protectedLabel != null ? null
+                    : isSimulacrum ? () => _dependencies.CanApproachSimulacrum?.Invoke(true) == true
+                    : isCursedCurrency ? () => _dependencies.TraversalTargetResolver?.IsEligibleCursedCurrencyWalkTarget(context.Target) == true
                     : null);
             AddPathfindingStage(clicked
                 ? $"Walk: click executed ({clickPos.X:F0},{clickPos.Y:F0})"
@@ -230,7 +241,7 @@ namespace ClickIt.Features.Click.Runtime
             return HandleTraversalClickResult(context, builtPath, resolvedFromPath, targetScreen, clickPos, movementSkillDebug, clicked);
         }
 
-        private static LabelOnGround? FindVisibleCrawlerLabel(IReadOnlyList<LabelOnGround>? labels)
+        private static LabelOnGround? FindVisibleProtectedLabel(IReadOnlyList<LabelOnGround>? labels, Func<string, bool> matchesPath)
         {
             if (labels == null)
                 return null;
@@ -239,7 +250,7 @@ namespace ClickIt.Features.Click.Runtime
             {
                 if (DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item)
                     && DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string path)
-                    && MechanicIds.IsDelveCrawlerPath(path)
+                    && matchesPath(path)
                     && DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? root)
                     && DynamicAccess.TryReadBool(root, DynamicAccessProfiles.IsVisible, out bool visible)
                     && visible)
@@ -649,8 +660,9 @@ namespace ClickIt.Features.Click.Runtime
 
             if (DynamicAccess.TryReadString(stickyTarget, DynamicAccessProfiles.Path, out string stickyPath))
             {
-                if (MechanicIds.IsUltimatumCursedCurrencyPath(stickyPath)
-                    && _dependencies.TraversalTargetResolver?.IsEligibleCursedCurrencyWalkTarget(stickyTarget) != true)
+                if (MechanicIds.IsSimulacrumPath(stickyPath)
+                    || (MechanicIds.IsUltimatumCursedCurrencyPath(stickyPath)
+                        && _dependencies.TraversalTargetResolver?.IsEligibleCursedCurrencyWalkTarget(stickyTarget) != true))
                 {
                     ClearStickyOffscreenTarget();
                     return false;
@@ -947,6 +959,13 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
 
             string targetPath = ReadTraversalTarget(target).Path ?? string.Empty;
+            bool isSimulacrum = MechanicIds.IsSimulacrumPath(targetPath);
+            if (isSimulacrum && _dependencies.CanApproachSimulacrum?.Invoke(false) != true)
+            {
+                _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage(
+                    "SimulacrumApproachBlocked", "Waiting for Simulacrum drops before approaching the next round", MechanicIds.Simulacrum);
+                return false;
+            }
             if ((preferredTarget == null || MechanicIds.IsUltimatumCursedCurrencyPath(targetPath))
                 && _traversalConfirmationGate.ShouldDelay(target, targetPath, out long remainingDelayMs))
             {
@@ -958,7 +977,8 @@ namespace ClickIt.Features.Click.Runtime
             }
 
             // Keep the gate latched so a confirmed target does not re-enter the delay and wipe the path line every other tick.
-            _dependencies.StickyTargetHandler.SetStickyOffscreenTarget(target);
+            if (!isSimulacrum)
+                _dependencies.StickyTargetHandler.SetStickyOffscreenTarget(target);
             context = new OffscreenTraversalTargetContext(target, targetPath);
             return true;
         }

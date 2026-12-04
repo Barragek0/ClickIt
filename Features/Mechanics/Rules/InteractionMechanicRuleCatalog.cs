@@ -81,6 +81,9 @@ namespace ClickIt.Features.Mechanics.Rules
             GameController? gameController,
             InventoryInteractionPolicy inventoryInteractionPolicy)
         {
+            if (MechanicIds.IsSimulacrumPath(path))
+                return settings.ClickSimulacrum ? MechanicIds.Simulacrum : null;
+
             InteractionRuleContext context = new(settings, path, label, gameController, inventoryInteractionPolicy);
             for (int i = 0; i < OrderedRules.Length; i++)
             {
