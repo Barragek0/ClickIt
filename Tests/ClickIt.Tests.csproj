@@ -15,7 +15,15 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <HasPoE1Package Condition="'$(exapiPackage)' != '' and Exists('$(exapiPackage)\ExileCore.dll')">true</HasPoE1Package>
+    <HasPoE2Package Condition="'$(exilecore2Package)' != '' and Exists('$(exilecore2Package)\ExileCore2.dll')">true</HasPoE2Package>
+    <ClickItHost Condition="'$(ClickItHost)' == '' and '$(HasPoE2Package)' == 'true'">PoE2</ClickItHost>
+    <ClickItHost Condition="'$(ClickItHost)' == '' and '$(HasPoE1Package)' == 'true'">PoE1</ClickItHost>
+    <ClickItHost Condition="'$(ClickItHost)' == '' and '$(exilecore2Package)' != ''">PoE2</ClickItHost>
+    <ClickItHost Condition="'$(ClickItHost)' == ''">PoE1</ClickItHost>
     <OutputPath>bin\$(Configuration)\</OutputPath>
+    <OutputPath Condition="'$(ClickItHost)' == 'PoE2'">bin\PoE2\$(Configuration)\</OutputPath>
+    <IntermediateOutputPath Condition="'$(ClickItHost)' == 'PoE2'">obj\PoE2\$(Configuration)\</IntermediateOutputPath>
     <IncludeIntegrationTests Condition="'$(IncludeIntegrationTests)' == ''">true</IncludeIntegrationTests>
   </PropertyGroup>
 
@@ -49,7 +57,7 @@
   <ItemGroup>
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(ClickItHost)' == 'PoE1'">
     <!-- Reference the third-party ExileCore DLLs provided at repo root ThirdParty/ -->
     <Reference Include="ExileCore">
       <HintPath>..\ThirdParty\ExileCore.dll</HintPath>
@@ -59,16 +67,16 @@
       <HintPath>$(exapiPackage)\Hexa.NET.ImGui.dll</HintPath>
       <Private>true</Private>
     </Reference>
-    <Reference Include="Hexa.NET.ImGui" Condition="'$(exapiPackage)' == '' and '$(UseHexaImGuiNuGet)' != 'true' and Exists('..\..\..\PoeHelper\net48\Hexa.NET.ImGui.dll')">
-      <HintPath>..\..\..\PoeHelper\net48\Hexa.NET.ImGui.dll</HintPath>
+    <Reference Include="Hexa.NET.ImGui" Condition="'$(exapiPackage)' == '' and '$(UseHexaImGuiNuGet)' != 'true' and Exists('..\..\..\PoeHelper\PoE1\Hexa.NET.ImGui.dll')">
+      <HintPath>..\..\..\PoeHelper\PoE1\Hexa.NET.ImGui.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="HexaGen.Runtime" Condition="'$(exapiPackage)' != ''">
       <HintPath>$(exapiPackage)\HexaGen.Runtime.dll</HintPath>
       <Private>true</Private>
     </Reference>
-    <Reference Include="HexaGen.Runtime" Condition="'$(exapiPackage)' == '' and '$(UseHexaImGuiNuGet)' != 'true' and Exists('..\..\..\PoeHelper\net48\HexaGen.Runtime.dll')">
-      <HintPath>..\..\..\PoeHelper\net48\HexaGen.Runtime.dll</HintPath>
+    <Reference Include="HexaGen.Runtime" Condition="'$(exapiPackage)' == '' and '$(UseHexaImGuiNuGet)' != 'true' and Exists('..\..\..\PoeHelper\PoE1\HexaGen.Runtime.dll')">
+      <HintPath>..\..\..\PoeHelper\PoE1\HexaGen.Runtime.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="ProcessMemoryUtilities">
@@ -77,7 +85,7 @@
     </Reference>
   </ItemGroup>
 
-  <ItemGroup Condition="'$(exapiPackage)' == '' and ('$(UseHexaImGuiNuGet)' == 'true' or !Exists('..\..\..\PoeHelper\net48\Hexa.NET.ImGui.dll'))">
+  <ItemGroup Condition="'$(ClickItHost)' == 'PoE1' and '$(exapiPackage)' == '' and ('$(UseHexaImGuiNuGet)' == 'true' or !Exists('..\..\..\PoeHelper\PoE1\Hexa.NET.ImGui.dll'))">
     <PackageReference Include="Hexa.NET.ImGui" Version="3.1.0-experimental" />
   </ItemGroup>
 
@@ -110,6 +118,10 @@
           ConsoleToMSBuild="true"
           StandardOutputImportance="High"
           StandardErrorImportance="High" />
+  </Target>
+
+  <Target Name="ValidateClickItTestHost" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(ClickItHost)' != 'PoE1' or '$(HasPoE2Package)' == 'true'" Text="This regression project is PoE1-only until the PoE2 test graph is ported." />
   </Target>
 
 </Project>

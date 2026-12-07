@@ -5,7 +5,7 @@ env:
 
 on:
   push:
-    branches: [ main, full-codebase-rewrite ]
+    branches: [ main, full-codebase-rewrite, poe2-port ]
   pull_request:
     branches: [ main ]
 
@@ -26,6 +26,12 @@ jobs:
 
       - name: Validate coverage exclusion config sync
         run: powershell -NoProfile -ExecutionPolicy Bypass -File Tests\Scripts\validate-coverage-config.ps1
+
+      - name: Validate host build selection (not PoE2 qualification)
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File Tests\Scripts\validate-host-build-selection.ps1
+
+      - name: Validate release archive contract with inert fixtures
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File Tests\Scripts\validate-release-archive-contract.ps1
 
       - name: Restore and build CI stubs
         run: |

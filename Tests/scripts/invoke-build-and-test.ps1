@@ -202,7 +202,14 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-$builtDllPath = Join-Path $repoRoot (Join-Path 'bin\Debug\net10.0-windows\win-x64' 'ClickIt.dll')
+$targetArgs = @('msbuild', $resolvedProductProjectPath, '-nologo', '-getProperty:TargetPath', "/p:Configuration=$Configuration")
+if ($resolvedExapiPackagePath) {
+    $targetArgs += "/p:exapiPackage=$resolvedExapiPackagePath"
+}
+$builtDllPath = & dotnet @targetArgs
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
 if (-not (Test-Path $builtDllPath)) {
     Write-Error "Compiled DLL not found at $builtDllPath"
     exit 1
@@ -242,3 +249,4 @@ do {
 
 Move-Item -Path $tmpName -Destination (Join-Path $resolvedPluginOutputPath 'ClickIt.dll') -Force
 Write-Output "Copied $builtDllPath to $resolvedPluginOutputPath (atomic replace)"
+Write-Output "PoE1 DLL SHA256: $((Get-FileHash -LiteralPath $builtDllPath -Algorithm SHA256).Hash)"

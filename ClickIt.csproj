@@ -23,6 +23,18 @@
     <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
     <!-- Use SDK default compile inclusion and explicitly remove test sources from this project -->
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <HasPoE1Package Condition="'$(exapiPackage)' != '' and Exists('$(exapiPackage)\ExileCore.dll')">true</HasPoE1Package>
+    <HasPoE2Package Condition="'$(exilecore2Package)' != '' and Exists('$(exilecore2Package)\ExileCore2.dll')">true</HasPoE2Package>
+    <ClickItHost Condition="'$(ClickItHost)' == '' and '$(HasPoE2Package)' == 'true'">PoE2</ClickItHost>
+    <ClickItHost Condition="'$(ClickItHost)' == '' and '$(HasPoE1Package)' == 'true'">PoE1</ClickItHost>
+    <ClickItHost Condition="'$(ClickItHost)' == '' and '$(exilecore2Package)' != ''">PoE2</ClickItHost>
+    <ClickItHost Condition="'$(ClickItHost)' == ''">PoE1</ClickItHost>
+    <PoE2DevelopmentReferencePath Condition="'$(PoE2DevelopmentReferencePath)' == ''">$(MSBuildProjectDirectory)\..\..\PoeHelper\PoE2</PoE2DevelopmentReferencePath>
+    <ClickItPoE2ReferencePath Condition="'$(ClickItHost)' == 'PoE2' and '$(exilecore2Package)' != ''">$(exilecore2Package)</ClickItPoE2ReferencePath>
+    <ClickItPoE2ReferencePath Condition="'$(ClickItHost)' == 'PoE2' and '$(exilecore2Package)' == ''">$(PoE2DevelopmentReferencePath)</ClickItPoE2ReferencePath>
+    <OutputPath Condition="'$(ClickItHost)' == 'PoE2'">bin\PoE2\$(Configuration)\</OutputPath>
+    <IntermediateOutputPath Condition="'$(ClickItHost)' == 'PoE2'">obj\PoE2\$(Configuration)\</IntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <PropertyGroup Condition=" '$(Configuration)' == '' ">
@@ -30,7 +42,7 @@
   </PropertyGroup>
 
   <!-- External ExileCore DLLs are provided by host; pass their folder with /p:exapiPackage=... -->
-  <ItemGroup Condition="'$(exapiPackage)' != ''">
+  <ItemGroup Condition="'$(ClickItHost)' == 'PoE1' and '$(exapiPackage)' != ''">
     <Reference Include="ExileCore">
       <HintPath>$(exapiPackage)\ExileCore.dll</HintPath>
       <Private>false</Private>
@@ -53,18 +65,27 @@
     </Reference>
   </ItemGroup>
 
-  <!-- Fallback references for development when exapiPackage is not set -->
-  <ItemGroup Condition="'$(exapiPackage)' == ''">
+  <!-- PoE2 host-supplied references take priority over the local development fallback. -->
+  <ItemGroup Condition="'$(ClickItHost)' == 'PoE2'">
+    <Reference Include="ExileCore2" HintPath="$(ClickItPoE2ReferencePath)\ExileCore2.dll" Private="false" />
+    <Reference Include="GameOffsets2" HintPath="$(ClickItPoE2ReferencePath)\GameOffsets2.dll" Private="false" />
+    <Reference Include="Hexa.NET.ImGui" HintPath="$(ClickItPoE2ReferencePath)\Hexa.NET.ImGui.dll" Private="false" />
+    <Reference Include="HexaGen.Runtime" HintPath="$(ClickItPoE2ReferencePath)\HexaGen.Runtime.dll" Private="false" />
+    <Reference Include="ProcessMemoryUtilities" HintPath="$(ClickItPoE2ReferencePath)\ProcessMemoryUtilities.dll" Private="false" />
+  </ItemGroup>
+
+  <!-- Fallback references for PoE1 development when exapiPackage is not set -->
+  <ItemGroup Condition="'$(ClickItHost)' == 'PoE1' and '$(exapiPackage)' == ''">
     <Reference Include="ExileCore">
       <HintPath>ThirdParty\ExileCore.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="Hexa.NET.ImGui" Condition="'$(UseHexaImGuiNuGet)' != 'true' and Exists('..\..\PoeHelper\net48\Hexa.NET.ImGui.dll')">
-      <HintPath>..\..\PoeHelper\net48\Hexa.NET.ImGui.dll</HintPath>
+    <Reference Include="Hexa.NET.ImGui" Condition="'$(UseHexaImGuiNuGet)' != 'true' and Exists('..\..\PoeHelper\PoE1\Hexa.NET.ImGui.dll')">
+      <HintPath>..\..\PoeHelper\PoE1\Hexa.NET.ImGui.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="HexaGen.Runtime" Condition="'$(UseHexaImGuiNuGet)' != 'true' and Exists('..\..\PoeHelper\net48\HexaGen.Runtime.dll')">
-      <HintPath>..\..\PoeHelper\net48\HexaGen.Runtime.dll</HintPath>
+    <Reference Include="HexaGen.Runtime" Condition="'$(UseHexaImGuiNuGet)' != 'true' and Exists('..\..\PoeHelper\PoE1\HexaGen.Runtime.dll')">
+      <HintPath>..\..\PoeHelper\PoE1\HexaGen.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="GameOffsets">
@@ -77,7 +98,7 @@
     </Reference>
   </ItemGroup>
 
-  <ItemGroup Condition="'$(exapiPackage)' == '' and ('$(UseHexaImGuiNuGet)' == 'true' or !Exists('..\..\PoeHelper\net48\Hexa.NET.ImGui.dll'))">
+  <ItemGroup Condition="'$(ClickItHost)' == 'PoE1' and '$(exapiPackage)' == '' and ('$(UseHexaImGuiNuGet)' == 'true' or !Exists('..\..\PoeHelper\PoE1\Hexa.NET.ImGui.dll'))">
     <PackageReference Include="Hexa.NET.ImGui" Version="3.1.0-experimental" />
   </ItemGroup>
 
@@ -129,5 +150,18 @@
     <CompilerVisibleProperty Include="RootNamespace" />
     <CompilerVisibleProperty Include="ProjectDir" />
   </ItemGroup>
+
+  <!-- The same simple host validation pattern as the loader probe. -->
+  <Target Name="ValidateClickItHost" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(ClickItHost)' != 'PoE1' and '$(ClickItHost)' != 'PoE2'" Text="ClickItHost must be PoE1 or PoE2." />
+    <Error Condition="'$(HasPoE1Package)' == 'true' and '$(HasPoE2Package)' == 'true'" Text="Ambiguous host: both package paths contain their respective host assemblies." />
+    <Error Condition="'$(ClickItHost)' == 'PoE1' and '$(HasPoE2Package)' == 'true'" Text="PoE1 cannot use a valid exilecore2Package." />
+    <Error Condition="'$(ClickItHost)' == 'PoE2' and '$(HasPoE1Package)' == 'true'" Text="PoE2 cannot use a valid exapiPackage." />
+    <Error Condition="'$(ClickItHost)' == 'PoE1' and '$(exapiPackage)' != '' and (!Exists('$(exapiPackage)\ExileCore.dll') or !Exists('$(exapiPackage)\GameOffsets.dll') or !Exists('$(exapiPackage)\ProcessMemoryUtilities.dll') or !Exists('$(exapiPackage)\Hexa.NET.ImGui.dll') or !Exists('$(exapiPackage)\HexaGen.Runtime.dll'))"
+           Text="Incomplete PoE1 host reference folder: $(exapiPackage)." />
+    <Error Condition="'$(ClickItHost)' == 'PoE2' and (!Exists('$(ClickItPoE2ReferencePath)\ExileCore2.dll') or !Exists('$(ClickItPoE2ReferencePath)\GameOffsets2.dll') or !Exists('$(ClickItPoE2ReferencePath)\ProcessMemoryUtilities.dll') or !Exists('$(ClickItPoE2ReferencePath)\Hexa.NET.ImGui.dll') or !Exists('$(ClickItPoE2ReferencePath)\HexaGen.Runtime.dll'))"
+           Text="Incomplete PoE2 host reference folder: $(ClickItPoE2ReferencePath). Supply exilecore2Package or a valid PoE2 development reference folder; PoE1 fallback is forbidden." />
+    <Error Condition="'$(ClickItHost)' == 'PoE2'" Text="PoE2 production and regression projects are not yet ported. Use the inert HostCompatibilityProbe for host qualification." />
+  </Target>
 
 </Project>
