@@ -8,6 +8,7 @@ on:
     branches: [ main, full-codebase-rewrite, poe2-port ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   build-and-test:
