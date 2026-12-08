@@ -58,7 +58,7 @@ namespace ClickIt.Features.Click.Runtime
             RectangleF window = _runtimeSeam.GetWindowRectangle(_gameController);
             Vector2 center = GetWindowCenter(window);
             float radius = SystemMath.Min(window.Width, window.Height) * 0.30f;
-            return TryComputeGridDirectionPoint(center, deltaX, deltaY, radius, out targetScreen);
+            return OffscreenPathingMath.TryComputeGridDirectionPoint(center, deltaX, deltaY, radius, out targetScreen);
         }
 
         internal bool TryResolveOffscreenTargetScreenPoint(Entity target, out Vector2 targetScreen)
@@ -69,7 +69,7 @@ namespace ClickIt.Features.Click.Runtime
             TryGetGridDelta(target, out float deltaX, out float deltaY);
 
             if (target.Type == EntityType.WorldItem
-                && TryComputeGridDirectionPoint(center, deltaX, deltaY, radius, out targetScreen))
+                && OffscreenPathingMath.TryComputeGridDirectionPoint(center, deltaX, deltaY, radius, out targetScreen))
                 return true;
 
 
@@ -91,7 +91,7 @@ namespace ClickIt.Features.Click.Runtime
                 }
             }
 
-            return TryComputeGridDirectionPoint(center, deltaX, deltaY, radius, out targetScreen);
+            return OffscreenPathingMath.TryComputeGridDirectionPoint(center, deltaX, deltaY, radius, out targetScreen);
         }
 
         // True when the target's world projection is on-screen and clickable. The path-based target point sits at a fixed radius in the path's direction, so callers use this to click close targets at their real screen position instead of overshooting them.
@@ -171,26 +171,6 @@ namespace ClickIt.Features.Click.Runtime
             deltaX = weightedX / weightTotal;
             deltaY = weightedY / weightTotal;
             return SystemMath.Abs(deltaX) + SystemMath.Abs(deltaY) >= 0.001f;
-        }
-
-        internal static bool TryComputeGridDirectionPoint(Vector2 center, float deltaGridX, float deltaGridY, float radius, out Vector2 point)
-        {
-            point = default;
-            if (!float.IsFinite(center.X) || !float.IsFinite(center.Y)
-                || !float.IsFinite(deltaGridX) || !float.IsFinite(deltaGridY)
-                || !float.IsFinite(radius) || radius <= 0f)
-                return false;
-
-
-            Vector2 axis = new(deltaGridX - deltaGridY, -(deltaGridX + deltaGridY) * 0.65f);
-            float lengthSquared = (axis.X * axis.X) + (axis.Y * axis.Y);
-            if (!float.IsFinite(lengthSquared) || lengthSquared < 0.001f)
-                return false;
-
-
-            float invLength = 1f / MathF.Sqrt(lengthSquared);
-            point = center + new Vector2(axis.X * invLength * radius, axis.Y * invLength * radius);
-            return float.IsFinite(point.X) && float.IsFinite(point.Y);
         }
 
         internal static bool IsInsideWindow(RectangleF window, Vector2 point)

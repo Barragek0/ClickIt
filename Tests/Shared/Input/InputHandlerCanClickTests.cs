@@ -496,11 +496,7 @@ namespace ClickIt.Tests.Shared.Input
 
             string reason = handler.GetCanClickFailureReason(gameController);
 
-#if CLICKIT_POE2
-            reason.Should().Be("Game is paused.");
-#else
-            reason.Should().Be("PoE not in focus.");
-#endif
+            reason.Should().Be(HostGame.IsPoE2 ? "Game is paused." : "PoE not in focus.");
         }
 
         private static bool InvokeIsClickKeyStateActive(InputHandler handler, bool hasLazyModeRestrictedItemsOnScreen)

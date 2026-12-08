@@ -17,16 +17,14 @@ namespace ClickIt.Shared.Input
         bool WorldMapOpen = false,
         bool Unreadable = false);
 
-#if CLICKIT_POE2
     public class InputHandler(ClickItSettings settings, GameController? gameController = null)
-#else
-    public class InputHandler(ClickItSettings settings)
-#endif
     {
+        public InputHandler(ClickItSettings settings) : this(settings, null) { }
+
         private readonly ClickItSettings _settings = settings;
         private readonly ToggleItemsController _toggleItemsController = new(settings, Keyboard.KeyPress);
         private readonly InputHotkeyStateService _hotkeyStateService = new(settings);
-        private Func<Keys, bool> KeyStateProvider => field ??= IsKeyDownForInput;
+        private static readonly Func<Keys, bool> NoKeyPressed = static _ => false;
         internal Func<bool>? IsPortalScrollWaiting { get; set; }
 
         public bool TriggerToggleItems()
@@ -101,10 +99,10 @@ namespace ClickIt.Shared.Input
                 failureReason = "Waiting for portal scroll.";
                 return false;
             }
-            bool keyState = IsClickKeyStateActive(hasLazyModeRestrictedItemsOnScreen);
-            bool clickHotkeyHeld = IsClickHotkeyHeld();
-            bool blockOnOpenPanels = _settings?.BlockOnOpenLeftRightPanel?.Value == true;
             bool isPoeActive = IsPOEActive(gameController);
+            Func<Keys, bool> keyStateProvider = GetKeyStateProvider(isPoeActive);
+            bool keyState = EvaluateClickKeyState(hasLazyModeRestrictedItemsOnScreen, keyStateProvider, out bool clickHotkeyHeld);
+            bool blockOnOpenPanels = _settings?.BlockOnOpenLeftRightPanel?.Value == true;
             bool isPanelOpen = IsPanelOpen(gameController);
             bool? isSafeArea = AreaClassification.IsSafeArea(gameController);
             bool isInTownOrHideout = isSafeArea != false;
@@ -144,12 +142,20 @@ namespace ClickIt.Shared.Input
         }
 
         private bool IsClickKeyStateActive(bool hasLazyModeRestrictedItemsOnScreen)
-            => ResolveClickKeyStateActive(
+            => EvaluateClickKeyState(hasLazyModeRestrictedItemsOnScreen, GetKeyStateProvider(), out _);
+
+        private bool EvaluateClickKeyState(bool hasLazyModeRestrictedItemsOnScreen, Func<Keys, bool> keyStateProvider, out bool clickHotkeyHeld)
+        {
+            bool disableKeyActive = _hotkeyStateService.IsLazyModeDisableActive(keyStateProvider);
+            bool mouseButtonBlocked = GetMouseButtonBlockingState(_settings, keyStateProvider).mouseButtonBlocks;
+            clickHotkeyHeld = _hotkeyStateService.IsClickHotkeyActive(keyStateProvider);
+            return ResolveClickKeyStateActive(
                 _settings?.LazyMode?.Value == true,
                 hasLazyModeRestrictedItemsOnScreen,
-                IsLazyModeDisableActiveForCurrentInputState(),
-                IsLazyModeMouseButtonBlockActive(),
-                IsClickHotkeyHeld());
+                disableKeyActive,
+                mouseButtonBlocked,
+                clickHotkeyHeld);
+        }
 
         internal static bool ResolveClickKeyStateActive(
             bool lazyModeEnabled,
@@ -160,24 +166,11 @@ namespace ClickIt.Shared.Input
             => (lazyModeEnabled && !hasRestrictedItemsOnScreen && !disableKeyActive && !mouseButtonBlocked)
                 || clickHotkeyHeld;
 
-        private bool IsClickHotkeyHeld()
-            => IsClickHotkeyActiveForCurrentInputState();
-
         public bool IsClickHotkeyActiveForCurrentInputState()
-            => _hotkeyStateService.IsClickHotkeyActive(KeyStateProvider);
+            => _hotkeyStateService.IsClickHotkeyActive(GetKeyStateProvider());
 
-        private bool IsKeyDownForInput(Keys key)
-        {
-#if CLICKIT_POE2
-            try
-            {
-                if (gameController != null && gameController.Window?.IsForeground() != true)
-                    return false;
-            }
-            catch { return false; }
-#endif
-            return Keyboard.IsKeyDown(key);
-        }
+        private Func<Keys, bool> GetKeyStateProvider(bool? isForeground = null)
+            => !HostGame.IsPoE2 || (isForeground ?? IsPOEActive(gameController)) ? Keyboard.IsKeyDown : NoKeyPressed;
 
         private string? GetUiBlockingReason(GameController? gameController, bool allowUltimatum = false)
         {
@@ -206,9 +199,7 @@ namespace ClickIt.Shared.Input
         private static readonly string[] MicrotransactionShopWindowNames = ["MicrotransactionShopWindow"];
         private static readonly string[] ResurrectPanelNames = ["ResurrectPanel"];
         private static readonly string[] NpcDialogNames = ["NpcDialog"];
-#if CLICKIT_POE2
         private static readonly string[] WorldMapNames = ["WorldMap"];
-#endif
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<PropertyCacheKey, PropertyInfo?> PropertyInfoCache = new();
 
@@ -245,11 +236,7 @@ namespace ClickIt.Shared.Input
                 MicrotransactionShopWindowOpen: IsUiElementVisible(uiState, MicrotransactionShopWindowNames),
                 ResurrectPanelOpen: IsUiElementVisible(uiState, ResurrectPanelNames),
                 NpcDialogOpen: IsUiElementVisible(uiState, NpcDialogNames),
-#if CLICKIT_POE2
-                WorldMapOpen: IsUiElementVisible(uiState, WorldMapNames)
-#else
-                WorldMapOpen: false
-#endif
+                WorldMapOpen: HostGame.IsPoE2 && IsUiElementVisible(uiState, WorldMapNames)
                 );
         }
 
@@ -404,7 +391,8 @@ namespace ClickIt.Shared.Input
             TimeCache<List<LabelOnGround>>? cachedLabels,
             Func<IReadOnlyList<LabelOnGround>?, bool>? hasLazyModeRestrictedItemsOnScreen)
         {
-            bool hotkeyHeld = IsClickHotkeyHeld();
+            Func<Keys, bool> keyStateProvider = GetKeyStateProvider();
+            bool hotkeyHeld = _hotkeyStateService.IsClickHotkeyActive(keyStateProvider);
             if (!_settings.LazyMode.Value)
             {
                 return hotkeyHeld;
@@ -412,34 +400,35 @@ namespace ClickIt.Shared.Input
 
             List<LabelOnGround>? labels = cachedLabels?.Value;
             bool hasRestricted = hasLazyModeRestrictedItemsOnScreen?.Invoke(labels) ?? false;
-            bool disableKeyHeld = IsLazyModeDisableActiveForCurrentInputState();
+            bool disableKeyHeld = _hotkeyStateService.IsLazyModeDisableActive(keyStateProvider);
 
             if (hotkeyHeld)
             {
                 return true;
             }
 
-            return ResolveLazyClickInputActive(hasRestricted, disableKeyHeld, IsLazyModeMouseButtonBlockActive());
+            return ResolveLazyClickInputActive(hasRestricted, disableKeyHeld, GetMouseButtonBlockingState(_settings, keyStateProvider).mouseButtonBlocks);
         }
 
         internal static bool ResolveLazyClickInputActive(bool hasRestrictedItems, bool disableKeyActive, bool mouseButtonBlocked)
             => !hasRestrictedItems && !disableKeyActive && !mouseButtonBlocked;
 
         public bool IsLazyModeDisableActiveForCurrentInputState()
-            => _hotkeyStateService.IsLazyModeDisableActive(KeyStateProvider);
+            => _hotkeyStateService.IsLazyModeDisableActive(GetKeyStateProvider());
 
-        // The mouse-held disable settings (left/right click held) pause lazy-mode clicking so the plugin never fights the player's own held attack/skill buttons; the click hotkey still overrides, so holding the hotkey restores clicking.
-        private bool IsLazyModeMouseButtonBlockActive()
-            => GetMouseButtonBlockingState(_settings, KeyStateProvider).mouseButtonBlocks;
-
+        // Held mouse buttons pause lazy-mode clicking, but the click hotkey can override the block.
         public static (bool leftClickBlocks, bool rightClickBlocks, bool mouseButtonBlocks)
             GetMouseButtonBlockingState(ClickItSettings settings, Func<Keys, bool> keyStateProvider)
             => InputHotkeyStateService.GetMouseButtonBlockingState(settings, keyStateProvider);
 
         private static bool IsPOEActive(GameController? gameController)
         {
-            return DynamicAccess.TryReadBool(gameController?.Window, DynamicAccessProfiles.WindowIsForeground, out bool isForeground)
-                && isForeground;
+            try
+            {
+                return DynamicAccess.TryReadBool(gameController?.Window, DynamicAccessProfiles.WindowIsForeground, out bool isForeground)
+                    && isForeground;
+            }
+            catch { return false; }
         }
 
         private static bool IsEscapeState(GameController? gameController)

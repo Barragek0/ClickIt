@@ -1018,9 +1018,8 @@ namespace ClickIt.Tests.Features.Click
             List<string> heldTelemetry = [];
             PathfindingService pathfindingService = new();
             GameController interactionController = ExileCoreVisibleObjectBuilder.CreateGameControllerWithWindow(new RectangleF(100f, 200f, 1280f, 720f));
-#if CLICKIT_POE2
-            interactionController = UnpausedInputController.Create(interactionController)!;
-#endif
+            if (HostGame.IsPoE2)
+                interactionController = UnpausedInputController.Create(interactionController)!;
             ClickDebugPublicationService clickDebugPublisher = ClickTestDebugPublisherFactory.Create(() => true, _ => { });
             Func<Vector2, string, bool> pointIsInClickableArea = static (_, _) => true;
             ILabelInteractionPort labelInteractionPort = ClickTestServiceFactory.CreateNoOpLabelInteractionPort();

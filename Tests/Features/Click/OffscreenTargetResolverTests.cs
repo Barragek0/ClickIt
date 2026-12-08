@@ -108,38 +108,6 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
-        public void TryComputeGridDirectionPoint_ReturnsFalse_WhenRadiusOrDirectionIsInvalid()
-        {
-            OffscreenTargetResolver.TryComputeGridDirectionPoint(new Vector2(100f, 100f), 1f, 1f, 0f, out _).Should().BeFalse();
-            OffscreenTargetResolver.TryComputeGridDirectionPoint(new Vector2(100f, 100f), 0f, 0f, 25f, out _).Should().BeFalse();
-        }
-
-        [TestMethod]
-        [TestCategory("Boundary")]
-        public void TryComputeGridDirectionPoint_RejectsNonFiniteOrOverflowingCoordinates()
-        {
-            OffscreenTargetResolver.TryComputeGridDirectionPoint(new Vector2(float.NaN, 0f), 1f, 1f, 25f, out _).Should().BeFalse();
-            OffscreenTargetResolver.TryComputeGridDirectionPoint(Vector2.Zero, float.PositiveInfinity, 1f, 25f, out _).Should().BeFalse();
-            OffscreenTargetResolver.TryComputeGridDirectionPoint(Vector2.Zero, 1f, 1f, float.NaN, out _).Should().BeFalse();
-            OffscreenTargetResolver.TryComputeGridDirectionPoint(Vector2.Zero, float.MaxValue, -float.MaxValue, 25f, out _).Should().BeFalse();
-        }
-
-        [TestMethod]
-        public void TryComputeGridDirectionPoint_ReturnsProjectedPoint_ForValidDirection()
-        {
-            bool ok = OffscreenTargetResolver.TryComputeGridDirectionPoint(
-                new Vector2(100f, 100f),
-                deltaGridX: 4f,
-                deltaGridY: 1f,
-                radius: 30f,
-                out Vector2 point);
-
-            ok.Should().BeTrue();
-            point.Should().NotBe(new Vector2(100f, 100f));
-            Vector2.Distance(point, new Vector2(100f, 100f)).Should().BeApproximately(30f, 0.01f);
-        }
-
-        [TestMethod]
         public void IsInsideWindow_ReturnsTrue_ForEdges_AndFalse_OutsideBounds()
         {
             RectangleF window = new(100f, 200f, 1280f, 720f);

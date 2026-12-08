@@ -79,9 +79,12 @@ namespace ClickIt.Core.Runtime
             _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.ManualUiHoverCoroutine);
             _state.Runtime.ManualUiHoverCoroutine.Priority = CoroutinePriority.High;
 
-            _state.Runtime.DelveFlareCoroutine = new Coroutine(FlareCoroutine(), plugin, PluginCoroutineNames.DelveFlare, true);
-            _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.DelveFlareCoroutine);
-            _state.Runtime.DelveFlareCoroutine.Priority = CoroutinePriority.Normal;
+            if (!HostGame.IsPoE2)
+            {
+                _state.Runtime.DelveFlareCoroutine = new Coroutine(FlareCoroutine(), plugin, PluginCoroutineNames.DelveFlare, true);
+                _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.DelveFlareCoroutine);
+                _state.Runtime.DelveFlareCoroutine.Priority = CoroutinePriority.Normal;
+            }
 
             _state.Runtime.LinkAutomationCoroutine = new Coroutine(LinkAutomationCoroutine(), plugin, PluginCoroutineNames.LinkAutomation, true);
             _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.LinkAutomationCoroutine);
@@ -123,26 +126,30 @@ namespace ClickIt.Core.Runtime
         private IEnumerator Guarded(Func<IEnumerator> step, string name)
         {
             bool failed = false;
-#if CLICKIT_POE2
-            IEnumerator? inner = null;
-            try
+            IEnumerator inner;
+            if (HostGame.IsPoE2)
             {
-                inner = step() ?? throw new InvalidOperationException("Coroutine step returned no iterator.");
+                IEnumerator? pending = null;
+                try
+                {
+                    pending = step() ?? throw new InvalidOperationException("Coroutine step returned no iterator.");
+                }
+                catch (Exception ex)
+                {
+                    _errorHandler.LogError($"[{name}] {ex}");
+                    failed = true;
+                }
+                if (failed)
+                {
+                    yield return new WaitTime(500);
+                    yield break;
+                }
+                inner = GuardNested(pending!);
             }
-            catch (Exception ex)
+            else
             {
-                _errorHandler.LogError($"[{name}] {ex}");
-                failed = true;
+                inner = step();
             }
-            if (failed)
-            {
-                yield return new WaitTime(500);
-                yield break;
-            }
-            inner = GuardNested(inner!);
-#else
-            IEnumerator inner = step();
-#endif
             try
             {
                 while (!failed)
@@ -171,7 +178,6 @@ namespace ClickIt.Core.Runtime
             if (failed)
                 yield return new WaitTime(500);
 
-#if CLICKIT_POE2
             // The PoE2 scheduler advances nested iterators itself. Wrap each one
             // so a child failure unwinds this step instead of faulting its loop.
             IEnumerator GuardNested(IEnumerator iterator)
@@ -211,7 +217,6 @@ namespace ClickIt.Core.Runtime
                     }
                 }
             }
-#endif
         }
 
         private IEnumerator MainAreaBlockedUiRefreshCoroutine()

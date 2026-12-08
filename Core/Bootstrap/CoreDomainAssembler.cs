@@ -58,11 +58,7 @@ namespace ClickIt.Core.Bootstrap
                 (ReadOnlySpan<long> bytes, ReadOnlySpan<double> ms) => performanceMonitor.RecordBreakdown(ProcessingSection.Altar, bytes, ms));
             LabelFilterPort labelFilterPort = new(settings, new EssenceService(settings), errorHandler, gameController);
             ShrineService shrineService = new(gameController, camera);
-#if CLICKIT_POE2
             InputHandler inputHandler = new(settings, gameController);
-#else
-            InputHandler inputHandler = new(settings);
-#endif
             PathfindingService pathfindingService = new(
                 errorHandler,
                 ms => performanceMonitor.RecordProcessingTiming(ProcessingSection.Pathfinding, ms),

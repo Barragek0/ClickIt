@@ -167,18 +167,10 @@ namespace ClickIt.Tests.Shared.Game
             paused.Should().BeFalse();
 
             GameInputSafety.TryReadPausedState(new object(), out paused).Should().BeFalse();
-#if CLICKIT_POE2
-            GameInputSafety.IsPaused(null).Should().BeTrue();
-#else
-            GameInputSafety.IsPaused(null).Should().BeFalse();
-#endif
+            GameInputSafety.IsPaused(null).Should().Be(HostGame.IsPoE2);
 
             GameController partialController = ExileCoreVisibleObjectBuilder.CreateGameControllerWithWindowAndGame(new RectangleF(0f, 0f, 1280f, 720f));
-#if CLICKIT_POE2
-            GameInputSafety.IsPaused(partialController).Should().BeTrue("an unreadable in-game state must not permit input");
-#else
-            GameInputSafety.IsPaused(partialController).Should().BeFalse("a partial controller without an ingame state is not considered paused");
-#endif
+            GameInputSafety.IsPaused(partialController).Should().Be(HostGame.IsPoE2);
         }
 
         [TestMethod]

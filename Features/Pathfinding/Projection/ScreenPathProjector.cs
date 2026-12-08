@@ -12,24 +12,25 @@ namespace ClickIt.Features.Pathfinding.Projection
             if (gridPath.Count == 0)
                 return [];
 
-#if CLICKIT_POE2
-            try
+            if (HostGame.IsPoE2)
             {
-                Entity? player = gameController.Player;
-                if (player == null
-                    || !DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.IngameState, out object? state)
-                    || !DynamicAccess.TryGetDynamicValue(state, DynamicAccessProfiles.Camera, out object? camera)
-                    || !DynamicAccess.TryGetDynamicValue(player, DynamicAccessProfiles.PosNum, out object? position)
-                    || position is not System.Numerics.Vector3 playerWorld)
-                    return [];
+                try
+                {
+                    Entity? player = gameController.Player;
+                    if (player == null
+                        || !DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.IngameState, out object? state)
+                        || !DynamicAccess.TryGetDynamicValue(state, DynamicAccessProfiles.Camera, out object? camera)
+                        || !DynamicAccess.TryGetDynamicValue(player, DynamicAccessProfiles.PosNum, out object? position)
+                        || position is not System.Numerics.Vector3 playerWorld)
+                        return [];
 
-                return BuildCameraProjectedPath(camera, gridPath, start, playerWorld);
+                    return BuildCameraProjectedPath(camera, gridPath, start, playerWorld);
+                }
+                catch
+                {
+                    return [];
+                }
             }
-            catch
-            {
-                return [];
-            }
-#else
             if (!TryGetScreenPointForEntity(gameController, gameController.Player, out Vector2 startScreen)
                 || !TryGetScreenPointForEntity(gameController, target, out Vector2 goalScreen))
                 return [];
@@ -49,10 +50,8 @@ namespace ClickIt.Features.Pathfinding.Projection
             }
 
             return points;
-#endif
         }
 
-#if CLICKIT_POE2
         // A local camera basis preserves both screen components of each grid axis
         // without projecting every path node through the host camera.
         internal static List<Vector2> BuildCameraProjectedPath(object? camera,
@@ -94,7 +93,6 @@ namespace ClickIt.Features.Pathfinding.Projection
             point = new Vector2(x, y);
             return true;
         }
-#endif
 
         internal static float ResolveScale(float deltaScreen, float deltaGrid)
         {

@@ -12,5 +12,23 @@ namespace ClickIt.Tests.Shared.Input
         [TestCategory("Boundary")]
         public void AsyncMousePolling_RespectsTheLogicalButtonMapping(Keys key, bool swapped, Keys expected)
             => Keyboard.ResolvePhysicalMouseKey(key, swapped).Should().Be(expected);
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void MissingController_ReleasesTheObservedHotkeyEdge_WithoutClearingTheToggle()
+        {
+            ClickItSettings settings = new();
+            settings.ClickLabelKey = new HotkeyNodeV2(Keys.F5);
+            settings.ClickHotkeyToggleMode.Value = true;
+            InputHandler handler = new(settings);
+            object state = RuntimeMemberAccessor.GetRequiredMemberValue(handler, "_hotkeyStateService")!;
+            RuntimeMemberAccessor.SetRequiredMember(state, "_clickHotkeyToggled", true);
+            RuntimeMemberAccessor.SetRequiredMember(state, "_clickHotkeyWasDown", true);
+
+            handler.IsClickHotkeyActiveForCurrentInputState().Should().BeTrue();
+
+            RuntimeMemberAccessor.GetRequiredMemberValue(state, "_clickHotkeyWasDown").Should().Be(false);
+            RuntimeMemberAccessor.GetRequiredMemberValue(state, "_clickHotkeyToggled").Should().Be(true);
+        }
     }
 }

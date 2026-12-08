@@ -331,9 +331,8 @@ namespace ClickIt.Tests.Features.Click
             Func<long>? getTimestampMs = null)
         {
             settings ??= new ClickItSettings();
-#if CLICKIT_POE2
-            gameController = UnpausedInputController.Create(gameController);
-#endif
+            if (HostGame.IsPoE2)
+                gameController = UnpausedInputController.Create(gameController);
 
             return new MovementSkillCoordinator(new MovementSkillCoordinatorDependencies(
                 Settings: settings,

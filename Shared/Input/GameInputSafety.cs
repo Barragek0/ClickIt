@@ -6,18 +6,16 @@ namespace ClickIt.Shared.Input
             => isPaused && !allowWhenPaused;
 
         internal static bool ShouldBlockInput(GameController? gameController, ClickItSettings? settings, bool allowWhenPaused = false)
-#if CLICKIT_POE2
-            => !TryReadHostPauseState(gameController, out bool paused)
-                || (paused && !allowWhenPaused && settings?.AllowMouseInputWhilePaused?.Value != true);
-#else
-            => !allowWhenPaused && settings?.AllowMouseInputWhilePaused?.Value != true && IsPaused(gameController);
-#endif
+            => HostGame.IsPoE2
+                ? !TryReadHostPauseState(gameController, out bool paused)
+                    || (paused && !allowWhenPaused && settings?.AllowMouseInputWhilePaused?.Value != true)
+                : !allowWhenPaused && settings?.AllowMouseInputWhilePaused?.Value != true && IsPaused(gameController);
 
         internal static bool IsPaused(GameController? gameController)
         {
-#if CLICKIT_POE2
-            return !TryReadHostPauseState(gameController, out bool paused) || paused;
-#else
+            if (HostGame.IsPoE2)
+                return !TryReadHostPauseState(gameController, out bool paused) || paused;
+
             if (gameController == null
                 || !DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.GameControllerIngameState, out object? ingameState)
                 || ingameState == null)
@@ -28,10 +26,8 @@ namespace ClickIt.Shared.Input
                 return true;
 
             return !TryReadPausedState(ingameData, out bool isPaused) || isPaused;
-#endif
         }
 
-#if CLICKIT_POE2
         private static bool TryReadHostPauseState(GameController? gameController, out bool paused)
         {
             paused = false;
@@ -41,7 +37,6 @@ namespace ClickIt.Shared.Input
                 && DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.Game, out object? game)
                 && TryReadEscapeState(game, out paused);
         }
-#endif
 
         internal static bool TryReadPausedState(object? ingameData, out bool isPaused)
             => DynamicAccess.TryReadBool(ingameData, DynamicAccessProfiles.IngameDataIsPaused, out isPaused);
