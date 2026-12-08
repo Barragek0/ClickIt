@@ -5,6 +5,30 @@ namespace ClickIt.Tests.Core.Settings
     {
         [TestMethod]
         [TestCategory("Settings")]
+        public void LegacyOrdinaryPreferences_PreserveHiddenSavedValuesAndNewDefaults()
+        {
+            const string legacy = """
+                {
+                    "DebugMode": { "Value": true },
+                    "LogMessages": { "Value": true },
+                    "AlertSoundVolume": { "Value": 23 },
+                    "FutureOrdinaryPreference": "unused"
+                }
+                """;
+            var settings = JsonConvert.DeserializeObject<ClickItSettings>(legacy)!;
+
+            settings.DebugMode.Value.Should().BeTrue();
+            settings.LogMessages.Value.Should().BeTrue();
+            settings.AlertSoundVolume.Value.Should().Be(23);
+            settings.DebugWindowVisible.Value.Should().BeFalse();
+            var restored = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(settings))!;
+            restored.DebugMode.Value.Should().BeTrue();
+            restored.LogMessages.Value.Should().BeTrue();
+            restored.AlertSoundVolume.Value.Should().Be(23);
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
         public void AllowMouseInputWhilePaused_DefaultsOffAndPreservesSavedOptIn()
         {
             var settings = JsonConvert.DeserializeObject<ClickItSettings>("{}")!;

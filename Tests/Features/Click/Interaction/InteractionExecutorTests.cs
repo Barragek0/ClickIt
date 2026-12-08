@@ -10,8 +10,8 @@ namespace ClickIt.Tests.Features.Click.Interaction
             var monitor = new PerformanceMonitor(settings);
             var executor = new InteractionExecutor(settings, monitor, () => true);
 
-            executor.PerformClick(new Vector2(50f, 50f));
-            executor.PerformClick(new Vector2(50f, 50f));
+            executor.PerformClick(new Vector2(50f, 50f), gameController: UnpausedInputController.Create());
+            executor.PerformClick(new Vector2(50f, 50f), gameController: UnpausedInputController.Create());
 
             PerformanceMetricsSnapshot snapshot = monitor.GetDebugSnapshot();
             snapshot.Intervals.Should().NotBeNull();
@@ -26,8 +26,8 @@ namespace ClickIt.Tests.Features.Click.Interaction
             var monitor = new PerformanceMonitor(settings);
             var executor = new InteractionExecutor(settings, monitor, () => true);
 
-            executor.PerformClick(new Vector2(50f, 50f), interval: IntervalKind.Walk);
-            executor.PerformClick(new Vector2(50f, 50f), interval: IntervalKind.Walk);
+            executor.PerformClick(new Vector2(50f, 50f), gameController: UnpausedInputController.Create(), interval: IntervalKind.Walk);
+            executor.PerformClick(new Vector2(50f, 50f), gameController: UnpausedInputController.Create(), interval: IntervalKind.Walk);
 
             PerformanceMetricsSnapshot snapshot = monitor.GetDebugSnapshot();
             snapshot.Intervals.Should().NotBeNull();
@@ -43,7 +43,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
             var monitor = new PerformanceMonitor(settings);
             var executor = new InteractionExecutor(settings, monitor, () => false);
 
-            executor.PerformClick(new Vector2(50f, 50f), interval: IntervalKind.Walk);
+            executor.PerformClick(new Vector2(50f, 50f), gameController: UnpausedInputController.Create(), interval: IntervalKind.Walk);
 
             monitor.GetDebugSnapshot().Intervals.Should().NotContainKey(IntervalKind.Walk);
         }
@@ -55,7 +55,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
             var monitor = new PerformanceMonitor(settings);
             var executor = new InteractionExecutor(settings, monitor, () => false);
 
-            executor.PerformClick(new Vector2(50f, 50f));
+            executor.PerformClick(new Vector2(50f, 50f), gameController: UnpausedInputController.Create());
 
             monitor.GetDebugSnapshot().Intervals.Should().NotContainKey(IntervalKind.Click);
         }
@@ -77,7 +77,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
 
             RuntimeMemberAccessor.SetRequiredMember(executor, "_lastClickTimestampMs", Environment.TickCount64);
 
-            executor.PerformClick(new Vector2(10f, 20f));
+            executor.PerformClick(new Vector2(10f, 20f), gameController: UnpausedInputController.Create());
 
             messages.Should().ContainSingle(message => message.Contains("LazyMode limiter", StringComparison.Ordinal));
         }
@@ -95,7 +95,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 () => true,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
-            executor.PerformClick(new Vector2(-5000f, -5000f));
+            executor.PerformClick(new Vector2(-5000f, -5000f), gameController: UnpausedInputController.Create());
 
             messages.Should().ContainSingle(message => message.Contains("Skipping click at", StringComparison.Ordinal)
                 && message.Contains("outside virtual screen bounds", StringComparison.Ordinal));
@@ -121,7 +121,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
 
             RuntimeMemberAccessor.SetRequiredMember(executor, "_lastClickTimestampMs", Environment.TickCount64);
 
-            executor.PerformClickAndHold(new Vector2(10f, 20f));
+            executor.PerformClickAndHold(new Vector2(10f, 20f), gameController: UnpausedInputController.Create());
 
             messages.Should().ContainSingle(message => message.Contains("LazyMode limiter", StringComparison.Ordinal));
         }
@@ -142,7 +142,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 () => true,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
-            executor.PerformClickAndHold(new Vector2(-5000f, -5000f));
+            executor.PerformClickAndHold(new Vector2(-5000f, -5000f), gameController: UnpausedInputController.Create());
 
             messages.Should().ContainSingle(message => message.Contains("Skipping hold click at", StringComparison.Ordinal)
                 && message.Contains("outside virtual screen bounds", StringComparison.Ordinal));
@@ -161,7 +161,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 () => false,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
-            executor.PerformClick(new Vector2(-5000f, -5000f), allowWhenHotkeyInactive: true);
+            executor.PerformClick(new Vector2(-5000f, -5000f), gameController: UnpausedInputController.Create(), allowWhenHotkeyInactive: true);
 
             messages.Should().ContainSingle(message => message.Contains("Skipping click at", StringComparison.Ordinal)
                 && message.Contains("outside virtual screen bounds", StringComparison.Ordinal));
@@ -183,7 +183,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 () => false,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
-            executor.PerformClickAndHold(new Vector2(-5000f, -5000f), allowWhenHotkeyInactive: true);
+            executor.PerformClickAndHold(new Vector2(-5000f, -5000f), gameController: UnpausedInputController.Create(), allowWhenHotkeyInactive: true);
 
             messages.Should().ContainSingle(message => message.Contains("Skipping hold click at", StringComparison.Ordinal)
                 && message.Contains("outside virtual screen bounds", StringComparison.Ordinal));
@@ -320,6 +320,26 @@ namespace ClickIt.Tests.Features.Click.Interaction
             messages.Should().ContainSingle(message => message.Contains("hover mismatch", StringComparison.Ordinal));
         }
 
+#if CLICKIT_POE2
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void TryPrepareClickExecution_RejectsUnreadableHoverState()
+        {
+            var settings = new ClickItSettings();
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true);
+            var controller = (UnpausedInputController.ControllerProbe)UnpausedInputController.Create()!;
+            controller.IngameState = new object();
+
+            bool ok = InvokeTryPrepareClickExecution(
+                executor, new Vector2(50f, 50f), null, controller,
+                forceUiHoverVerification: false, allowWhenHotkeyInactive: false, avoidCursorMove: true,
+                clickKind: "click", hoverMismatchMessage: "hover mismatch", logExpectedElementMissing: true,
+                out _, out _);
+
+            ok.Should().BeFalse();
+        }
+#endif
+
         [TestMethod]
         public void MarkLazyModeClickCompleted_UpdatesTimestamp_WhenLazyModeEnabled()
         {
@@ -427,6 +447,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
             out Stopwatch stopwatch,
             out System.Drawing.Point before)
         {
+            gameController ??= UnpausedInputController.Create();
             object?[] args =
             [
                 position,

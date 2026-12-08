@@ -354,7 +354,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
             if (gameController?.Player == null)
                 return null;
 
-            NumVector2 position = gameController.Player.GridPosNum;
+            NumVector2 position = gameController.Player.GetClickItGridPosition();
             return float.IsFinite(position.X) && float.IsFinite(position.Y) ? position : null;
         }
         catch

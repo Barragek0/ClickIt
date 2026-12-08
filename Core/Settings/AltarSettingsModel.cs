@@ -17,7 +17,13 @@ namespace ClickIt
         internal bool GetModAlert(string modId, string type)
             => AltarWeightSettingsService.GetModAlert(this, modId, type);
 
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public Dictionary<string, int> ModTiers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public Dictionary<string, bool> ModAlerts { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     }
 }

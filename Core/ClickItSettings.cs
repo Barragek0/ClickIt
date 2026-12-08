@@ -15,12 +15,21 @@ namespace ClickIt
         public ToggleNode Enable { get; set; } = new ToggleNode(true);
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public List<string> MechanicPriorityOrder { get; set; } = [];
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public HashSet<string> MechanicPriorityIgnoreDistanceIds { get; set; } = new(PriorityComparer);
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public Dictionary<string, int> MechanicPriorityIgnoreDistanceWithinById { get; set; } = new(PriorityComparer);
 
         [Menu("Mechanics", 1400)]
@@ -29,6 +38,9 @@ namespace ClickIt
         [JsonIgnore]
         public CustomNode MechanicsTablePanel { get; internal set; } = new();
         [JsonIgnore]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public bool ShowLegacySettingsTreeNodes => false;
         [Menu("Basic Chests", "Click normal (non-league related) chests.", 1, 1400)]
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
@@ -132,6 +144,9 @@ namespace ClickIt
         public ToggleNode ClickLevers { get; set; } = new ToggleNode(false);
 
         [JsonIgnore]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public EmptyNode Mechanics { get; set; } = new EmptyNode();
         [Menu("Alva Temple Doors", "Click Alva Temple Doors.", 9, 1400)]
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
@@ -344,8 +359,14 @@ namespace ClickIt
         [JsonProperty("IncludeNearbyDelveTargets")]
         public ToggleNode CombineDelveTargetRoutes { get; set; } = new ToggleNode(true);
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public List<string> DelveEncounterPriorityOrder { get; set; } = [];
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public List<string> EnabledDelveEncounterPriorities { get; set; } = ["Primeval Chamber", "Abyssal Chamber", "Ruined Chamber"];
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode TargetDelveAul { get; set; } = new ToggleNode(true);
@@ -404,15 +425,27 @@ namespace ClickIt
         public CustomNode ItemTypeFiltersPanel { get; internal set; } = new();
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public HashSet<string> ItemTypeWhitelistIds { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public HashSet<string> ItemTypeBlacklistIds { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public Dictionary<string, HashSet<string>> ItemTypeWhitelistSubtypeIds { get; set; } = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public Dictionary<string, HashSet<string>> ItemTypeBlacklistSubtypeIds { get; set; } = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 
         [Menu("Corrupt ALL Essences", "Overrides the essence table and attempts to corrupt every eligible essence encounter.", 1, 118)]
@@ -425,6 +458,9 @@ namespace ClickIt
         [JsonProperty("EssenceSecondCorruptionOnlyWhenNoCorruptionEssences")]
         public ToggleNode EssenceCorruptionSkipIfSpecialEssence { get; set; } = new ToggleNode(true);
         [JsonIgnore]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public bool ShowEssenceCorruptionTablePanel => CorruptAllEssences?.Value != true;
         [Menu("", 2, 118)]
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
@@ -432,9 +468,15 @@ namespace ClickIt
         public CustomNode EssenceCorruptionTablePanel { get; internal set; } = new();
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public HashSet<string> EssenceCorruptNames { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public HashSet<string> EssenceDontCorruptNames { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         [Menu("Show Option Overlay", "Draws outlines on Ultimatum options: green for the selected option and priority colors for the other options.", 3, 119)]
@@ -455,12 +497,21 @@ namespace ClickIt
         public CustomNode UltimatumTakeRewardModifierTablePanel { get; internal set; } = new();
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public List<string> UltimatumModifierPriority { get; set; } = [];
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public HashSet<string> UltimatumTakeRewardModifierNames { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public HashSet<string> UltimatumContinueModifierNames { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         [Menu("Show Strongbox Overlay", "When enabled, draws a visual frame around strongboxes indicating whether or not they are locked.", 1, 120)]
@@ -472,9 +523,15 @@ namespace ClickIt
         public CustomNode StrongboxFilterTablePanel { get; internal set; } = new();
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public HashSet<string> StrongboxClickIds { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+#if CLICKIT_POE2
+        [IgnoreMenu]
+#endif
         public HashSet<string> StrongboxDontClickIds { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         [Menu("Settings", 1, 121)]

@@ -45,7 +45,7 @@ namespace ClickIt.Tests.Features.Click
         [TestMethod]
         public void TryCollectCandidates_CollectsValidOptions_UsingProvidedModifierNames_WhenFailureLoggingIsDisabled()
         {
-            Element option = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
+            Element option = (Element)RuntimeHelpers.GetUninitializedObject(typeof(VisibleOptionProbe));
             List<string> logs = [];
 
             bool ok = UltimatumGroundOptionCollector.TryCollectCandidates(
@@ -71,7 +71,7 @@ namespace ClickIt.Tests.Features.Click
         [TestMethod]
         public void TryCollectCandidates_SkipsNullOptions_AndKeepsCollectingValidOptions()
         {
-            Element option = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
+            Element option = (Element)RuntimeHelpers.GetUninitializedObject(typeof(VisibleOptionProbe));
             List<string> logs = [];
 
             bool ok = UltimatumGroundOptionCollector.TryCollectCandidates(
@@ -92,6 +92,12 @@ namespace ClickIt.Tests.Features.Click
             candidates[0].ModifierName.Should().Be("Unknown Modifier");
             candidates[0].PriorityIndex.Should().Be(int.MaxValue);
             logs.Should().BeEmpty();
+        }
+
+        public sealed class VisibleOptionProbe : Element
+        {
+            public new bool IsValid => true;
+            public new bool IsVisible => true;
         }
     }
 }

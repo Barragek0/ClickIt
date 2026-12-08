@@ -17,5 +17,6 @@ namespace ClickIt.Core.Runtime
         public bool IsShuttingDown { get; set; }
         internal string FlareDebug { get; set; } = "No flare evaluation recorded";
         internal bool DumpAllHotkeyWasDown { get; set; }
+        internal long LastPoE2TickAtMs;
     }
 }

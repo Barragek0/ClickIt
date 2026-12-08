@@ -232,7 +232,7 @@ namespace ClickIt.Features.Pathfinding.Grid
             if (entity == null)
                 return false;
 
-            NumVector2 grid = entity.GridPosNum;
+            NumVector2 grid = entity.GetClickItGridPosition();
             point = new PathfindingService.GridPoint((int)grid.X, (int)grid.Y);
             return true;
         }

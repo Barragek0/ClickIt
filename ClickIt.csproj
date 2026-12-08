@@ -41,6 +41,10 @@
     <Configuration>Debug</Configuration>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(ClickItHost)' == 'PoE2'">
+    <DefineConstants>$(DefineConstants);CLICKIT_POE2</DefineConstants>
+  </PropertyGroup>
+
   <!-- External ExileCore DLLs are provided by host; pass their folder with /p:exapiPackage=... -->
   <ItemGroup Condition="'$(ClickItHost)' == 'PoE1' and '$(exapiPackage)' != ''">
     <Reference Include="ExileCore">
@@ -104,7 +108,8 @@
 
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
-    <PackageReference Include="Serilog" Version="4.3.0" />
+    <PackageReference Include="Serilog" Version="4.4.0" Condition="'$(ClickItHost)' == 'PoE1'" />
+    <PackageReference Include="Serilog" Version="4.3.0" Condition="'$(ClickItHost)' == 'PoE2'" />
     <PackageReference Include="SharpDX" Version="4.2.0" />
     <PackageReference Include="SharpDX.Mathematics" Version="4.2.0" />
     <PackageReference Include="SharpDX.Direct2D1" Version="4.2.0" />
@@ -116,7 +121,10 @@
     <Compile Remove="artifacts\**\*.cs" />
     <Compile Remove="ThirdParty\Decompiled\**\*.cs" />
     <Compile Remove="Tests\**\*.cs" />
-    <Compile Remove=".scripts\**\*.cs" />
+    <Compile Remove="Scripts\**\*.cs" />
+    <Compile Remove="Platforms\**\*.cs" />
+    <Compile Include="Platforms\PoE1\PoE1OrdinaryGlobalUsings.cs;Platforms\PoE1\PoE1HostGlobalUsings.cs;Platforms\PoE1\PoE1ProductGlobalUsings.cs;Platforms\PoE1\Core\ClickIt.HostLifecycle.cs;Platforms\PoE1\Core\ClickIt.Input.cs;Platforms\PoE1\Features\Delve\DelveRevealOverlay.Host.cs;Platforms\PoE1\Features\Blight\BlightTowerReader.cs;Platforms\PoE1\Shared\Game\ExileCorePerformanceApplier.cs;Platforms\PoE1\UI\Settings\Panels\PerformanceSettingsPanelRenderer.cs" Condition="'$(ClickItHost)' == 'PoE1'" />
+    <Compile Include="Platforms\Contracts\IPluginTaskScheduler.cs;Platforms\Contracts\OrdinaryPluginTaskScheduler.cs;Platforms\Contracts\NestedPluginTask.cs;Platforms\PoE2\PoE2OrdinaryGlobalUsings.cs;Platforms\PoE2\PoE2HostGlobalUsings.cs;Platforms\PoE2\PoE2PluginTaskScheduler.cs;Platforms\PoE2\PoE2WaitTime.cs;Platforms\PoE2\PoE2TaskGlobalUsings.cs;Platforms\PoE2\PoE2Coroutine.cs;Platforms\PoE2\PoE2CoroutineRunner.cs;Platforms\PoE2\PoE2CoroutineRuntime.cs;Platforms\PoE2\PoE2CoroutineGlobalUsings.cs;Platforms\PoE2\Core\ClickIt.HostLifecycle.cs;Platforms\PoE2\Features\Delve\DelveRevealOverlay.Host.cs;Platforms\PoE2\Features\Blight\BlightTowerReader.cs;Platforms\PoE2\Shared\Game\ExileCorePerformanceApplier.cs;Platforms\PoE2\UI\Settings\Panels\PerformanceSettingsPanelRenderer.cs" Condition="'$(ClickItHost)' == 'PoE2'" />
     <Compile Update="Properties\Settings.Designer.cs">
       <AutoGen>True</AutoGen>
       <DesignTimeSharedInput>True</DesignTimeSharedInput>
@@ -132,8 +140,8 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <ThirdPartyDecompileScript>$(MSBuildProjectDirectory)\.scripts\decompile-thirdparty.ps1</ThirdPartyDecompileScript>
-    <ThirdPartyDecompilerProject>$(MSBuildProjectDirectory)\.scripts\ThirdPartyDecompiler\ThirdPartyDecompiler.csproj</ThirdPartyDecompilerProject>
+    <ThirdPartyDecompileScript>$(MSBuildProjectDirectory)\Scripts\decompile-thirdparty.ps1</ThirdPartyDecompileScript>
+    <ThirdPartyDecompilerProject>$(MSBuildProjectDirectory)\Scripts\ThirdPartyDecompiler\ThirdPartyDecompiler.csproj</ThirdPartyDecompilerProject>
     <ThirdPartyDecompileEnabled Condition="'$(ThirdPartyDecompileEnabled)' == ''">false</ThirdPartyDecompileEnabled>
     <SkipThirdPartyDecompile Condition="'$(SkipThirdPartyDecompile)' == ''">false</SkipThirdPartyDecompile>
   </PropertyGroup>
@@ -161,7 +169,7 @@
            Text="Incomplete PoE1 host reference folder: $(exapiPackage)." />
     <Error Condition="'$(ClickItHost)' == 'PoE2' and (!Exists('$(ClickItPoE2ReferencePath)\ExileCore2.dll') or !Exists('$(ClickItPoE2ReferencePath)\GameOffsets2.dll') or !Exists('$(ClickItPoE2ReferencePath)\ProcessMemoryUtilities.dll') or !Exists('$(ClickItPoE2ReferencePath)\Hexa.NET.ImGui.dll') or !Exists('$(ClickItPoE2ReferencePath)\HexaGen.Runtime.dll'))"
            Text="Incomplete PoE2 host reference folder: $(ClickItPoE2ReferencePath). Supply exilecore2Package or a valid PoE2 development reference folder; PoE1 fallback is forbidden." />
-    <Error Condition="'$(ClickItHost)' == 'PoE2'" Text="PoE2 production and regression projects are not yet ported. Use the inert HostCompatibilityProbe for host qualification." />
+    <Error Condition="'$(ClickItProductScope)' != ''" Text="ClickItProductScope is unsupported; build the complete product." />
   </Target>
 
 </Project>

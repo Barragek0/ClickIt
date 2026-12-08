@@ -235,8 +235,8 @@ namespace ClickIt.Tests.Features.Click
 
         private static PrimaryAltarComponent CreateCachePrimedAltar(AltarType altarType)
         {
-            Element topElement = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
-            Element bottomElement = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
+            Element topElement = (Element)RuntimeHelpers.GetUninitializedObject(typeof(ValidAltarElementProbe));
+            Element bottomElement = (Element)RuntimeHelpers.GetUninitializedObject(typeof(ValidAltarElementProbe));
             var altar = TestBuilders.BuildPrimary(
                 new SecondaryAltarComponent(topElement, [], []),
                 new SecondaryAltarComponent(bottomElement, [], []));
@@ -244,6 +244,11 @@ namespace ClickIt.Tests.Features.Click
 
             altar.IsValidCached().Should().BeTrue();
             return altar;
+        }
+
+        public sealed class ValidAltarElementProbe : Element
+        {
+            public new bool IsValid => true;
         }
     }
 }

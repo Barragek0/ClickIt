@@ -115,6 +115,16 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [TestCategory("Boundary")]
+        public void TryComputeGridDirectionPoint_RejectsNonFiniteOrOverflowingCoordinates()
+        {
+            OffscreenTargetResolver.TryComputeGridDirectionPoint(new Vector2(float.NaN, 0f), 1f, 1f, 25f, out _).Should().BeFalse();
+            OffscreenTargetResolver.TryComputeGridDirectionPoint(Vector2.Zero, float.PositiveInfinity, 1f, 25f, out _).Should().BeFalse();
+            OffscreenTargetResolver.TryComputeGridDirectionPoint(Vector2.Zero, 1f, 1f, float.NaN, out _).Should().BeFalse();
+            OffscreenTargetResolver.TryComputeGridDirectionPoint(Vector2.Zero, float.MaxValue, -float.MaxValue, 25f, out _).Should().BeFalse();
+        }
+
+        [TestMethod]
         public void TryComputeGridDirectionPoint_ReturnsProjectedPoint_ForValidDirection()
         {
             bool ok = OffscreenTargetResolver.TryComputeGridDirectionPoint(

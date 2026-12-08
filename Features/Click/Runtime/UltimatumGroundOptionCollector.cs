@@ -47,13 +47,9 @@ namespace ClickIt.Features.Click.Runtime
         }
 
         private static bool IsElementValid(Element element)
-            => DynamicAccess.TryReadBool(element, DynamicAccessProfiles.IsValid, out bool isValid)
-                ? isValid
-                : element.IsValid;
+            => DynamicAccess.TryReadBool(element, DynamicAccessProfiles.IsValid, out bool isValid) && isValid;
 
         private static bool IsElementVisible(Element element)
-            => DynamicAccess.TryReadBool(element, DynamicAccessProfiles.IsVisible, out bool isVisible)
-                ? isVisible
-                : element.IsVisible;
+            => DynamicAccess.TryReadBool(element, DynamicAccessProfiles.IsVisible, out bool isVisible) && isVisible;
     }
 }

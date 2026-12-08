@@ -125,7 +125,7 @@ namespace ClickIt.Features.Altars
                 if (camera == null || !entity.IsValid)
                     return false;
 
-                NumVector2 point = camera.WorldToScreen(entity.PosNum);
+                NumVector2 point = camera.WorldToScreen(entity.GetClickItWorldPosition());
                 source = new(point.X, point.Y);
                 return float.IsFinite(point.X) && float.IsFinite(point.Y);
             }

@@ -1,0 +1,40 @@
+#pragma warning disable IDE0005
+
+// Existing PoE1 test-specific native import aliases.
+global using ExileCorePoEMemory = ExileCore.PoEMemory;
+global using PoEMemoryComponents = ExileCore.PoEMemory.Components;
+global using PoEMemoryElements = ExileCore.PoEMemory.Elements;
+global using ElementsAtlasElements = ExileCore.PoEMemory.Elements.AtlasElements;
+global using ElementsExpeditionElements = ExileCore.PoEMemory.Elements.ExpeditionElements;
+global using ElementsInventoryElements = ExileCore.PoEMemory.Elements.InventoryElements;
+global using ElementsNecropolis = ExileCore.PoEMemory.Elements.Necropolis;
+global using ElementsSanctum = ExileCore.PoEMemory.Elements.Sanctum;
+global using ElementsVillage = ExileCore.PoEMemory.Elements.Village;
+global using PoEMemoryFilesInMemory = ExileCore.PoEMemory.FilesInMemory;
+global using FilesInMemoryAncestor = ExileCore.PoEMemory.FilesInMemory.Ancestor;
+global using FilesInMemoryArchnemesis = ExileCore.PoEMemory.FilesInMemory.Archnemesis;
+global using FilesInMemoryAtlas = ExileCore.PoEMemory.FilesInMemory.Atlas;
+global using FilesInMemoryLabyrinth = ExileCore.PoEMemory.FilesInMemory.Labyrinth;
+global using FilesInMemoryMetamorph = ExileCore.PoEMemory.FilesInMemory.Metamorph;
+global using FilesInMemorySanctum = ExileCore.PoEMemory.FilesInMemory.Sanctum;
+global using FilesInMemoryUltimatum = ExileCore.PoEMemory.FilesInMemory.Ultimatum;
+global using FilesInMemoryVillage = ExileCore.PoEMemory.FilesInMemory.Village;
+global using PoEMemoryMemoryObjects = ExileCore.PoEMemory.MemoryObjects;
+global using MemoryObjectsAncestor = ExileCore.PoEMemory.MemoryObjects.Ancestor;
+global using MemoryObjectsHeist = ExileCore.PoEMemory.MemoryObjects.Heist;
+global using MemoryObjectsMetamorph = ExileCore.PoEMemory.MemoryObjects.Metamorph;
+global using PoEMemoryModels = ExileCore.PoEMemory.Models;
+global using ExileCoreRenderQ = ExileCore.RenderQ;
+global using SharedAtlasHelper = ExileCore.Shared.AtlasHelper;
+global using SharedCache = ExileCore.Shared.Cache;
+global using SharedEnums = ExileCore.Shared.Enums;
+global using SharedHelpers = ExileCore.Shared.Helpers;
+global using HelpersMoreLinq = ExileCore.Shared.Helpers.MoreLinq;
+global using SharedInterfaces = ExileCore.Shared.Interfaces;
+global using SharedStatic = ExileCore.Shared.Static;
+global using GameOffsetsComponents = GameOffsets.Components;
+global using GameOffsetsNative = GameOffsets.Native;
+global using GameOffsetsObjects = GameOffsets.Objects;
+global using ProcessMemoryUtilitiesInternal = ProcessMemoryUtilities.Internal;
+global using ProcessMemoryUtilitiesManaged = ProcessMemoryUtilities.Managed;
+global using ProcessMemoryUtilitiesNative = ProcessMemoryUtilities.Native;

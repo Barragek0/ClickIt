@@ -13,13 +13,20 @@ namespace ClickIt.Shared.Input
         bool SanctumRewardWindowOpen,
         bool MicrotransactionShopWindowOpen,
         bool ResurrectPanelOpen,
-        bool NpcDialogOpen);
+        bool NpcDialogOpen,
+        bool WorldMapOpen = false,
+        bool Unreadable = false);
 
+#if CLICKIT_POE2
+    public class InputHandler(ClickItSettings settings, GameController? gameController = null)
+#else
     public class InputHandler(ClickItSettings settings)
+#endif
     {
         private readonly ClickItSettings _settings = settings;
         private readonly ToggleItemsController _toggleItemsController = new(settings, Keyboard.KeyPress);
         private readonly InputHotkeyStateService _hotkeyStateService = new(settings);
+        private Func<Keys, bool> KeyStateProvider => field ??= IsKeyDownForInput;
         internal Func<bool>? IsPortalScrollWaiting { get; set; }
 
         public bool TriggerToggleItems()
@@ -99,7 +106,8 @@ namespace ClickIt.Shared.Input
             bool blockOnOpenPanels = _settings?.BlockOnOpenLeftRightPanel?.Value == true;
             bool isPoeActive = IsPOEActive(gameController);
             bool isPanelOpen = IsPanelOpen(gameController);
-            bool isInTownOrHideout = IsInTownOrHideout(gameController);
+            bool? isSafeArea = AreaClassification.IsSafeArea(gameController);
+            bool isInTownOrHideout = isSafeArea != false;
             bool isInToggleItemsPostClickBlockWindow = IsInToggleItemsPostClickBlockWindow();
             bool isEscapeState = IsEscapeState(gameController);
             bool isPausedInputBlocked = GameInputSafety.ShouldBlockInput(gameController, _settings, allowWhenPaused);
@@ -118,6 +126,7 @@ namespace ClickIt.Shared.Input
                 && (!isRitualActive || clickHotkeyHeld);
 
             if (!allowed)
+            {
                 failureReason = ResolveCanClickFailureReason(
                     isPoeActive,
                     isPanelOpen,
@@ -127,6 +136,9 @@ namespace ClickIt.Shared.Input
                     uiBlockingReason,
                     blockOnOpenPanels,
                     isPausedInputBlocked);
+                if (isSafeArea == null && failureReason == "In town/hideout.")
+                    failureReason = "Area is unavailable.";
+            }
 
             return allowed;
         }
@@ -152,12 +164,34 @@ namespace ClickIt.Shared.Input
             => IsClickHotkeyActiveForCurrentInputState();
 
         public bool IsClickHotkeyActiveForCurrentInputState()
-            => _hotkeyStateService.IsClickHotkeyActive(Keyboard.IsKeyDown);
+            => _hotkeyStateService.IsClickHotkeyActive(KeyStateProvider);
+
+        private bool IsKeyDownForInput(Keys key)
+        {
+#if CLICKIT_POE2
+            try
+            {
+                if (gameController != null && gameController.Window?.IsForeground() != true)
+                    return false;
+            }
+            catch { return false; }
+#endif
+            return Keyboard.IsKeyDown(key);
+        }
 
         private string? GetUiBlockingReason(GameController? gameController, bool allowUltimatum = false)
-            => ResolveUiBlockingReason(
-                CaptureUiBlockingState(gameController?.IngameState?.IngameUi),
-                allowUltimatum);
+        {
+            try
+            {
+                return ResolveUiBlockingReason(
+                    CaptureUiBlockingState(gameController?.IngameState?.IngameUi),
+                    allowUltimatum);
+            }
+            catch
+            {
+                return "UI state is unreadable.";
+            }
+        }
 
         private static readonly string[] ChatPanelNames = ["ChatTitlePanel"];
         private static readonly string[] AtlasPanelNames = ["Atlas", "AtlasPanel"];
@@ -172,12 +206,30 @@ namespace ClickIt.Shared.Input
         private static readonly string[] MicrotransactionShopWindowNames = ["MicrotransactionShopWindow"];
         private static readonly string[] ResurrectPanelNames = ["ResurrectPanel"];
         private static readonly string[] NpcDialogNames = ["NpcDialog"];
+#if CLICKIT_POE2
+        private static readonly string[] WorldMapNames = ["WorldMap"];
+#endif
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<PropertyCacheKey, PropertyInfo?> PropertyInfoCache = new();
 
         private readonly record struct PropertyCacheKey(Type Type, string Name);
 
         internal static UiBlockingState CaptureUiBlockingState(object? uiState)
+        {
+            if (uiState == null)
+                return default(UiBlockingState) with { Unreadable = true };
+            try
+            {
+                return CaptureUiBlockingStateCore(uiState);
+            }
+            catch
+            {
+                // A changing host UI must never turn an unreadable panel into permission to click.
+                return default(UiBlockingState) with { Unreadable = true };
+            }
+        }
+
+        private static UiBlockingState CaptureUiBlockingStateCore(object? uiState)
         {
             return new UiBlockingState(
                 ChatOpen: IsUiElementVisible(uiState, ChatPanelNames),
@@ -192,15 +244,25 @@ namespace ClickIt.Shared.Input
                 SanctumRewardWindowOpen: IsUiElementVisible(uiState, SanctumRewardWindowNames),
                 MicrotransactionShopWindowOpen: IsUiElementVisible(uiState, MicrotransactionShopWindowNames),
                 ResurrectPanelOpen: IsUiElementVisible(uiState, ResurrectPanelNames),
-                NpcDialogOpen: IsUiElementVisible(uiState, NpcDialogNames));
+                NpcDialogOpen: IsUiElementVisible(uiState, NpcDialogNames),
+#if CLICKIT_POE2
+                WorldMapOpen: IsUiElementVisible(uiState, WorldMapNames)
+#else
+                WorldMapOpen: false
+#endif
+                );
         }
 
         internal static string? ResolveUiBlockingReason(UiBlockingState state, bool otherUltimatumClickEnabled)
         {
+            if (state.Unreadable)
+                return "UI state is unreadable.";
             if (state.ChatOpen)
                 return "Chat is open.";
             if (state.AtlasPanelOpen)
                 return "Atlas panel is open.";
+            if (state.WorldMapOpen)
+                return "World map is open.";
             if (state.AtlasTreePanelOpen)
                 return "Atlas tree panel is open.";
             if (state.PassiveTreePanelOpen)
@@ -239,7 +301,9 @@ namespace ClickIt.Shared.Input
                 if (element == null)
                     continue;
 
-                if (GetCachedProperty(element.GetType(), "IsVisible")?.GetValue(element) is true)
+                if (GetCachedProperty(element.GetType(), "IsVisible")?.GetValue(element) is not bool visible)
+                    throw new InvalidOperationException("UI element visibility is unreadable.");
+                if (visible)
                     return true;
             }
 
@@ -362,11 +426,11 @@ namespace ClickIt.Shared.Input
             => !hasRestrictedItems && !disableKeyActive && !mouseButtonBlocked;
 
         public bool IsLazyModeDisableActiveForCurrentInputState()
-            => _hotkeyStateService.IsLazyModeDisableActive(Keyboard.IsKeyDown);
+            => _hotkeyStateService.IsLazyModeDisableActive(KeyStateProvider);
 
         // The mouse-held disable settings (left/right click held) pause lazy-mode clicking so the plugin never fights the player's own held attack/skill buttons; the click hotkey still overrides, so holding the hotkey restores clicking.
         private bool IsLazyModeMouseButtonBlockActive()
-            => GetMouseButtonBlockingState(_settings, Keyboard.IsKeyDown).mouseButtonBlocks;
+            => GetMouseButtonBlockingState(_settings, KeyStateProvider).mouseButtonBlocks;
 
         public static (bool leftClickBlocks, bool rightClickBlocks, bool mouseButtonBlocks)
             GetMouseButtonBlockingState(ClickItSettings settings, Func<Keys, bool> keyStateProvider)
@@ -386,18 +450,19 @@ namespace ClickIt.Shared.Input
 
         private static bool IsPanelOpen(GameController gameController)
         {
-            if (gameController == null)
-                return false;
-
-            IngameUIElements? ui = gameController.IngameState?.IngameUi;
-            if (ui == null)
-                return false;
-
-            return HasOpenSidePanels(ui.OpenLeftPanel?.Address ?? 0, ui.OpenRightPanel?.Address ?? 0);
+            try
+            {
+                IngameUIElements? ui = gameController?.IngameState?.IngameUi;
+                return ui == null || HasOpenSidePanels(ui.OpenLeftPanel?.Address ?? 0, ui.OpenRightPanel?.Address ?? 0);
+            }
+            catch
+            {
+                return true;
+            }
         }
 
         private static bool IsInTownOrHideout(GameController gameController)
-            => AreaClassification.IsSafeArea(gameController) == true;
+            => AreaClassification.IsSafeArea(gameController) != false;
 
         internal static bool HasOpenSidePanels(long leftPanelAddress, long rightPanelAddress)
             => leftPanelAddress != 0 || rightPanelAddress != 0;

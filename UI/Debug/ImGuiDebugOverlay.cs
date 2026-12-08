@@ -18,9 +18,9 @@ internal sealed partial class ImGuiDebugOverlay(
     private static readonly NumVec4 CLime = Vec4(Color.Lime);
     private static readonly NumVec4 CGold = Vec4(Color.Gold);
     private static readonly NumVec4 CLightBlue = Vec4(Color.LightBlue);
-    private static readonly NumVec4 CBuildAction = Vec4(new Color(0, 190, 0));     // deep green â€” plan BUILD
-    private static readonly NumVec4 CUpgradeAction = Vec4(new Color(255, 80, 80)); // red â€” plan UPGRADE
-    private static readonly NumVec4 CSpecialAction = Vec4(new Color(0, 200, 200)); // cyan â€” plan 3->4 SPECIALIZATION
+    private static readonly NumVec4 CBuildAction = Vec4(HostColor.Rgba(0, 190, 0));     // deep green â€” plan BUILD
+    private static readonly NumVec4 CUpgradeAction = Vec4(HostColor.Rgba(255, 80, 80)); // red â€” plan UPGRADE
+    private static readonly NumVec4 CSpecialAction = Vec4(HostColor.Rgba(0, 200, 200)); // cyan â€” plan 3->4 SPECIALIZATION
 
     private readonly ClickItSettings _settings = settings;
     private readonly PerformanceMonitor? _performanceMonitor = performanceMonitor;
@@ -1511,7 +1511,7 @@ internal sealed partial class ImGuiDebugOverlay(
                     _ = ImGui.TableNextColumn();
                     ImGui.TextUnformatted(t.ToString());
                     _ = ImGui.TableNextColumn();
-                    ImGui.TextUnformatted($"({e.GridPosNum.X:F0},{e.GridPosNum.Y:F0})");
+                    ImGui.TextUnformatted($"({e.GetClickItGridPosition().X:F0},{e.GetClickItGridPosition().Y:F0})");
                     _ = ImGui.TableNextColumn();
                     DrawLiteralColored(BlightTowerColors.AsVector4(mapped.Value), typeLabel);
                     _ = ImGui.TableNextColumn();
@@ -1650,7 +1650,7 @@ internal sealed partial class ImGuiDebugOverlay(
         {
             if (seg.IsPhantom) return CWhite;
             Color c = BlightCoverageFlags.GetLaneColor(seg, strategy);
-            return Vec4(new Color(c.R, c.G, c.B, (byte)255));
+            return Vec4(HostColor.Rgba(c.R, c.G, c.B, (byte)255));
         }
 
         // Only the top-most branch headers are collapsed by default; their sub-lanes stay open.
@@ -2398,7 +2398,7 @@ internal sealed partial class ImGuiDebugOverlay(
         Entity? pumpEntity = _blight.PumpEntity;
         if (pumpEntity != null)
         {
-            sb.AppendLine($"Pump: grid=({pumpEntity.GridPosNum.X:F0},{pumpEntity.GridPosNum.Y:F0}) world=({pumpEntity.PosNum.X:F0},{pumpEntity.PosNum.Y:F0})");
+            sb.AppendLine($"Pump: grid=({pumpEntity.GetClickItGridPosition().X:F0},{pumpEntity.GetClickItGridPosition().Y:F0}) world=({pumpEntity.GetClickItWorldPosition().X:F0},{pumpEntity.GetClickItWorldPosition().Y:F0})");
         }
         sb.AppendLine(_blight.DumpPumpStateMachine());
         sb.Append(_blight.DumpPathwayDebug());
@@ -2576,7 +2576,7 @@ internal sealed partial class ImGuiDebugOverlay(
     internal static string TrimPath(string? path)
         => string.IsNullOrWhiteSpace(path) ? "<none>" : path.Length <= 80 ? path : path[..77] + "...";
 
-    internal static string ToCompass(SharpDX.Vector2 delta)
+    internal static string ToCompass(Vector2 delta)
     {
         float angle = (float)(Math.Atan2(delta.Y, delta.X) * 180.0 / Math.PI);
         angle = (angle + 360f) % 360f;

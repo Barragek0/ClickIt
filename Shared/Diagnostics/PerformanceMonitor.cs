@@ -13,25 +13,6 @@ namespace ClickIt.Shared.Diagnostics
         SkillAutomation = 8
     }
 
-    public enum RenderSection
-    {
-        Unknown = 0,
-        LazyMode = 1,
-        DebugOverlay = 2,
-        AltarOverlay = 3,
-        UltimatumOverlay = 4,
-        StrongboxOverlay = 5,
-        PathfindingOverlay = 6,
-        BlightOverlay = 9,
-        ClickHotkeyToggle = 10,
-        InventoryFullWarning = 11,
-        UiRegionRectangle = 12,
-        PerformanceOverlay = 13,
-        DelveRevealOverlay = 14,
-        TextFlush = 7,
-        FrameFlush = 8
-    }
-
     // Per-feature domain work (label scan, altar scan, blight refresh, path build, ...). Recorded at the processing boundaries independent of rendering or the coroutine framework so the debug table can show "how much does feature X cost each run".
     public enum ProcessingSection
     {
@@ -113,7 +94,7 @@ namespace ClickIt.Shared.Diagnostics
         private long _lastWorkingSetFetchMs;
         private double _cachedWorkingSetMb;
 
-        // Rolling DLR-read rate (reads/sec + ms/sec) sampled on a 200ms cadence from the DynamicAccess counters, plus the share of reads in the last window that failed. The ms/sec is the actual wall-clock time spent inside dynamic reads (the freeze-relevant question — how much main-thread time do the reads actually cost), mirroring the GC Pause row.
+        // Rolling DLR-read rate (reads/sec + ms/sec) sampled on a 200ms cadence from the DynamicAccess counters, plus the share of reads in the last window that failed. The ms/sec is the actual wall-clock time spent inside dynamic reads (the freeze-relevant question â€” how much main-thread time do the reads actually cost), mirroring the GC Pause row.
         private readonly ExpiringSampleBuffer _dlrReadRateBuffer = new(expiryMs: 10_000, maxSamples: 60);
         private readonly ExpiringSampleBuffer _dlrReadMsBuffer = new(expiryMs: 10_000, maxSamples: 60);
         private readonly ExpiringSampleBuffer _gcPauseSamples = new();

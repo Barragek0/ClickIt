@@ -618,9 +618,9 @@ internal readonly record struct LaneCoverageResult(
 
 internal static class BlightCoverageFlags
 {
-    internal static readonly Color UncoveredLaneColor = new(200, 60, 60, 100);
-    private static readonly Color PartialLaneColor = new(255, 128, 0, 100);
-    private static readonly Color CompleteLaneColor = new(0, 200, 0, 100);
+    internal static readonly Color UncoveredLaneColor = HostColor.Rgba(200, 60, 60, 100);
+    private static readonly Color PartialLaneColor = HostColor.Rgba(255, 128, 0, 100);
+    private static readonly Color CompleteLaneColor = HostColor.Rgba(0, 200, 0, 100);
 
     private static readonly BlightTowerType[] s_displayOrder =
     [

@@ -327,6 +327,71 @@ namespace ClickIt.Tests.Features.Altars
             }
         }
 
+        [DataTestMethod]
+        [DataRow(0)]
+        [DataRow(100)]
+        public void TryPlayTestSound_ValidWavePreservesVolumeEndpoints(int volume)
+        {
+            var settings = new ClickItSettings();
+            settings.AlertSoundVolume.Value = volume;
+            settings.AutoDownloadAlertSound.Value = false;
+            string tempDirectory = Path.Combine(Path.GetTempPath(), "ClickItAudioVolume_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDirectory);
+            string soundPath = Path.Combine(tempDirectory, "alert.wav");
+            try
+            {
+                WriteTestWave(soundPath, 160, false);
+                List<(string Path, int Volume)> observed = [];
+                var service = new AlertService(() => settings, () => settings, () => tempDirectory,
+                    () => null, static (_, _) => { }, static (_, _) => { },
+                    playSound: (path, value) => observed.Add((path, value)));
+
+                service.TryPlayTestSound(out TimeSpan duration).Should().BeTrue();
+
+                observed.Should().Equal((soundPath, volume));
+                duration.Should().BeGreaterThan(TimeSpan.Zero);
+            }
+            finally
+            {
+                File.Delete(soundPath);
+                Directory.Delete(tempDirectory);
+            }
+        }
+
+        [DataTestMethod]
+        [DataRow(false, false, "not available")]
+        [DataRow(true, false, "sound controller is unavailable")]
+        [DataRow(true, true, "Failed to play test alert sound")]
+        public void TryPlayTestSound_UnavailableOrThrowingPlayback_ReportsFailureWithoutDuration(
+            bool createWave, bool throwingPlayer, string expectedError)
+        {
+            var settings = new ClickItSettings();
+            settings.AutoDownloadAlertSound.Value = false;
+            string tempDirectory = Path.Combine(Path.GetTempPath(), "ClickItAudioFailure_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDirectory);
+            string soundPath = Path.Combine(tempDirectory, "alert.wav");
+            try
+            {
+                if (createWave)
+                    WriteTestWave(soundPath, 160, false);
+
+                List<string> errors = [];
+                var service = new AlertService(() => settings, () => settings, () => tempDirectory,
+                    () => null, static (_, _) => { }, (message, _) => errors.Add(message),
+                    playSound: throwingPlayer ? static (_, _) => throw new IOException("synthetic failure") : null);
+
+                service.TryPlayTestSound(out TimeSpan duration).Should().BeFalse();
+
+                duration.Should().Be(TimeSpan.Zero);
+                errors.Should().ContainSingle(message => message.Contains(expectedError, StringComparison.Ordinal));
+            }
+            finally
+            {
+                File.Delete(soundPath);
+                Directory.Delete(tempDirectory);
+            }
+        }
+
         private static void WriteTestWave(string path, uint dataBytes, bool includeOddLengthChunk)
         {
             using FileStream stream = File.Create(path);

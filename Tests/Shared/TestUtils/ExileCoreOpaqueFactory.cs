@@ -26,7 +26,11 @@ namespace ClickIt.Tests.Shared.TestUtils
                         nameof(Entity.Rarity),
                         nameof(Entity.IsAlive),
                         nameof(Entity.IsHostile),
+#if CLICKIT_POE2
+                        nameof(Entity.Pos),
+#else
                         nameof(Entity.PosNum),
+#endif
                         "GetComponent<T>()"
                     ],
                     Rationale: "Many Entity properties derive from ExileCore memory access or dependent component state rather than local in-memory fields."),

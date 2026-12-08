@@ -31,11 +31,15 @@ internal static class BlightMenuInteractions
 
     internal static string? ReadUpgradeResultTowerId(Element child)
     {
+#if CLICKIT_POE2
+        return null;
+#else
         try
         {
             return child.AsObject<BlightTowerUpgradeButton>()?.UpgradeResult?.Id;
         }
         catch { return null; }
+#endif
     }
 
     // Full readable dump of a tower label's menu element state (label, build icon, upgrade/spec menu and every child with index, address, visibility, rect and best-effort dat id) — the diagnostic for "which button did the executor actually click" (e.g. Fireball 3->4 landing on Flamethrower).

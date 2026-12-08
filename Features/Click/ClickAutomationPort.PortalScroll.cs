@@ -38,7 +38,7 @@ namespace ClickIt.Features.Click
             bool foreground = _gameController.Window?.IsForeground() == true;
             Keys key = _settings.PortalScrollHotkey.Value.Key;
             bool down = _settings.Enable.Value && _settings.PortalScrollAutomation.Value
-                && foreground && key != Keys.None && Input.GetKeyState(key);
+                && foreground && key != Keys.None && Keyboard.IsHostKeyDown(key);
             bool pressed = down && !_portalScrollKeyWasDown;
             _portalScrollKeyWasDown = down;
             if (pressed && !IsPortalScrollWaiting())

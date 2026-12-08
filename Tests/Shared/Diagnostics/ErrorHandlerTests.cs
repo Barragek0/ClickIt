@@ -42,5 +42,29 @@ namespace ClickIt.Tests.Shared.Diagnostics
             handler.RecentErrors.Should().ContainSingle();
             handler.RecentErrors[0].Should().Contain("visible failure");
         }
+
+        [DataTestMethod]
+        [DataRow(false, true, false, true, false)]
+        [DataRow(true, false, false, true, false)]
+        [DataRow(true, true, true, false, false)]
+        [DataRow(true, true, true, true, true)]
+        [DataRow(true, true, false, false, true)]
+        public void LogMessage_PreservesDebugGatesAndExactArgumentValues(
+            bool debug, bool messages, bool requireLocal, bool localDebug, bool expected)
+        {
+            var settings = new ClickItSettings();
+            settings.DebugMode.Value = debug;
+            settings.LogMessages.Value = messages;
+            List<(string Message, int Frame)> observed = [];
+            var handler = new ErrorHandler(settings, static (_, _) => { },
+                (message, frame) => observed.Add((message, frame)));
+
+            handler.LogMessage(requireLocal, localDebug, "ordinary diagnostic", 11);
+
+            if (expected)
+                observed.Should().Equal(("ordinary diagnostic", 11));
+            else
+                observed.Should().BeEmpty();
+        }
     }
 }

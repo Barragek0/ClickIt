@@ -7,8 +7,8 @@ namespace ClickIt.Features.Blight
 
         private readonly BlightService _blightService;
 
-        private static readonly Color LaneLabelColor = new(235, 235, 235, 215);
-        private static readonly Color UnassignedLaneLabelColor = new(255, 210, 70, 230);
+        private static readonly Color LaneLabelColor = HostColor.Rgba(235, 235, 235, 215);
+        private static readonly Color UnassignedLaneLabelColor = HostColor.Rgba(255, 210, 70, 230);
         private const int LaneLineWidthMap = 2;
         private const int LaneLineWidthGame = 4;
 
@@ -20,8 +20,8 @@ namespace ClickIt.Features.Blight
         private const float PathwayArrowHalfWidth = 2.5f;
         private const int PathwayArrowThickness = 3;
         private const float MapCullMargin = 60f;
-        private static readonly Color PathwayArrowSpawningColor = new(255, 70, 70, 230);
-        private static readonly Color PathwayArrowActiveColor = new(70, 255, 90, 230);
+        private static readonly Color PathwayArrowSpawningColor = HostColor.Rgba(255, 70, 70, 230);
+        private static readonly Color PathwayArrowActiveColor = HostColor.Rgba(70, 255, 90, 230);
 
         private static readonly IReadOnlyList<int> EmptyPendingNumbers = [];
         private static readonly IReadOnlyList<string> EmptyPendingStrings = [];
@@ -102,13 +102,13 @@ namespace ClickIt.Features.Blight
             Camera? camera = ctx.GameController?.Game?.IngameState?.Camera;
             if (camera == null)
                 return;
-            Size2F windowSize = ctx.WindowArea.Size;
+            Size2F windowSize = new(ctx.WindowArea.Width, ctx.WindowArea.Height);
             SubMap? largeMap = ctx.GameController?.Game?.IngameState?.IngameUi?.Map?.LargeMap;
             RenderContext rctx = new(
                 camera,
                 windowSize,
                 largeMap?.IsVisible ?? false,
-                ctx.GameController?.Player?.GridPosNum ?? new NumVector2(),
+                ctx.GameController?.Player?.GetClickItGridPosition() ?? new NumVector2(),
                 largeMap?.MapCenter ?? new NumVector2(),
                 largeMap?.MapScale ?? 1f);
 
@@ -217,9 +217,9 @@ namespace ClickIt.Features.Blight
             return ((px - c).Length() + (py - c).Length()) * 0.5f;
         }
 
-        private static readonly Color CurrentStepColor = new(0, 255, 0, 255);
+        private static readonly Color CurrentStepColor = HostColor.Rgba(0, 255, 0, 255);
 
-        private static readonly Color CurrentStepRingColor = new(0, 255, 0, 120);
+        private static readonly Color CurrentStepRingColor = HostColor.Rgba(0, 255, 0, 120);
 
         private const float CurrentStepRingPad = 2f;
 

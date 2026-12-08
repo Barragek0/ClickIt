@@ -494,10 +494,10 @@ namespace ClickIt.Tests.Features.Pathfinding
                 new PathfindingService.GridPoint(0, 0),
                 new PathfindingService.GridPoint(1, 1)
             },
-                new System.Collections.Generic.List<SharpDX.Vector2>
+                new System.Collections.Generic.List<Vector2>
             {
-                new SharpDX.Vector2(10, 10),
-                new SharpDX.Vector2(20, 20)
+                new Vector2(10, 10),
+                new Vector2(20, 20)
             },
                 "Metadata/SomeTarget");
 
@@ -561,11 +561,11 @@ namespace ClickIt.Tests.Features.Pathfinding
                 BuiltPath: true,
                 ResolvedFromPath: true,
                 ResolvedClickPoint: true,
-                WindowCenter: new SharpDX.Vector2(100, 100),
-                TargetScreen: new SharpDX.Vector2(150, 140),
-                ClickScreen: new SharpDX.Vector2(120, 118),
-                PlayerGrid: new SharpDX.Vector2(10, 20),
-                TargetGrid: new SharpDX.Vector2(30, 40),
+                WindowCenter: new Vector2(100, 100),
+                TargetScreen: new Vector2(150, 140),
+                ClickScreen: new Vector2(120, 118),
+                PlayerGrid: new Vector2(10, 20),
+                TargetGrid: new Vector2(30, 40),
                 MovementSkillDebug: "ShieldCharge"));
 
             OffscreenMovementDebugSnapshot snapshot = service.GetLatestOffscreenMovementDebug();

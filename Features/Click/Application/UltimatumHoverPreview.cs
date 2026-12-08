@@ -105,7 +105,7 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
                 if ((panelVisible ? panel?.Address ?? 0 : 0) != _panelAddress
                     || (dependencies.Settings.ShowUltimatumOptionOverlay?.Value != true
                         && !(panelVisible ? dependencies.Settings.IsOtherUltimatumClickEnabled() : dependencies.Settings.IsInitialUltimatumClickEnabled()))
-                    || Input.GetKeyState(Keys.LButton) || Input.GetKeyState(Keys.RButton)
+                    || Keyboard.IsHostKeyDown(Keys.LButton) || Keyboard.IsHostKeyDown(Keys.RButton)
                     || !Mouse.GetCursorPos(out Mouse.POINT original))
                     return false;
 

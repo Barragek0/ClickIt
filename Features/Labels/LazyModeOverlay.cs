@@ -58,7 +58,7 @@ namespace ClickIt.Features.Labels
             string restrictionReason = GetLazyModeRestrictionDisplayReason(_lazyModeBlockerService?.LastRestrictionReason);
 
             (bool leftClickBlocks, bool rightClickBlocks, bool mouseButtonBlocks) =
-                InputHandler.GetMouseButtonBlockingState(ctx.Settings, Input.GetKeyState);
+                InputHandler.GetMouseButtonBlockingState(ctx.Settings, Keyboard.IsHostKeyDown);
 
             Keys clickLabelKey = ctx.Settings.ClickLabelKeyBinding;
             bool hotkeyHeld = _inputHandler.IsClickHotkeyActiveForCurrentInputState();

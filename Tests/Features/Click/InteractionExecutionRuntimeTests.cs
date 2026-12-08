@@ -3,6 +3,115 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class InteractionExecutionRuntimeTests
     {
+        [DataTestMethod]
+        [TestCategory("Scenario")]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void Execute_ManualCursorStillMatchingDispatches(bool holdClick)
+        {
+            int intervals = 0;
+            var runtime = new InteractionExecutionRuntime(new InteractionExecutionRuntimeDependencies(
+                _ => true, _ => true, _ => { },
+                (_, _, _, _, _, _, _, validate) => validate?.Invoke() == true,
+                (_, _, _, _, _, _, validate) => validate?.Invoke() == true,
+                () => intervals++, GetCursorPosition: () => new System.Drawing.Point(450, 360)));
+
+            bool executed = runtime.Execute(new InteractionExecutionRequest(
+                ClickPosition: new Vector2(450, 360), ExpectedElement: null, Controller: null,
+                UseHoldClick: holdClick, ForceUiHoverVerification: false, AllowWhenHotkeyInactive: true,
+                AvoidCursorMove: true, OutsideWindowLogMessage: "outside", CanDispatchClick: () => true));
+
+            executed.Should().BeTrue();
+            intervals.Should().Be(1);
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void Execute_ManualCursorMovementCancelsBeforeDispatch(bool holdClick)
+        {
+            System.Drawing.Point? cursor = new System.Drawing.Point(450, 360);
+            int dispatchCalls = 0;
+            int intervals = 0;
+            bool Dispatch(Func<bool>? validate)
+            {
+                dispatchCalls++;
+                validate.Should().NotBeNull();
+                validate!().Should().BeTrue();
+                cursor = new System.Drawing.Point(451, 360);
+                return validate();
+            }
+
+            var runtime = new InteractionExecutionRuntime(new InteractionExecutionRuntimeDependencies(
+                _ => true,
+                point => point == new Vector2(100, 200),
+                _ => { },
+                (_, _, _, _, _, _, _, validate) => Dispatch(validate),
+                (_, _, _, _, _, _, validate) => Dispatch(validate),
+                () => intervals++,
+                GetCursorPosition: () => cursor));
+            bool executed = runtime.Execute(new InteractionExecutionRequest(
+                ClickPosition: new Vector2(450, 360), ExpectedElement: null, Controller: null,
+                UseHoldClick: holdClick, ForceUiHoverVerification: false, AllowWhenHotkeyInactive: true,
+                AvoidCursorMove: true, OutsideWindowLogMessage: "outside", ClientClickPosition: new Vector2(100, 200)));
+
+            executed.Should().BeFalse();
+            dispatchCalls.Should().Be(1);
+            intervals.Should().Be(0);
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void Execute_ManualCursorStillRechecksExistingDispatchGuard(bool holdClick)
+        {
+            bool enabled = true;
+            bool Dispatch(Func<bool>? validate)
+            {
+                validate.Should().NotBeNull();
+                validate!().Should().BeTrue();
+                enabled = false;
+                return validate();
+            }
+
+            var runtime = new InteractionExecutionRuntime(new InteractionExecutionRuntimeDependencies(
+                _ => true, _ => true, _ => { },
+                (_, _, _, _, _, _, _, validate) => Dispatch(validate),
+                (_, _, _, _, _, _, validate) => Dispatch(validate),
+                () => { }, GetCursorPosition: () => new System.Drawing.Point(450, 360)));
+            bool executed = runtime.Execute(new InteractionExecutionRequest(
+                ClickPosition: new Vector2(450, 360), ExpectedElement: null, Controller: null,
+                UseHoldClick: holdClick, ForceUiHoverVerification: false, AllowWhenHotkeyInactive: true,
+                AvoidCursorMove: true, OutsideWindowLogMessage: "outside", CanDispatchClick: () => enabled));
+
+            executed.Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [TestCategory("Boundary")]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void Execute_ManualCursorMustBeReadableAndStillAtSelectedPoint(bool unavailable)
+        {
+            System.Drawing.Point? cursor = unavailable ? null : new System.Drawing.Point(451, 360);
+            int dispatchCalls = 0;
+            var runtime = new InteractionExecutionRuntime(new InteractionExecutionRuntimeDependencies(
+                _ => true, _ => true, _ => { },
+                (_, _, _, _, _, _, _, _) => { dispatchCalls++; return true; },
+                (_, _, _, _, _, _, _) => { dispatchCalls++; return true; },
+                () => { }, GetCursorPosition: () => cursor));
+
+            bool executed = runtime.Execute(new InteractionExecutionRequest(
+                ClickPosition: new Vector2(450, 360), ExpectedElement: null, Controller: null,
+                UseHoldClick: false, ForceUiHoverVerification: false, AllowWhenHotkeyInactive: true,
+                AvoidCursorMove: true, OutsideWindowLogMessage: "outside"));
+
+            executed.Should().BeFalse();
+            dispatchCalls.Should().Be(0);
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void Execute_ForwardsLiveSettingCheckToHoldClick()

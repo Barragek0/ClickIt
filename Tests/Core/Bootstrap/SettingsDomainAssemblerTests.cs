@@ -89,6 +89,45 @@ namespace ClickIt.Tests.Core.Bootstrap
             }
         }
 
+        [TestMethod]
+        public void WireActions_DisposeRemovesOriginallySubscribedNodes_AfterNodeReplacement()
+        {
+            var settings = new ClickItSettings();
+            var effectiveSettings = new ClickItSettings();
+            var registry = new PluginServiceRegistry();
+            var alertService = CreateAlertService(settings, Path.GetTempPath(), []);
+            ButtonNode[] originalNodes =
+            [
+                settings.OpenConfigDirectory, settings.ReloadAlertSound, settings.TestAlertSound,
+                effectiveSettings.OpenConfigDirectory, effectiveSettings.ReloadAlertSound, effectiveSettings.TestAlertSound
+            ];
+            int[] originalCounts = originalNodes.Select(GetHandlerCount).ToArray();
+
+            SettingsDomainAssembler.WireActions(settings, effectiveSettings, alertService, registry);
+            originalNodes.Select(GetHandlerCount).Should().Equal(originalCounts.Select(count => count + 1));
+
+            foreach (ClickItSettings instance in new[] { settings, effectiveSettings })
+            {
+                instance.OpenConfigDirectory = new ButtonNode();
+                instance.ReloadAlertSound = new ButtonNode();
+                instance.TestAlertSound = new ButtonNode();
+            }
+
+            registry.DisposeAll();
+            originalNodes.Select(GetHandlerCount).Should().Equal(originalCounts);
+
+            ButtonNode[] replacementNodes =
+            [
+                settings.OpenConfigDirectory, settings.ReloadAlertSound, settings.TestAlertSound,
+                effectiveSettings.OpenConfigDirectory, effectiveSettings.ReloadAlertSound, effectiveSettings.TestAlertSound
+            ];
+            int[] replacementCounts = replacementNodes.Select(GetHandlerCount).ToArray();
+            SettingsDomainAssembler.WireActions(settings, effectiveSettings, alertService, registry);
+            registry.DisposeAll();
+            registry.DisposeAll();
+            replacementNodes.Select(GetHandlerCount).Should().Equal(replacementCounts);
+        }
+
         private static AlertService CreateAlertService(ClickItSettings settings, string configDir, List<string> logs)
         {
             return new AlertService(

@@ -1,6 +1,7 @@
 namespace ClickIt.Tests.Core.Bootstrap
 {
     [TestClass]
+    [DoNotParallelize] // Cleanup resets a process-wide singleton.
     public class DomainAssemblerTests
     {
         [TestMethod]

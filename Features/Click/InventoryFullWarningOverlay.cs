@@ -232,7 +232,7 @@ namespace ClickIt.Features.Click
                 return null;
 
             // WorldToScreen projects from WORLD coordinates (PosNum) — the same space the world renderers and the original plugin feed it. Player.GridPosNum is grid space and would draw the warning at the wrong screen spot.
-            NumVector2 screenRaw = gameController.Game.IngameState.Camera.WorldToScreen(player.PosNum);
+            NumVector2 screenRaw = gameController.Game.IngameState.Camera.WorldToScreen(player.GetClickItWorldPosition());
             float x = screenRaw.X;
             float y = screenRaw.Y + PlayerFeetWarningOffsetY;
             if (float.IsNaN(x) || float.IsNaN(y) || float.IsInfinity(x) || float.IsInfinity(y))

@@ -27,8 +27,8 @@ internal sealed class MonsterDistancePreviewOverlay : IOverlay
                 Volatile.Write(ref _playerPosition, null);
                 return;
             }
-            NumVector2 grid = player.GridPosNum;
-            float z = player.PosNum.Z;
+            NumVector2 grid = player.GetClickItGridPosition();
+            float z = player.GetClickItWorldPosition().Z;
             const float scale = 1f / PoeMapExtension.WorldToGridConversion;
             Volatile.Write(ref _playerPosition, new PlayerPosition(new System.Numerics.Vector3(grid.X * scale, grid.Y * scale, z), Environment.TickCount64));
         }
@@ -46,7 +46,7 @@ internal sealed class MonsterDistancePreviewOverlay : IOverlay
         int distance = ResolveDistance(ctx.Settings, ctx.Settings.TransientState.DistancePreview);
         if (distance <= 0)
             return;
-        ctx.DrawQueue.EnqueueCircleInWorld(player.Center, distance / PoeMapExtension.WorldToGridConversion, new Color(50, 255, 100, 220), 2, 96, false);
+        ctx.DrawQueue.EnqueueCircleInWorld(player.Center, distance / PoeMapExtension.WorldToGridConversion, HostColor.Rgba(50, 255, 100, 220), 2, 96, false);
     }
 
     internal static int ResolveDistance(ClickItSettings settings, string? id)

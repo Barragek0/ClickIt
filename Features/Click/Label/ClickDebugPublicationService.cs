@@ -86,7 +86,7 @@ namespace ClickIt.Features.Click.Label
                 return null;
 
             string entityPath = entity.Path ?? string.Empty;
-            NumVector2 worldScreenRawVec = _dependencies.GameController.Game.IngameState.Camera.WorldToScreen(entity.PosNum);
+            NumVector2 worldScreenRawVec = _dependencies.GameController.Game.IngameState.Camera.WorldToScreen(entity.GetClickItWorldPosition());
             Vector2 worldScreenRaw = new(worldScreenRawVec.X, worldScreenRawVec.Y);
 
             RectangleF windowArea = GameWindowRectResolver.Resolve(_dependencies.GameController);

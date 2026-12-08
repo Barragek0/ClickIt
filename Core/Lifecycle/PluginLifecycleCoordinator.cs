@@ -8,7 +8,6 @@ namespace ClickIt.Core.Lifecycle
             ArgumentNullException.ThrowIfNull(settings);
 
             owner.State.Runtime.IsShuttingDown = false;
-            owner.LifecycleButtonBindings.Subscribe(settings);
             owner.State.InitializeCompositionRoot(owner, settings);
 
             ErrorHandler errorHandler = owner.State.Services.ErrorHandler
@@ -26,6 +25,7 @@ namespace ClickIt.Core.Lifecycle
             coroutineManager.StartCoroutines(owner);
 
             owner.State.FinalizeCompositionRootForStartup(owner, settings);
+            owner.LifecycleButtonBindings.Subscribe(settings);
             return true;
         }
 
@@ -35,10 +35,19 @@ namespace ClickIt.Core.Lifecycle
             ArgumentNullException.ThrowIfNull(runtimeSettings);
 
             owner.State.Runtime.IsShuttingDown = true;
-            owner.LifecycleButtonBindings.Unsubscribe(runtimeSettings, owner.GetEffectiveSettingsForLifecycle());
+            owner.LifecycleButtonBindings.Unsubscribe();
 
             StopTrackedCoroutines(owner.State);
             StopNamedClickItCoroutines();
+#if CLICKIT_POE2
+            if (owner.DeferShutdownIfWorkersRunning(() => CompleteShutdown(owner)))
+                return;
+#endif
+            CompleteShutdown(owner);
+        }
+
+        private static void CompleteShutdown(ClickIt owner)
+        {
             WaitForTrackedCoroutines(owner.State);
             WaitForNamedClickItCoroutinesShutdown();
             ClearTrackedCoroutineReferences(owner.State);

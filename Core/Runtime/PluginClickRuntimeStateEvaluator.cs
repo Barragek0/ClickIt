@@ -117,7 +117,7 @@ namespace ClickIt.Core.Runtime
             if (inputHandler != null)
                 return inputHandler.IsLazyModeDisableActiveForCurrentInputState();
 
-            return Input.GetKeyState(settings.LazyModeDisableKeyBinding);
+            return Keyboard.IsHostKeyDown(settings.LazyModeDisableKeyBinding);
         }
 
         internal static bool ResolveUseLazyModeTiming(

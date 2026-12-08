@@ -4,6 +4,23 @@ namespace ClickIt.Tests.UI
     public class ClickItSettingsScreenTests
     {
         [TestMethod]
+        public void AlertSoundTestState_IsIndependentAcrossSettingsInstancesAndReload()
+        {
+            var first = new ClickItSettings();
+            var second = new ClickItSettings();
+
+            first.UiState.TryBeginAlertSoundTest().Should().BeTrue();
+            second.UiState.IsAlertSoundTestPlaying.Should().BeFalse();
+            var restored = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(first))!;
+            restored.UiState.IsAlertSoundTestPlaying.Should().BeFalse();
+
+            first.UiState.CancelAlertSoundTest();
+            second.UiState.TryBeginAlertSoundTest().Should().BeTrue();
+            first.UiState.IsAlertSoundTestPlaying.Should().BeFalse();
+            second.UiState.CancelAlertSoundTest();
+        }
+
+        [TestMethod]
         public void AlertSoundTestState_DisablesWhilePlaying_AndCanBeStartedAgainAfterCompletion()
         {
             var settings = new ClickItSettings();

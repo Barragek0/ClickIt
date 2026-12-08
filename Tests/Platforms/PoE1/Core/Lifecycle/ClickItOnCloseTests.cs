@@ -5,6 +5,25 @@ namespace ClickIt.Tests.Core.Lifecycle
     public class ClickItOnCloseTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void DisposeAfterClose_DoesNotClearAReplacementLifecycle()
+        {
+            var plugin = new ClickIt();
+            plugin.OnClose();
+            var replacement = new LockManager(new ClickItSettings());
+            LockManager.Instance = replacement;
+            try
+            {
+                plugin.Dispose();
+                LockManager.Instance.Should().BeSameAs(replacement);
+            }
+            finally
+            {
+                LockManager.Instance = null;
+            }
+        }
+
+        [TestMethod]
         public void OnClose_ClearsPluginContextFields()
         {
             var plugin = new ClickIt();

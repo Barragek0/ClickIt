@@ -108,7 +108,7 @@ namespace ClickIt.Features.Click
                 (position, validateSettledHover, controlClick, allowWhenPaused) =>
                 {
                     if (!ClickAutomationSupport.EnsureCursorInsideGameWindowForClick("[AutoAugury] Cursor outside game window")
-                        || Input.GetKeyState(Keys.ControlKey))
+                        || Keyboard.IsHostKeyDown(Keys.ControlKey))
                         return false;
                     try
                     {

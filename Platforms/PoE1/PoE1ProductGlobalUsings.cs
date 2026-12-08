@@ -1,0 +1,41 @@
+#pragma warning disable IDE0005
+
+// Existing PoE1 product-specific import aliases.
+global using ExileCoreCoreSettings = ExileCore.CoreSettings;
+global using PoEMemory = ExileCore.PoEMemory;
+global using PoEComponents = ExileCore.PoEMemory.Components;
+global using PoEElements = ExileCore.PoEMemory.Elements;
+global using AtlasElements = ExileCore.PoEMemory.Elements.AtlasElements;
+global using ExpeditionElements = ExileCore.PoEMemory.Elements.ExpeditionElements;
+global using InventoryElements = ExileCore.PoEMemory.Elements.InventoryElements;
+global using Necropolis = ExileCore.PoEMemory.Elements.Necropolis;
+global using Sanctum = ExileCore.PoEMemory.Elements.Sanctum;
+global using Village = ExileCore.PoEMemory.Elements.Village;
+global using FilesInMemory = ExileCore.PoEMemory.FilesInMemory;
+global using AncestorFiles = ExileCore.PoEMemory.FilesInMemory.Ancestor;
+global using ArchnemesisFiles = ExileCore.PoEMemory.FilesInMemory.Archnemesis;
+global using AtlasFiles = ExileCore.PoEMemory.FilesInMemory.Atlas;
+global using LabyrinthFiles = ExileCore.PoEMemory.FilesInMemory.Labyrinth;
+global using MetamorphFiles = ExileCore.PoEMemory.FilesInMemory.Metamorph;
+global using SanctumFiles = ExileCore.PoEMemory.FilesInMemory.Sanctum;
+global using UltimatumFiles = ExileCore.PoEMemory.FilesInMemory.Ultimatum;
+global using VillageFiles = ExileCore.PoEMemory.FilesInMemory.Village;
+global using MemoryObjects = ExileCore.PoEMemory.MemoryObjects;
+global using AncestorObjects = ExileCore.PoEMemory.MemoryObjects.Ancestor;
+global using HeistObjects = ExileCore.PoEMemory.MemoryObjects.Heist;
+global using MetamorphObjects = ExileCore.PoEMemory.MemoryObjects.Metamorph;
+global using PoeModels = ExileCore.PoEMemory.Models;
+global using RenderQ = ExileCore.RenderQ;
+global using AtlasHelper = ExileCore.Shared.AtlasHelper;
+global using ExileCache = ExileCore.Shared.Cache;
+global using ExileEnums = ExileCore.Shared.Enums;
+global using ExileHelpers = ExileCore.Shared.Helpers;
+global using MoreLinq = ExileCore.Shared.Helpers.MoreLinq;
+global using ExileInterfaces = ExileCore.Shared.Interfaces;
+global using ExileStatic = ExileCore.Shared.Static;
+global using OffsetsComponents = GameOffsets.Components;
+global using NativeOffsets = GameOffsets.Native;
+global using OffsetsObjects = GameOffsets.Objects;
+global using PMUInternal = ProcessMemoryUtilities.Internal;
+global using PMUManaged = ProcessMemoryUtilities.Managed;
+global using PMUNative = ProcessMemoryUtilities.Native;

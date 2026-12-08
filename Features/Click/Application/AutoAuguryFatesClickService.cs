@@ -179,7 +179,7 @@ internal sealed class AutoAuguryFatesClickService(
                     failure = "window or cursor moved";
                     return false;
                 }
-                if ((advice.AtBoss || confirm) && Input.GetKeyState(Keys.ControlKey))
+                if ((advice.AtBoss || confirm) && Keyboard.IsHostKeyDown(Keys.ControlKey))
                 {
                     failure = "Control held during ordinary click";
                     return false;

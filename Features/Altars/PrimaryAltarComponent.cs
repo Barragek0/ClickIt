@@ -55,7 +55,7 @@ namespace ClickIt.Features.Altars
                     return cachedValidity;
 
 
-                bool isValid = TopMods?.Element?.IsValid == true && BottomMods?.Element?.IsValid == true &&
+                bool isValid = IsElementValid(TopMods?.Element) && IsElementValid(BottomMods?.Element) &&
                               !TopMods.HasUnmatchedMods && !BottomMods.HasUnmatchedMods;
 
                 _validityCache.SetValue(ValidationCacheKey, currentTime, isValid);
@@ -64,7 +64,15 @@ namespace ClickIt.Features.Altars
         }
 
         public bool AreModElementsValid()
-            => TopMods?.Element?.IsValid == true && BottomMods?.Element?.IsValid == true;
+            => IsElementValid(TopMods?.Element) && IsElementValid(BottomMods?.Element);
+
+        internal static bool IsElementValid(Element? element)
+        {
+            if (element == null)
+                return false;
+            try { return element.IsValid; }
+            catch { return DynamicAccess.TryReadBool(element, DynamicAccessProfiles.IsValid, out bool valid) && valid; }
+        }
 
         public AltarWeights? GetCachedWeights(Func<PrimaryAltarComponent, AltarWeights> weightCalculator)
         {

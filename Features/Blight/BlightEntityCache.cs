@@ -270,7 +270,7 @@ internal sealed class BlightEntityCache
     // Fail-closed world-position read for a retained structure entity (PosNum can throw on an invalid/streamed-out entity, e.g. a far-away foundation's in-world dot).
     private static System.Numerics.Vector3 SafeReadPosNum(Entity entity)
     {
-        try { return entity.PosNum; }
+        try { return entity.GetClickItWorldPosition(); }
         catch { return default; }
     }
 
@@ -852,7 +852,7 @@ internal sealed class BlightEntityCache
         {
             (Entity entity, string towerId) = towerEntities[t];
             NumVector2 grid;
-            try { grid = new NumVector2(entity.GridPosNum.X, entity.GridPosNum.Y); }
+            try { grid = entity.GetClickItGridPosition(); }
             catch { grid = default; }
             hash.Add(grid.X);
             hash.Add(grid.Y);
@@ -903,6 +903,7 @@ internal sealed class BlightEntityCache
             ? areaHash
             : long.MinValue;
         long currentAreaInstanceId = long.MinValue;
+#if !CLICKIT_POE2
         try
         {
             if (gameController.Area?.CurrentArea is { } currentArea)
@@ -911,6 +912,7 @@ internal sealed class BlightEntityCache
         catch
         {
         }
+#endif
 
         bool areaHashChanged = AreaChangeRules.HasAreaHashChanged(currentAreaHash, _lastAreaHash);
         bool areaInstanceChanged = currentAreaInstanceId != long.MinValue
@@ -982,10 +984,8 @@ internal sealed class BlightEntityCache
 
             if (IsEntityCurrentlyValid(entity))
             {
-                if (DynamicAccess.TryGetComponent(entity, out BlightTower? blightComp)
-                    && blightComp != null)
+                if (BlightTowerReader.TryGetTowerId(entity, out string towerId))
                 {
-                    string towerId = BlightHelpers.GetBlightTowerId(blightComp);
                     if (!string.IsNullOrEmpty(towerId))
                         _scanLocalTowers.Add((entity, towerId));
                 }
@@ -1110,14 +1110,14 @@ internal sealed class BlightEntityCache
                 _scanLocalKnown[existingIdx].Radius = GetTowerRadiusCached(tid);
 
                 // Restore the live world position so the in-world dot keeps rendering under a built tower.
-                _scanLocalKnown[existingIdx].WorldPos3 = te.PosNum;
+                _scanLocalKnown[existingIdx].WorldPos3 = te.GetClickItWorldPosition();
                 continue;
             }
 
             _scanLocalKnown.Add(new BlightCachedTower(tePos, mappedType.Value, upgradeLevel)
             {
                 PlannedTowerType = mappedType.Value,
-                WorldPos3 = te.PosNum,
+                WorldPos3 = te.GetClickItWorldPosition(),
                 Radius = GetTowerRadiusCached(tid)
             });
             importedTowers++;
@@ -1132,7 +1132,7 @@ internal sealed class BlightEntityCache
             _pumpEntity = localPump;
             if (localPump != null)
             {
-                _persistedPumpGridPosition = new NumVector2(localPump.GridPosNum.X, localPump.GridPosNum.Y);
+                _persistedPumpGridPosition = localPump.GetClickItGridPosition();
             }
             _knownTowers.Clear();
             _knownTowers.AddRange(_scanLocalKnown);
@@ -1427,6 +1427,7 @@ internal sealed class BlightEntityCache
         if (_towerRadiusCache.TryGetValue(towerId, out int cached))
             return cached;
 
+#if !CLICKIT_POE2
         try
         {
             if (_gameController?.Game?.Files?.BlightTowers?.EntriesList != null)
@@ -1448,6 +1449,7 @@ internal sealed class BlightEntityCache
         catch
         {
         }
+#endif
 
         int fallback = BlightTowerData.FindRadius(towerId);
         if (fallback <= 0)
@@ -1458,6 +1460,9 @@ internal sealed class BlightEntityCache
 
     internal string DumpBlightTowerDat()
     {
+#if CLICKIT_POE2
+        return "Blight Tower Dat: (not available in this host)";
+#else
         StringBuilder sb = new();
         try
         {
@@ -1486,6 +1491,7 @@ internal sealed class BlightEntityCache
             sb.AppendLine($"Blight Tower Dat: (error: {ex.Message})");
         }
         return sb.ToString();
+#endif
     }
 
     internal void UpdateKnownTowerLevel(NumVector2 position, BlightTowerType type, int upgradeLevel)
@@ -1530,7 +1536,7 @@ internal sealed class BlightEntityCache
         for (int t = 0; t < towerList.Count; t++)
         {
             NumVector2 tePos;
-            try { tePos = new NumVector2(towerList[t].Entity.GridPosNum.X, towerList[t].Entity.GridPosNum.Y); }
+            try { tePos = towerList[t].Entity.GetClickItGridPosition(); }
             catch { continue; }
             if (BlightHelpers.SameGridPosition(tePos, pos))
                 return towerList[t].Entity;
@@ -1546,7 +1552,7 @@ internal sealed class BlightEntityCache
         for (int t = 0; t < towerList.Count; t++)
         {
             NumVector2 tePos;
-            try { tePos = new NumVector2(towerList[t].Entity.GridPosNum.X, towerList[t].Entity.GridPosNum.Y); }
+            try { tePos = towerList[t].Entity.GetClickItGridPosition(); }
             catch { continue; }
             if (BlightHelpers.SameGridPosition(tePos, pos))
                 return towerList[t].Entity;
@@ -1561,7 +1567,7 @@ internal sealed class BlightEntityCache
         for (int t = 0; t < towerList.Count; t++)
         {
             NumVector2 tePos;
-            try { tePos = new NumVector2(towerList[t].Entity.GridPosNum.X, towerList[t].Entity.GridPosNum.Y); }
+            try { tePos = towerList[t].Entity.GetClickItGridPosition(); }
             catch { continue; }
             if (BlightHelpers.SameGridPosition(tePos, pos))
                 return towerList[t].TowerId;

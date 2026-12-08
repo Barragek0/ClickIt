@@ -530,7 +530,7 @@ internal sealed class BlightPlanExecutor
         try
         {
             if (gc?.Player == null) return false;
-            NumVector2 current = new(gc.Player.GridPosNum.X, gc.Player.GridPosNum.Y);
+            NumVector2 current = gc.Player.GetClickItGridPosition();
             // Low threshold so slow drift (which still moves the camera and invalidates resolved screen positions) is caught before a menu click.
             bool moved = MathF.Abs(current.X - _lastPlayerGridPos.X) > 0.25f
                       || MathF.Abs(current.Y - _lastPlayerGridPos.Y) > 0.25f;
@@ -547,7 +547,7 @@ internal sealed class BlightPlanExecutor
             Camera? camera = gc.Game?.IngameState?.Camera;
             if (camera == null || gc.Player == null) return null;
             // WorldToScreen projects from WORLD (PosNum) — feeding GridPosNum puts the stop-click in the wrong place.
-            NumVector2 screen = camera.WorldToScreen(gc.Player.PosNum);
+            NumVector2 screen = camera.WorldToScreen(gc.Player.GetClickItWorldPosition());
             return new Vector2(screen.X, screen.Y);
         }
         catch { return null; }
@@ -588,7 +588,8 @@ internal sealed class BlightPlanExecutor
         {
             if (gc?.Game?.IngameState?.Camera is not { } camera)
                 return false;
-            return BlightHelpers.IsGridPosOffScreen(camera, GameWindowRectResolver.Resolve(gc).Size, gridPos);
+            RectangleF window = GameWindowRectResolver.Resolve(gc);
+            return BlightHelpers.IsGridPosOffScreen(camera, new Size2F(window.Width, window.Height), gridPos);
         }
         catch { return false; }
     }
@@ -737,14 +738,14 @@ internal sealed class BlightPlanExecutor
         LogMenuState(service, label, message);
         _phaseStartTimestamp = Stopwatch.GetTimestamp();
         _phase = nextPhase;
-        NumVector2 playerPosition = gc.Player.GridPosNum;
+        NumVector2 playerPosition = gc.Player.GetClickItGridPosition();
         BlightPlan? plan = CurrentPlan;
         return new BlightBuildAction(BlightBuildActionKind.ClickPosition, clickPos, message, IsMenuClick: true,
             ValidateHover: hover =>
             {
                 if (!service.IsTowerBuildingEnabled || !service.IsEncounterActive
                     || !ReferenceEquals(plan, CurrentPlan)
-                    || NumVector2.DistanceSquared(playerPosition, gc.Player.GridPosNum) > 0.01f
+                    || NumVector2.DistanceSquared(playerPosition, gc.Player.GetClickItGridPosition()) > 0.01f
                     || !expected.IsVisible
                     || BlightMenuInteractions.GetControlRect(expected) is not { } region
                     || !region.Contains(clickPos)

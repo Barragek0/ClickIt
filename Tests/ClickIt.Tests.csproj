@@ -21,6 +21,9 @@
     <ClickItHost Condition="'$(ClickItHost)' == '' and '$(HasPoE1Package)' == 'true'">PoE1</ClickItHost>
     <ClickItHost Condition="'$(ClickItHost)' == '' and '$(exilecore2Package)' != ''">PoE2</ClickItHost>
     <ClickItHost Condition="'$(ClickItHost)' == ''">PoE1</ClickItHost>
+    <PoE2DevelopmentReferencePath Condition="'$(PoE2DevelopmentReferencePath)' == ''">$(MSBuildProjectDirectory)\..\..\..\PoeHelper\PoE2</PoE2DevelopmentReferencePath>
+    <ClickItPoE2ReferencePath Condition="'$(ClickItHost)' == 'PoE2' and '$(exilecore2Package)' != ''">$(exilecore2Package)</ClickItPoE2ReferencePath>
+    <ClickItPoE2ReferencePath Condition="'$(ClickItHost)' == 'PoE2' and '$(exilecore2Package)' == ''">$(PoE2DevelopmentReferencePath)</ClickItPoE2ReferencePath>
     <OutputPath>bin\$(Configuration)\</OutputPath>
     <OutputPath Condition="'$(ClickItHost)' == 'PoE2'">bin\PoE2\$(Configuration)\</OutputPath>
     <IntermediateOutputPath Condition="'$(ClickItHost)' == 'PoE2'">obj\PoE2\$(Configuration)\</IntermediateOutputPath>
@@ -31,11 +34,37 @@
     <Compile Remove="**\*IntegrationTests.cs" />
   </ItemGroup>
 
+  <PropertyGroup Condition="'$(ClickItHost)' == 'PoE2'">
+    <DefineConstants>$(DefineConstants);CLICKIT_POE2</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <Compile Remove="**\obj\**\*.cs" />
     <Compile Remove="**\bin\**\*.cs" />
     <Compile Remove="..\ThirdParty\Decompiled\**\*.cs" />
-    <Compile Remove="Harness\GameOffsetsShim\**\*.cs" />
+    <Compile Remove="Platforms\PoE1\Harness\GameOffsetsShim\**\*.cs" />
+    <Compile Remove="Platforms\PoE1\**\*.cs" Condition="'$(ClickItHost)' != 'PoE1'" />
+    <Compile Remove="Platforms\PoE2\**\*.cs" Condition="'$(ClickItHost)' != 'PoE2'" />
+    <Compile Include="..\Platforms\PoE1\PoE1OrdinaryGlobalUsings.cs" Link="Platforms\PoE1\PoE1OrdinaryGlobalUsings.cs" Condition="'$(ClickItHost)' == 'PoE1'" />
+    <Compile Include="..\Platforms\PoE1\PoE1HostGlobalUsings.cs" Link="Platforms\PoE1\PoE1HostGlobalUsings.cs" Condition="'$(ClickItHost)' == 'PoE1'" />
+    <Compile Include="..\Platforms\Contracts\IPluginTaskScheduler.cs" Link="Platforms\Contract\IPluginTaskScheduler.cs" Condition="'$(ClickItHost)' == 'PoE1'" />
+    <Compile Include="..\Platforms\Contracts\OrdinaryPluginTaskScheduler.cs" Link="Platforms\Contract\OrdinaryPluginTaskScheduler.cs" Condition="'$(ClickItHost)' == 'PoE1'" />
+    <Compile Include="..\Platforms\Contracts\NestedPluginTask.cs" Link="Platforms\Contract\NestedPluginTask.cs" Condition="'$(ClickItHost)' == 'PoE1'" />
+    <Compile Include="..\Platforms\PoE2\PoE2PluginTaskScheduler.cs" Link="Platforms\Contract\PoE2PluginTaskScheduler.cs" Condition="'$(ClickItHost)' == 'PoE1'" />
+    <Compile Include="..\Platforms\PoE2\PoE2WaitTime.cs" Link="Platforms\Contract\PoE2WaitTime.cs" Condition="'$(ClickItHost)' == 'PoE1'" />
+    <Compile Include="..\Platforms\PoE2\PoE2Coroutine.cs" Link="Platforms\Contract\PoE2Coroutine.cs" Condition="'$(ClickItHost)' == 'PoE1'" />
+    <Compile Include="..\Platforms\PoE2\PoE2CoroutineRunner.cs" Link="Platforms\Contract\PoE2CoroutineRunner.cs" Condition="'$(ClickItHost)' == 'PoE1'" />
+    <Compile Include="..\Platforms\PoE2\PoE2CoroutineRuntime.cs" Link="Platforms\Contract\PoE2CoroutineRuntime.cs" Condition="'$(ClickItHost)' == 'PoE1'" />
+    <Compile Include="..\Platforms\PoE2\PoE2OrdinaryGlobalUsings.cs;..\Platforms\PoE2\PoE2HostGlobalUsings.cs;..\Platforms\PoE2\PoE2TaskGlobalUsings.cs;..\Platforms\PoE2\PoE2CoroutineGlobalUsings.cs" Condition="'$(ClickItHost)' == 'PoE2'" />
+    <Compile Include="..\Platforms\Contracts\IOrdinaryPresentation.cs" Link="Platforms\Contract\IOrdinaryPresentation.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(ClickItHost)' == 'PoE2'">
+    <Reference Include="ExileCore2" HintPath="$(ClickItPoE2ReferencePath)\ExileCore2.dll" Private="true" />
+    <Reference Include="GameOffsets2" HintPath="$(ClickItPoE2ReferencePath)\GameOffsets2.dll" Private="true" />
+    <Reference Include="ProcessMemoryUtilities" HintPath="$(ClickItPoE2ReferencePath)\ProcessMemoryUtilities.dll" Private="true" />
+    <Reference Include="Hexa.NET.ImGui" HintPath="$(ClickItPoE2ReferencePath)\Hexa.NET.ImGui.dll" Private="true" />
+    <Reference Include="HexaGen.Runtime" HintPath="$(ClickItPoE2ReferencePath)\HexaGen.Runtime.dll" Private="true" />
   </ItemGroup>
 
   <ItemGroup>
@@ -51,7 +80,7 @@
     <PackageReference Include="coverlet.msbuild" Version="6.0.0" />
   
     <ProjectReference Include="..\ClickIt.csproj" />
-    <ProjectReference Include="Harness\GameOffsetsShim\GameOffsetsShim.csproj" />
+    <ProjectReference Include="Platforms\PoE1\Harness\GameOffsetsShim\GameOffsetsShim.csproj" Condition="'$(ClickItHost)' == 'PoE1'" />
   </ItemGroup>
 
   <ItemGroup>
@@ -105,9 +134,8 @@
     </PropertyGroup>
 
   <PropertyGroup>
-    <ThirdPartyDecompileScript>$(MSBuildProjectDirectory)\..\.scripts\decompile-thirdparty.ps1</ThirdPartyDecompileScript>
-    <ThirdPartyDecompilerProject>$(MSBuildProjectDirectory)\..\.scripts\ThirdPartyDecompiler\ThirdPartyDecompiler.csproj</ThirdPartyDecompilerProject>
-    <ThirdPartyDecompileEnabled Condition="'$(ThirdPartyDecompileEnabled)' == '' and Exists('$(ThirdPartyDecompileScript)') and Exists('$(ThirdPartyDecompilerProject)')">true</ThirdPartyDecompileEnabled>
+    <ThirdPartyDecompileScript>$(MSBuildProjectDirectory)\..\Scripts\decompile-thirdparty.ps1</ThirdPartyDecompileScript>
+    <ThirdPartyDecompilerProject>$(MSBuildProjectDirectory)\..\Scripts\ThirdPartyDecompiler\ThirdPartyDecompiler.csproj</ThirdPartyDecompilerProject>
     <ThirdPartyDecompileEnabled Condition="'$(ThirdPartyDecompileEnabled)' == ''">false</ThirdPartyDecompileEnabled>
     <SkipThirdPartyDecompile Condition="'$(SkipThirdPartyDecompile)' == ''">false</SkipThirdPartyDecompile>
   </PropertyGroup>
@@ -121,7 +149,12 @@
   </Target>
 
   <Target Name="ValidateClickItTestHost" BeforeTargets="PrepareForBuild">
-    <Error Condition="'$(ClickItHost)' != 'PoE1' or '$(HasPoE2Package)' == 'true'" Text="This regression project is PoE1-only until the PoE2 test graph is ported." />
+    <Error Condition="'$(ClickItHost)' != 'PoE1' and '$(ClickItHost)' != 'PoE2'" Text="ClickItHost must be PoE1 or PoE2." />
+    <Error Condition="'$(HasPoE1Package)' == 'true' and '$(HasPoE2Package)' == 'true'" Text="Ambiguous host: both package paths contain their respective host assemblies." />
+    <Error Condition="'$(ClickItHost)' == 'PoE1' and '$(HasPoE2Package)' == 'true'" Text="PoE1 cannot use a valid exilecore2Package." />
+    <Error Condition="'$(ClickItHost)' == 'PoE2' and '$(HasPoE1Package)' == 'true'" Text="PoE2 cannot use a valid exapiPackage." />
+    <Error Condition="'$(ClickItHost)' == 'PoE2' and (!Exists('$(ClickItPoE2ReferencePath)\ExileCore2.dll') or !Exists('$(ClickItPoE2ReferencePath)\GameOffsets2.dll') or !Exists('$(ClickItPoE2ReferencePath)\ProcessMemoryUtilities.dll') or !Exists('$(ClickItPoE2ReferencePath)\Hexa.NET.ImGui.dll') or !Exists('$(ClickItPoE2ReferencePath)\HexaGen.Runtime.dll'))" Text="Incomplete PoE2 host reference folder: $(ClickItPoE2ReferencePath)." />
+    <Error Condition="'$(ClickItProductScope)' != ''" Text="ClickItProductScope is unsupported; test the complete product." />
   </Target>
 
 </Project>

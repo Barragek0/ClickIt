@@ -442,6 +442,18 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [TestCategory("Boundary")]
+        public void HostPathingReads_RejectUnavailableEntityOrCamera()
+        {
+            OffscreenRuntimeSeam.Instance.GetPlayer(null!).Should().BeNull();
+            OffscreenRuntimeSeam.Instance.GetWindowRectangle(null!).Should().Be(RectangleF.Empty);
+            OffscreenRuntimeSeam.Instance.TryGetGridPosition(null!, out Vector2 grid).Should().BeFalse();
+            grid.Should().Be(Vector2.Zero);
+            OffscreenRuntimeSeam.Instance.TryProjectWorldToScreen(null!, null!, out Vector2 screen).Should().BeFalse();
+            screen.Should().Be(Vector2.Zero);
+        }
+
+        [TestMethod]
         public void TryResolveTraversalClick_ReturnsFalse_WhenDirectionalWalkClickCannotBeResolved_WithRuntimeSeam()
         {
             ClickItSettings settings = new()
@@ -1006,6 +1018,9 @@ namespace ClickIt.Tests.Features.Click
             List<string> heldTelemetry = [];
             PathfindingService pathfindingService = new();
             GameController interactionController = ExileCoreVisibleObjectBuilder.CreateGameControllerWithWindow(new RectangleF(100f, 200f, 1280f, 720f));
+#if CLICKIT_POE2
+            interactionController = UnpausedInputController.Create(interactionController)!;
+#endif
             ClickDebugPublicationService clickDebugPublisher = ClickTestDebugPublisherFactory.Create(() => true, _ => { });
             Func<Vector2, string, bool> pointIsInClickableArea = static (_, _) => true;
             ILabelInteractionPort labelInteractionPort = ClickTestServiceFactory.CreateNoOpLabelInteractionPort();

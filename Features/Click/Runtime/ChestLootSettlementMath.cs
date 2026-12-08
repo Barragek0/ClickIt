@@ -92,7 +92,7 @@ namespace ClickIt.Features.Click.Runtime
             if (entity == null || !entity.IsValid)
                 return false;
 
-            NumVector2 grid = entity.GridPosNum;
+            NumVector2 grid = entity.GetClickItGridPosition();
             gridPos = new Vector2(grid.X, grid.Y);
             return true;
         }

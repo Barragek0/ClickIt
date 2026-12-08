@@ -38,6 +38,13 @@ namespace ClickIt.Shared.Input
             GetCursorPos(out POINT lpPoint);
             return lpPoint;
         }
+
+        public static bool TryGetCursorPosition(out SystemDrawingPoint position)
+        {
+            bool success = GetCursorPos(out POINT point);
+            position = point;
+            return success;
+        }
         public static void LeftMouseDown()
         {
             if (DisableNativeInput) return;

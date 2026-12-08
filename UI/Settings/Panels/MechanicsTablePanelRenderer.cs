@@ -6,6 +6,8 @@ namespace ClickIt.UI.Settings.Panels
     {
         private readonly ClickItSettings _settings = settings;
         private readonly MechanicsEmbeddedSettingsPanelRenderer _embeddedSettingsPanelRenderer = embeddedSettingsPanelRenderer;
+        private IReadOnlyList<MechanicToggleTableEntry>? _cachedEntries;
+        private IReadOnlyList<MechanicToggleTableEntry>? _visibleEntries;
 
         private const string ClickMechanicsListId = "Click##Mechanics";
         private const string DontClickMechanicsListId = "DontClick##Mechanics";
@@ -134,7 +136,7 @@ namespace ClickIt.UI.Settings.Panels
         {
             ImGui.PushID(listId);
 
-            IReadOnlyList<MechanicToggleTableEntry> entries = _settings.GetMechanicTableEntries();
+            IReadOnlyList<MechanicToggleTableEntry> entries = GetVisibleEntries();
             MechanicsListRenderProgress entryProgress = DrawStandaloneMechanicEntries(listId, entries, moveToClick, textColor);
             if (entryProgress.ShouldStopRendering)
             {
@@ -152,6 +154,19 @@ namespace ClickIt.UI.Settings.Panels
             SettingsUiRenderHelpers.DrawNoEntriesPlaceholder(entryProgress.HasEntries || groupProgress.HasEntries);
 
             ImGui.PopID();
+        }
+
+        private IReadOnlyList<MechanicToggleTableEntry> GetVisibleEntries()
+        {
+            IReadOnlyList<MechanicToggleTableEntry> entries = _settings.GetMechanicTableEntries();
+            if (!MechanicSettingsVisibility.IsPoE2)
+                return entries;
+            if (!ReferenceEquals(entries, _cachedEntries))
+            {
+                _cachedEntries = entries;
+                _visibleEntries = entries.Where(static entry => MechanicSettingsVisibility.IsVisible(entry, isPoE2: true)).ToArray();
+            }
+            return _visibleEntries!;
         }
 
         private MechanicsListRenderProgress DrawStandaloneMechanicEntries(
@@ -514,7 +529,7 @@ namespace ClickIt.UI.Settings.Panels
 
         private void ResetMechanicsTableDefaults()
         {
-            foreach (MechanicToggleTableEntry entry in _settings.GetMechanicTableEntries())
+            foreach (MechanicToggleTableEntry entry in GetVisibleEntries())
                 entry.Node.Value = entry.DefaultEnabled;
 
         }

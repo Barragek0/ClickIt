@@ -176,12 +176,16 @@ namespace ClickIt.Tests.Core.Lifecycle
         {
             var plugin = new ClickIt();
             var settings = new ClickItSettings();
+            int reportCount = settings.ReportBugButton.OnPressed?.GetInvocationList().Length ?? 0;
+            int copyCount = settings.CopyAdditionalDebugInfoButton.OnPressed?.GetInvocationList().Length ?? 0;
 
             Action act = () => PluginLifecycleCoordinator.Initialise(plugin, settings);
 
             act.Should().Throw<InvalidOperationException>()
                 .WithMessage("*GameController is null during plugin initialization.*");
             plugin.State.Runtime.IsShuttingDown.Should().BeFalse();
+            (settings.ReportBugButton.OnPressed?.GetInvocationList().Length ?? 0).Should().Be(reportCount);
+            (settings.CopyAdditionalDebugInfoButton.OnPressed?.GetInvocationList().Length ?? 0).Should().Be(copyCount);
         }
 
         [TestMethod]

@@ -295,7 +295,18 @@ namespace ClickIt.Features.Click.Interaction
                 return true;
             }
 
-            uiHover = gameController?.IngameState?.UIHoverElement;
+            object? rawHover = null;
+            if (gameController != null
+                && (!DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.GameControllerIngameState, out object? hoverState)
+                    || hoverState == null
+                    || !DynamicAccess.TryGetDynamicValue(hoverState, DynamicAccessProfiles.UIHoverElement, out rawHover)
+                    || (rawHover != null && rawHover is not Element)))
+            {
+                RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
+                swTotal.Stop();
+                return false;
+            }
+            uiHover = gameController == null ? null : rawHover as Element;
             bool lazyModeEnabled = _settings?.LazyMode?.Value == true;
             bool verifyUiHoverWhenNotLazy = _settings?.VerifyUIHoverWhenNotLazy?.Value != false;
             ulong expectedAddress = unchecked((ulong)(expectedElement?.Address ?? 0));

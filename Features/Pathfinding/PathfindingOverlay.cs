@@ -88,7 +88,7 @@ namespace ClickIt.Features.Pathfinding
             if (player == null)
                 return false;
 
-            NumVector2 grid = player.GridPosNum;
+            NumVector2 grid = player.GetClickItGridPosition();
             playerGrid = new PathfindingService.GridPoint((int)grid.X, (int)grid.Y);
             return true;
         }
@@ -195,7 +195,11 @@ namespace ClickIt.Features.Pathfinding
             {
                 _playerHeightOwnerAddress = address;
                 Render render = player.GetComponent<Render>();
+#if CLICKIT_POE2
+                _cachedPlayerHeight = render == null ? 0f : -render.UnclampedHeight;
+#else
                 _cachedPlayerHeight = render == null ? 0f : -render.RenderStruct.Height;
+#endif
             }
             return _cachedPlayerHeight;
         }

@@ -11,9 +11,14 @@ namespace ClickIt.Shared.Game
         internal static readonly IDynamicMemberReaderProfile Entity = new DynamicMemberReaderProfile(static source => source.Entity);
         internal static readonly IDynamicMemberReaderProfile FirstChild = new DynamicMemberReaderProfile(static source => source.GetChildAtIndex(0));
         internal static readonly IDynamicMemberReaderProfile Game = new DynamicMemberReaderProfile(static source => source.Game);
+#if CLICKIT_POE2
+        internal static readonly IDynamicMemberReaderProfile GridPosNum = new DynamicMemberReaderProfile(static source => source.GridPos);
+#else
         internal static readonly IDynamicMemberReaderProfile GridPosNum = new DynamicMemberReaderProfile(static source => source.GridPosNum);
+#endif
         internal static readonly IDynamicMemberReaderProfile Info = new DynamicMemberReaderProfile(static source => source.Info);
         internal static readonly IDynamicMemberReaderProfile IngameState = new DynamicMemberReaderProfile(static source => source.IngameState);
+        internal static readonly IDynamicMemberReaderProfile UIHoverElement = new DynamicMemberReaderProfile(static source => source.UIHoverElement);
         internal static readonly IDynamicMemberReaderProfile IsEscapeState = new DynamicMemberReaderProfile(static source => source.IsEscapeState);
         internal static readonly IDynamicMemberReaderProfile IsHidden = new DynamicMemberReaderProfile(static source => source.IsHidden);
         internal static readonly IDynamicMemberReaderProfile IsHide = new DynamicMemberReaderProfile(static source => source.IsHide);
@@ -30,8 +35,13 @@ namespace ClickIt.Shared.Game
         internal static readonly IDynamicMemberReaderProfile Metadata = new DynamicMemberReaderProfile(static source => source.Metadata);
         internal static readonly IDynamicMemberReaderProfile OpenOnDamage = new DynamicMemberReaderProfile(static source => source.OpenOnDamage);
         internal static readonly IDynamicMemberReaderProfile Path = new DynamicMemberReaderProfile(static source => source.Path);
+#if CLICKIT_POE2
+        internal static readonly IDynamicMemberReaderProfile PosNum = new DynamicMemberReaderProfile(static source => source.Pos);
+        internal static readonly IDynamicMemberReaderProfile BoundsCenterPosNum = new DynamicMemberReaderProfile(static source => source.BoundsCenterPos);
+#else
         internal static readonly IDynamicMemberReaderProfile PosNum = new DynamicMemberReaderProfile(static source => source.PosNum);
         internal static readonly IDynamicMemberReaderProfile BoundsCenterPosNum = new DynamicMemberReaderProfile(static source => source.BoundsCenterPosNum);
+#endif
         internal static readonly IDynamicMemberReaderProfile Rarity = new DynamicMemberReaderProfile(static source => source.Rarity);
         internal static readonly IDynamicMemberReaderProfile RenderName = new DynamicMemberReaderProfile(static source => source.RenderName);
         internal static readonly IDynamicMemberReaderProfile Type = new DynamicMemberReaderProfile(static source => source.Type);

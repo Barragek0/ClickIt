@@ -15,7 +15,7 @@ namespace ClickIt.Core.Runtime
             bool enabled = settings?.DebugMode.Value == true;
             bool foreground = enabled && PluginClickRuntimeStateEvaluator.ResolvePoeForeground(gameController);
             Keys key = settings?.DumpAllHotkey?.Value.Key ?? Keys.None;
-            bool keyDown = foreground && key != Keys.None && Input.GetKeyState(key);
+            bool keyDown = foreground && key != Keys.None && Keyboard.IsHostKeyDown(key);
             bool wasDown = runtime.DumpAllHotkeyWasDown;
             bool trigger = ShouldTriggerDumpHotkey(enabled, foreground, keyDown, ref wasDown);
             runtime.DumpAllHotkeyWasDown = wasDown;

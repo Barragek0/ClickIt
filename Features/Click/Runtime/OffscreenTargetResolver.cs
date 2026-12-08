@@ -176,19 +176,21 @@ namespace ClickIt.Features.Click.Runtime
         internal static bool TryComputeGridDirectionPoint(Vector2 center, float deltaGridX, float deltaGridY, float radius, out Vector2 point)
         {
             point = default;
-            if (radius <= 0f)
+            if (!float.IsFinite(center.X) || !float.IsFinite(center.Y)
+                || !float.IsFinite(deltaGridX) || !float.IsFinite(deltaGridY)
+                || !float.IsFinite(radius) || radius <= 0f)
                 return false;
 
 
             Vector2 axis = new(deltaGridX - deltaGridY, -(deltaGridX + deltaGridY) * 0.65f);
             float lengthSquared = (axis.X * axis.X) + (axis.Y * axis.Y);
-            if (lengthSquared < 0.001f)
+            if (!float.IsFinite(lengthSquared) || lengthSquared < 0.001f)
                 return false;
 
 
             float invLength = 1f / MathF.Sqrt(lengthSquared);
             point = center + new Vector2(axis.X * invLength * radius, axis.Y * invLength * radius);
-            return true;
+            return float.IsFinite(point.X) && float.IsFinite(point.Y);
         }
 
         internal static bool IsInsideWindow(RectangleF window, Vector2 point)

@@ -14,9 +14,9 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
             }
 
-            if (!takeRewardsElement.IsValid || !takeRewardsElement.IsVisible)
+            if (!IsActionable(takeRewardsElement, out bool valid, out bool visible))
             {
-                debugLog($"[TryClickUltimatumPanelTakeRewards] Take Rewards button ignored - valid={takeRewardsElement.IsValid}, visible={takeRewardsElement.IsVisible}");
+                debugLog($"[TryClickUltimatumPanelTakeRewards] Take Rewards button ignored - valid={valid}, visible={visible}");
                 resolved = null!;
                 return false;
             }
@@ -44,15 +44,31 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
             }
 
-            if (!confirmElement.IsValid || !confirmElement.IsVisible)
+            if (!IsActionable(confirmElement, out bool valid, out bool visible))
             {
-                debugLog($"[TryClickUltimatumPanelConfirm] ConfirmButton ignored - valid={confirmElement.IsValid}, visible={confirmElement.IsVisible}");
+                debugLog($"[TryClickUltimatumPanelConfirm] ConfirmButton ignored - valid={valid}, visible={visible}");
                 resolved = null!;
                 return false;
             }
 
             resolved = confirmElement;
             return true;
+        }
+
+        private static bool IsActionable(Element element, out bool valid, out bool visible)
+        {
+            valid = false;
+            visible = false;
+            try
+            {
+                valid = element.IsValid;
+                visible = valid && element.IsVisible;
+                return valid && visible;
+            }
+            catch
+            {
+                return false;
+            }
         }
     }
 }

@@ -108,13 +108,21 @@ namespace ClickIt.Tests.Shared.TestUtils
 
             SetEntityMember(entity, nameof(Entity.IsTargetable), isTargetable, "_isTargetable", "isTargetable", "<IsTargetable>k__BackingField");
             SetEntityMember(entity, nameof(Entity.Type), type, "_type", "type", "<Type>k__BackingField");
+#if CLICKIT_POE2
+            SetEntityMember(entity, nameof(Entity.GridPos), CreateGridPosition(entity, gridX, gridY), "_gridPos", "gridPos", "<GridPos>k__BackingField");
+#else
             SetEntityMember(entity, nameof(Entity.GridPosNum), CreateGridPosition(entity, gridX, gridY), "_gridPosNum", "gridPosNum", "<GridPosNum>k__BackingField");
+#endif
             return entity;
         }
 
         private static object CreateGridPosition(object owner, float gridX, float gridY)
         {
+#if CLICKIT_POE2
+            Type gridType = RuntimeMemberAccessor.ResolveRequiredMemberType(owner, nameof(Entity.GridPos));
+#else
             Type gridType = RuntimeMemberAccessor.ResolveRequiredMemberType(owner, nameof(Entity.GridPosNum));
+#endif
             object gridPosition = Activator.CreateInstance(gridType)
                 ?? RuntimeHelpers.GetUninitializedObject(gridType);
 

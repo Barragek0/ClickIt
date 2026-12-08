@@ -4,6 +4,17 @@
     public class PerformanceMonitorTests
     {
         [TestMethod]
+        public void StopwatchMath_ElapsedMilliseconds_UsesDotNetMonotonicFrequency()
+        {
+            long start = Stopwatch.GetTimestamp() - Stopwatch.Frequency;
+            double elapsed = global::ClickIt.Shared.Diagnostics.StopwatchMath.ElapsedMs(start);
+            double upperBound = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+
+            elapsed.Should().BeGreaterThanOrEqualTo(1000);
+            elapsed.Should().BeLessThanOrEqualTo(upperBound);
+        }
+
+        [TestMethod]
         public void TimerActions_RespectMainAndSecondIntervals_AndResetWhenTriggered()
         {
             var settings = new ClickItSettings();

@@ -107,6 +107,47 @@ namespace ClickIt.Tests.Shared.Input
             state.MicrotransactionShopWindowOpen.Should().BeFalse();
         }
 
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void UnreadablePanelOrVisibility_BlocksNormalAndUltimatumInteraction()
+        {
+            object?[] states = [null, new ThrowingUiState(), new UnreadableUltimatumUiState(), new MissingVisibilityUiState()];
+            foreach (object? ui in states)
+            {
+                UiBlockingState state = InputHandler.CaptureUiBlockingState(ui);
+                state.Unreadable.Should().BeTrue();
+                foreach (bool allowUltimatum in new[] { false, true })
+                {
+                    string? reason = InputHandler.ResolveUiBlockingReason(state, allowUltimatum);
+                    reason.Should().Be("UI state is unreadable.");
+                    InputHandler.ShouldAllowClickWithoutInputState(true, false, false, false, false, reason, false)
+                        .Should().BeFalse();
+                }
+            }
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void UnavailableSidePanels_AreTreatedAsOpenWhenPanelBlockingIsEnabled()
+        {
+            MethodInfo method = typeof(InputHandler).GetMethod("IsPanelOpen", BindingFlags.Static | BindingFlags.NonPublic)!;
+            bool panelOpen = (bool)method.Invoke(null, [null])!;
+            panelOpen.Should().BeTrue();
+            InputHandler.ShouldAllowClickWithoutInputState(true, panelOpen, false, false, false, null, true)
+                .Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void UnavailableArea_BlocksInputUntilAreaClassificationIsKnown()
+        {
+            MethodInfo method = typeof(InputHandler).GetMethod("IsInTownOrHideout", BindingFlags.Static | BindingFlags.NonPublic)!;
+            bool blocked = (bool)method.Invoke(null, [null])!;
+            blocked.Should().BeTrue();
+            InputHandler.ShouldAllowClickWithoutInputState(true, false, blocked, false, false, null, false)
+                .Should().BeFalse();
+        }
+
         [DataTestMethod]
         [DataRow(true, false, false, false, false, null, false, true)]
         [DataRow(false, false, false, false, false, null, false, false)]
@@ -455,7 +496,11 @@ namespace ClickIt.Tests.Shared.Input
 
             string reason = handler.GetCanClickFailureReason(gameController);
 
+#if CLICKIT_POE2
+            reason.Should().Be("Game is paused.");
+#else
             reason.Should().Be("PoE not in focus.");
+#endif
         }
 
         private static bool InvokeIsClickKeyStateActive(InputHandler handler, bool hasLazyModeRestrictedItemsOnScreen)
@@ -512,6 +557,26 @@ namespace ClickIt.Tests.Shared.Input
         private sealed class FakeVisibleElement
         {
             public bool IsVisible { get; init; }
+        }
+
+        private sealed class ThrowingUiState
+        {
+            public object ChatTitlePanel => throw new InvalidOperationException("unavailable");
+        }
+
+        private sealed class UnreadableUltimatumUiState
+        {
+            public ThrowingVisibleElement UltimatumPanel { get; } = new();
+        }
+
+        private sealed class ThrowingVisibleElement
+        {
+            public bool IsVisible => throw new InvalidOperationException("unavailable");
+        }
+
+        private sealed class MissingVisibilityUiState
+        {
+            public object NpcDialog { get; } = new();
         }
     }
 }

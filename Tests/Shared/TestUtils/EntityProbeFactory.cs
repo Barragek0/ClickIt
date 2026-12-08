@@ -21,6 +21,10 @@ namespace ClickIt.Tests.Shared.TestUtils
             var entity = (EntityProbe)RuntimeHelpers.GetUninitializedObject(typeof(EntityProbe));
             entity.Address = address;
             entity.Path = path;
+#if CLICKIT_POE2
+            // PoE2's base Path getter returns its cached path even for an uninitialized probe.
+            RuntimeMemberAccessor.SetRequiredMember(entity, "<CachePath>k__BackingField", path);
+#endif
             entity.RenderName = renderName;
             entity.IsValid = isValid;
             entity.IsHidden = isHidden;
@@ -62,11 +66,18 @@ namespace ClickIt.Tests.Shared.TestUtils
 
         public new float DistancePlayer { get; set; }
 
+#if CLICKIT_POE2
+        public new System.Numerics.Vector2 GridPos { get; set; }
+        public new System.Numerics.Vector3 Pos { get; set; }
+        public new System.Numerics.Vector3 BoundsCenterPos { get; set; }
+        public System.Numerics.Vector2 GridPosNum { get => GridPos; set => GridPos = value; }
+        public System.Numerics.Vector3 PosNum { get => Pos; set => Pos = value; }
+        public System.Numerics.Vector3 BoundsCenterPosNum { get => BoundsCenterPos; set => BoundsCenterPos = value; }
+#else
         public new System.Numerics.Vector2 GridPosNum { get; set; }
-
         public new System.Numerics.Vector3 PosNum { get; set; }
-
         public new System.Numerics.Vector3 BoundsCenterPosNum { get; set; }
+#endif
 
         public new bool IsOpened { get; set; }
 

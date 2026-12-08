@@ -287,7 +287,7 @@ namespace ClickIt.Features.Click.Runtime
                 if (gameController.Player == null)
                     return false;
                 NumVector2 raw = camera.WorldToScreen(new System.Numerics.Vector3(
-                    gridPos.X * scale, gridPos.Y * scale, gameController.Player.PosNum.Z));
+                    gridPos.X * scale, gridPos.Y * scale, gameController.Player.GetClickItWorldPosition().Z));
                 Vector2 targetScreen = new(raw.X, raw.Y);
                 bool clicked = TryWalkInBlight(targetScreen, "blight-foundation", blightRegion);
                 _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage(
@@ -354,7 +354,7 @@ namespace ClickIt.Features.Click.Runtime
 
                 // Project the nearby grid nodes with the game camera. The debug screen path
                 // approximates each axis independently and is unsuitable for tight corners.
-                var playerWorld = playerEntity.PosNum;
+                var playerWorld = playerEntity.GetClickItWorldPosition();
                 float scale = 1f / PoeMapExtension.WorldToGridConversion;
                 Span<Vector2> waypoints = stackalloc Vector2[MaxBlightWalkWaypoints];
                 int count = Math.Min(route.Count - 1, waypoints.Length);
@@ -465,7 +465,7 @@ namespace ClickIt.Features.Click.Runtime
             GameController controller = _dependencies.GameController;
             if (!_dependencies.Settings.ClickBlightTowers.Value || controller.Player == null || _dependencies.IsSafeBlightWalkHover is not { } isSafeHover)
                 return false;
-            var before = controller.Player.PosNum;
+            var before = controller.Player.GetClickItWorldPosition();
             string? rejection = null;
             RectangleF window = _runtimeSeam.GetWindowRectangle(controller);
             if (window.Width <= 0 || window.Height <= 0)
@@ -480,7 +480,7 @@ namespace ClickIt.Features.Click.Runtime
                     rejection = "Blight walk: ground hover unavailable or Augury object under cursor";
                     return false;
                 }
-                float drift = NumVector2.Distance(camera.WorldToScreen(before), camera.WorldToScreen(controller.Player.PosNum));
+                float drift = NumVector2.Distance(camera.WorldToScreen(before), camera.WorldToScreen(controller.Player.GetClickItWorldPosition()));
                 // Reserve room for another input frame's worth of drift and re-read the
                 // live icon geometry after the cursor has settled.
                 if (float.IsFinite(drift) && drift <= 100f && isSafeHover(point, hover, drift))
@@ -579,7 +579,8 @@ namespace ClickIt.Features.Click.Runtime
             Vector2 offset = walkClick;
             try
             {
-                Size2F win = GameWindowRectResolver.Resolve(_dependencies.GameController).Size;
+                RectangleF window = GameWindowRectResolver.Resolve(_dependencies.GameController);
+                Size2F win = new(window.Width, window.Height);
                 bool hasWindow = win.Width > 0f && win.Height > 0f;
 
                 offset = hasWindow

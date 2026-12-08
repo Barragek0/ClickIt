@@ -123,7 +123,26 @@ namespace ClickIt.Core.Runtime
         private IEnumerator Guarded(Func<IEnumerator> step, string name)
         {
             bool failed = false;
+#if CLICKIT_POE2
+            IEnumerator? inner = null;
+            try
+            {
+                inner = step() ?? throw new InvalidOperationException("Coroutine step returned no iterator.");
+            }
+            catch (Exception ex)
+            {
+                _errorHandler.LogError($"[{name}] {ex}");
+                failed = true;
+            }
+            if (failed)
+            {
+                yield return new WaitTime(500);
+                yield break;
+            }
+            inner = GuardNested(inner!);
+#else
             IEnumerator inner = step();
+#endif
             try
             {
                 while (!failed)
@@ -151,6 +170,48 @@ namespace ClickIt.Core.Runtime
 
             if (failed)
                 yield return new WaitTime(500);
+
+#if CLICKIT_POE2
+            // The PoE2 scheduler advances nested iterators itself. Wrap each one
+            // so a child failure unwinds this step instead of faulting its loop.
+            IEnumerator GuardNested(IEnumerator iterator)
+            {
+                try
+                {
+                    while (!failed)
+                    {
+                        bool hasNext;
+                        object? current = null;
+                        try
+                        {
+                            hasNext = iterator.MoveNext();
+                            if (hasNext)
+                                current = iterator.Current;
+                        }
+                        catch (Exception ex)
+                        {
+                            _errorHandler.LogError($"[{name}] {ex}");
+                            failed = true;
+                            break;
+                        }
+
+                        if (!hasNext)
+                            break;
+                        yield return current is IEnumerator nested ? GuardNested(nested) : current;
+                    }
+                }
+                finally
+                {
+                    try { (iterator as IDisposable)?.Dispose(); }
+                    catch (Exception ex)
+                    {
+                        if (!failed)
+                            _errorHandler.LogError($"[{name}] {ex}");
+                        failed = true;
+                    }
+                }
+            }
+#endif
         }
 
         private IEnumerator MainAreaBlockedUiRefreshCoroutine()

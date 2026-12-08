@@ -17,7 +17,7 @@ namespace ClickIt.UI.Settings.Panels
 
             if (SettingsUiRenderHelpers.DrawResetDefaultsButton("Reset Defaults##MechanicPriorityResetDefaults"))
             {
-                SettingsDefaultsService.ResetMechanicPriorityDefaults(_settings);
+                MechanicSettingsVisibility.ResetVisiblePriorities(_settings);
             }
 
             DrawMechanicPrioritySectionDescription();
@@ -68,6 +68,8 @@ namespace ClickIt.UI.Settings.Panels
             for (int orderIndex = 0; orderIndex < _settings.MechanicPriorityOrder.Count; orderIndex++)
             {
                 string mechanicId = _settings.MechanicPriorityOrder[orderIndex];
+                if (!MechanicSettingsVisibility.IsPriorityVisible(mechanicId, MechanicSettingsVisibility.IsPoE2))
+                    continue;
                 if (!TryGetMechanicPriorityEntry(mechanicId, out MechanicPriorityEntry? entry) || entry == null)
                     continue;
                 if (!IsMechanicPriorityMechanicEnabled(mechanicId))

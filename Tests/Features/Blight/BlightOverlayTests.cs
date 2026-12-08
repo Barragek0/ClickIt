@@ -36,13 +36,13 @@ public class BlightOverlayTests
     public void MeteorLaneUsesTowerColourThenOrangeThenGreenWhenAllRolesAreCovered()
     {
         var strategy = new ChillingSeismicMeteorStrategy();
-        Color orange = new(255, 128, 0, 100);
-        Color green = new(0, 200, 0, 100);
+        Color orange = HostColor.Rgba(255, 128, 0, 100);
+        Color green = HostColor.Rgba(0, 200, 0, 100);
         LaneCoverageResult chilling = new(0, true, default, HasChilling: true);
 
-        BlightOverlay.LaneColorFor(default, strategy).Should().Be(new Color(200, 60, 60, 100));
+        BlightOverlay.LaneColorFor(default, strategy).Should().Be(HostColor.Rgba(200, 60, 60, 100));
         BlightOverlay.LaneColorFor(chilling, strategy).Should().Be(IBlightTowerStrategy.DefaultTowerColor(BlightTowerType.Chilling));
-        BlightOverlay.LaneColorFor(new(0, true, default, HasSeismic: true), strategy).Should().Be(new Color(255, 189, 43, 100));
+        BlightOverlay.LaneColorFor(new(0, true, default, HasSeismic: true), strategy).Should().Be(HostColor.Rgba(255, 189, 43, 100));
         BlightOverlay.LaneColorFor(chilling with { HasFireball = true }, strategy).Should().Be(orange);
         BlightOverlay.LaneColorFor(chilling with { HasEmpoweredChilling = true }, strategy).Should().Be(orange);
         BlightOverlay.LaneColorFor(chilling with { HasEmpowering = true, HasFireball = true }, strategy)
@@ -57,8 +57,8 @@ public class BlightOverlayTests
     [TestMethod]
     public void ArcAndScoutLanesUseTheirOwnDamageAndSupportRequirements()
     {
-        Color orange = new(255, 128, 0, 100);
-        Color green = new(0, 200, 0, 100);
+        Color orange = HostColor.Rgba(255, 128, 0, 100);
+        Color green = HostColor.Rgba(0, 200, 0, 100);
         var arc = new LockdownArcStrategy();
         LaneCoverageResult lockdown = new(0, true, default, HasChilling: true, HasFireball: true, HasEmpoweredChilling: true, ControlRequired: BlightControl.Chilling);
 
@@ -280,25 +280,25 @@ public class BlightOverlayTests
     [TestMethod]
     public void DefaultFoundationColour_IsGrey()
     {
-        IBlightTowerStrategy.DefaultFoundationColour.ToColor3().Should().Be(
-            new Color(128, 128, 128, 100).ToColor3());
+        Color color = IBlightTowerStrategy.DefaultFoundationColour;
+        (color.R, color.G, color.B).Should().Be(((byte)128, (byte)128, (byte)128));
     }
 
     [TestMethod]
     public void DefaultTowerColor_MatchesSharedPalette()
     {
         IBlightTowerStrategy.DefaultTowerColor(BlightTowerType.Fireball).Should().Be(
-            new Color(242, 89, 77, 100), "Fireball/Meteor is red, matching the description colouring");
+            HostColor.Rgba(242, 89, 77, 100), "Fireball/Meteor is red, matching the description colouring");
         IBlightTowerStrategy.DefaultTowerColor(BlightTowerType.ShockNova).Should().Be(
-            new Color(242, 230, 51, 100), "ShockNova/Arc is yellow, matching the description colouring");
+            HostColor.Rgba(242, 230, 51, 100), "ShockNova/Arc is yellow, matching the description colouring");
         IBlightTowerStrategy.DefaultTowerColor(BlightTowerType.Summoning).Should().Be(
-            new Color(184, 107, 255, 100), "the Summoning/Scout family is purple, matching the description colouring");
+            HostColor.Rgba(184, 107, 255, 100), "the Summoning/Scout family is purple, matching the description colouring");
         IBlightTowerStrategy.DefaultTowerColor(BlightTowerType.Seismic).Should().Be(
-            new Color(255, 189, 43, 100), "Seismic is golden yellow, matching the description colouring");
+            HostColor.Rgba(255, 189, 43, 100), "Seismic is golden yellow, matching the description colouring");
         IBlightTowerStrategy.DefaultTowerColor(BlightTowerType.Chilling).Should().Be(
-            new Color(77, 158, 255, 100), "Chilling is blue, matching the description colouring");
+            HostColor.Rgba(77, 158, 255, 100), "Chilling is blue, matching the description colouring");
         IBlightTowerStrategy.DefaultTowerColor(BlightTowerType.Empowering).Should().Be(
-            new Color(89, 217, 89, 100), "Empowering is green, matching the description colouring");
+            HostColor.Rgba(89, 217, 89, 100), "Empowering is green, matching the description colouring");
     }
 
     [TestMethod]
@@ -389,8 +389,8 @@ public class BlightOverlayTests
 
     private sealed class TestStrategy : IBlightTowerStrategy
     {
-        internal static readonly Color SeismicColor = new(10, 20, 30, 255);
-        internal static readonly Color FireballColor = new(40, 50, 60, 255);
+        internal static readonly Color SeismicColor = HostColor.Rgba(10, 20, 30, 255);
+        internal static readonly Color FireballColor = HostColor.Rgba(40, 50, 60, 255);
 
         public string Name => "Test";
         public string Description => "";

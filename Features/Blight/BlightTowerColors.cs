@@ -22,7 +22,7 @@ internal static class BlightTowerColors
     internal static Color AsColor(BlightTowerType type)
     {
         Vector4 c = s_rgb[(int)type];
-        return new Color(
+        return HostColor.Rgba(
             (byte)MathF.Round(c.X * 255f, MidpointRounding.AwayFromZero),
             (byte)MathF.Round(c.Y * 255f, MidpointRounding.AwayFromZero),
             (byte)MathF.Round(c.Z * 255f, MidpointRounding.AwayFromZero));

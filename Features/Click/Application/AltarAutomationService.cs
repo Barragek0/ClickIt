@@ -130,13 +130,13 @@ namespace ClickIt.Features.Click.Application
 
             if (!altar.IsValidCached())
             {
-                string validation = $"topValid={altar.TopMods?.Element?.IsValid == true} bottomValid={altar.BottomMods?.Element?.IsValid == true} "
+                string validation = $"topValid={PrimaryAltarComponent.IsElementValid(altar.TopMods?.Element)} bottomValid={PrimaryAltarComponent.IsElementValid(altar.BottomMods?.Element)} "
                     + $"topUnmatched={altar.TopMods?.HasUnmatchedMods == true} bottomUnmatched={altar.BottomMods?.HasUnmatchedMods == true}";
                 RecordSkip("Validation failed", validation);
                 return false;
             }
 
-            if ((altar.TopMods?.Element?.IsValid != true) || (altar.BottomMods?.Element?.IsValid != true))
+            if (!altar.AreModElementsValid())
             {
                 RecordSkip("Elements are not valid");
                 return false;

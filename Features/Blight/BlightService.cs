@@ -94,7 +94,7 @@ public sealed class BlightService
         {
             try
             {
-                NumVector2 g = new(e.GridPosNum.X, e.GridPosNum.Y);
+                NumVector2 g = e.GetClickItGridPosition();
                 float d = pump.HasValue
                     ? MathF.Sqrt(((g.X - pump.Value.X) * (g.X - pump.Value.X)) + ((g.Y - pump.Value.Y) * (g.Y - pump.Value.Y)))
                     : -1f;
@@ -169,6 +169,9 @@ public sealed class BlightService
     // Dumps the server's authoritative lane list header + raw element bytes for reverse-engineering.
     internal string DumpBlightServerLanes()
     {
+#if CLICKIT_POE2
+        return "(BlightLanes not available in this host)";
+#else
         if (_gameController?.Game?.IngameState?.ServerData is not { } serverData)
             return "(no ServerData)";
         try
@@ -191,6 +194,7 @@ public sealed class BlightService
         {
             return $"(BlightLanes read failed: {ex.GetType().Name}: {ex.Message})";
         }
+#endif
     }
 
     private static readonly int[] LaneElementSizeCandidates = [8, 12, 16, 20, 24, 32, 40, 48, 64];
@@ -382,7 +386,7 @@ public sealed class BlightService
         _planVersion++;
         NumVector2? pumpPos = _cache.PumpGridPosition;
         NumVector2? playerPos = _gameController?.Player != null
-            ? new NumVector2(_gameController.Player.GridPosNum.X, _gameController.Player.GridPosNum.Y)
+            ? _gameController.Player.GetClickItGridPosition()
             : null;
 
         List<NumVector2>? pathwayPositions = _cache.GetAlignedPathways(coverage);

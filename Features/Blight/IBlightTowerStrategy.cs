@@ -229,12 +229,12 @@ internal interface IBlightTowerStrategy
         => DefaultTowerColor(plannedType);
 
     /// <summary>Neutral grey used for empty foundations.</summary>
-    static readonly Color DefaultFoundationColour = new(128, 128, 128, 100);
+    static readonly Color DefaultFoundationColour = HostColor.Rgba(128, 128, 128, 100);
 
     /// <summary>Shared tower palette at the lane alpha so range dots blend with lane colours; strategies can override per-tower colours via <see cref="GetTowerRangeColor"/> or <see cref="GetFoundationOutline"/>.</summary>
     static Color DefaultTowerColor(BlightTowerType type)
     {
         Color c = BlightTowerColors.AsColor(type);
-        return new Color(c.R, c.G, c.B, (byte)100);
+        return HostColor.Rgba(c.R, c.G, c.B, (byte)100);
     }
 }

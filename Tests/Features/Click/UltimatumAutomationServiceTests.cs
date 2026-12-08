@@ -763,7 +763,11 @@ namespace ClickIt.Tests.Features.Click
         public sealed class FakeGameControllerShim : GameController
         {
             public FakeGameControllerShim()
+#if CLICKIT_POE2
+                : base(null!, null!, null!)
+#else
                 : base(null!, null!, null!, null!)
+#endif
             {
             }
 

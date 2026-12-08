@@ -20,5 +20,19 @@ namespace ClickIt.Tests.Shared.Math
 
             GeometryHelpers.RectanglesOverlapExclusive(a, b).Should().BeFalse();
         }
+
+        [DataTestMethod]
+        [DataRow(-5f, -3f, true)]
+        [DataRow(0f, -3f, false)]
+        [DataRow(-5f, 0f, false)]
+        [DataRow(0f, 0f, false)]
+        public void RectanglesOverlapExclusive_NegativeOriginAndTouchingEdges_AreSymmetric(float x, float y, bool expected)
+        {
+            var a = new RectangleF(-10, -10, 10, 10);
+            var b = new RectangleF(x, y, 7, 7);
+
+            GeometryHelpers.RectanglesOverlapExclusive(a, b).Should().Be(expected);
+            GeometryHelpers.RectanglesOverlapExclusive(b, a).Should().Be(expected);
+        }
     }
 }

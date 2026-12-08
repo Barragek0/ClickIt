@@ -100,7 +100,7 @@ internal static class BlightHelpers
 
     internal static NumVector2 GetGridPosition(Entity entity)
     {
-        try { return new NumVector2(entity.GridPosNum.X, entity.GridPosNum.Y); }
+        try { return entity.GetClickItGridPosition(); }
         catch { return NumVector2.Zero; }
     }
 
@@ -121,7 +121,7 @@ internal static class BlightHelpers
         return index >= 0 ? towers[index] : null;
     }
 
-    internal static string GetBlightTowerId(BlightTower tower)
+    internal static string GetBlightTowerId(object tower)
     {
         try
         {

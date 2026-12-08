@@ -46,7 +46,7 @@ namespace ClickIt.Features.Click
                 Color color = preview.IsSelected
                     ? Color.LawnGreen
                     : preview.PriorityIndex == int.MaxValue
-                        ? new Color(190, 190, 190, 220)
+                        ? HostColor.Rgba(190, 190, 190, 220)
                         : ToSharpDxColor(UltimatumModifiersConstants.GetPriorityGradientColor(preview.PriorityIndex, totalPriorities));
                 int thickness = preview.IsSelected ? 4 : 2;
 
@@ -64,7 +64,7 @@ namespace ClickIt.Features.Click
             byte g = (byte)SystemMath.Clamp((int)(color.Y * 255f), 0, 255);
             byte b = (byte)SystemMath.Clamp((int)(color.Z * 255f), 0, 255);
             byte a = (byte)SystemMath.Clamp((int)(color.W * 255f), 0, 255);
-            return new Color(r, g, b, a);
+            return HostColor.Rgba(r, g, b, a);
         }
     }
 }

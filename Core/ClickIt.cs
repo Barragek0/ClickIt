@@ -3,6 +3,8 @@ namespace ClickIt
     public partial class ClickIt : BaseSettingsPlugin<ClickItSettings>
     {
         private readonly Lock _renderLifecycleLock = new();
+        private readonly Lock _platformLifecycleLock = new();
+        private int _closeStarted;
 
         public PluginContext State { get; } = new PluginContext();
 
@@ -26,26 +28,33 @@ namespace ClickIt
 
         public override void OnLoad()
         {
-            CanUseMultiThreading = true;
+            OnHostLoad();
+            Interlocked.Exchange(ref _closeStarted, 0);
             ExileCorePerformanceApplier.SetSuppressSetupUntilReload(false);
             ExileCorePerformanceApplier.SetGameControllerProvider(() => GameController);
         }
 
         public override void OnClose()
         {
+            if (Interlocked.Exchange(ref _closeStarted, 1) != 0)
+                return;
             State.Runtime.IsShuttingDown = true;
             // Finish the active render (including its draw queue flush) before releasing textures.
             lock (_renderLifecycleLock)
             {
-                try
+                lock (_platformLifecycleLock)
                 {
-                    PluginLifecycleCoordinator.Shutdown(this, EffectiveSettings);
-                }
-                finally
-                {
-                    PerformanceSettingsPanelRenderer.SetCurrent(static () => null);
-                    ExileCorePerformanceApplier.SetGameControllerProvider(static () => null);
-                    GameStateDumpCoordinator.SetSource(static () => null);
+                    try
+                    {
+                        PluginLifecycleCoordinator.Shutdown(this, EffectiveSettings);
+                    }
+                    finally
+                    {
+                        OnHostShutdown();
+                        PerformanceSettingsPanelRenderer.SetCurrent(static () => null);
+                        ExileCorePerformanceApplier.SetGameControllerProvider(null);
+                        GameStateDumpCoordinator.SetSource(static () => null);
+                    }
                 }
             }
 

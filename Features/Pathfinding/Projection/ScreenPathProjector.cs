@@ -12,6 +12,24 @@ namespace ClickIt.Features.Pathfinding.Projection
             if (gridPath.Count == 0)
                 return [];
 
+#if CLICKIT_POE2
+            try
+            {
+                Entity? player = gameController.Player;
+                if (player == null
+                    || !DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.IngameState, out object? state)
+                    || !DynamicAccess.TryGetDynamicValue(state, DynamicAccessProfiles.Camera, out object? camera)
+                    || !DynamicAccess.TryGetDynamicValue(player, DynamicAccessProfiles.PosNum, out object? position)
+                    || position is not System.Numerics.Vector3 playerWorld)
+                    return [];
+
+                return BuildCameraProjectedPath(camera, gridPath, start, playerWorld);
+            }
+            catch
+            {
+                return [];
+            }
+#else
             if (!TryGetScreenPointForEntity(gameController, gameController.Player, out Vector2 startScreen)
                 || !TryGetScreenPointForEntity(gameController, target, out Vector2 goalScreen))
                 return [];
@@ -31,7 +49,52 @@ namespace ClickIt.Features.Pathfinding.Projection
             }
 
             return points;
+#endif
         }
+
+#if CLICKIT_POE2
+        // A local camera basis preserves both screen components of each grid axis
+        // without projecting every path node through the host camera.
+        internal static List<Vector2> BuildCameraProjectedPath(object? camera,
+            IReadOnlyList<PathfindingService.GridPoint> gridPath, PathfindingService.GridPoint start,
+            System.Numerics.Vector3 playerWorld)
+        {
+            if (!float.IsFinite(playerWorld.X) || !float.IsFinite(playerWorld.Y) || !float.IsFinite(playerWorld.Z))
+                return [];
+
+            float gridStep = 1f / PoeMapExtension.WorldToGridConversion;
+            if (!TryProjectCameraPoint(camera, playerWorld, out Vector2 origin)
+                || !TryProjectCameraPoint(camera, playerWorld + new System.Numerics.Vector3(gridStep, 0f, 0f), out Vector2 xPoint)
+                || !TryProjectCameraPoint(camera, playerWorld + new System.Numerics.Vector3(0f, gridStep, 0f), out Vector2 yPoint))
+                return [];
+
+            Vector2 xAxis = xPoint - origin;
+            Vector2 yAxis = yPoint - origin;
+            List<Vector2> points = new(gridPath.Count);
+            foreach (PathfindingService.GridPoint node in gridPath)
+            {
+                float dx = (float)node.X - start.X;
+                float dy = (float)node.Y - start.Y;
+                Vector2 point = origin + (xAxis * dx) + (yAxis * dy);
+                if (!IsFinitePoint(point.X, point.Y))
+                    return [];
+                points.Add(point);
+            }
+            return points;
+        }
+
+        private static bool TryProjectCameraPoint(object? camera, System.Numerics.Vector3 world, out Vector2 point)
+        {
+            point = default;
+            if (!DynamicAccess.TryProjectWorldToScreen(camera, world, out object? projected)
+                || !DynamicAccess.TryReadFloat(projected, DynamicAccessProfiles.X, out float x)
+                || !DynamicAccess.TryReadFloat(projected, DynamicAccessProfiles.Y, out float y)
+                || !IsFinitePoint(x, y))
+                return false;
+            point = new Vector2(x, y);
+            return true;
+        }
+#endif
 
         internal static float ResolveScale(float deltaScreen, float deltaGrid)
         {

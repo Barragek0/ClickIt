@@ -26,26 +26,26 @@ namespace ClickIt.Core.Bootstrap
             AlertService alertService,
             PluginServiceRegistry registry)
         {
-            settings.OpenConfigDirectory.OnPressed += alertService.OpenConfigDirectory;
-            settings.ReloadAlertSound.OnPressed += alertService.ReloadAlertSound;
-            Action settingsTestAlertSound = () => PlayTestAlertSound(settings, alertService);
-            settings.TestAlertSound.OnPressed += settingsTestAlertSound;
+            WireActions(settings, alertService, registry);
+            if (!ReferenceEquals(settings, effectiveSettings))
+                WireActions(effectiveSettings, alertService, registry);
+        }
 
-            registry.Register(() => settings.OpenConfigDirectory.OnPressed -= alertService.OpenConfigDirectory);
-            registry.Register(() => settings.ReloadAlertSound.OnPressed -= alertService.ReloadAlertSound);
-            registry.Register(() => settings.TestAlertSound.OnPressed -= settingsTestAlertSound);
+        private static void WireActions(ClickItSettings settings, AlertService alertService, PluginServiceRegistry registry)
+        {
+            // Preserve the subscribed nodes, since the settings properties may be replaced before teardown.
+            ButtonNode openConfigDirectory = settings.OpenConfigDirectory;
+            ButtonNode reloadAlertSound = settings.ReloadAlertSound;
+            ButtonNode testAlertSound = settings.TestAlertSound;
+            Action playTestAlertSound = () => PlayTestAlertSound(settings, alertService);
 
-            if (ReferenceEquals(settings, effectiveSettings))
-                return;
+            openConfigDirectory.OnPressed += alertService.OpenConfigDirectory;
+            reloadAlertSound.OnPressed += alertService.ReloadAlertSound;
+            testAlertSound.OnPressed += playTestAlertSound;
 
-            effectiveSettings.OpenConfigDirectory.OnPressed += alertService.OpenConfigDirectory;
-            effectiveSettings.ReloadAlertSound.OnPressed += alertService.ReloadAlertSound;
-            Action effectiveTestAlertSound = () => PlayTestAlertSound(effectiveSettings, alertService);
-            effectiveSettings.TestAlertSound.OnPressed += effectiveTestAlertSound;
-
-            registry.Register(() => effectiveSettings.OpenConfigDirectory.OnPressed -= alertService.OpenConfigDirectory);
-            registry.Register(() => effectiveSettings.ReloadAlertSound.OnPressed -= alertService.ReloadAlertSound);
-            registry.Register(() => effectiveSettings.TestAlertSound.OnPressed -= effectiveTestAlertSound);
+            registry.Register(() => openConfigDirectory.OnPressed -= alertService.OpenConfigDirectory);
+            registry.Register(() => reloadAlertSound.OnPressed -= alertService.ReloadAlertSound);
+            registry.Register(() => testAlertSound.OnPressed -= playTestAlertSound);
         }
 
         private static void PlayTestAlertSound(ClickItSettings settings, AlertService alertService)

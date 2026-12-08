@@ -1,6 +1,6 @@
 namespace ClickIt.Features.Click.Runtime.TestSeams
 {
-    // This seam isolates the offscreen owners from the concrete ExileCore player, window, and world-to-screen getter chain because the current harness cannot safely shape GameController.Player without triggering IngameData static offset initialization. Keep the default implementation behavior-equivalent to the underlying runtime getters; tests may replace it only to model that external boundary.
+    // Isolates offscreen owners from host getters; unavailable or invalid values fail closed.
     internal interface IOffscreenRuntimeSeam
     {
         Entity? GetPlayer(GameController gameController);
@@ -21,22 +21,49 @@ namespace ClickIt.Features.Click.Runtime.TestSeams
         }
 
         public Entity? GetPlayer(GameController gameController)
-            => gameController.Player;
+        {
+            try { return gameController.Player; }
+            catch { return null; }
+        }
 
         public bool TryGetGridPosition(Entity entity, out Vector2 gridPosition)
         {
-            gridPosition = new Vector2(entity.GridPosNum.X, entity.GridPosNum.Y);
-            return true;
+            gridPosition = default;
+            try
+            {
+                NumVector2 position = entity.GetClickItGridPosition();
+                if (!float.IsFinite(position.X) || !float.IsFinite(position.Y))
+                    return false;
+                gridPosition = new Vector2(position.X, position.Y);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public RectangleF GetWindowRectangle(GameController gameController)
-            => GameWindowRectResolver.Resolve(gameController);
+        {
+            try { return GameWindowRectResolver.Resolve(gameController); }
+            catch { return RectangleF.Empty; }
+        }
 
         public bool TryProjectWorldToScreen(GameController gameController, Entity target, out Vector2 targetScreen)
         {
-            NumVector2 raw = gameController.Game.IngameState.Camera.WorldToScreen(target.PosNum);
-            targetScreen = new Vector2(raw.X, raw.Y);
-            return true;
+            targetScreen = default;
+            try
+            {
+                NumVector2 raw = gameController.Game.IngameState.Camera.WorldToScreen(target.GetClickItWorldPosition());
+                if (!float.IsFinite(raw.X) || !float.IsFinite(raw.Y))
+                    return false;
+                targetScreen = new Vector2(raw.X, raw.Y);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
     }
 }
