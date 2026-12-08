@@ -53,7 +53,7 @@
             new("rings", "Rings", "Items/Rings/", ItemListKind.Blacklist, ["Iron Ring", "Amethyst Ring"]),
             new("quivers", "Quivers", "Items/Quivers/", ItemListKind.Blacklist, ["Two-Point Arrow Quiver", "Penetrating Arrow Quiver"]),
 
-            new("gems", "Skill Gems", "Items/Gems/", ItemListKind.Blacklist, ["Fireball", "Added Lightning Damage Support"]),
+            new("gems", "Skill Gems", ["Items/Gems/", "Items/Gem/"], ItemListKind.Blacklist, ["Fireball", "Added Lightning Damage Support"]),
             new("jewels", "Jewels", "Items/Jewels/", ItemListKind.Blacklist, ["Crimson Jewel", "Murderous Eye Jewel", "Large Cluster Jewel"]),
 
             new("flasks", "Flasks", "Items/Flasks/", ItemListKind.Blacklist, ["Divine Life Flask", "Granite Flask"]),
@@ -71,10 +71,10 @@
             new("incubators", "Incubators", ["Items/Incubator/", "Items/Currency/Incubation/"], ItemListKind.Whitelist, ["Skittering Incubator", "Diviner's Incubator"]),
             new("resonators", "Resonators", ["Items/Resonators/", "Items/Delve/DelveStackableSocketableCurrencyReroll", "Items/Currency/Delve/Reroll"], ItemListKind.Whitelist, ["Primitive Chaotic Resonator", "Prime Chaotic Resonator"]),
             new("fossils", "Fossils", ["Items/Fossils/", "Items/Currency/Delve/", "Items/Currency/CurrencyDelveCrafting"], ItemListKind.Whitelist, ["Jagged Fossil", "Faceted Fossil"]),
-            new("expedition-logbooks", "Expedition Logbooks", "Items/Expedition/ExpeditionLogbook", ItemListKind.Whitelist, ["Expedition Logbook", "Black Scythe Logbook"]),
+            new("expedition-logbooks", "Expedition Logbooks", ["Items/Expedition/ExpeditionLogbook", "Items/Expedition/Expedition2Logbook"], ItemListKind.Whitelist, ["Expedition Logbook", "Black Scythe Logbook"]),
             new("tattoos", "Tattoos", ["Items/Tattoos/", "Items/Currency/Ancestors/"], ItemListKind.Whitelist, ["Tattoo of the Arohongui Warrior", "Tattoo of the Ramako Archer"]),
             new("runegrafts", "Runegrafts", ["Items/Runegrafts/", "Items/Currency/Settlers/VillageRune", "Items/Currency/KalguuranRune"], ItemListKind.Whitelist, ["Bound Rune", "Life Rune"]),
-            new("omens", "Omens", ["Items/Omens/", "Items/Currency/Azmeri/VoodooOmens", "Items/Currency/AncestralOmen"], ItemListKind.Whitelist, ["Omen of Amelioration", "Omen of Fortune"]),
+            new("omens", "Omens", ["Items/Omens/", "Items/Currency/Azmeri/VoodooOmens", "Items/Currency/AncestralOmen", "Items/Currency/Omen"], ItemListKind.Whitelist, ["Omen of Amelioration", "Omen of Fortune"]),
             new("corpses", "Corpse Items", ["Items/Corpses/", "Items/Currency/Azmeri/", "Items/Currency/Necropolis/"], ItemListKind.Whitelist, ["Hyrri's Corpse", "Admiral Darnaw's Corpse"]),
             new("wickerman-body-parts", "Wickerman Body Parts", "Viscera/Viscera", ItemListKind.Whitelist, ["Pocked Leg"]),
 

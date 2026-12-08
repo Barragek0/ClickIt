@@ -4,6 +4,33 @@ namespace ClickIt.Tests.Core.Settings
     public class ItemTypeFilterDefaultsTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        [DataRow("gems", "Metadata/Items/Gem/SkillGemPlayerDefaultUnarmed", false)]
+        [DataRow("gems", "Metadata/Items/Gems/SkillGemSpark", false)]
+        [DataRow("expedition-logbooks", "Metadata/Items/Expedition/Expedition2Logbook", true)]
+        [DataRow("expedition-logbooks", "Metadata/Items/Expedition/ExpeditionLogbook", true)]
+        [DataRow("omens", "Metadata/Items/Currency/OmenOnDivineSanctify", true)]
+        [DataRow("omens", "Metadata/Items/Currency/OmenSellVendorRandomise", true)]
+        public void ItemTypeFilters_MatchCapturedMetadataUsingExistingSavedCategory(string id, string path, bool whitelist)
+        {
+            ItemCategoryCatalog.TryGet(id, out ItemCategoryDefinition category).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, category.MetadataIdentifiers).Should().BeTrue();
+
+            var settings = new ClickItSettings();
+            settings.ItemTypeWhitelistIds.Clear();
+            settings.ItemTypeBlacklistIds.Clear();
+            if (whitelist)
+                settings.ItemTypeWhitelistIds.Add(id);
+            else
+                settings.ItemTypeBlacklistIds.Add(id);
+
+            IReadOnlyList<string> identifiers = whitelist
+                ? settings.GetItemTypeWhitelistMetadataIdentifiers()
+                : settings.GetItemTypeBlacklistMetadataIdentifiers();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, identifiers).Should().BeTrue();
+        }
+
+        [TestMethod]
         public void MetadataFilter_WhitelistAndBlacklistBehavior_IsCorrect()
         {
             var whitelist = new[] { "Items/Currency/", "Items/Scarabs/" };
