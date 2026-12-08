@@ -2,10 +2,10 @@ namespace ClickIt.Features.Blight;
 
 internal static class BlightTowerReader
 {
-    // ExileAPI2 does not expose the PoE1 BlightTower component.
-    internal static bool TryGetTowerId(Entity entity, out string towerId)
+    // Only base towers have an unambiguous type and rank in the known entity paths.
+    internal static bool TryGetTowerId(Entity entity, string? path, out string towerId)
     {
-        towerId = string.Empty;
-        return false;
+        towerId = BlightHelpers.DetectBaseTowerIdFromPath(path) ?? string.Empty;
+        return towerId.Length != 0;
     }
 }

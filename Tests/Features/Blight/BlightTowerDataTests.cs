@@ -213,6 +213,28 @@ public class BlightTowerDataTests
     }
 
     [TestMethod]
+    [TestCategory("Regression")]
+    public void LiveTowerRadius_UsesCapturedCatalogWithoutGameData()
+    {
+        foreach (BlightTowerInfo tower in BlightTowerData.Catalog.Where(static tower => tower.Radius > 0))
+            BlightEntityCache.GetTowerRadius(tower.DatId.ToLowerInvariant()).Should().Be(tower.Radius, tower.DatId);
+
+        BlightEntityCache.GetTowerRadius("unknown-tower").Should().Be(BlightService.DefaultTowerRadius);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void TowerDiagnostic_ReportsTheCatalogWithoutAController()
+    {
+        var service = new BlightService(new ClickItSettings());
+        string report = service.DumpBlightTowerDat();
+
+        report.Should().Contain("Blight Tower Catalog (31 entries)")
+            .And.Contain("MeteorTower | 100 | Meteor Tower")
+            .And.Contain("ChillingTower1 | 35 | Chilling Tower Mk I");
+    }
+
+    [TestMethod]
     public void Catalog_ContainsAllCapturedTowers()
     {
         BlightTowerData.Catalog.Should().HaveCount(31);

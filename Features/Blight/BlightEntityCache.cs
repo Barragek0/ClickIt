@@ -57,9 +57,6 @@ internal sealed class BlightEntityCache
     private const string BlightFoundationEntityMetadata = "Monsters/LeagueBlight/BlightFoundation";
     private const int MaxEntityPathCacheEntries = 2048;
 
-    // Shared by the scan coroutine, the entity-event thread (EntityEventHub.Reseed/EntityAdded) and the render thread (DrawTowerRanges) without a common lock, so both caches must be concurrent.
-    private readonly ConcurrentDictionary<string, int> _towerRadiusCache = new(StringComparer.OrdinalIgnoreCase);
-
     // entity.Path reads are the heaviest per-entity memory/alloc cost in the scan; cache the string by entity address so the 200ms sweep only reads it once per entity (path is immutable while the entity lives). Cleared on encounter end / area change.
     private readonly ConcurrentDictionary<long, (long Id, string Path)> _entityPathCache = [];
 
@@ -771,7 +768,7 @@ internal sealed class BlightEntityCache
                 loadedPositions.Add(position);
                 if (BlightHelpers.MapTowerIdToType(id) is not { } type)
                     continue;
-                int radius = BlightService.GetCoverageRadius(GetTowerRadiusCached(id));
+                int radius = BlightService.GetCoverageRadius(GetTowerRadius(id));
                 towers.Add((position, type, radius * radius,
                     type == BlightTowerType.Empowering && !BlightTowerData.IsSpecializationTowerId(id)));
             }
@@ -984,7 +981,7 @@ internal sealed class BlightEntityCache
 
             if (IsEntityCurrentlyValid(entity))
             {
-                if (BlightTowerReader.TryGetTowerId(entity, out string towerId))
+                if (BlightTowerReader.TryGetTowerId(entity, path, out string towerId))
                 {
                     if (!string.IsNullOrEmpty(towerId))
                         _scanLocalTowers.Add((entity, towerId));
@@ -1106,8 +1103,7 @@ internal sealed class BlightEntityCache
                     importedTowers++;
                 }
 
-                // Capture the tower's ACTUAL radius from game dat — never fall back to the estimate for a measurable tower.
-                _scanLocalKnown[existingIdx].Radius = GetTowerRadiusCached(tid);
+                _scanLocalKnown[existingIdx].Radius = GetTowerRadius(tid);
 
                 // Restore the live world position so the in-world dot keeps rendering under a built tower.
                 _scanLocalKnown[existingIdx].WorldPos3 = te.GetClickItWorldPosition();
@@ -1118,7 +1114,7 @@ internal sealed class BlightEntityCache
             {
                 PlannedTowerType = mappedType.Value,
                 WorldPos3 = te.GetClickItWorldPosition(),
-                Radius = GetTowerRadiusCached(tid)
+                Radius = GetTowerRadius(tid)
             });
             importedTowers++;
         }
@@ -1422,76 +1418,19 @@ internal sealed class BlightEntityCache
         DataChanged?.Invoke();
     }
 
-    internal int GetTowerRadiusCached(string towerId)
+    internal static int GetTowerRadius(string towerId)
     {
-        if (_towerRadiusCache.TryGetValue(towerId, out int cached))
-            return cached;
-
-#if !CLICKIT_POE2
-        try
-        {
-            if (_gameController?.Game?.Files?.BlightTowers?.EntriesList != null)
-            {
-                foreach (BlightTowerDat? entry in _gameController.Game.Files.BlightTowers.EntriesList)
-                {
-                    string? entryId = null;
-                    try { entryId = entry.Id; } catch { }
-                    if (string.Equals(entryId, towerId, StringComparison.OrdinalIgnoreCase))
-                    {
-                        int radius = BlightService.DefaultTowerRadius;
-                        try { radius = entry.Radius; } catch { }
-                        _towerRadiusCache[towerId] = radius;
-                        return radius;
-                    }
-                }
-            }
-        }
-        catch
-        {
-        }
-#endif
-
-        int fallback = BlightTowerData.FindRadius(towerId);
-        if (fallback <= 0)
-            fallback = BlightService.DefaultTowerRadius;
-        _towerRadiusCache[towerId] = fallback;
-        return fallback;
+        int radius = BlightTowerData.FindRadius(towerId);
+        return radius > 0 ? radius : BlightService.DefaultTowerRadius;
     }
 
     internal string DumpBlightTowerDat()
     {
-#if CLICKIT_POE2
-        return "Blight Tower Dat: (not available in this host)";
-#else
         StringBuilder sb = new();
-        try
-        {
-            List<BlightTowerDat>? entries = _gameController?.Game?.Files?.BlightTowers?.EntriesList;
-            if (entries == null)
-            {
-                sb.AppendLine("Blight Tower Dat: (BlightTowers file not loaded)");
-                return sb.ToString();
-            }
-
-            sb.AppendLine($"Blight Tower Dat ({entries.Count} entries):");
-            foreach (BlightTowerDat? entry in entries)
-            {
-                if (entry == null) continue;
-                string id = "?";
-                string name = "?";
-                int radius = 0;
-                try { id = (entry.Id as string) ?? "?"; } catch { }
-                try { name = (entry.Name as string) ?? "?"; } catch { }
-                try { radius = entry.Radius; } catch { }
-                sb.AppendLine($"  {id} | {radius} | {name}");
-            }
-        }
-        catch (Exception ex)
-        {
-            sb.AppendLine($"Blight Tower Dat: (error: {ex.Message})");
-        }
+        sb.AppendLine($"Blight Tower Catalog ({BlightTowerData.Catalog.Length} entries):");
+        foreach (BlightTowerInfo entry in BlightTowerData.Catalog)
+            sb.AppendLine($"  {entry.DatId} | {entry.Radius} | {entry.Name}");
         return sb.ToString();
-#endif
     }
 
     internal void UpdateKnownTowerLevel(NumVector2 position, BlightTowerType type, int upgradeLevel)

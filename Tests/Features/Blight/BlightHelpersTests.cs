@@ -48,6 +48,26 @@ public class BlightHelpersTests
     }
 
     [TestMethod]
+    [TestCategory("Regression")]
+    [DataRow("Metadata/Monsters/LeagueBlight/BlightTowerFlameRank2@83", "FlameTower2")]
+    [DataRow("Metadata/Monsters/LeagueBlight/BlightTowerChillingRank1@83", "ChillingTower1")]
+    [DataRow("Metadata/Monsters/LeagueBlight/BlightTowerStunningRank3@83", "StunningTower3")]
+    [DataRow("Metadata/Monsters/LeagueBlight/BlightTowerBuffRank2@83", "BuffTower2")]
+    [DataRow("Metadata/Monsters/LeagueBlight/BlightTowerShockingRank3@83", "ShockingTower3")]
+    [DataRow("Metadata/Monsters/LeagueBlight/BlightTowerMinionRank1@83", "MinionTower1")]
+    public void DetectBaseTowerIdFromPath_UsesKnownTypeAndRank(string path, string expected)
+        => BlightHelpers.DetectBaseTowerIdFromPath(path).Should().Be(expected);
+
+    [TestMethod]
+    [TestCategory("Boundary")]
+    [DataRow("Metadata/Monsters/LeagueBlight/BlightTowerFlameRank4@83")]
+    [DataRow("Metadata/Monsters/LeagueBlight/BlightTowerFlameRank10@83")]
+    [DataRow("Metadata/Monsters/LeagueBlight/BlightTowerUnknownRank1@83")]
+    [DataRow("Metadata/Monsters/LeagueBlight/BlightFoundation")]
+    public void DetectBaseTowerIdFromPath_DoesNotGuessSpecializationsOrUnknownPaths(string path)
+        => BlightHelpers.DetectBaseTowerIdFromPath(path).Should().BeNull();
+
+    [TestMethod]
     public void WorldToGrid_ConvertsWorldCoordinatesBackToGrid()
     {
         System.Numerics.Vector3 world = new(100f, 200f, -281f);

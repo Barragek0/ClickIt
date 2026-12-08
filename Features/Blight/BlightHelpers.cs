@@ -56,6 +56,23 @@ internal static class BlightHelpers
         };
     }
 
+    internal static string? DetectBaseTowerIdFromPath(string? path)
+    {
+        BlightTowerType? type = DetectTowerTypeFromPath(path);
+        int rank = DetectUpgradeRankFromPath(path);
+        if (!type.HasValue || rank is < 1 or > 3)
+            return null;
+        int rankIndex = path!.LastIndexOf("Rank", StringComparison.OrdinalIgnoreCase);
+        if (rankIndex + 5 < path.Length && char.IsAsciiDigit(path[rankIndex + 5]))
+            return null;
+
+        foreach (BlightTowerInfo tower in BlightTowerData.Catalog)
+            if (tower.Type == type.Value && tower.Specialization == TowerSpecialization.None
+                && tower.Id != BlightTowerId.EmptyNode && ParseTowerIdLevel(tower.DatId) == rank)
+                return tower.DatId;
+        return null;
+    }
+
     internal static int DetectUpgradeRankFromEntityPath(Entity? entity)
     {
         if (entity == null)

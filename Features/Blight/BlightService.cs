@@ -240,7 +240,7 @@ public sealed class BlightService
 
     internal static int GetRadiusForLevel(BlightTowerType type, int level)
     {
-        // Real per-tier radii from BlightTowerDat; built towers use the live dat radius, this is the fallback for unbuilt ones.
+        // Use captured per-tier radii from the shared tower catalog.
         return BlightTowerData.RadiusForLevel(type, level);
     }
 
