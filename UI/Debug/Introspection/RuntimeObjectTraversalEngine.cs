@@ -8,7 +8,7 @@ namespace ClickIt.UI.Debug.Introspection
         private readonly HashSet<object> _visited = new(VisitKeyComparer.Instance);
         private readonly HashSet<string>? _skipMembers;
         private readonly Func<object, IReadOnlyList<(string Name, object? Value)>?>? _extraChildrenProvider;
-        private readonly Stopwatch _elapsedStopwatch = Stopwatch.StartNew();
+        private readonly Stopwatch _elapsedStopwatch = new();
 
         public RuntimeObjectTraversalOptions Options { get; }
         public bool EnforceElapsedBudget { get; }
@@ -27,6 +27,13 @@ namespace ClickIt.UI.Debug.Introspection
         }
 
         public IReadOnlyList<RuntimeObjectTraversalEvent> ProcessNext()
+        {
+            _elapsedStopwatch.Start();
+            try { return ProcessNextCore(); }
+            finally { _elapsedStopwatch.Stop(); }
+        }
+
+        private IReadOnlyList<RuntimeObjectTraversalEvent> ProcessNextCore()
         {
             if (IsFinished)
                 return [];
@@ -63,7 +70,7 @@ namespace ClickIt.UI.Debug.Introspection
                 }
 
                 Type type = value.GetType();
-                if (RuntimeObjectTraversalSupport.IsSimpleType(type))
+                if (RuntimeObjectTraversalSupport.IsSimpleType(type) || Options.IsLeafType?.Invoke(type) == true)
                 {
                     events.Add(new RuntimeObjectTraversalEvent(RuntimeObjectTraversalEventKind.NodeSimple, pending.Path, RuntimeType: type, Value: value));
                     return events;
@@ -71,7 +78,9 @@ namespace ClickIt.UI.Debug.Introspection
 
                 if (!type.IsValueType)
                 {
+                    Options.ReadObserver?.Invoke($"Reading identity: {pending.Path} ({type.FullName})");
                     object visitKey = GetVisitKey(value);
+                    Options.ReadObserver?.Invoke($"Tracking identity: {pending.Path} ({type.FullName})");
                     if (!_visited.Add(visitKey))
                     {
                         events.Add(new RuntimeObjectTraversalEvent(RuntimeObjectTraversalEventKind.NodeCycle, pending.Path, RuntimeType: type));
@@ -81,14 +90,17 @@ namespace ClickIt.UI.Debug.Introspection
 
                 if (value is IEnumerable enumerable and not string)
                 {
+                    Options.ReadObserver?.Invoke($"Enumerating: {pending.Path} ({type.FullName})");
                     events.Add(new RuntimeObjectTraversalEvent(RuntimeObjectTraversalEventKind.EnumerableType, pending.Path, RuntimeType: type));
 
                     List<RuntimeObjectTraversalPendingNode> stagedEntries = [];
                     int previewCount = 0;
                     bool hasMore = false;
+                    int collectionLimit = Options.GetCollectionLimit?.Invoke(pending.Path) ?? Options.MaxCollectionItems;
+                    collectionLimit = SystemMath.Clamp(collectionLimit, 1, SystemMath.Max(1, Options.MaxTotalNodes - TotalProcessedNodes - _stack.Count));
                     foreach (object? entry in enumerable)
                     {
-                        if (previewCount < Options.MaxCollectionItems)
+                        if (previewCount < collectionLimit)
                         {
                             stagedEntries.Add(new RuntimeObjectTraversalPendingNode($"{pending.Path}[{previewCount}]", entry, pending.Depth + 1));
                             previewCount++;
@@ -116,7 +128,9 @@ namespace ClickIt.UI.Debug.Introspection
                     return events;
                 }
 
+                Options.ReadObserver?.Invoke($"Reading metadata: {pending.Path} ({type.FullName})");
                 IReadOnlyList<MemberInfo> members = RuntimeObjectTraversalSupport.GetReadableMembers(type, Options.PriorityMembers, Options.IncludeNonPublicMembers);
+                Options.ReadObserver?.Invoke($"Read metadata: {pending.Path} ({type.FullName})");
                 if (members.Count == 0)
                 {
                     events.Add(new RuntimeObjectTraversalEvent(RuntimeObjectTraversalEventKind.NodeNoReadableMembers, pending.Path));
@@ -139,6 +153,7 @@ namespace ClickIt.UI.Debug.Introspection
                         continue;
                     }
 
+                    Options.ReadObserver?.Invoke($"Reading member: {memberPath} ({member.DeclaringType?.FullName})");
                     if (!RuntimeObjectTraversalSupport.TryGetMemberValue(value, member, out object? memberValue))
                     {
                         events.Add(new RuntimeObjectTraversalEvent(RuntimeObjectTraversalEventKind.MemberUnavailable, memberPath));
@@ -151,7 +166,15 @@ namespace ClickIt.UI.Debug.Introspection
                         continue;
                     }
 
-                    if (RuntimeObjectTraversalSupport.IsSimpleType(memberValue.GetType()))
+                    string? summary = Options.SummarizeMember?.Invoke(type, member.Name, memberValue);
+                    if (summary != null)
+                    {
+                        events.Add(new RuntimeObjectTraversalEvent(RuntimeObjectTraversalEventKind.MemberSimple, memberPath, Value: summary));
+                        continue;
+                    }
+
+                    Type memberType = memberValue.GetType();
+                    if (RuntimeObjectTraversalSupport.IsSimpleType(memberType) || Options.IsLeafType?.Invoke(memberType) == true)
                     {
                         events.Add(new RuntimeObjectTraversalEvent(RuntimeObjectTraversalEventKind.MemberSimple, memberPath, Value: memberValue));
                         continue;
@@ -168,6 +191,7 @@ namespace ClickIt.UI.Debug.Introspection
 
                 if (_extraChildrenProvider != null)
                 {
+                    Options.ReadObserver?.Invoke($"Reading extra children: {pending.Path} ({type.FullName})");
                     IReadOnlyList<(string Name, object? Value)>? extras = null;
                     try
                     {
@@ -249,7 +273,11 @@ namespace ClickIt.UI.Debug.Introspection
         int MaxElapsedMs,
         int ProgressNodeTotal,
         IReadOnlyList<string> SkipMemberNames,
-        Func<object, IReadOnlyList<(string Name, object? Value)>?>? ExtraChildrenProvider);
+        Func<object, IReadOnlyList<(string Name, object? Value)>?>? ExtraChildrenProvider,
+        Action<string>? ReadObserver,
+        Func<Type, bool>? IsLeafType,
+        Func<Type, string, object, string?>? SummarizeMember,
+        Func<string, int>? GetCollectionLimit);
 
     internal static class RuntimeObjectTraversalSupport
     {

@@ -4,6 +4,71 @@ namespace ClickIt.Tests.Core.Runtime
     public class GameStateDumpCoordinatorTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void DumpOptions_ListsRawTerrainGridsWithoutReadingTheirContents()
+        {
+            var probe = new RawTerrainProbe();
+
+            string report = RuntimeObjectIntrospection.BuildReport(probe, GameStateDumpCoordinator.DumpOptions);
+
+            probe.ReadCount.Should().Be(0);
+            report.Should().Contain("Root.RawPathfindingData: <skipped>")
+                .And.Contain("Root.RawTerrainTargetingData: <skipped>")
+                .And.Contain("Root.RawFramePathfindingData: <skipped>")
+                .And.Contain("Root.RawFrameTerrainTargetingData: <skipped>")
+                .And.Contain("Root.RawTerrainHeightData: <skipped>")
+                .And.Contain("Root.Other: 42");
+        }
+
+        public sealed class RawTerrainProbe
+        {
+            public int ReadCount { get; private set; }
+            public int[][] RawPathfindingData { get { ReadCount++; return []; } }
+            public int[][] RawTerrainTargetingData { get { ReadCount++; return []; } }
+            public int[][] RawFramePathfindingData { get { ReadCount++; return []; } }
+            public int[][] RawFrameTerrainTargetingData { get { ReadCount++; return []; } }
+            public float[][] RawTerrainHeightData { get { ReadCount++; return []; } }
+            public int Other => 42;
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void GameControllerComponentSampling_ListsRepeatedAndUnavailableComponents()
+        {
+            var entity = (DumpComponentProbe)RuntimeHelpers.GetUninitializedObject(typeof(DumpComponentProbe));
+            entity.CacheComp = new Dictionary<string, long> { ["Positioned"] = 0x1234, ["UnknownComponent"] = 0x5678 };
+            var sampled = new HashSet<string>(StringComparer.Ordinal) { "Positioned" };
+            MethodInfo extract = typeof(GameStateDumpCoordinator).GetMethod("ExtractEntityComponents",
+                BindingFlags.Static | BindingFlags.NonPublic, null, [typeof(object), typeof(HashSet<string>)], null)!;
+
+            var children = (List<(string Name, object? Value)>)extract.Invoke(null, [entity, sampled])!;
+
+            children.Should().Contain(child => child.Name == "Component Positioned (0x1234)"
+                && Equals(child.Value, "Component type expanded earlier in GameController"));
+            children.Should().Contain(child => child.Name == "Component UnknownComponent (0x5678)"
+                && Equals(child.Value, "Component unavailable"));
+        }
+
+        public sealed class DumpComponentProbe : Entity
+        {
+            public new IReadOnlyDictionary<string, long> CacheComp { get; set; } = new Dictionary<string, long>();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void DumpOptions_RetainsCallbackAndReflectionValuesWithoutTraversingRuntimeMetadata()
+        {
+            Action callback = static () => { };
+            MethodInfo method = typeof(string).GetMethod(nameof(string.StartsWith), [typeof(string)])!;
+
+            string report = RuntimeObjectIntrospection.BuildReport(new { Callback = callback, Method = method, GameValue = 42 },
+                GameStateDumpCoordinator.DumpOptions);
+
+            report.Should().Contain("Root.Callback:").And.Contain("Root.Method:").And.Contain("Root.GameValue: 42");
+            report.Should().NotContain("Root.Callback.Method.").And.NotContain("Root.Method.DeclaringType.");
+        }
+
+        [TestMethod]
         public void DumpOptions_SkipsActorActFilesGetter()
         {
             var probe = new ActFilesProbe();
@@ -52,13 +117,48 @@ namespace ClickIt.Tests.Core.Runtime
 
             reads.Should().Be(1, "the overall time limit must stop before opening the second section");
             string status = coordinator.GetStatusMessage();
-            status.Should().Contain("Partial dump written to").And.Contain("60-second time limit");
-            string path = status["Partial dump written to ".Length..status.LastIndexOf(" (60-second time limit)", StringComparison.Ordinal)];
+            status.Should().Contain("Partial dump written to").And.Contain("10 ms time limit");
+            string path = status["Partial dump written to ".Length..status.LastIndexOf(" (10 ms time limit)", StringComparison.Ordinal)];
             try
             {
                 string report = File.ReadAllText(path);
-                report.Should().Contain("=== Cache ===").And.Contain("overall 60-second time limit");
+                report.Should().Contain("=== Cache ===").And.Contain("overall 10 ms time limit");
                 report.Should().NotContain("=== GameController ===");
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void DumpCoroutine_RecordsUnreadableSectionAndContinuesToTheNext()
+        {
+            int reads = 0;
+            GameStateDumpCoordinator coordinator = CreateCoordinator(() =>
+            {
+                if (++reads == 1)
+                    throw new InvalidOperationException("host state unavailable");
+                return null;
+            });
+            var coroutine = (IEnumerator)typeof(GameStateDumpCoordinator)
+                .GetMethod("DumpCoroutine", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(coordinator, [new[] { GameStateDumpTarget.Cache, GameStateDumpTarget.Player }, 5_000L])!;
+
+            while (coroutine.MoveNext()) { }
+
+            GameStateDumpSnapshot progress = coordinator.GetProgress();
+            progress.InProgress.Should().BeFalse();
+            progress.Errors.Should().ContainSingle(error => error.Contains("Cache: host state unavailable", StringComparison.Ordinal));
+            progress.StatusText.Should().StartWith("Partial dump written to ");
+            string path = progress.StatusText["Partial dump written to ".Length..progress.StatusText.LastIndexOf(" (", StringComparison.Ordinal)];
+            try
+            {
+                string report = File.ReadAllText(path);
+                report.Should().Contain("=== Cache ===").And.Contain("<section unavailable: host state unavailable>")
+                    .And.Contain("=== Player ===");
+                reads.Should().Be(2);
             }
             finally
             {

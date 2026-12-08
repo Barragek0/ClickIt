@@ -5,6 +5,59 @@ namespace ClickIt.Tests.UI
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void CollectionLimit_CanExpandEntityListWithoutExpandingOtherCollections()
+        {
+            var root = new { Entities = new[] { 1, 2, 3, 4 }, Other = new[] { 5, 6, 7, 8 } };
+            var options = RuntimeObjectIntrospectionOptions.Default with
+            {
+                MaxCollectionItems = 2,
+                GetCollectionLimit = static path => path == "Root.Entities" ? 4 : 2
+            };
+
+            string report = RuntimeObjectIntrospection.BuildReport(root, options);
+
+            report.Should().Contain("Root.Entities[3]").And.Contain("Root.Other[1]")
+                .And.NotContain("Root.Other[2]").And.Contain("Root.Other: collection output truncated");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void MemberSummary_KeepsReferenceVisibleWithoutExpandingIt()
+        {
+            var root = new { Actor = new { Value = 42 }, Other = 7 };
+            var options = RuntimeObjectIntrospectionOptions.Default with
+            {
+                SummarizeMember = static (_, name, _) => name == "Actor" ? "actor reference" : null
+            };
+
+            string report = RuntimeObjectIntrospection.BuildReport(root, options);
+
+            report.Should().Contain("Root.Actor: actor reference").And.Contain("Root.Other: 7")
+                .And.NotContain("Root.Actor.Value");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ReadObserver_IdentifiesTheMemberBeforeItsGetterRuns()
+        {
+            string? currentRead = null;
+            string? observedInsideGetter = null;
+            var probe = new ReadObserverProbe { OnRead = () => observedInsideGetter = currentRead };
+            var options = RuntimeObjectIntrospectionOptions.Default with { ReadObserver = value => currentRead = value };
+
+            RuntimeObjectIntrospection.BuildReport(probe, options);
+
+            observedInsideGetter.Should().Contain("Root.Value");
+            observedInsideGetter.Should().Contain(nameof(ReadObserverProbe));
+        }
+
+        public sealed class ReadObserverProbe
+        {
+            public Action? OnRead { private get; set; }
+            public int Value { get { OnRead?.Invoke(); return 1; } }
+        }
+        [TestMethod]
+        [TestCategory("Regression")]
         public void BuildReport_DoesNotKeepCollectibleTypesAlive()
         {
             WeakReference inspectedType = InspectCollectibleType();
@@ -233,6 +286,7 @@ namespace ClickIt.Tests.UI
             using MemoryStream stream = new();
             using StreamWriter writer = new(stream, new UTF8Encoding(false)) { AutoFlush = true };
             var progress = new List<int>();
+            var processed = new List<int>();
             int totalNodes = 0;
 
             IEnumerator routine = RuntimeObjectIntrospection.WriteReportCoroutine(
@@ -241,7 +295,8 @@ namespace ClickIt.Tests.UI
                 RuntimeObjectIntrospectionOptions.Default with { MaxCollectionItems = 2, MaxTotalNodes = 40 },
                 onProgress: p => progress.Add(p),
                 onTotalNodes: n => totalNodes = n,
-                nodeBudgetPerYield: 1);
+                nodeBudgetPerYield: 1,
+                onProcessedNodes: n => processed.Add(n));
 
             while (routine.MoveNext())
             {
@@ -253,6 +308,26 @@ namespace ClickIt.Tests.UI
             text.Should().Contain("Root.Items");
             progress.Should().Contain(100);
             totalNodes.Should().BeGreaterThan(0);
+            processed.Should().NotBeEmpty().And.EndWith(totalNodes);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void WriteReportCoroutine_DoesNotSpendTraversalBudgetWhileSuspended()
+        {
+            using MemoryStream stream = new();
+            using StreamWriter writer = new(stream, new UTF8Encoding(false)) { AutoFlush = true };
+            IEnumerator routine = RuntimeObjectIntrospection.WriteReportCoroutine(
+                new { Items = new[] { 1, 2, 3 } }, writer,
+                RuntimeObjectIntrospectionOptions.Default with { MaxElapsedMs = 500 },
+                nodeBudgetPerYield: 1);
+
+            routine.MoveNext().Should().BeTrue();
+            Thread.Sleep(600);
+            while (routine.MoveNext()) { }
+
+            string report = Encoding.UTF8.GetString(stream.ToArray());
+            report.Should().Contain("Traversal completed").And.NotContain("elapsed-time budget reached");
         }
 
         [TestMethod]

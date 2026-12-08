@@ -26,8 +26,9 @@ namespace ClickIt.UI.Debug.Introspection
             int nodeBudgetPerYield = 120,
             Action<int>? onTotalNodes = null,
             int maxSliceMsPerYield = 1,
-            bool measureProgressTotal = false)
-            => RuntimeObjectIntrospectionCoroutineWriter.WriteReportCoroutine(root, writer, options, onProgress, onError, nodeBudgetPerYield, onTotalNodes, maxSliceMsPerYield, measureProgressTotal);
+            bool measureProgressTotal = false,
+            Action<int>? onProcessedNodes = null)
+            => RuntimeObjectIntrospectionCoroutineWriter.WriteReportCoroutine(root, writer, options, onProgress, onError, nodeBudgetPerYield, onTotalNodes, maxSliceMsPerYield, measureProgressTotal, onProcessedNodes);
 
         internal static string FormatValue(object? value, int maxLen = 120)
             => RuntimeObjectIntrospectionValueFormatter.FormatValue(value, maxLen);

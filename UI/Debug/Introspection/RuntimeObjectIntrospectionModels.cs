@@ -12,7 +12,11 @@ namespace ClickIt.UI.Debug.Introspection
         int MaxElapsedMs = 12000,
         int ProgressNodeTotal = 0,
         IReadOnlyList<string>? SkipMemberNames = null,
-        Func<object, IReadOnlyList<(string Name, object? Value)>?>? ExtraChildrenProvider = null)
+        Func<object, IReadOnlyList<(string Name, object? Value)>?>? ExtraChildrenProvider = null,
+        Action<string>? ReadObserver = null,
+        Func<Type, bool>? IsLeafType = null,
+        Func<Type, string, object, string?>? SummarizeMember = null,
+        Func<string, int>? GetCollectionLimit = null)
     {
         public static RuntimeObjectIntrospectionOptions Default => new(
             Title: "Runtime Object Introspection",

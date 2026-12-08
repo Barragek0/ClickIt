@@ -55,7 +55,11 @@ namespace ClickIt.UI.Debug.Introspection
                 MaxElapsedMs: SystemMath.Max(500, options.MaxElapsedMs),
                 ProgressNodeTotal: options.ProgressNodeTotal > 0 ? options.ProgressNodeTotal : options.MaxTotalNodes,
                 SkipMemberNames: options.SkipMemberNames ?? [],
-                ExtraChildrenProvider: options.ExtraChildrenProvider);
+                ExtraChildrenProvider: options.ExtraChildrenProvider,
+                ReadObserver: options.ReadObserver,
+                IsLeafType: options.IsLeafType,
+                SummarizeMember: options.SummarizeMember,
+                GetCollectionLimit: options.GetCollectionLimit);
         }
     }
 }

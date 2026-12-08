@@ -31,9 +31,9 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
 {
     private const int MaxSteps = 64;
     private const long StallMs = 15000;
-    private const long DumpTimeLimitMs = 60000;
+    private const long DumpTimeLimitMs = 600000;
 
-    // Comprehensive dump profile: the game object graph contains multi-MB members whose reflection reads would otherwise be staged and retained by the traversal — those are skipped outright (pathfinding grids, dat files, label lists: data we don't need for a state overview). Entity lists ARE walked, and every entity node additionally dumps its game components (Beam, Positioned, Render, ...) via ExtractEntityComponents, like the old EntityListWrapper dump. Back-references (element parent/root chains, game/player singletons, hovered/owned targets) point at already-walked parts of the graph and are skipped so the walk terminates. The node and elapsed bounds turn an unbounded game graph into a dump that always finishes. Entity components that only carry rendering/animation noise (the Actor subtree alone dwarfs every other component combined) are never added as dump children. Gameplay-relevant components (Render, Positioned, Stats, Life, Monster, BlightTower, Beam, Pathfinding, ...) are still included.
+    // Comprehensive dump profile: the game object graph contains multi-MB members whose reflection reads would otherwise be staged and retained by the traversal — those are skipped outright (pathfinding grids, dat files, label lists: data we don't need for a state overview). Entity lists ARE walked, and every entity node additionally dumps its game components (Beam, Positioned, Render, ...) via ExtractEntityComponents, like the old EntityListWrapper dump. Back-references (element parent/root chains, game/player singletons, hovered/owned targets) point at already-walked parts of the graph and are skipped so the walk terminates. The node and elapsed bounds turn an unbounded game graph into a dump that always finishes. The general profile omits the large Actor component; GameController instead records every component address and expands one readable example of each type, including Actor. Gameplay-relevant components (Render, Positioned, Stats, Life, Monster, BlightTower, Beam, Pathfinding, ...) are still included.
     private static readonly HashSet<string> SkippedComponentTypes = new(StringComparer.Ordinal)
     {
         "Actor",
@@ -49,12 +49,15 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
         IncludeNonPublicMembers: false,
         MaxValueChars: 256,
         MaxTotalNodes: 400000,
-        MaxElapsedMs: 60000,
+        MaxElapsedMs: 600000,
         ProgressNodeTotal: 400000,
         ExtraChildrenProvider: ExtractEntityComponents,
         SkipMemberNames:
         [
             "RawPathfindingData",
+            "RawTerrainTargetingData",
+            "RawFramePathfindingData",
+            "RawFrameTerrainTargetingData",
             "RawTerrainHeightData",
             "Files",
             "CacheComp",
@@ -77,7 +80,27 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
             // Pure animation state under the Actor component, and area relation lists that re-expand whole WorldAreas.
             "AnimationController",
             "Connections",
-        ]);
+        ],
+        IsLeafType: IsRuntimeMetadata);
+
+    private static bool IsRuntimeMetadata(Type type)
+        => typeof(Delegate).IsAssignableFrom(type)
+            || typeof(MemberInfo).IsAssignableFrom(type)
+            || typeof(Assembly).IsAssignableFrom(type)
+            || typeof(Module).IsAssignableFrom(type)
+            || typeof(ParameterInfo).IsAssignableFrom(type)
+            || typeof(CustomAttributeData).IsAssignableFrom(type);
+
+    private static string? SummarizeActorSkillOwner(Type type, string memberName, object value)
+    {
+        if (!typeof(ActorSkill).IsAssignableFrom(type)
+            || !string.Equals(memberName, "Actor", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        if (value is RemoteMemoryObject actor)
+            return $"Actor reference at 0x{actor.Address:X}; component type expanded separately";
+        return $"Actor reference ({value.GetType().FullName})";
+    }
     internal static readonly RuntimeObjectIntrospectionOptions DelveDumpOptions = DumpOptions with
     {
         Title = "Subterranean Chart Dump",
@@ -105,11 +128,14 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
 
     private readonly DebugClipboardServiceDependencies _dependencies = dependencies;
     private readonly Lock _stateLock = new();
+    private string _currentRead = "Waiting to start";
+    private long _lastReadAtMs;
     private readonly List<string> _errors = [];
     private readonly List<string> _steps = [];
     private bool _inProgress;
     private bool _cancelRequested;
     private int _progressPercent;
+    private int _currentSectionNodes;
     private int _lastProgressBucket = -1;
     private long _lastProgressAtMs;
     private string _statusText = string.Empty;
@@ -138,6 +164,7 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
         }
     }
 
+
     internal string GetStatusMessage()
     {
         lock (_stateLock) return _statusText;
@@ -147,8 +174,9 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
     {
         lock (_stateLock)
         {
-            bool stalled = _inProgress && Environment.TickCount64 - _lastProgressAtMs > StallMs;
-            string statusText = stalled ? $"{_statusText} - stalled" : _statusText;
+            long lastActivity = SystemMath.Max(_lastProgressAtMs, Volatile.Read(ref _lastReadAtMs));
+            bool stalled = _inProgress && Environment.TickCount64 - lastActivity > StallMs;
+            string statusText = stalled ? $"{_statusText} - stalled at {Volatile.Read(ref _currentRead)}" : _statusText;
             return new GameStateDumpSnapshot(_inProgress, _progressPercent, statusText, [.. _errors], [.. _steps]);
         }
     }
@@ -164,10 +192,12 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
             _inProgress = true;
             _cancelRequested = false;
             _progressPercent = 0;
+            _currentSectionNodes = 0;
             _errors.Clear();
             _steps.Clear();
             _statusText = $"Game state dump in progress ({targets.Length} area{(targets.Length == 1 ? "" : "s")})...";
             _lastProgressAtMs = Environment.TickCount64;
+            Volatile.Write(ref _lastReadAtMs, _lastProgressAtMs);
             AddStepCore($"Game state dump started ({targets.Length} area{(targets.Length == 1 ? "" : "s")})");
 
             runtime.GameStateDumpCoroutine = new Coroutine(
@@ -179,7 +209,18 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
                 Priority = CoroutinePriority.Normal
             };
 
-            _ = ExileCoreApi.ParallelRunner.Run(runtime.GameStateDumpCoroutine);
+            try
+            {
+                _ = ExileCoreApi.ParallelRunner.Run(runtime.GameStateDumpCoroutine);
+            }
+            catch (Exception error)
+            {
+                runtime.GameStateDumpCoroutine = null;
+                _inProgress = false;
+                _errors.Add($"Could not schedule the game state dump: {error.Message}");
+                _statusText = "Game state dump failed to start";
+                AddStepCore(_statusText);
+            }
         }
     }
 
@@ -189,6 +230,7 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
         // Stream every area's report straight into a dump file next to the plugin, so the report is never held in memory in full and cannot be silently truncated by the clipboard's size limit; the coroutine yields between node slices, keeping the runner responsive.
         string dumpName = targets.Length == 1 ? targets[0].ToString() : "All";
         string dumpPath = Path.Combine(PluginDirectory, $"{dumpName}-{DateTime.Now:yyyyMMdd-HHmmss}.txt");
+        string breadcrumbPath = dumpPath + ".current-read.txt";
         StreamWriter? writer = null;
         try
         {
@@ -207,114 +249,200 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
             yield break;
         }
 
-        using (writer)
+        try
         {
-            int totalNodes = 0;
-            bool failed = false;
-            AddStep($"Dump file: {dumpPath}");
-            for (int i = 0; i < targets.Length; i++)
+            using System.Threading.Timer breadcrumbTimer = new(_ => WriteReadBreadcrumb(breadcrumbPath), null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+            using (writer)
             {
-                if (overallTime.ElapsedMilliseconds >= timeLimitMs)
+                int totalNodes = 0;
+                bool failed = false;
+                AddStep($"Dump file: {dumpPath}");
+                for (int i = 0; i < targets.Length; i++)
                 {
-                    FinishTimedOut(writer, dumpPath);
-                    yield break;
-                }
-                GameStateDumpTarget target = targets[i];
-                int areaIndex = i;
-                _lastProgressBucket = -1;
-                AddStep($"Dumping {target} (area {i + 1}/{targets.Length})...");
+                    if (overallTime.ElapsedMilliseconds >= timeLimitMs)
+                    {
+                        FinishTimedOut(writer, dumpPath, timeLimitMs);
+                        yield break;
+                    }
+                    GameStateDumpTarget target = targets[i];
+                    int areaIndex = i;
+                    _lastProgressBucket = -1;
+                    _currentSectionNodes = 0;
+                    AddStep($"Dumping {target} (area {i + 1}/{targets.Length})...");
 
-                if (!TryWriteLine(writer, $"=== {target} ===\n"))
-                {
-                    failed = true;
-                    AddStep($"{target}: dump file write failed");
-                    break;
-                }
+                    if (!TryWriteLine(writer, $"=== {target} ===\n"))
+                    {
+                        failed = true;
+                        AddStep($"{target}: dump file write failed");
+                        break;
+                    }
 
-                int areaNodes = 0;
-                IEnumerator routine = RuntimeObjectIntrospection.WriteReportCoroutine(
-                    ResolveRoot(target),
-                    writer,
-                    target switch
+                    object? root;
+                    try
+                    {
+                        Volatile.Write(ref _currentRead, $"Resolving section: {target}");
+                        root = ResolveRoot(target);
+                    }
+                    catch (Exception error)
+                    {
+                        failed = true;
+                        RecordTargetFailure(target, error.Message);
+                        if (!TryWriteLine(writer, $"<section unavailable: {error.Message}>\n"))
+                            break;
+                        continue;
+                    }
+
+                    int areaNodes = 0;
+                    bool areaFailed = false;
+                    HashSet<string>? sampledComponentTypes = target == GameStateDumpTarget.GameController
+                        ? new HashSet<string>(StringComparer.Ordinal)
+                        : null;
+                    RuntimeObjectIntrospectionOptions options = target switch
                     {
                         GameStateDumpTarget.DelveWindow => DelveDumpOptions,
                         GameStateDumpTarget.UltimatumWindow or GameStateDumpTarget.UltimatumGroundChoices => UltimatumDumpOptions,
+                        GameStateDumpTarget.GameController => DumpOptions with
+                        {
+                            MaxMembersPerObject = 128,
+                            MaxCollectionItems = 1024,
+                            PriorityMembers = ["GameUI", "Window", "Settings", "Area", "IngameState"],
+                            ExtraChildrenProvider = value => ExtractEntityComponents(value, sampledComponentTypes),
+                            SummarizeMember = SummarizeActorSkillOwner,
+                            GetCollectionLimit = static path => path is "Root.Entities" or "Root.EntityListWrapper.Entities" ? DumpOptions.MaxTotalNodes : 1024
+                        },
                         _ => DumpOptions,
-                    },
-                    onProgress: pct => PublishAreaProgress(targets, areaIndex, pct),
-                    onError: error =>
-                    {
-                        failed = true;
-                        lock (_stateLock) _errors.Add($"{target}: {error}");
-                        AddStep($"{target}: failed - {error}");
-                    },
-                    nodeBudgetPerYield: 500,
-                    onTotalNodes: nodes =>
-                    {
-                        totalNodes += nodes;
-                        areaNodes = nodes;
-                    },
-                    maxSliceMsPerYield: 5);
-                using var routineLifetime = routine as IDisposable;
+                    };
+                    Volatile.Write(ref _currentRead, $"Opening section: {target}");
+                    IEnumerator routine = RuntimeObjectIntrospection.WriteReportCoroutine(
+                        root,
+                        writer,
+                        options with { ReadObserver = message => ObserveRead(target, message) },
+                        onProgress: pct => PublishAreaProgress(targets, areaIndex, pct),
+                        onError: error =>
+                        {
+                            failed = true;
+                            areaFailed = true;
+                            RecordTargetFailure(target, error);
+                        },
+                        nodeBudgetPerYield: 500,
+                        onTotalNodes: nodes =>
+                        {
+                            totalNodes += nodes;
+                            areaNodes = nodes;
+                        },
+                        maxSliceMsPerYield: 5,
+                        onProcessedNodes: nodes => PublishAreaNodes(target, areaIndex, targets.Length, nodes));
+                    using var routineLifetime = routine as IDisposable;
 
-                bool cancelled = false;
-                long sliceStart = Stopwatch.GetTimestamp();
-                long sliceAllocStart = GC.GetAllocatedBytesForCurrentThread();
-                while (true)
-                {
-                    if (IsCancelRequested())
+                    bool cancelled = false;
+                    long sliceStart = Stopwatch.GetTimestamp();
+                    long sliceAllocStart = GC.GetAllocatedBytesForCurrentThread();
+                    while (true)
                     {
-                        cancelled = true;
-                        break;
+                        if (IsCancelRequested())
+                        {
+                            cancelled = true;
+                            break;
+                        }
+                        if (overallTime.ElapsedMilliseconds >= timeLimitMs)
+                        {
+                            FinishTimedOut(writer, dumpPath, timeLimitMs);
+                            yield break;
+                        }
+                        bool hasNext;
+                        try
+                        {
+                            hasNext = routine.MoveNext();
+                        }
+                        catch (Exception error)
+                        {
+                            failed = true;
+                            areaFailed = true;
+                            RecordTargetFailure(target, error.Message);
+                            _ = TryWriteLine(writer, $"<section failed: {error.Message}>\n");
+                            break;
+                        }
+                        if (!hasNext)
+                            break;
+                        RecordDumpSlice(sliceStart, sliceAllocStart);
+                        overallTime.Stop();
+                        yield return null;
+                        overallTime.Start();
+                        sliceStart = Stopwatch.GetTimestamp();
+                        sliceAllocStart = GC.GetAllocatedBytesForCurrentThread();
                     }
-                    if (overallTime.ElapsedMilliseconds >= timeLimitMs)
+                    RecordDumpSlice(sliceStart, sliceAllocStart);
+                    if (cancelled)
                     {
-                        FinishTimedOut(writer, dumpPath);
+                        AddStep("Cancelled by user");
+                        SetFinished("Game state dump cancelled");
                         yield break;
                     }
-                    if (!routine.MoveNext())
-                        break;
-                    RecordDumpSlice(sliceStart, sliceAllocStart);
-                    sliceStart = Stopwatch.GetTimestamp();
-                    sliceAllocStart = GC.GetAllocatedBytesForCurrentThread();
-                    yield return null;
-                }
-                RecordDumpSlice(sliceStart, sliceAllocStart);
-                if (cancelled)
-                {
-                    AddStep("Cancelled by user");
-                    SetFinished("Game state dump cancelled");
-                    yield break;
-                }
 
-                if (overallTime.ElapsedMilliseconds >= timeLimitMs)
-                {
-                    FinishTimedOut(writer, dumpPath);
-                    yield break;
+                    if (overallTime.ElapsedMilliseconds >= timeLimitMs)
+                    {
+                        FinishTimedOut(writer, dumpPath, timeLimitMs);
+                        yield break;
+                    }
+
+                    if (!areaFailed)
+                    {
+                        _ = TryWriteLine(writer, "\n");
+                        AddStep($"{target}: complete ({areaNodes} nodes)");
+                    }
                 }
 
                 if (!failed)
                 {
-                    _ = TryWriteLine(writer, "\n");
-                    AddStep($"{target}: complete ({areaNodes} nodes)");
+                    AddStep($"Wrote dump file ({totalNodes} nodes)");
+                    SetFinished($"Dump written to {dumpPath} ({totalNodes} nodes)");
+                }
+                else
+                {
+                    SetFinished($"Partial dump written to {dumpPath} (one or more sections failed)");
                 }
             }
-
-            if (!failed)
+        }
+        finally
+        {
+            lock (_stateLock)
             {
-                AddStep($"Wrote dump file ({totalNodes} nodes)");
-                SetFinished($"Dump written to {dumpPath} ({totalNodes} nodes)");
-            }
-            else
-            {
-                SetFinished("Game state dump failed");
+                if (_inProgress)
+                {
+                    _inProgress = false;
+                    _statusText = $"Dump interrupted; partial file may be available at {dumpPath}";
+                    AddStepCore(_statusText);
+                }
             }
         }
     }
 
-    private void FinishTimedOut(StreamWriter writer, string dumpPath)
+    private void WriteReadBreadcrumb(string path)
     {
-        const string message = "Dump stopped: overall 60-second time limit reached; remaining data was not captured.";
+        try
+        {
+            long tick = Interlocked.Read(ref _dependencies.State.Runtime.LastPoE2TickAtMs);
+            string tickStatus = tick == 0 ? "unavailable" : $"{Environment.TickCount64 - tick} ms ago";
+            File.WriteAllText(path, $"{Volatile.Read(ref _currentRead)}{Environment.NewLine}Last PoE2 tick: {tickStatus}");
+        }
+        catch { /* A diagnostic breadcrumb must not interrupt the dump. */ }
+    }
+
+    private void ObserveRead(GameStateDumpTarget target, string message)
+    {
+        Volatile.Write(ref _currentRead, $"{target}: {message}");
+        Volatile.Write(ref _lastReadAtMs, Environment.TickCount64);
+    }
+
+    private void RecordTargetFailure(GameStateDumpTarget target, string error)
+    {
+        lock (_stateLock) _errors.Add($"{target}: {error}");
+        AddStep($"{target}: failed - {error}");
+    }
+
+    private void FinishTimedOut(StreamWriter writer, string dumpPath, long timeLimitMs)
+    {
+        string message = $"Dump stopped: overall {timeLimitMs} ms time limit reached; remaining data was not captured.";
         if (!TryWriteLine(writer, $"\n{message}\n"))
         {
             lock (_stateLock) _errors.Add("Could not write the time-limit marker to the dump file.");
@@ -322,7 +450,7 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
             return;
         }
         AddStep(message);
-        SetFinished($"Partial dump written to {dumpPath} (60-second time limit)");
+        SetFinished($"Partial dump written to {dumpPath} ({timeLimitMs} ms time limit)");
     }
 
     private bool IsCancelRequested()
@@ -348,7 +476,7 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
         {
             _lastProgressAtMs = Environment.TickCount64;
             _progressPercent = ResolveAreaProgressPercent(areaIndex, targets.Length, pct);
-            _statusText = $"{targets[areaIndex]}: {pct}%";
+            _statusText = $"{targets[areaIndex]}: {pct}% ({_currentSectionNodes} nodes visited)";
 
             int bucket = ResolveProgressBucket(pct);
             if (bucket != _lastProgressBucket)
@@ -356,6 +484,16 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
                 _lastProgressBucket = bucket;
                 AddStepCore($"{targets[areaIndex]}: traversing... {pct}%");
             }
+        }
+    }
+
+    private void PublishAreaNodes(GameStateDumpTarget target, int areaIndex, int areaCount, int nodes)
+    {
+        lock (_stateLock)
+        {
+            _currentSectionNodes = nodes;
+            _lastProgressAtMs = Environment.TickCount64;
+            _statusText = $"{target} (section {areaIndex + 1}/{areaCount}): {nodes} nodes visited";
         }
     }
 
@@ -367,6 +505,9 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
 
     // Entity nodes expose their game components (Beam, Positioned, Render, ...) through CacheComp; the generic traversal cannot see them, so they are supplied as extra children the same way the old EntityListWrapper dump did.
     private static List<(string Name, object? Value)>? ExtractEntityComponents(object value)
+        => ExtractEntityComponents(value, sampledTypes: null);
+
+    private static List<(string Name, object? Value)>? ExtractEntityComponents(object value, HashSet<string>? sampledTypes)
     {
         if (value is not Entity entity)
             return null;
@@ -376,11 +517,22 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
         List<(string Name, object? Value)> extras = [];
         foreach (KeyValuePair<string, long> component in cache)
         {
-            if (SkippedComponentTypes.Contains(component.Key))
+            if (sampledTypes == null && SkippedComponentTypes.Contains(component.Key))
                 continue;
+            string name = $"Component {component.Key} (0x{component.Value:X})";
+            if (sampledTypes?.Contains(component.Key) == true)
+            {
+                extras.Add((name, "Component type expanded earlier in GameController"));
+                continue;
+            }
             RemoteMemoryObject? instance = ElementTreeDumper.CreateComponent(component.Key, component.Value);
             if (instance != null)
-                extras.Add(($"Component {component.Key} (0x{component.Value:X})", instance));
+            {
+                sampledTypes?.Add(component.Key);
+                extras.Add((name, instance));
+            }
+            else if (sampledTypes != null)
+                extras.Add((name, "Component unavailable"));
         }
         return extras;
     }
@@ -421,7 +573,7 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
             GameStateDumpTarget.TheGame => gc?.Game,
             GameStateDumpTarget.Player => gc?.Player,
             GameStateDumpTarget.IngameState => gc?.IngameState,
-            GameStateDumpTarget.DelveWindow => gc?.IngameState?.IngameUi?.DelveWindow,
+            GameStateDumpTarget.DelveWindow => HostUi.GetDelveChart(gc),
             GameStateDumpTarget.UltimatumWindow => UltimatumPanelUiQuery.TryGetVisiblePanelObject(gc, false, static _ => { }, out object? panel) ? panel : null,
             GameStateDumpTarget.UltimatumGroundChoices => UltimatumUiTreeResolver.GetGroundChoicePanelForDump(_dependencies.State.Services.CachedLabels?.Value),
             GameStateDumpTarget.PluginWrappers => _dependencies.State.Services,

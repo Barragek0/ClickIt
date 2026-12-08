@@ -62,7 +62,8 @@ namespace ClickIt.UI.Debug.Introspection
             int nodeBudgetPerYield = 120,
             Action<int>? onTotalNodes = null,
             int maxSliceMsPerYield = 1,
-            bool measureProgressTotal = false)
+            bool measureProgressTotal = false,
+            Action<int>? onProcessedNodes = null)
         {
             RuntimeObjectTraversalOptions normalized = RuntimeObjectIntrospectionReportBuilder.NormalizeOptions(options);
             int budget = SystemMath.Max(1, nodeBudgetPerYield);
@@ -120,6 +121,7 @@ namespace ClickIt.UI.Debug.Introspection
             while (!engine.IsFinished)
             {
                 IReadOnlyList<RuntimeObjectTraversalEvent> events = engine.ProcessNext();
+                normalized.ReadObserver?.Invoke($"Writing traversal output after node {engine.TotalProcessedNodes}");
                 if (!RuntimeObjectIntrospectionStreamWriter.TryWriteTraversalEvents(writer, events, normalized.MaxValueChars, out string? traversalWriteError))
                 {
                     SafeInvokeError(onError, traversalWriteError);
@@ -138,18 +140,23 @@ namespace ClickIt.UI.Debug.Introspection
                     if (measureProgressTotal)
                         pct = 50 + pct / 2;
                     SafeInvokeProgress(onProgress, pct);
+                    SafeInvokeTotalNodes(onProcessedNodes, engine.TotalProcessedNodes);
 
+                    normalized.ReadObserver?.Invoke($"Flushing traversal output after node {engine.TotalProcessedNodes}");
                     if (!RuntimeObjectIntrospectionStreamWriter.TryFlush(writer, out string? flushError))
                     {
                         SafeInvokeError(onError, flushError);
                         yield break;
                     }
 
+                    normalized.ReadObserver?.Invoke($"Waiting for scheduler after node {engine.TotalProcessedNodes}");
                     yield return null;
+                    normalized.ReadObserver?.Invoke($"Scheduler resumed after node {engine.TotalProcessedNodes}");
                 }
             }
 
             SafeInvokeProgress(onProgress, 100);
+            SafeInvokeTotalNodes(onProcessedNodes, engine.TotalProcessedNodes);
             SafeInvokeTotalNodes(onTotalNodes, engine.TotalProcessedNodes);
         }
 
