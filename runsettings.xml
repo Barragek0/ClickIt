@@ -19,7 +19,8 @@
   </TestRunParameters>
   <MSTest>
     <Parallelize>
-      <Workers>4</Workers>
+      <!-- Process-wide state in existing fixtures requires the same serial execution as the guarded baseline. -->
+      <Workers>1</Workers>
       <Scope>MethodLevel</Scope>
     </Parallelize>
     <ForcedLegacyMode>false</ForcedLegacyMode>

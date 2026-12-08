@@ -133,9 +133,10 @@ build.log
 .editorconfig
 
 # Local helper scripts
-!.scripts/
-.scripts/*
-!.scripts/run-tests.bat
+# Scripts/ holds local development tooling (the third-party decompiler and one-off helpers).
+# None of it is required for CI or for building the plugin, so keep it out of the repo.
+Scripts/*
+!/Scripts/run-tests.bat
 
 # Local assistant / continuation state
 .continue/
@@ -151,9 +152,6 @@ build.log
 !ThirdParty/
 !ThirdParty/*.dll
 ThirdParty/Decompiled/
-
-# Local third-party decompiler workspace
-.scripts/ThirdPartyDecompiler/
 
 # Extensions
 AGENTS.md

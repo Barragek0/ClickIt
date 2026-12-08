@@ -1,4 +1,4 @@
-<#
+﻿<#
 Starts `dotnet test` only after the memory guard has sampled native and
 dotnet-hosted VSTest processes.
 #>
@@ -8,28 +8,28 @@ param(
     [string] $ProjectPath = 'Tests/ClickIt.Tests.csproj',
     [string] $Configuration = 'Debug',
     [string] $ExapiPackagePath = '',
-    [string[]] $AdditionalArgs = @()
+    [string[]] $AdditionalArgs = @(),
+    [string] $ClickItHost = 'PoE1',
+    [string] $ExileCore2PackagePath = '',
+    [string] $ResultsDirectory = ''
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-$testArgs = @('-m:1', '-nr:false')
-
-if (-not [string]::IsNullOrWhiteSpace($ExapiPackagePath)) {
-    $resolvedExapiPackagePath = if ([System.IO.Path]::IsPathRooted($ExapiPackagePath)) {
-        $ExapiPackagePath
-    }
-    else {
-        Join-Path $repoRoot $ExapiPackagePath
-    }
-    $resolvedExapiPackagePath = [System.IO.Path]::GetFullPath($resolvedExapiPackagePath).TrimEnd([char[]]@([char]92, [char]47))
-    $testArgs += "/p:exapiPackage=$resolvedExapiPackagePath"
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+. (Join-Path $PSScriptRoot 'host-command-context.ps1')
+$context = Resolve-ClickItCommandContext -RepoRoot $repoRoot -ClickItHost $ClickItHost -ExapiPackagePath $ExapiPackagePath -ExileCore2PackagePath $ExileCore2PackagePath
+$ProjectPath = Resolve-ClickItFullPath $ProjectPath $repoRoot
+if (-not (Test-Path -LiteralPath $ProjectPath -PathType Leaf)) {
+    throw "Test project not found: $ProjectPath"
 }
+$resultsPath = Resolve-ClickItOutputDirectory $ResultsDirectory $context.ResultsPath $context.OtherResultsPath $repoRoot
+Assert-ClickItTestArguments $AdditionalArgs $context $ProjectPath
+$testArgs = @('-m:1', '-nr:false', '--results-directory', $resultsPath) + $context.MSBuildArgs
 
 $testArgs += $AdditionalArgs
-$guardDir = Join-Path $repoRoot 'Tests\TestResults\memory-guard'
+$guardDir = Join-Path $resultsPath 'memory-guard'
 New-Item -ItemType Directory -Path $guardDir -Force | Out-Null
 
 $sessionId = [guid]::NewGuid().ToString('N')

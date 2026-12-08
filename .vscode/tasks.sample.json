@@ -5,6 +5,7 @@
       "label": "Build and Test",
       "dependsOn": [
         "Build and Test: Build and run tests",
+        "Build and Test: Build and run PoE2 tests",
         "Build and Test: Verify formatting"
       ],
       "dependsOrder": "sequence",
@@ -37,7 +38,41 @@
         "-NoIncrementalBuild"
       ],
       "options": {
-        "cwd": "${workspaceFolder}"
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "ClickItHost": "",
+          "exilecore2Package": ""
+        }
+      },
+      "presentation": {
+        "reveal": "always"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Build and Test: Build and run PoE2 tests",
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/Tests/Scripts/invoke-build-and-test.ps1",
+        "-ClickItHost",
+        "PoE2",
+        "-Configuration",
+        "Debug",
+        "-BuildTool",
+        "dotnet",
+        "-NoIncrementalBuild"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "ClickItHost": "",
+          "exapiPackage": ""
+        }
       },
       "presentation": {
         "reveal": "always"

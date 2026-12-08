@@ -7,6 +7,13 @@
       "commands": [
         "reportgenerator"
       ]
+    },
+    "ilspycmd": {
+      "version": "10.0.0.8330",
+      "commands": [
+        "ilspycmd"
+      ],
+      "rollForward": false
     }
   }
 }

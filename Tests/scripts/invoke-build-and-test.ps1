@@ -1,4 +1,4 @@
-<#
+﻿<#
 Runs the standard local build-and-test loop for ClickIt and copies the built DLL to the
 configured plugin directory.
 
@@ -17,7 +17,7 @@ param(
     [string] $SolutionPath = 'ClickIt.sln',
     [string] $ProductProjectPath = 'ClickIt.csproj',
     [string] $TestProjectPath = 'Tests/ClickIt.Tests.csproj',
-    [string] $TestHarnessProjectPath = 'Tests/Harness/GameOffsetsShim/GameOffsetsShim.csproj',
+    [string] $TestHarnessProjectPath = 'Tests/Platforms/PoE1/Harness/GameOffsetsShim/GameOffsetsShim.csproj',
     [string] $Configuration = 'Debug',
     [string] $ExapiPackagePath = '',
     [string] $PluginOutputPath = '',
@@ -25,24 +25,20 @@ param(
     [string] $DecompileScriptPath = '',
     [switch] $IncludeIntegrationTests,
     [switch] $SkipThirdPartyDecompile,
-    [switch] $NoIncrementalBuild
+    [switch] $NoIncrementalBuild,
+    [string] $ClickItHost = 'PoE1',
+    [string] $ExileCore2PackagePath = ''
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+. (Join-Path $PSScriptRoot 'host-command-context.ps1')
+$context = Resolve-ClickItCommandContext -RepoRoot $repoRoot -ClickItHost $ClickItHost -ExapiPackagePath $ExapiPackagePath -ExileCore2PackagePath $ExileCore2PackagePath
 
 function Resolve-FullPath([string] $path) {
-    if ([string]::IsNullOrWhiteSpace($path)) {
-        return ''
-    }
-
-    if ([System.IO.Path]::IsPathRooted($path)) {
-        return $path
-    }
-
-    return Join-Path $repoRoot $path
+    return Resolve-ClickItFullPath $path $repoRoot
 }
 
 function Get-MsBuildPath {
@@ -79,7 +75,8 @@ function Invoke-Build {
         $msbuildPath = Get-MsBuildPath
         $buildArgs = @(
             $ProjectPath,
-            "/p:Configuration=$Configuration"
+            "/p:Configuration=$Configuration",
+            '/restore'
         )
 
         if ($NoIncrementalBuild) {
@@ -90,9 +87,7 @@ function Invoke-Build {
             $buildArgs += '/p:IncludeIntegrationTests=true'
         }
 
-        if (-not [string]::IsNullOrWhiteSpace($ExapiPackagePath)) {
-            $buildArgs += "/p:exapiPackage=$resolvedExapiPackagePath"
-        }
+        $buildArgs += $context.MSBuildArgs
 
         # Decompile is owned by THIS script (single parallel run below); always stop the test
         # project's RefreshThirdPartyDecompiledSources target from re-running it.
@@ -121,9 +116,7 @@ function Invoke-Build {
         $buildArgs += '/p:IncludeIntegrationTests=true'
     }
 
-    if (-not [string]::IsNullOrWhiteSpace($ExapiPackagePath)) {
-        $buildArgs += "/p:exapiPackage=$resolvedExapiPackagePath"
-    }
+    $buildArgs += $context.MSBuildArgs
 
     # Decompile is owned by THIS script (single parallel run below); always stop the test
     # project's RefreshThirdPartyDecompiledSources target from re-running it.
@@ -144,12 +137,24 @@ $resolvedSolutionPath = Resolve-FullPath $SolutionPath
 $resolvedProductProjectPath = Resolve-FullPath $ProductProjectPath
 $resolvedTestProjectPath = Resolve-FullPath $TestProjectPath
 $resolvedTestHarnessProjectPath = Resolve-FullPath $TestHarnessProjectPath
-$resolvedPluginOutputPath = Resolve-FullPath $PluginOutputPath
-$resolvedExapiPackagePath = (Resolve-FullPath $ExapiPackagePath).TrimEnd([char[]]@('\', '/'))
+$resolvedPluginOutputPath = Resolve-ClickItOutputDirectory $PluginOutputPath $context.PluginOutputPath $context.OtherPluginOutputPath $repoRoot
 $resolvedDecompileScriptPath = Resolve-FullPath $DecompileScriptPath
+if ($BuildTool -notin @('dotnet', 'msbuild-auto')) {
+    throw "Unsupported BuildTool '$BuildTool'."
+}
+foreach ($projectPath in @($resolvedProductProjectPath, $resolvedTestProjectPath)) {
+    if (-not (Test-Path -LiteralPath $projectPath -PathType Leaf)) {
+        throw "Project not found: $projectPath"
+    }
+}
+if (-not $SkipThirdPartyDecompile -and $resolvedDecompileScriptPath -and
+    -not (Test-Path -LiteralPath $resolvedDecompileScriptPath -PathType Leaf)) {
+    throw "Decompile script not found: $resolvedDecompileScriptPath"
+}
+Write-Output "Selected $($context.Host) build/test context."
 
 # The decompiled sources under ThirdParty/Decompiled/ are excluded from both csproj compile sets,
-# so decompiling is NOT a build input — start it in parallel with the build and join it afterwards.
+# so decompiling is NOT a build input â€” start it in parallel with the build and join it afterwards.
 # Start-Job is used (not Start-Process) so the script path with spaces needs no command-line quoting.
 $decompileJob = $null
 if (-not $SkipThirdPartyDecompile -and -not [string]::IsNullOrWhiteSpace($resolvedDecompileScriptPath)) {
@@ -197,30 +202,23 @@ if ($SkipThirdPartyDecompile) {
     $testArgs += '/p:SkipThirdPartyDecompile=true'
 }
 
-& (Join-Path $PSScriptRoot 'invoke-dotnet-test-with-memory-guard.ps1') -ProjectPath $resolvedTestProjectPath -Configuration $Configuration -ExapiPackagePath $resolvedExapiPackagePath -AdditionalArgs $testArgs
+& (Join-Path $PSScriptRoot 'invoke-dotnet-test-with-memory-guard.ps1') -ProjectPath $resolvedTestProjectPath -Configuration $Configuration -ClickItHost $context.Host -ExapiPackagePath $context.ExapiPackagePath -ExileCore2PackagePath $context.ExileCore2PackagePath -AdditionalArgs $testArgs
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
 $targetArgs = @('msbuild', $resolvedProductProjectPath, '-nologo', '-getProperty:TargetPath', "/p:Configuration=$Configuration")
-if ($resolvedExapiPackagePath) {
-    $targetArgs += "/p:exapiPackage=$resolvedExapiPackagePath"
-}
+$targetArgs += $context.MSBuildArgs
 $builtDllPath = & dotnet @targetArgs
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
-if (-not (Test-Path $builtDllPath)) {
+if (-not (Test-Path -LiteralPath $builtDllPath -PathType Leaf)) {
     Write-Error "Compiled DLL not found at $builtDllPath"
     exit 1
 }
 
-if ([string]::IsNullOrWhiteSpace($resolvedPluginOutputPath)) {
-    Write-Error 'PluginOutputPath is required.'
-    exit 1
-}
-
-if (-not (Test-Path $resolvedPluginOutputPath)) {
+if (-not (Test-Path -LiteralPath $resolvedPluginOutputPath)) {
     New-Item -ItemType Directory -Path $resolvedPluginOutputPath -Force | Out-Null
 }
 
@@ -229,7 +227,7 @@ if (-not (Test-Path $resolvedPluginOutputPath)) {
 # 2. Wait until the temp file is accessible (antivirus scanning window)
 # 3. Atomic rename via MoveFileEx replaces the directory entry
 $tmpName = Join-Path $resolvedPluginOutputPath 'ClickIt.dll.new'
-Copy-Item -Path $builtDllPath -Destination $tmpName -Force
+Copy-Item -LiteralPath $builtDllPath -Destination $tmpName -Force
 
 # Wait until the temp file is fully released (avoids antivirus scanning race).
 $maxWaitMs = 3000
@@ -243,10 +241,10 @@ do {
         break
     }
     catch {
-        # File still locked by scanner — retry
+        # File still locked by scanner â€” retry
     }
 } while ($elapsed -lt $maxWaitMs)
 
-Move-Item -Path $tmpName -Destination (Join-Path $resolvedPluginOutputPath 'ClickIt.dll') -Force
+Move-Item -LiteralPath $tmpName -Destination (Join-Path $resolvedPluginOutputPath 'ClickIt.dll') -Force
 Write-Output "Copied $builtDllPath to $resolvedPluginOutputPath (atomic replace)"
-Write-Output "PoE1 DLL SHA256: $((Get-FileHash -LiteralPath $builtDllPath -Algorithm SHA256).Hash)"
+Write-Output "$($context.Host) DLL SHA256: $((Get-FileHash -LiteralPath $builtDllPath -Algorithm SHA256).Hash)"

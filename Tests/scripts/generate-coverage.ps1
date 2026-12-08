@@ -1,4 +1,4 @@
-<#
+﻿<#
 Runs the ClickIt tests with XPlat code coverage then produces a report using ReportGenerator.
 It also extracts a simple CSV listing of files with the most missing lines.
 
@@ -16,8 +16,11 @@ Outputs:
 
 param(
     [string] $configuration = 'Debug',
-    [string] $resultsDir = "Tests/TestResults",
-    [int] $topN = 50
+    [string] $resultsDir = '',
+    [int] $topN = 50,
+    [string] $ClickItHost = 'PoE1',
+    [string] $ExapiPackagePath = '',
+    [string] $ExileCore2PackagePath = ''
 )
 
 function Get-ReportGeneratorLicense {
@@ -67,59 +70,82 @@ function Resolve-RepoRelativeCoveragePath {
 }
 
 Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+. (Join-Path $PSScriptRoot 'host-command-context.ps1')
+$context = Resolve-ClickItCommandContext -RepoRoot $repoRoot -ClickItHost $ClickItHost -ExapiPackagePath $ExapiPackagePath -ExileCore2PackagePath $ExileCore2PackagePath
+$resultsPath = Resolve-ClickItOutputDirectory $resultsDir $context.ResultsPath $context.OtherResultsPath $repoRoot
+$testProject = Join-Path $repoRoot 'Tests/ClickIt.Tests.csproj'
+$runSettings = Join-Path $repoRoot 'runsettings.xml'
+$guardedTest = @{
+    ProjectPath = $testProject
+    Configuration = $configuration
+    ClickItHost = $context.Host
+    ExapiPackagePath = $context.ExapiPackagePath
+    ExileCore2PackagePath = $context.ExileCore2PackagePath
+}
 
-Write-Host "Running tests and collecting XPlat coverage (configuration=$configuration)"
+Write-Host "Running $($context.Host) tests and collecting XPlat coverage (configuration=$configuration)"
 
-& dotnet tool restore
+function Invoke-CoverageTool {
+    param([string[]] $Arguments)
+
+    Push-Location $repoRoot
+    try { & dotnet @Arguments }
+    finally { Pop-Location }
+}
+
+Invoke-CoverageTool @('tool', 'restore')
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-if (-not (Test-Path $resultsDir)) {
-    New-Item -ItemType Directory -Path $resultsDir -Force | Out-Null
+if (-not (Test-Path -LiteralPath $resultsPath)) {
+    New-Item -ItemType Directory -Path $resultsPath -Force | Out-Null
 }
 
-$resultsPath = (Resolve-Path $resultsDir).Path
+$resultsPath = (Resolve-Path -LiteralPath $resultsPath).Path
 $xplatResultsDir = Join-Path $resultsPath ('coverage-xplat-' + [guid]::NewGuid().ToString('N'))
 $canonicalLcovPath = Join-Path $resultsPath 'lcov.info'
-if (Test-Path $canonicalLcovPath) {
-    Remove-Item -Path $canonicalLcovPath -Force
+if (Test-Path -LiteralPath $canonicalLcovPath) {
+    if (-not (Test-Path -LiteralPath $canonicalLcovPath -PathType Leaf)) {
+        throw "Expected an LCOV file, not a directory: $canonicalLcovPath"
+    }
+    Remove-Item -LiteralPath $canonicalLcovPath -Force
 }
 
-$xplatArgs = @('--collect:XPlat Code Coverage', '--settings', 'runsettings.xml', '--results-directory', $xplatResultsDir, '/p:CollectCoverage=false')
-& (Join-Path $PSScriptRoot 'invoke-dotnet-test-with-memory-guard.ps1') -ProjectPath 'Tests/ClickIt.Tests.csproj' -Configuration $configuration -AdditionalArgs $xplatArgs
+$xplatArgs = @('--collect:XPlat Code Coverage', '--settings', $runSettings, '/p:CollectCoverage=false')
+& (Join-Path $PSScriptRoot 'invoke-dotnet-test-with-memory-guard.ps1') @guardedTest -ResultsDirectory $xplatResultsDir -AdditionalArgs $xplatArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $lcovBuildArgs = @('/p:CollectCoverage=true', '/p:CoverletOutputFormat=lcov', "/p:CoverletOutput=$canonicalLcovPath", '/p:BuildProjectReferences=false', '--no-build')
-& (Join-Path $PSScriptRoot 'invoke-dotnet-test-with-memory-guard.ps1') -ProjectPath 'Tests/ClickIt.Tests.csproj' -Configuration $configuration -AdditionalArgs $lcovBuildArgs
+& (Join-Path $PSScriptRoot 'invoke-dotnet-test-with-memory-guard.ps1') @guardedTest -ResultsDirectory $resultsPath -AdditionalArgs $lcovBuildArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$coverageFiles = Get-ChildItem -Path $xplatResultsDir -Recurse -Filter "coverage.cobertura.xml" -ErrorAction SilentlyContinue
-if (-not $coverageFiles) { Write-Error "No coverage.cobertura.xml files found in Tests/TestResults"; exit 1 }
+$coverageFiles = Get-ChildItem -LiteralPath $xplatResultsDir -Recurse -Filter "coverage.cobertura.xml" -ErrorAction SilentlyContinue
+if (-not $coverageFiles) { Write-Error "No coverage.cobertura.xml files found in $xplatResultsDir"; exit 1 }
 
 $coverageFiles = $coverageFiles | Sort-Object LastWriteTime -Descending
 $chosen = $coverageFiles | Select-Object -First 1
 if (-not $chosen) { Write-Error "No cobertura coverage file found to parse"; exit 1 }
 
-$lcovFiles = Get-ChildItem -Path $resultsPath -Recurse -Filter 'lcov.info' -ErrorAction SilentlyContinue
-if (-not $lcovFiles) { Write-Error "No lcov.info files found in $resultsPath"; exit 1 }
-
-$lcovFiles = $lcovFiles | Sort-Object LastWriteTime -Descending
-$chosenLcov = $lcovFiles | Select-Object -First 1
-if (-not $chosenLcov) { Write-Error "No lcov.info file found to parse"; exit 1 }
+if (-not (Test-Path -LiteralPath $canonicalLcovPath -PathType Leaf)) {
+    throw "The current test run did not generate $canonicalLcovPath; do not reuse an older LCOV file."
+}
 
 $canonicalCoveragePath = Join-Path $resultsPath 'coverage.cobertura.xml'
 if ($chosen.FullName -ne (Resolve-Path $canonicalCoveragePath -ErrorAction SilentlyContinue | ForEach-Object { $_.Path })) {
-    Copy-Item $chosen.FullName $canonicalCoveragePath -Force
-}
-
-if ($chosenLcov.FullName -ne (Resolve-Path $canonicalLcovPath -ErrorAction SilentlyContinue | ForEach-Object { $_.Path })) {
-    Copy-Item $chosenLcov.FullName $canonicalLcovPath -Force
+    Copy-Item -LiteralPath $chosen.FullName -Destination $canonicalCoveragePath -Force
 }
 
 $summaryTargetDir = Join-Path $resultsPath 'cov'
 $htmlTargetDir = Join-Path $resultsPath 'covstats-xplat'
 if (-not (Test-Path $summaryTargetDir)) { New-Item -ItemType Directory -Path $summaryTargetDir -Force | Out-Null }
-if (Test-Path $htmlTargetDir) {
-    Remove-Item $htmlTargetDir -Recurse -Force
+if (Test-Path -LiteralPath $htmlTargetDir) {
+    $resolvedHtmlPath = (Resolve-Path -LiteralPath $htmlTargetDir).Path
+    if ($resolvedHtmlPath -ne [IO.Path]::GetFullPath((Join-Path $resultsPath 'covstats-xplat')) -or
+        ((Get-Item -LiteralPath $resolvedHtmlPath).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Unexpected coverage HTML output directory: $resolvedHtmlPath"
+    }
+    Remove-Item -LiteralPath $resolvedHtmlPath -Recurse -Force
 }
 New-Item -ItemType Directory -Path $htmlTargetDir -Force | Out-Null
 
@@ -146,7 +172,7 @@ if ($null -ne $licenseArg) {
     $summaryReportArgs += $licenseArg
 }
 
-& dotnet tool run reportgenerator -- @summaryReportArgs
+Invoke-CoverageTool (@('tool', 'run', 'reportgenerator', '--') + $summaryReportArgs)
 if ($LASTEXITCODE -ne 0) { Write-Error "reportgenerator failed while generating XML summary"; exit $LASTEXITCODE }
 
 Write-Host "Generating HTML report using ReportGenerator into $htmlTargetDir"
@@ -159,7 +185,7 @@ if ($null -ne $licenseArg) {
     $htmlReportArgs += $licenseArg
 }
 
-& dotnet tool run reportgenerator -- @htmlReportArgs
+Invoke-CoverageTool (@('tool', 'run', 'reportgenerator', '--') + $htmlReportArgs)
 if ($LASTEXITCODE -ne 0) { Write-Error "reportgenerator failed"; exit $LASTEXITCODE }
 
 $summaryPath = Join-Path $summaryTargetDir 'Summary.xml'
@@ -169,7 +195,6 @@ $htmlIndexPath = Join-Path $htmlTargetDir 'index.html'
 if (-not (Test-Path $htmlIndexPath)) { Write-Error "index.html not found at $htmlIndexPath"; exit 1 }
 
 $uncoveredLinesPath = Join-Path $resultsPath 'uncovered-lines.csv'
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
 Write-Host "Extracting uncovered LCOV lines to $uncoveredLinesPath"
 

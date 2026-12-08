@@ -37,7 +37,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-dotnet-
 
 The normal `Test`, `Build and Test`, coverage, and CI entry points start a hidden sidecar monitor from `Tests/Scripts/memory-guard.ps1`. That sidecar watches combined `testhost*` memory, writes a temporary trip file if the threshold is exceeded, and the caller prints a memory-guard failure after `dotnet test` completes. Set `CLICKIT_TEST_MEMORY_THRESHOLD_MB` if you need to override the default `2048` MB threshold locally.
 
-If you want the full build, test, and formatting workflow, use the **Build and Test** task in `.vscode/tasks.sample.json` or the equivalent PowerShell commands in the repository README.
+The **Build and Test** task in `.vscode/tasks.sample.json` builds and runs guarded tests for both hosts, stages each DLL in its own compiled-artifact folder, and verifies formatting. PoE2 requires a valid ExileAPI2 reference folder through `exilecore2Package` or the configured development fallback. A local task may additionally install the PoE2 DLL into that host's compiled-plugin folder.
+
+The build, guarded-test, and coverage scripts share `-ClickItHost PoE1|PoE2`, defaulting to PoE1. Use `-ExapiPackagePath` for an explicitly installed PoE1 reference folder and `-ExileCore2PackagePath` for PoE2. Both select the full product and the applicable regression graph. Do not supply both package paths or override host properties through extra test arguments. A passing build or test suite does not establish live host behavior.
+
+The host contract checks remain isolated probes, not separate products. Shared behavioral and settings-isolation fixtures live in Tests/Platforms/Contract; host-specific fixtures and native aliases live under Tests/Platforms/PoE1 and Tests/Platforms/PoE2. The PoE2 test graph excludes PoE1-only fixtures and exercises the actual PoE2 product scheduler. PoE1 outputs use `artifacts/Plugins/Compiled/ClickIt` and `Tests/TestResults`; PoE2 uses separate `artifacts/Plugins/Compiled/ClickIt-PoE2` and `Tests/TestResults-PoE2` directories. To customize a guarded test's results directory, use `-ResultsDirectory`; to customize build staging, use `-PluginOutputPath`.
 
 ## Coverage
 
@@ -55,7 +59,7 @@ The script runs XPlat coverage, generates a ReportGenerator XML summary, and wri
 
 `uncovered-lines.csv` is the repo-local replacement for the transient VS Code Problems list produced by the Code Coverage extension. It is generated directly from `Tests/TestResults/lcov.info` and records one row per uncovered line with the same owner and message shape the Problems pane uses.
 
-The script accepts `-Configuration`, `-ResultsDir`, and `-TopN`. Its nested test runs use the guarded runner and the repository's checked-in runtime references, so no host-specific ExileAPI path is needed for local coverage.
+The script accepts `-Configuration`, `-ResultsDir`, and `-TopN`, plus the shared host selector and package options. Both nested test runs use the same selected reference context and guarded runner. The default PoE1 fallback references still require no installed host path. Coverage runs the complete suite serially to avoid shared-state races in fixtures; the collectors and exclusion filters are unchanged. The current coverage run must produce its own LCOV file rather than borrowing an older report.
 
 Run it with the declared parameters, for example:
 
@@ -75,7 +79,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./Tests/Scripts/generate-cov
 
 ## ExileCore Notes
 
-- Use `Tests/Shared/TestUtils/ExileCoreOpaqueFactory.cs` when you need an ExileCore object only as an opaque reference token in a test.
+- Use `Tests/Platforms/PoE1/TestUtils/ExileCoreOpaqueFactory.cs` when you need an ExileCore object only as an opaque reference token in a test.
 - Before assuming an ExileCore property is safe on an uninitialized object, inspect the type with `Tests/Shared/TestUtils/ExileCoreMetadataInspector.cs` and check the opaque-usage notes.
 - Treat `LabelOnGround`, `Entity`, and `GameController` as unsafe by default when a test branch dereferences runtime-backed members such as `Label`, `ItemOnGround`, `DistancePlayer`, `Path`, `EntityListWrapper`, or nested UI state.
 - Prefer testing through delegates, ports, and existing runtime contracts before trying to fabricate deep ExileCore graphs.
