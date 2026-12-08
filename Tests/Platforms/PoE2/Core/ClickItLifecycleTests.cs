@@ -4,6 +4,50 @@ namespace ClickIt.Tests.Core
     [DoNotParallelize]
     public class ClickItLifecycleTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void Startup_DoesNotScheduleDelveFlareWork()
+        {
+            var plugin = new global::ClickIt.ClickIt();
+            var settings = new ClickItSettings();
+            var controller = (GameController)RuntimeHelpers.GetUninitializedObject(typeof(GameController));
+            var errors = new ErrorHandler(settings, static (_, _) => { }, static (_, _) => { });
+            plugin.OnLoad();
+            try
+            {
+                new PluginLoopHost(plugin.State, settings, controller, errors).StartCoroutines(plugin);
+                plugin.State.Runtime.DelveFlareCoroutine.Should().BeNull();
+                global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner.Coroutines
+                    .Should().NotContain(coroutine => coroutine.Name == PluginCoroutineNames.DelveFlare);
+            }
+            finally { CloseAndWait(plugin); }
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void ClickSettings_DoNotEnableDelveWhilePreservingSavedChoices()
+        {
+            var settings = new ClickItSettings();
+            settings.ClickSulphiteVeins.Value = true;
+            settings.ClickAzuriteVeins.Value = true;
+            settings.ClickAzuriteOnGround.Value = true;
+            settings.ClickDelveSpawners.Value = true;
+            settings.ClickDelveCrawler.Value = true;
+            settings.ClickDelveFossil.Value = true;
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+
+            ClickSettings snapshot = factory.Create(null);
+
+            snapshot.ClickSulphite.Should().BeFalse();
+            snapshot.ClickAzurite.Should().BeFalse();
+            snapshot.ClickAzuriteOnGround.Should().BeFalse();
+            snapshot.ClickDelveSpawners.Should().BeFalse();
+            snapshot.ClickDelveCrawler.Should().BeFalse();
+            snapshot.EnabledLeagueChestSpecificIds.Should().NotContain(MechanicIds.DelveFossil);
+            settings.ClickDelveFossil.Value.Should().BeTrue();
+            settings.ClickDelveCrawler.Value.Should().BeTrue();
+        }
+
         private static void CloseAndWait(global::ClickIt.ClickIt plugin)
         {
             plugin.OnClose();

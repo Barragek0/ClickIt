@@ -20,7 +20,7 @@ namespace ClickIt.Features.Labels.Selection
 
             bool settlersOreEnabled = !applyLazyRestrictions;
             bool leagueChestsEnabled = !applyLazyRestrictions;
-            IReadOnlySet<string> enabledLeagueChestSpecificIds = BuildEnabledLeagueChestSpecificIds(_settings, leagueChestsEnabled);
+            IReadOnlySet<string> enabledLeagueChestSpecificIds = BuildEnabledLeagueChestSpecificIds(_settings, leagueChestsEnabled, includeDelve: !HostGame.IsPoE2);
             IReadOnlyList<string> mechanicPriorities = _settings.GetMechanicPriorityOrder();
             IReadOnlyCollection<string> ignoreDistance = _settings.GetMechanicPriorityIgnoreDistanceIds();
             IReadOnlyDictionary<string, int> ignoreDistanceWithinByMechanicId = _settings.GetMechanicPriorityIgnoreDistanceWithinById();
@@ -31,8 +31,8 @@ namespace ClickIt.Features.Labels.Selection
 
             return new ClickSettings
             {
-                DelveEncounterComplete = MechanicClassifier.HasVisibleDelveCompletionLabel(allLabels),
-                DelveStrongboxEncounterActive = MechanicClassifier.GetDelveStrongboxEncounterActive(gameController, allLabels),
+                DelveEncounterComplete = !HostGame.IsPoE2 && MechanicClassifier.HasVisibleDelveCompletionLabel(allLabels),
+                DelveStrongboxEncounterActive = HostGame.IsPoE2 ? null : MechanicClassifier.GetDelveStrongboxEncounterActive(gameController, allLabels),
                 ClickDistanceEnabled = _settings.ClickDistanceEnabled.Value,
                 ClickDistance = _settings.ClickDistance.Value,
                 ClickItems = _settings.ClickItems.Value,
@@ -49,11 +49,11 @@ namespace ClickIt.Features.Labels.Selection
                 ClickLabyrinthTrials = _settings.ClickLabyrinthTrials.Value,
                 ClickHarvest = _settings.ClickHarvest.Value,
                 HarvestBossSeeds = _settings.HarvestBossSeeds.Value,
-                ClickSulphite = _settings.ClickSulphiteVeins.Value,
-                ClickAzurite = _settings.ClickAzuriteVeins.Value,
-                ClickAzuriteOnGround = _settings.ClickAzuriteOnGround.Value,
-                ClickDelveSpawners = _settings.ClickDelveSpawners.Value,
-                ClickDelveCrawler = _settings.ClickDelveCrawler.Value,
+                ClickSulphite = !HostGame.IsPoE2 && _settings.ClickSulphiteVeins.Value,
+                ClickAzurite = !HostGame.IsPoE2 && _settings.ClickAzuriteVeins.Value,
+                ClickAzuriteOnGround = !HostGame.IsPoE2 && _settings.ClickAzuriteOnGround.Value,
+                ClickDelveSpawners = !HostGame.IsPoE2 && _settings.ClickDelveSpawners.Value,
+                ClickDelveCrawler = !HostGame.IsPoE2 && _settings.ClickDelveCrawler.Value,
                 ClickSimulacrum = _settings.ClickSimulacrum.Value,
                 HighlightEater = _settings.HighlightEaterAltars.Value,
                 HighlightExarch = _settings.HighlightExarchAltars.Value,
@@ -113,12 +113,14 @@ namespace ClickIt.Features.Labels.Selection
             MechanicIds.DelveFossil, MechanicIds.DelveEssence
         ];
 
-        internal static IReadOnlySet<string> BuildEnabledLeagueChestSpecificIds(ClickItSettings settings, bool leagueChestsEnabled)
+        internal static IReadOnlySet<string> BuildEnabledLeagueChestSpecificIds(ClickItSettings settings, bool leagueChestsEnabled, bool includeDelve = true)
         {
             if (!leagueChestsEnabled)
                 return s_emptyEnabledLeagueChestIds;
 
             long flags = PackLeagueChestFlags(settings);
+            if (!includeDelve)
+                flags &= (1L << 13) - 1; // Bits 13-25 are Delve-specific chest IDs.
             LeagueChestSnapshot? snapshot = Volatile.Read(ref s_cachedLeagueChestSnapshot);
             if (snapshot != null && flags == snapshot.Flags)
                 return snapshot.Ids;

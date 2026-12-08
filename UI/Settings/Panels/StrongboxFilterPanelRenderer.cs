@@ -5,6 +5,8 @@ namespace ClickIt.UI.Settings.Panels
         private static readonly Func<ClickItSettings.StrongboxFilterEntry, string> s_getId = static entry => entry.Id;
         private static readonly Func<ClickItSettings.StrongboxFilterEntry, string> s_getDisplayName = static entry => entry.DisplayName;
         private static readonly Func<ClickItSettings.StrongboxFilterEntry, string, bool> s_matchesSearch = static (entry, filter) => MatchesStrongboxSearch(entry, filter);
+        private static readonly ClickItSettings.StrongboxFilterEntry[] s_poe2Entries =
+            [.. ClickItSettings.StrongboxTableEntries.Where(static entry => MechanicSettingsVisibility.IsStrongboxTypeVisible(entry.Id, isPoE2: true))];
 
         private readonly ClickItSettings _settings = settings;
 
@@ -14,7 +16,7 @@ namespace ClickIt.UI.Settings.Panels
 
             SettingsUiRenderHelpers.DrawSearchBar("##StrongboxSearch", "Clear##StrongboxSearchClear", ref _settings.UiState.StrongboxSearchFilter);
             if (SettingsUiRenderHelpers.DrawResetDefaultsButton("Reset Defaults##StrongboxResetDefaults"))
-                SettingsDefaultsService.ResetStrongboxFilterDefaults(_settings);
+                MechanicSettingsVisibility.ResetVisibleStrongboxTypes(_settings);
 
 
             ImGui.Spacing();
@@ -34,7 +36,9 @@ namespace ClickIt.UI.Settings.Panels
             HashSet<string> targetSet = moveToClick ? _settings.StrongboxClickIds : _settings.StrongboxDontClickIds;
             SettingsUiRenderHelpers.DrawSimpleTransferList(
                 id,
-                ClickItSettings.StrongboxTableEntries,
+                MechanicSettingsVisibility.IsPoE2
+                    ? s_poe2Entries
+                    : ClickItSettings.StrongboxTableEntries,
                 sourceSet,
                 targetSet,
                 _settings.UiState.StrongboxSearchFilter,

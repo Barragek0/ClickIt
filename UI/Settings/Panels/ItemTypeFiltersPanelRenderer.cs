@@ -13,7 +13,7 @@ namespace ClickIt.UI.Settings.Panels
 
             SettingsUiRenderHelpers.DrawSearchBar("##ItemTypeSearch", "Clear##ItemTypeClear", ref _settings.UiState.ItemTypeSearchFilter);
             if (SettingsUiRenderHelpers.DrawResetDefaultsButton("Reset Defaults##ItemTypeDefaults"))
-                SettingsDefaultsService.ResetItemTypeFilterDefaults(_settings);
+                MechanicSettingsVisibility.ResetVisibleItemCategories(_settings);
 
 
             ImGui.Spacing();
@@ -66,7 +66,8 @@ namespace ClickIt.UI.Settings.Panels
 
         private bool ShouldRenderItemTypeCategory(HashSet<string> sourceSet, ItemCategoryDefinition category)
         {
-            return sourceSet.Contains(category.Id) && MatchesItemTypeSearch(category, _settings.UiState.ItemTypeSearchFilter);
+            return MechanicSettingsVisibility.IsItemCategoryVisible(category.Id, MechanicSettingsVisibility.IsPoE2)
+                && sourceSet.Contains(category.Id) && MatchesItemTypeSearch(category, _settings.UiState.ItemTypeSearchFilter);
         }
 
         private SettingsUiRenderHelpers.ExpandableTransferRowState DrawItemTypeRow(string id, ItemCategoryDefinition category, bool moveToWhitelist, Vector4 textColor)

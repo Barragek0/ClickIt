@@ -87,6 +87,10 @@ namespace ClickIt.Tests.Core.Bootstrap
             SettingsDomainServices settingsDomain = SettingsDomainAssembler.Assemble(alertService, settings);
 
             rendering.OverlayRenderHost.Should().NotBeNull();
+            var overlays = (List<IOverlay>)typeof(OverlayRenderHost)
+                .GetField("_overlays", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(rendering.OverlayRenderHost)!;
+            overlays.OfType<DelveRevealOverlay>().Should().HaveCount(HostGame.IsPoE2 ? 0 : 1);
             rendering.AltarChoiceEvaluator.Should().NotBeNull();
             clickAutomationPort.Should().NotBeNull();
             clickAutomationPort.ClickAutomationSupport.Should().NotBeNull();

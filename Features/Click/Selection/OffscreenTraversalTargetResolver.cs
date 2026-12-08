@@ -119,6 +119,8 @@ namespace ClickIt.Features.Click.Selection
         private bool IsCachedTargetEnabled(Entity target, string path)
         {
             ClickItSettings settings = _dependencies.Settings;
+            if (HostGame.IsPoE2 && MechanicIds.IsDelveOffscreenWalkTargetPath(path))
+                return false;
             if (MechanicIds.IsTangledFossilInitiatorPath(path))
                 return settings.ClickDelveSpawners.Value;
             if (MechanicIds.IsDelveRewardChestPath(path))
@@ -305,6 +307,8 @@ namespace ClickIt.Features.Click.Selection
 
         private (Entity? Target, string? MechanicId) ResolveNearestOffscreenDelveTarget(TraversalProbe probe)
         {
+            if (HostGame.IsPoE2)
+                return (null, null);
             if (!_dependencies.Settings.ClickDelveSpawners.Value
                 && !_dependencies.Settings.ClickAzuriteVeins.Value
                 && !_dependencies.Settings.ClickBasicChests.Value

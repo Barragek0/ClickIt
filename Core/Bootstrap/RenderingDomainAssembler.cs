@@ -33,7 +33,8 @@ namespace ClickIt.Core.Bootstrap
             overlayRenderHost.Register(new LazyModeOverlay(core.InputHandler, core.LazyModeBlockerService));
             overlayRenderHost.Register(new MonsterDistancePreviewOverlay());
             DelveRevealOverlay delveRevealOverlay = new(() => plugin.ConfigDirectory);
-            overlayRenderHost.Register(delveRevealOverlay);
+            if (!HostGame.IsPoE2)
+                overlayRenderHost.Register(delveRevealOverlay);
             overlayRenderHost.Register(new ClickHotkeyToggleOverlay(core.InputHandler));
             InventoryFullWarningOverlay inventoryFullWarningOverlay = new(
                 core.AreaService, core.InventoryProbeService.GetLatestDebug,

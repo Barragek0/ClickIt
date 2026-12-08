@@ -90,7 +90,10 @@ namespace ClickIt.Tests.Features.Click
             RuntimeMemberAccessor.SetRequiredMember(resolver, "_cachedWalkTarget", target);
             RuntimeMemberAccessor.SetRequiredMember(resolver, "_cachedWalkTargetAtMs", Environment.TickCount64);
 
-            resolver.ResolveNearestOffscreenWalkTarget().Should().BeSameAs(target);
+            if (HostGame.IsPoE2)
+                resolver.ResolveNearestOffscreenWalkTarget().Should().BeNull();
+            else
+                resolver.ResolveNearestOffscreenWalkTarget().Should().BeSameAs(target);
             settings.ClickAzuriteVeins.Value = false;
             resolver.ResolveNearestOffscreenWalkTarget().Should().BeNull();
         }
@@ -112,7 +115,7 @@ namespace ClickIt.Tests.Features.Click
             RuntimeMemberAccessor.SetRequiredMember(resolver, "_cachedWalkTarget", target);
             RuntimeMemberAccessor.SetRequiredMember(resolver, "_cachedWalkTargetAtMs", Environment.TickCount64);
 
-            (resolver.ResolveNearestOffscreenWalkTarget() == target).Should().Be(expected);
+            (resolver.ResolveNearestOffscreenWalkTarget() == target).Should().Be(expected && !HostGame.IsPoE2);
         }
 
         [DataTestMethod]

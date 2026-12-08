@@ -42,5 +42,30 @@ namespace ClickIt.Tests.UI
             settings.MechanicPriorityIgnoreDistanceWithinById[MechanicIds.Blight].Should().Be(137);
             settings.MechanicPriorityIgnoreDistanceWithinById[MechanicIds.Items].Should().Be(ClickItSettings.MechanicIgnoreDistanceWithinDefault);
         }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void ResetVisibleItemsAndStrongboxes_PreservesHiddenSelections()
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            SettingsDefaultsService.EnsureStrongboxFiltersInitialized(settings);
+            settings.ItemTypeWhitelistIds.Remove("divination-cards");
+            settings.ItemTypeBlacklistIds.Add("divination-cards");
+            settings.ItemTypeWhitelistIds.Remove("currency");
+            settings.ItemTypeBlacklistIds.Add("currency");
+            settings.StrongboxClickIds.Remove("diviner");
+            settings.StrongboxDontClickIds.Add("diviner");
+            settings.StrongboxClickIds.Remove("regular");
+            settings.StrongboxDontClickIds.Add("regular");
+
+            MechanicSettingsVisibility.ResetVisibleItemCategories(settings);
+            MechanicSettingsVisibility.ResetVisibleStrongboxTypes(settings);
+
+            settings.ItemTypeBlacklistIds.Should().Contain("divination-cards").And.NotContain("currency");
+            settings.ItemTypeWhitelistIds.Should().Contain("currency").And.NotContain("divination-cards");
+            settings.StrongboxDontClickIds.Should().Contain("diviner").And.NotContain("regular");
+            settings.StrongboxClickIds.Should().Contain("regular").And.NotContain("diviner");
+        }
     }
 }

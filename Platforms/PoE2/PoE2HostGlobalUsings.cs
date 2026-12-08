@@ -34,6 +34,7 @@ global using ProcessMemoryUtilities.Internal;
 global using ProcessMemoryUtilities.Managed;
 global using ProcessMemoryUtilities.Native;
 global using StackComponent = ExileCore2.PoEMemory.Components.Stack;
+global using SettingsBackendOnlyAttribute = ExileCore2.Shared.Attributes.IgnoreMenuAttribute;
 global using ExileCoreShared = ExileCore2.Shared;
 global using Size2F = System.Drawing.SizeF;
 global using PoEComponents = ExileCore2.PoEMemory.Components;
