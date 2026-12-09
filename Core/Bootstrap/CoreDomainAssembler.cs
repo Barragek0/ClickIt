@@ -56,9 +56,14 @@ namespace ClickIt.Core.Bootstrap
 
             AltarService altarService = new(owner, settings, cachedLabels,
                 (ReadOnlySpan<long> bytes, ReadOnlySpan<double> ms) => performanceMonitor.RecordBreakdown(ProcessingSection.Altar, bytes, ms));
-            LabelFilterPort labelFilterPort = new(settings, new EssenceService(settings), errorHandler, gameController);
+            LabelFilterPort labelFilterPort = new(settings, new EssenceService(settings), errorHandler, gameController,
+                labelReadModelService.IsUnavailableSnapshot);
             ShrineService shrineService = new(gameController, camera);
-            InputHandler inputHandler = new(settings, gameController);
+            InputHandler inputHandler = new(settings, gameController)
+            {
+                IsShuttingDown = () => owner.State.Runtime.IsShuttingDown,
+                DispatchInput = owner.State.Runtime.TryDispatchInput
+            };
             PathfindingService pathfindingService = new(
                 errorHandler,
                 ms => performanceMonitor.RecordProcessingTiming(ProcessingSection.Pathfinding, ms),

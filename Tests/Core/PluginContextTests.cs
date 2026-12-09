@@ -4,6 +4,43 @@ namespace ClickIt.Tests.Core
     public class PluginContextTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ShutdownWaitsForActiveInputAndRejectsLaterInput()
+        {
+            var runtime = new PluginRuntimeState();
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            using var shutdownStarted = new ManualResetEventSlim();
+            Task<bool> input = Task.Run(() => runtime.TryDispatchInput(() =>
+            {
+                entered.Set();
+                if (!release.Wait(TimeSpan.FromSeconds(5)))
+                    throw new TimeoutException("Input was not released.");
+            }));
+            Task? shutdown = null;
+            try
+            {
+                entered.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+                shutdown = Task.Run(() => { shutdownStarted.Set(); runtime.IsShuttingDown = true; });
+                shutdownStarted.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+                SpinWait.SpinUntil(() => runtime.IsShuttingDown, TimeSpan.FromSeconds(5)).Should().BeTrue();
+                runtime.TryDispatchInput(() => throw new InvalidOperationException("Input started during shutdown.")).Should().BeFalse();
+                shutdown.Wait(TimeSpan.FromMilliseconds(50)).Should().BeFalse();
+            }
+            finally
+            {
+                release.Set();
+            }
+
+            input.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+            input.Result.Should().BeTrue();
+            shutdown!.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+            bool dispatched = false;
+            runtime.TryDispatchInput(() => dispatched = true).Should().BeFalse();
+            dispatched.Should().BeFalse();
+        }
+
+        [TestMethod]
         public void Constructor_InitializesExpectedDefaults()
         {
             var state = new PluginContext();
@@ -185,7 +222,7 @@ namespace ClickIt.Tests.Core
 
                 settings.ModAlerts.Should().ContainKey(divineKey);
                 settings.ModAlerts[divineKey].Should().BeTrue();
-                plugin.State.Services.AlertService!.CurrentAlertSoundPath.Should().Be(alertPath);
+                plugin.State.Services.AlertService!.CurrentAlertSoundPath.Should().Be(HostGame.IsPoE2 ? null : alertPath);
                 plugin.State.Runtime.LastRenderTimer.IsRunning.Should().BeTrue();
                 plugin.State.Runtime.LastTickTimer.IsRunning.Should().BeTrue();
                 plugin.State.Runtime.Timer.IsRunning.Should().BeTrue();

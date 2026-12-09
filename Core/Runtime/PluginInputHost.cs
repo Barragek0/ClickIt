@@ -15,7 +15,9 @@ namespace ClickIt.Core.Runtime
             bool enabled = settings?.DebugMode.Value == true;
             bool foreground = enabled && PluginClickRuntimeStateEvaluator.ResolvePoeForeground(gameController);
             Keys key = settings?.DumpAllHotkey?.Value.Key ?? Keys.None;
-            bool keyDown = foreground && key != Keys.None && Keyboard.IsHostKeyDown(key);
+            bool keyDown = foreground && key != Keys.None && (HostGame.IsPoE2
+                ? Keyboard.IsHotkeyDown(settings?.DumpAllHotkey, Keyboard.IsHostKeyDown)
+                : Keyboard.IsHostKeyDown(key));
             bool wasDown = runtime.DumpAllHotkeyWasDown;
             bool trigger = ShouldTriggerDumpHotkey(enabled, foreground, keyDown, ref wasDown);
             runtime.DumpAllHotkeyWasDown = wasDown;
@@ -54,23 +56,30 @@ namespace ClickIt.Core.Runtime
 
             runtime.ManualUiHoverCoroutine?.Pause();
 
+            if (HostGame.IsCoroutineExecuting(runtime.ManualUiHoverCoroutine))
+            {
+                runtime.ClickLabelCoroutine?.Pause();
+                return;
+            }
+
             if (runtime.ClickLabelCoroutine?.IsDone == true)
                 runtime.ClickLabelCoroutine = PluginCoroutineRegistry.FindClickLogicCoroutine();
 
 
-            runtime.ClickLabelCoroutine?.Resume();
             runtime.WorkFinished = false;
+            runtime.ClickLabelCoroutine?.Resume();
         }
 
         internal static void HandleHotkeyReleased(PluginContext state, ClickItSettings? settings)
         {
             PluginRuntimeState runtime = state.Runtime;
             PluginServices services = state.Services;
-            services.ClickAutomationPort?.CancelPostChestLootSettlementState();
-
             bool shouldRunManualUiHoverCoroutine = PluginClickRuntimeStateEvaluator.ResolveManualUiHoverMode(
                 settings,
                 clickHotkeyActive: false);
+
+            if (!HostGame.IsPoE2 || !shouldRunManualUiHoverCoroutine || settings?.Enable?.Value != true)
+                services.ClickAutomationPort?.CancelPostChestLootSettlementState();
 
             UpdateManualUiHoverCoroutineForHotkeyRelease(runtime, shouldRunManualUiHoverCoroutine);
 
@@ -100,6 +109,12 @@ namespace ClickIt.Core.Runtime
             }
 
             runtime.ClickLabelCoroutine?.Pause();
+
+            if (HostGame.IsCoroutineExecuting(runtime.ClickLabelCoroutine))
+            {
+                runtime.ManualUiHoverCoroutine?.Pause();
+                return;
+            }
 
             if (runtime.ManualUiHoverCoroutine?.IsDone == true)
                 runtime.ManualUiHoverCoroutine = PluginCoroutineRegistry.FindManualUiHoverCoroutine();

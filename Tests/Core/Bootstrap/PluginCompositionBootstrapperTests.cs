@@ -32,6 +32,18 @@ namespace ClickIt.Tests.Core.Bootstrap
             context.Services.PathfindingService.Should().BeSameAs(core.PathfindingService);
             context.Services.AlertService.Should().BeSameAs(alertService);
             context.Services.WeightCalculator.Should().BeSameAs(core.WeightCalculator);
+            if (HostGame.IsPoE2)
+            {
+                clickAutomationPort.TryProgressBlightBuilding.Should().BeNull();
+                clickAutomationPort.GetBlightPathfindTarget.Should().BeNull();
+                clickAutomationPort.IsBlightEncounterActive.Should().BeNull();
+            }
+            else
+            {
+                clickAutomationPort.TryProgressBlightBuilding.Should().NotBeNull();
+                clickAutomationPort.GetBlightPathfindTarget.Should().NotBeNull();
+                clickAutomationPort.IsBlightEncounterActive.Should().NotBeNull();
+            }
             context.Rendering.OverlayRenderHost.Should().BeSameAs(rendering.OverlayRenderHost);
             context.Rendering.DelveRevealOverlay.Should().BeSameAs(rendering.DelveRevealOverlay);
             context.Rendering.DeferredDrawQueue.Should().BeSameAs(core.DeferredDrawQueue);
@@ -129,7 +141,7 @@ namespace ClickIt.Tests.Core.Bootstrap
 
                 settings.ModAlerts.Should().ContainKey(divineKey);
                 settings.ModAlerts[divineKey].Should().BeTrue();
-                context.Services.AlertService!.CurrentAlertSoundPath.Should().Be(alertPath);
+                context.Services.AlertService!.CurrentAlertSoundPath.Should().Be(HostGame.IsPoE2 ? null : alertPath);
                 context.Runtime.LastRenderTimer.IsRunning.Should().BeTrue();
                 context.Runtime.LastTickTimer.IsRunning.Should().BeTrue();
                 context.Runtime.Timer.IsRunning.Should().BeTrue();

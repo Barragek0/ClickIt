@@ -78,14 +78,22 @@ internal sealed class EntityEventHub
     // Subscribe once per controller, then seed from the retained cache (entities already present when we subscribe never fire EntityAdded). Fail-closed for controllers without a readable wrapper. A different controller (plugin reload, test isolation) rebinds instead of reusing stale subscriptions.
     internal void EnsureSubscribed(GameController? controller = null)
     {
-        if (controller == null || ReferenceEquals(_subscribedController, controller))
+        if (controller == null || (ReferenceEquals(_subscribedController, controller) && Volatile.Read(ref _unsubscribeArea) != null))
             return;
 
         // Multiple coroutines can be the first consumer. Attach each host event only once.
         lock (_subscriptionLock)
         {
             if (ReferenceEquals(_subscribedController, controller))
+            {
+                if (SubscribeAreaIfAvailable(controller))
+                {
+                    // An area change may have occurred while the hook was unavailable.
+                    ClearAll();
+                    ReseedCore();
+                }
                 return;
+            }
 
             Unsubscribe();
             ClearAll();
@@ -99,19 +107,31 @@ internal sealed class EntityEventHub
             _subscribedWrapper = wrapper;
             wrapper.EntityAdded += OnEntityAdded;
             wrapper.EntityRemoved += OnEntityRemoved;
-            try
-            {
-                var area = controller.Area;
-                area.OnAreaChange += OnAreaChanged;
-                _unsubscribeArea = () => area.OnAreaChange -= OnAreaChanged;
-            }
-            catch
-            {
-                // Continue tracking entities if the host's area controller is unavailable.
-            }
+            SubscribeAreaIfAvailable(controller);
 
             _subscribedController = controller;
             ReseedCore();
+        }
+    }
+
+    private bool SubscribeAreaIfAvailable(GameController controller)
+    {
+        if (_unsubscribeArea != null)
+            return false;
+
+        try
+        {
+            var area = controller.Area;
+            if (area == null)
+                return false;
+            area.OnAreaChange += OnAreaChanged;
+            Volatile.Write(ref _unsubscribeArea, () => area.OnAreaChange -= OnAreaChanged);
+            return true;
+        }
+        catch
+        {
+            // Entity subscriptions remain active and the next consumer retries the area hook.
+            return false;
         }
     }
 

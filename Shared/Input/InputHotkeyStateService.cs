@@ -9,7 +9,7 @@ namespace ClickIt.Shared.Input
         private bool _clickHotkeyToggled;
         private bool _clickHotkeyWasDown;
 
-        internal bool IsClickHotkeyActive(Func<Keys, bool> keyStateProvider)
+        internal bool IsClickHotkeyActive(Func<Keys, bool> keyStateProvider, bool isForeground = true)
         {
             Keys clickHotkey = _settings.ClickLabelKeyBinding;
             if (clickHotkey == Keys.None)
@@ -18,12 +18,17 @@ namespace ClickIt.Shared.Input
             lock (_lock)
             {
                 bool toggleMode = _settings.IsClickHotkeyToggleModeEnabled();
-                bool keyDown = keyStateProvider(clickHotkey);
+                if (HostGame.IsPoE2 && !isForeground)
+                {
+                    _clickHotkeyWasDown = true;
+                    return toggleMode && _clickHotkeyToggled;
+                }
+                bool keyDown = HostGame.IsPoE2 ? Keyboard.IsHotkeyDown(_settings.ClickLabelKey, keyStateProvider) : keyStateProvider(clickHotkey);
                 return ResolveToggleHotkeyActive(toggleMode, keyDown, ref _clickHotkeyToggled, ref _clickHotkeyWasDown);
             }
         }
 
-        internal bool IsLazyModeDisableActive(Func<Keys, bool> keyStateProvider)
+        internal bool IsLazyModeDisableActive(Func<Keys, bool> keyStateProvider, bool isForeground = true)
         {
             lock (_lock)
             {
@@ -31,7 +36,12 @@ namespace ClickIt.Shared.Input
                     _lazyModeDisableToggled = false;
 
                 bool toggleMode = _settings.IsLazyModeDisableHotkeyToggleModeEnabled();
-                bool keyDown = keyStateProvider(_settings.LazyModeDisableKeyBinding);
+                if (HostGame.IsPoE2 && !isForeground)
+                {
+                    _lazyModeDisableKeyWasDown = true;
+                    return toggleMode && _lazyModeDisableToggled;
+                }
+                bool keyDown = HostGame.IsPoE2 ? Keyboard.IsHotkeyDown(_settings.LazyModeDisableKey, keyStateProvider) : keyStateProvider(_settings.LazyModeDisableKeyBinding);
                 return ResolveToggleHotkeyActive(toggleMode, keyDown, ref _lazyModeDisableToggled, ref _lazyModeDisableKeyWasDown);
             }
         }

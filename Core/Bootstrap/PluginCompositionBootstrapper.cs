@@ -29,7 +29,8 @@ namespace ClickIt.Core.Bootstrap
 
             settings.InitializeDefaultWeights();
 
-            context.Services.AlertService?.ReloadAlertSound();
+            if (!HostGame.IsPoE2)
+                context.Services.AlertService?.ReloadAlertSound();
             context.Services.PerformanceMonitor?.Start();
 
             PluginRuntimeTimerCoordinator.StartAll(
@@ -135,7 +136,7 @@ namespace ClickIt.Core.Bootstrap
             services.WeightCalculator = weightCalculator;
 
 
-            if (services.BlightService != null)
+            if (!HostGame.IsPoE2 && services.BlightService != null)
             {
                 clickAutomationPort.TryProgressBlightBuilding
                     = () => services.BlightService.TryProgressBlightBuilding(services.CachedLabels?.Value);

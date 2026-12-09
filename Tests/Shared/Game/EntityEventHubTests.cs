@@ -46,6 +46,36 @@ namespace ClickIt.Tests.Shared.Game
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void EnsureSubscribed_RetriesAreaHookWhenAreaBecomesAvailable()
+        {
+            EntityEventHub hub = EntityEventHub.Instance;
+            Entity shrine = EntityProbeFactory.Create(path: "Metadata/MiscellaneousObjects/DarkShrine");
+            GameController controller = ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(shrine);
+            hub.EnsureSubscribed(controller);
+
+            Type areaType = RuntimeMemberAccessor.ResolveRequiredMemberType(controller, nameof(GameController.Area));
+            object area = RuntimeHelpers.GetUninitializedObject(areaType);
+            RuntimeMemberAccessor.SetRequiredMember(controller, nameof(GameController.Area), area);
+            int initialRevision = hub.AreaRevision;
+            hub.EnsureSubscribed(controller);
+            hub.EnsureSubscribed(controller);
+            hub.AreaRevision.Should().Be(initialRevision + 1);
+            hub.Shrines.Snapshot().Should().ContainSingle().Which.Should().BeSameAs(shrine);
+
+            FieldInfo eventField = areaType.GetField("OnAreaChange", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var handler = (Delegate?)eventField.GetValue(area);
+            handler.Should().NotBeNull();
+            handler!.GetInvocationList().Should().ContainSingle();
+            int oldRevision = hub.AreaRevision;
+            handler.DynamicInvoke([null]);
+            hub.AreaRevision.Should().Be(oldRevision + 1);
+
+            hub.Dispose();
+            eventField.GetValue(area).Should().BeNull();
+        }
+
+        [TestMethod]
         [DataRow("DelveNode", 1)]
         [DataRow("DelveNodeNoEncounter", 0)]
         public void Reseed_RetainsOnlyTheExactDelveEncounterNode(string name, int expected)

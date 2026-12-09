@@ -61,8 +61,13 @@ namespace ClickIt.Tests.Core.Runtime
             }
 
             var altarCoroutine = ctx.Runtime.AltarCoroutine;
-            altarCoroutine.Should().NotBeNull();
-            altarCoroutine!.Priority.Should().Be(CoroutinePriority.Normal);
+            if (HostGame.IsPoE2)
+                altarCoroutine.Should().BeNull();
+            else
+            {
+                altarCoroutine.Should().NotBeNull();
+                altarCoroutine!.Priority.Should().Be(CoroutinePriority.Normal);
+            }
         }
 
         [TestMethod]

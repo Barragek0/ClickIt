@@ -32,12 +32,15 @@ namespace ClickIt.Platforms.Contracts
         }
 
         public IPluginTaskHandle Schedule(Func<IEnumerator<TimeSpan>> work)
+            => Schedule(work, onAbandoned: null);
+
+        internal IPluginTaskHandle Schedule(Func<IEnumerator<TimeSpan>> work, Action? onAbandoned)
         {
             ArgumentNullException.ThrowIfNull(work);
             lock (_gate)
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
-                var task = new WorkItem(this, work, _pumpNumber + 1);
+                var task = new WorkItem(this, work, _pumpNumber + 1) { OnAbandoned = onAbandoned };
                 task.Node = _tasks.AddLast(task);
                 return task;
             }
@@ -169,16 +172,19 @@ namespace ClickIt.Platforms.Contracts
                 }, (Task: task, Notify: onWorkerFinished), preferLocal: false);
                 if (!queued)
                 {
-                    IEnumerator<TimeSpan>? cleanup = null;
+                    PendingCleanup cleanup = default;
                     lock (_gate)
                     {
                         task.Executing = false;
                         if (task.StateUnsafe == PluginTaskState.Cancelled)
-                            cleanup = TakeEnumerator(task);
+                            cleanup = TakeCleanup(task);
+                    }
+                    DisposeCleanup(cleanup);
+                    lock (_gate)
+                    {
                         _backgroundWorkers--;
                         Monitor.PulseAll(_gate);
                     }
-                    DisposeEnumerator(cleanup);
                     Report(new InvalidOperationException("Unable to queue a background coroutine step."));
                 }
             }
@@ -223,7 +229,7 @@ namespace ClickIt.Platforms.Contracts
 
         public void Dispose()
         {
-            List<IEnumerator<TimeSpan>> cleanup = [];
+            List<PendingCleanup> cleanup = [];
             lock (_gate)
             {
                 if (_disposed)
@@ -234,18 +240,18 @@ namespace ClickIt.Platforms.Contracts
                 {
                     WorkItem task = _tasks.First.Value;
                     Finish(task, PluginTaskState.Cancelled);
-                    if (!task.Executing && TakeEnumerator(task) is { } enumerator)
-                        cleanup.Add(enumerator);
+                    if (!task.Executing)
+                        cleanup.Add(TakeCleanup(task));
                 }
             }
 
-            foreach (IEnumerator<TimeSpan> enumerator in cleanup)
-                DisposeEnumerator(enumerator);
+            foreach (PendingCleanup item in cleanup)
+                DisposeCleanup(item);
         }
 
         private void AdvanceOne(WorkItem task)
         {
-            IEnumerator<TimeSpan>? cancelled = null;
+            PendingCleanup cancelled = default;
             bool wasCancelled;
             lock (_gate)
             {
@@ -253,7 +259,7 @@ namespace ClickIt.Platforms.Contracts
                 if (wasCancelled)
                 {
                     task.Executing = false;
-                    cancelled = TakeEnumerator(task);
+                    cancelled = TakeCleanup(task);
                 }
                 else if (task.StateUnsafe == PluginTaskState.Paused)
                 {
@@ -263,7 +269,7 @@ namespace ClickIt.Platforms.Contracts
             }
             if (wasCancelled)
             {
-                DisposeEnumerator(cancelled);
+                DisposeCleanup(cancelled);
                 return;
             }
             IEnumerator<TimeSpan>? enumerator = task.Enumerator;
@@ -286,20 +292,22 @@ namespace ClickIt.Platforms.Contracts
                 failure = error;
             }
 
-            IEnumerator<TimeSpan>? cleanup = null;
+            PendingCleanup cleanup = default;
             lock (_gate)
             {
                 task.Executing = false;
                 task.Factory = null;
                 task.Enumerator = enumerator;
+                if (enumerator != null)
+                    task.OnAbandoned = null;
                 if (task.StateUnsafe == PluginTaskState.Cancelled)
                 {
-                    cleanup = TakeEnumerator(task);
+                    cleanup = TakeCleanup(task);
                 }
                 else if (failure != null || !hasNext)
                 {
                     Finish(task, failure == null ? PluginTaskState.Completed : PluginTaskState.Faulted);
-                    cleanup = TakeEnumerator(task);
+                    cleanup = TakeCleanup(task);
                 }
                 else
                 {
@@ -310,7 +318,7 @@ namespace ClickIt.Platforms.Contracts
 
             if (failure != null)
                 Report(failure);
-            DisposeEnumerator(cleanup);
+            DisposeCleanup(cleanup);
         }
 
         private TimeSpan RemainingDelay(WorkItem task)
@@ -351,7 +359,7 @@ namespace ClickIt.Platforms.Contracts
 
         private bool Cancel(WorkItem task)
         {
-            IEnumerator<TimeSpan>? cleanup = null;
+            PendingCleanup cleanup = default;
             lock (_gate)
             {
                 if (task.StateUnsafe is not (PluginTaskState.Scheduled or PluginTaskState.Paused))
@@ -359,10 +367,10 @@ namespace ClickIt.Platforms.Contracts
 
                 Finish(task, PluginTaskState.Cancelled);
                 if (!task.Executing)
-                    cleanup = TakeEnumerator(task);
+                    cleanup = TakeCleanup(task);
             }
 
-            DisposeEnumerator(cleanup);
+            DisposeCleanup(cleanup);
             return true;
         }
 
@@ -376,17 +384,24 @@ namespace ClickIt.Platforms.Contracts
             }
         }
 
-        private static IEnumerator<TimeSpan>? TakeEnumerator(WorkItem task)
+        private readonly record struct PendingCleanup(IEnumerator<TimeSpan>? Enumerator, Action? Abandoned);
+
+        private static PendingCleanup TakeCleanup(WorkItem task)
         {
-            IEnumerator<TimeSpan>? enumerator = task.Enumerator;
+            PendingCleanup cleanup = new(task.Enumerator, task.Enumerator == null ? task.OnAbandoned : null);
             task.Enumerator = null;
             task.Factory = null;
-            return enumerator;
+            task.OnAbandoned = null;
+            return cleanup;
         }
 
-        private void DisposeEnumerator(IEnumerator<TimeSpan>? enumerator)
+        private void DisposeCleanup(PendingCleanup cleanup)
         {
-            try { enumerator?.Dispose(); }
+            try
+            {
+                cleanup.Enumerator?.Dispose();
+                cleanup.Abandoned?.Invoke();
+            }
             catch (Exception error) { Report(error); }
         }
 
@@ -400,6 +415,7 @@ namespace ClickIt.Platforms.Contracts
         {
             internal OrdinaryPluginTaskScheduler Scheduler => scheduler;
             internal Func<IEnumerator<TimeSpan>>? Factory = factory;
+            internal Action? OnAbandoned;
             internal IEnumerator<TimeSpan>? Enumerator;
             internal LinkedListNode<WorkItem>? Node;
             internal PluginTaskState StateUnsafe = PluginTaskState.Scheduled;

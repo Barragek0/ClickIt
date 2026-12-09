@@ -4,6 +4,35 @@ namespace ClickIt.Tests.Shared.Input
     public class InputHandlerToggleItemsTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void TriggerToggleItems_RechecksAuthorizationBeforeEachTap()
+        {
+            var settings = new ClickItSettings();
+            settings.ToggleItems.Value = true;
+            settings.ToggleItemsPostToggleClickBlockMs.Value = 250;
+            int taps = 0;
+            bool authorized = true;
+            var controller = new ToggleItemsController(settings, (_, _) => { taps++; authorized = false; });
+
+            controller.TriggerToggleItems(() => authorized).Should().BeTrue();
+            taps.Should().Be(1);
+            controller.IsInPostClickBlockWindow().Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TriggerToggleItems_DoesNotTapWhenAuthorizationIsUnavailable()
+        {
+            var settings = new ClickItSettings();
+            settings.ToggleItems.Value = true;
+            int taps = 0;
+            var controller = new ToggleItemsController(settings, (_, _) => taps++);
+
+            controller.TriggerToggleItems(() => false).Should().BeFalse();
+            taps.Should().Be(0);
+        }
+
+        [TestMethod]
         public void GetToggleItemsPostClickBlockMs_ClampsNegativeValueToZero()
         {
             var settings = new ClickItSettings();

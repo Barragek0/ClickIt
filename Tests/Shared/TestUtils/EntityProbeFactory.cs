@@ -62,6 +62,8 @@ namespace ClickIt.Tests.Shared.TestUtils
 
         public new string RenderName { get; set; } = string.Empty;
 
+        public new MonsterRarity? Rarity { get; set; }
+
         public new EntityType Type { get; set; }
 
         public new float DistancePlayer { get; set; }

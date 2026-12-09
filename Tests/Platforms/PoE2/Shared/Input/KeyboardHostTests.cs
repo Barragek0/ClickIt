@@ -15,7 +15,7 @@ namespace ClickIt.Tests.Shared.Input
 
         [TestMethod]
         [TestCategory("Regression")]
-        public void MissingController_ReleasesTheObservedHotkeyEdge_WithoutClearingTheToggle()
+        public void MissingController_PreservesTheHotkeyLatchAndSuppressesAnImmediateEdge()
         {
             ClickItSettings settings = new();
             settings.ClickLabelKey = new HotkeyNodeV2(Keys.F5);
@@ -27,7 +27,7 @@ namespace ClickIt.Tests.Shared.Input
 
             handler.IsClickHotkeyActiveForCurrentInputState().Should().BeTrue();
 
-            RuntimeMemberAccessor.GetRequiredMemberValue(state, "_clickHotkeyWasDown").Should().Be(false);
+            RuntimeMemberAccessor.GetRequiredMemberValue(state, "_clickHotkeyWasDown").Should().Be(true);
             RuntimeMemberAccessor.GetRequiredMemberValue(state, "_clickHotkeyToggled").Should().Be(true);
         }
     }

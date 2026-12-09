@@ -7,5 +7,14 @@ namespace ClickIt.Shared.Game
 #else
         internal static bool IsPoE2 => false;
 #endif
+
+        internal static bool IsCoroutineExecuting(Coroutine? coroutine)
+        {
+#if CLICKIT_POE2
+            return coroutine?.IsExecuting == true;
+#else
+            return false;
+#endif
+        }
     }
 }

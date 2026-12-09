@@ -49,6 +49,7 @@ namespace ClickIt.UI.Settings.Panels
                 SettingsUiRenderHelpers.DrawWrappedText(
                     "All of the recommended ExileAPI settings are already set.",
                     BodyTextColor);
+                DrawApplyResult();
                 DrawProcessLassoWarning();
                 return;
             }
@@ -260,10 +261,17 @@ namespace ClickIt.UI.Settings.Panels
 
         private void DrawApplyResult()
         {
-            if (string.IsNullOrEmpty(_applyResult))
+            string? result = ExileCorePerformanceApplier.ApplyStatus switch
+            {
+                PerformanceApplyStatus.Pending => "Settings queued for the next update.",
+                PerformanceApplyStatus.Applied => "Recommended settings applied.",
+                PerformanceApplyStatus.Failed => "Could not apply all settings. Retry or change them in the ExileAPI menu.",
+                _ => _applyResult,
+            };
+            if (string.IsNullOrEmpty(result))
                 return;
 
-            ImGui.TextColored(HighlightTextColor, _applyResult);
+            ImGui.TextColored(HighlightTextColor, result);
         }
 
         private static void DrawSettingRow(string name, string value)

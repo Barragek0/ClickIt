@@ -3,6 +3,41 @@ namespace ClickIt.Tests.Shared.Input
     [TestClass]
     public class InputHandlerCanClickTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void BackgroundDispatch_RechecksMasterEnableInsideDispatchBoundary()
+        {
+            var settings = new ClickItSettings();
+            settings.Enable.Value = true;
+            var handler = new InputHandler(settings)
+            {
+                DispatchInput = action =>
+                {
+                    settings.Enable.Value = false;
+                    action();
+                    return true;
+                }
+            };
+            var controller = (GameController)RuntimeHelpers.GetUninitializedObject(typeof(GameController));
+            bool sent = false;
+
+            bool result = handler.TryDispatchBackgroundInput(controller, () => sent = true);
+
+            result.Should().Be(!HostGame.IsPoE2);
+            sent.Should().Be(!HostGame.IsPoE2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ShutdownBlocksClickAndToggleBeforeReadingHostState()
+        {
+            var handler = new InputHandler(new ClickItSettings()) { IsShuttingDown = () => true };
+
+            handler.TryGetClickFailureReason(null!, false, false, out string? reason).Should().BeFalse();
+            reason.Should().Be("Plugin is shutting down.");
+            handler.TriggerToggleItems().Should().BeFalse();
+        }
+
         [DataTestMethod]
         [DataRow(true, false, false, false, false, false, false, false, false, false, false, false, false, false, "Chat is open.")]
         [DataRow(false, true, false, false, false, false, false, false, false, false, false, false, false, false, "Atlas panel is open.")]

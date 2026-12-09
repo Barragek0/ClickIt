@@ -15,6 +15,8 @@ namespace ClickIt.Platforms.PoE2
         private bool _running = autoStart;
         private bool _finished;
         private Action? _wake;
+        private int _dlrSection;
+        private long _sleepTicks;
 
         public string Name { get; } = name ?? throw new ArgumentNullException(nameof(name));
         public object Owner { get; } = owner ?? throw new ArgumentNullException(nameof(owner));
@@ -43,13 +45,18 @@ namespace ClickIt.Platforms.PoE2
             }
         }
 
+        internal bool IsExecuting
+        {
+            get { lock (_gate) return _handle?.IsExecuting == true; }
+        }
+
         internal void Attach(PoE2PluginTaskScheduler scheduler, Action? wake = null)
         {
             lock (_gate)
             {
                 if (_handle != null || _finished)
                     throw new InvalidOperationException("Coroutine is already registered or finished.");
-                _handle = scheduler.ScheduleNamed(Name, () => _work, ShouldYield);
+                _handle = scheduler.ScheduleNamed(Name, () => _work, ShouldYield, PreserveThreadContext, DisposeUnstartedWork);
                 _scheduler = scheduler;
                 _wake = wake;
                 scheduler.SetHighPriority(_handle, _priority == PoE2CoroutinePriority.High);
@@ -62,6 +69,58 @@ namespace ClickIt.Platforms.PoE2
         {
             lock (_gate)
                 return !_running || _finished;
+        }
+
+        private IEnumerator<TimeSpan> PreserveThreadContext(IEnumerator<TimeSpan> iterator)
+        {
+            try
+            {
+                while (true)
+                {
+                    bool hasNext;
+                    TimeSpan current = default;
+                    EnterThreadContext(out int previousSection, out long previousSleepTicks);
+                    try
+                    {
+                        hasNext = iterator.MoveNext();
+                        if (hasNext)
+                            current = iterator.Current;
+                    }
+                    finally { LeaveThreadContext(previousSection, previousSleepTicks); }
+                    if (!hasNext)
+                        yield break;
+                    yield return current;
+                }
+            }
+            finally
+            {
+                EnterThreadContext(out int previousSection, out long previousSleepTicks);
+                try { iterator.Dispose(); }
+                finally { LeaveThreadContext(previousSection, previousSleepTicks); }
+            }
+        }
+
+        private void EnterThreadContext(out int previousSection, out long previousSleepTicks)
+        {
+            previousSection = DynamicAccess.CurrentDlrSection;
+            previousSleepTicks = ClickPipelineTiming.CurrentSleepTicks;
+            DynamicAccess.CurrentDlrSection = _dlrSection;
+            ClickPipelineTiming.CurrentSleepTicks = _sleepTicks;
+        }
+
+        private void LeaveThreadContext(int previousSection, long previousSleepTicks)
+        {
+            _dlrSection = DynamicAccess.CurrentDlrSection;
+            _sleepTicks = ClickPipelineTiming.CurrentSleepTicks;
+            DynamicAccess.CurrentDlrSection = previousSection;
+            ClickPipelineTiming.CurrentSleepTicks = previousSleepTicks;
+        }
+
+        private void DisposeUnstartedWork()
+        {
+            EnterThreadContext(out int previousSection, out long previousSleepTicks);
+            try { (_work as IDisposable)?.Dispose(); }
+            finally { LeaveThreadContext(previousSection, previousSleepTicks); }
         }
 
         public void Pause()
@@ -96,7 +155,10 @@ namespace ClickIt.Platforms.PoE2
                 handle = _handle;
             }
             // Cancellation may dispose user iterators; do not hold the coroutine lock.
-            return handle?.Cancel() ?? true;
+            if (handle != null)
+                return handle.Cancel();
+            DisposeUnstartedWork();
+            return true;
         }
     }
 

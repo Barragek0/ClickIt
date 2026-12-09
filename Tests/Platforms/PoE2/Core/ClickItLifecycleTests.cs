@@ -4,6 +4,47 @@ namespace ClickIt.Tests.Core
     [DoNotParallelize]
     public class ClickItLifecycleTests
     {
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [TestCategory("Regression")]
+        public void InputOwner_WaitsForExecutingStepBeforeSwitching(bool switchToManual)
+        {
+            using var runner = new global::ClickIt.Platforms.PoE2.PoE2CoroutineRunner(TimeProvider.System);
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            using var nextEntered = new ManualResetEventSlim();
+            var state = new PluginContext();
+            var settings = new ClickItSettings();
+            settings.ClickOnManualUiHoverOnly.Value = true;
+            settings.LazyMode.Value = false;
+            IEnumerator OldWork() { entered.Set(); release.Wait(TimeSpan.FromSeconds(5)); yield return null; }
+            IEnumerator NewWork() { nextEntered.Set(); yield return null; }
+            var old = runner.Run(new global::ClickIt.Platforms.PoE2.PoE2Coroutine(OldWork(), state, "old"));
+            var next = runner.Run(new global::ClickIt.Platforms.PoE2.PoE2Coroutine(NewWork(), state, "next", false));
+            state.Runtime.ClickLabelCoroutine = switchToManual ? old : next;
+            state.Runtime.ManualUiHoverCoroutine = switchToManual ? next : old;
+            runner.StartBackground();
+            try
+            {
+                entered.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+                if (switchToManual)
+                    PluginInputHost.HandleHotkeyReleased(state, settings);
+                else
+                    PluginInputHost.HandleHotkeyPressed(state);
+
+                nextEntered.Wait(TimeSpan.FromMilliseconds(150)).Should().BeFalse();
+                release.Set();
+                SpinWait.SpinUntil(() => !old.IsExecuting, TimeSpan.FromSeconds(5)).Should().BeTrue();
+                if (switchToManual)
+                    PluginInputHost.HandleHotkeyReleased(state, settings);
+                else
+                    PluginInputHost.HandleHotkeyPressed(state);
+                nextEntered.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+            }
+            finally { release.Set(); }
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void Startup_DoesNotScheduleDelveFlareWork()
@@ -17,8 +58,11 @@ namespace ClickIt.Tests.Core
             {
                 new PluginLoopHost(plugin.State, settings, controller, errors).StartCoroutines(plugin);
                 plugin.State.Runtime.DelveFlareCoroutine.Should().BeNull();
+                plugin.State.Runtime.AltarCoroutine.Should().BeNull();
                 global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner.Coroutines
                     .Should().NotContain(coroutine => coroutine.Name == PluginCoroutineNames.DelveFlare);
+                global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner.Coroutines
+                    .Should().NotContain(coroutine => coroutine.Name == PluginCoroutineNames.AltarScan);
             }
             finally { CloseAndWait(plugin); }
         }
@@ -88,6 +132,300 @@ namespace ClickIt.Tests.Core
                 try { _ = global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner; return false; }
                 catch (InvalidOperationException) { return true; }
             }, TimeSpan.FromSeconds(10)).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void LoadingTheSameActiveInstanceAgain_DoesNotLoseItsRunner()
+        {
+            var plugin = new global::ClickIt.ClickIt();
+            plugin.OnLoad();
+            try
+            {
+                var runner = global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner;
+                FluentActions.Invoking(plugin.OnLoad).Should().Throw<InvalidOperationException>();
+                global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner.Should().BeSameAs(runner);
+            }
+            finally { CloseAndWait(plugin); }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ReloadDuringDeferredShutdown_StartsAfterOldWorkerAndCleanupFinish()
+        {
+            var oldPlugin = new global::ClickIt.ClickIt();
+            var replacement = new global::ClickIt.ClickIt();
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            IEnumerator OldWork()
+            {
+                entered.Set();
+                release.Wait(TimeSpan.FromSeconds(10));
+                yield break;
+            }
+            int steps = 0;
+            IEnumerator NewWork()
+            {
+                Interlocked.Increment(ref steps);
+                yield break;
+            }
+
+            oldPlugin.OnLoad();
+            var oldRunner = global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner;
+            try
+            {
+                oldRunner.Run(new global::ClickIt.Platforms.PoE2.PoE2Coroutine(OldWork(), oldPlugin, "old-worker"));
+                entered.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+                oldPlugin.OnClose();
+                replacement.OnLoad();
+                replacement.Tick();
+                global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner.Should().BeSameAs(oldRunner);
+
+                release.Set();
+                SpinWait.SpinUntil(() =>
+                {
+                    replacement.Tick();
+                    try { return !ReferenceEquals(global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner, oldRunner); }
+                    catch (InvalidOperationException) { return false; }
+                }, TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+                var newRunner = global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner;
+                newRunner.Run(new global::ClickIt.Platforms.PoE2.PoE2Coroutine(NewWork(), replacement, "replacement-worker"));
+                SpinWait.SpinUntil(() => Volatile.Read(ref steps) == 1, TimeSpan.FromSeconds(5)).Should().BeTrue();
+                oldPlugin.Dispose();
+                global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner.Should().BeSameAs(newRunner);
+            }
+            finally
+            {
+                release.Set();
+                CloseAndWait(replacement);
+                oldPlugin.OnClose();
+            }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ReloadingSameInstanceDuringDeferredShutdown_PreservesPendingRunner()
+        {
+            var plugin = new global::ClickIt.ClickIt();
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            IEnumerator OldWork()
+            {
+                entered.Set();
+                release.Wait(TimeSpan.FromSeconds(10));
+                yield break;
+            }
+            int steps = 0;
+            IEnumerator NewWork()
+            {
+                Interlocked.Increment(ref steps);
+                yield break;
+            }
+
+            plugin.OnLoad();
+            var oldRunner = global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner;
+            try
+            {
+                oldRunner.Run(new global::ClickIt.Platforms.PoE2.PoE2Coroutine(OldWork(), plugin, "old-worker"));
+                entered.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+                plugin.OnClose();
+                plugin.OnLoad();
+                plugin.Tick();
+                global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner.Should().BeSameAs(oldRunner);
+
+                release.Set();
+                SpinWait.SpinUntil(() =>
+                {
+                    plugin.Tick();
+                    try { return !ReferenceEquals(global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner, oldRunner); }
+                    catch (InvalidOperationException) { return false; }
+                }, TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+                var newRunner = global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner;
+                newRunner.Run(new global::ClickIt.Platforms.PoE2.PoE2Coroutine(NewWork(), plugin, "replacement-worker"));
+                SpinWait.SpinUntil(() => Volatile.Read(ref steps) == 1, TimeSpan.FromSeconds(5)).Should().BeTrue();
+            }
+            finally
+            {
+                release.Set();
+                CloseAndWait(plugin);
+            }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ClosingSameInstancePendingReload_LeavesOldCleanupInControl()
+        {
+            var plugin = new global::ClickIt.ClickIt();
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            IEnumerator OldWork()
+            {
+                entered.Set();
+                release.Wait(TimeSpan.FromSeconds(10));
+                yield break;
+            }
+
+            plugin.OnLoad();
+            var oldRunner = global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner;
+            try
+            {
+                oldRunner.Run(new global::ClickIt.Platforms.PoE2.PoE2Coroutine(OldWork(), plugin, "old-worker"));
+                entered.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+                plugin.OnClose();
+                plugin.OnLoad();
+                plugin.OnClose();
+                global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner.Should().BeSameAs(oldRunner);
+            }
+            finally { release.Set(); }
+
+            SpinWait.SpinUntil(() =>
+            {
+                try { _ = global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner; return false; }
+                catch (InvalidOperationException) { return true; }
+            }, TimeSpan.FromSeconds(10)).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SameInstancePendingInitialise_SurvivesOldCleanupAndHandlesFailure()
+        {
+            var plugin = new global::ClickIt.ClickIt();
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            IEnumerator OldWork()
+            {
+                entered.Set();
+                release.Wait(TimeSpan.FromSeconds(10));
+                yield break;
+            }
+
+            plugin.OnLoad();
+            var oldRunner = global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner;
+            try
+            {
+                oldRunner.Run(new global::ClickIt.Platforms.PoE2.PoE2Coroutine(OldWork(), plugin, "old-worker"));
+                entered.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+                plugin.OnClose();
+                plugin.OnLoad();
+                RuntimeMemberAccessor.SetRequiredMember(plugin, "_Settings", new ClickItSettings());
+                plugin.Initialise().Should().BeTrue();
+                release.Set();
+
+                SpinWait.SpinUntil(() =>
+                {
+                    plugin.Tick();
+                    try
+                    {
+                        _ = global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner;
+                        return false;
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        return (bool)RuntimeMemberAccessor.GetRequiredMemberValue(plugin, "_deferredInitialiseFailed")!;
+                    }
+                }, TimeSpan.FromSeconds(10)).Should().BeTrue();
+                plugin.State.Runtime.IsShuttingDown.Should().BeTrue();
+            }
+            finally
+            {
+                release.Set();
+                RuntimeMemberAccessor.SetRequiredMember(plugin, "_Settings", null);
+                plugin.OnClose();
+            }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ClosingPendingReplacement_DoesNotStopOldRunnerCleanup()
+        {
+            var oldPlugin = new global::ClickIt.ClickIt();
+            var replacement = new global::ClickIt.ClickIt();
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            IEnumerator OldWork()
+            {
+                entered.Set();
+                release.Wait(TimeSpan.FromSeconds(10));
+                yield break;
+            }
+
+            oldPlugin.OnLoad();
+            var oldRunner = global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner;
+            try
+            {
+                oldRunner.Run(new global::ClickIt.Platforms.PoE2.PoE2Coroutine(OldWork(), oldPlugin, "old-worker"));
+                entered.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+                oldPlugin.OnClose();
+                replacement.OnLoad();
+                RuntimeMemberAccessor.SetRequiredMember(replacement, "_Settings", new ClickItSettings());
+                replacement.Initialise().Should().BeTrue();
+                replacement.State.Services.PerformanceMonitor.Should().BeNull("product startup must wait for the old cleanup");
+                RuntimeMemberAccessor.SetRequiredMember(replacement, "_Settings", null);
+                replacement.OnClose();
+                global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner.Should().BeSameAs(oldRunner);
+            }
+            finally
+            {
+                RuntimeMemberAccessor.SetRequiredMember(replacement, "_Settings", null);
+                replacement.OnClose();
+                release.Set();
+            }
+
+            SpinWait.SpinUntil(() =>
+            {
+                try { _ = global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner; return false; }
+                catch (InvalidOperationException) { return true; }
+            }, TimeSpan.FromSeconds(10)).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void DeferredInitialiseFailure_StopsAndUnbindsReplacementRunner()
+        {
+            var oldPlugin = new global::ClickIt.ClickIt();
+            var replacement = new global::ClickIt.ClickIt();
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            IEnumerator OldWork()
+            {
+                entered.Set();
+                release.Wait(TimeSpan.FromSeconds(10));
+                yield break;
+            }
+
+            oldPlugin.OnLoad();
+            var oldRunner = global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner;
+            try
+            {
+                oldRunner.Run(new global::ClickIt.Platforms.PoE2.PoE2Coroutine(OldWork(), oldPlugin, "old-worker"));
+                entered.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+                oldPlugin.OnClose();
+                replacement.OnLoad();
+                RuntimeMemberAccessor.SetRequiredMember(replacement, "_Settings", new ClickItSettings());
+                replacement.Initialise().Should().BeTrue();
+                release.Set();
+
+                SpinWait.SpinUntil(() =>
+                {
+                    replacement.Tick();
+                    return replacement.State.Runtime.IsShuttingDown;
+                }, TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+                SpinWait.SpinUntil(() =>
+                {
+                    try { _ = global::ClickIt.Platforms.PoE2.PoE2CoroutineRuntime.ParallelRunner; return false; }
+                    catch (InvalidOperationException) { return true; }
+                }, TimeSpan.FromSeconds(10)).Should().BeTrue();
+            }
+            finally
+            {
+                release.Set();
+                RuntimeMemberAccessor.SetRequiredMember(replacement, "_Settings", null);
+                replacement.OnClose();
+                oldPlugin.OnClose();
+            }
         }
 
         [TestMethod]
@@ -235,12 +573,18 @@ namespace ClickIt.Tests.Core
                 Volatile.Read(ref manualSteps).Should().Be(0);
 
                 plugin.State.Runtime.WorkFinished = true;
-                PluginInputHost.HandleHotkeyReleased(plugin.State, settings);
-                SpinWait.SpinUntil(() => Volatile.Read(ref manualSteps) > 0, TimeSpan.FromSeconds(5)).Should().BeTrue();
+                SpinWait.SpinUntil(() =>
+                {
+                    PluginInputHost.HandleHotkeyReleased(plugin.State, settings);
+                    return Volatile.Read(ref manualSteps) > 0;
+                }, TimeSpan.FromSeconds(5)).Should().BeTrue();
 
-                PluginInputHost.HandleHotkeyPressed(plugin.State);
                 int clicks = Volatile.Read(ref clickSteps);
-                SpinWait.SpinUntil(() => Volatile.Read(ref clickSteps) > clicks, TimeSpan.FromSeconds(5)).Should().BeTrue();
+                SpinWait.SpinUntil(() =>
+                {
+                    PluginInputHost.HandleHotkeyPressed(plugin.State);
+                    return Volatile.Read(ref clickSteps) > clicks;
+                }, TimeSpan.FromSeconds(5)).Should().BeTrue();
 
                 settings.LazyMode.Value = true;
                 PluginInputHost.HandleHotkeyReleased(plugin.State, settings);
@@ -251,6 +595,23 @@ namespace ClickIt.Tests.Core
             {
                 CloseAndWait(plugin);
             }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void InputOwner_DoesNotOverwriteWorkThatFinishesWhileTheCoroutineResumes()
+        {
+            var state = new PluginContext();
+            using var scheduler = new global::ClickIt.Platforms.PoE2.PoE2PluginTaskScheduler(TimeProvider.System);
+            IEnumerator Work() { yield break; }
+            var coroutine = new global::ClickIt.Platforms.PoE2.PoE2Coroutine(Work(), state, "resume-race", false);
+            coroutine.Attach(scheduler, () => state.Runtime.WorkFinished = true);
+            state.Runtime.ClickLabelCoroutine = coroutine;
+            state.Runtime.WorkFinished = true;
+
+            PluginInputHost.HandleHotkeyPressed(state);
+
+            state.Runtime.WorkFinished.Should().BeTrue("a completion published during resume must remain visible");
         }
 
         [TestMethod]

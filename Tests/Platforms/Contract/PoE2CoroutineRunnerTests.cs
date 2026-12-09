@@ -65,6 +65,29 @@ namespace ClickIt.Tests.Platforms.Contract
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void BackgroundDispatcher_WaitsForRegistrationGateBeforeStartingWork()
+        {
+            using var runner = new PoE2CoroutineRunner(TimeProvider.System);
+            using var ran = new ManualResetEventSlim();
+            object gate = RuntimeMemberAccessor.GetRequiredMemberValue(runner, "_gate")!;
+            IEnumerator Work()
+            {
+                ran.Set();
+                yield break;
+            }
+
+            lock (gate)
+            {
+                runner.Run(new PoE2Coroutine(Work(), this, "registration-gate"));
+                runner.StartBackground();
+                ran.Wait(TimeSpan.FromMilliseconds(500)).Should().BeFalse();
+            }
+
+            ran.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void PriorityChanges_OrderReadyTasksOnSubsequentPumps()
         {
             using var runner = new PoE2CoroutineRunner(TimeProvider.System);
@@ -224,16 +247,201 @@ namespace ClickIt.Tests.Platforms.Contract
                 .Should().Throw<ObjectDisposedException>();
         }
 
+        [DataTestMethod]
+        [DataRow(0)]
+        [DataRow(1)]
+        [DataRow(2)]
+        [TestCategory("Regression")]
+        public void UnstartedCoroutine_DisposesItsOwnedIteratorOnce(int mode)
+        {
+            using var runner = new PoE2CoroutineRunner(TimeProvider.System);
+            var work = new TrackingIterator();
+            var coroutine = new PoE2Coroutine(work, this, "unstarted", false);
+            if (mode != 0)
+                runner.Run(coroutine);
+
+            if (mode == 2)
+                runner.Dispose();
+            else
+                coroutine.Done().Should().BeTrue();
+
+            work.MoveNextCalls.Should().Be(0);
+            work.DisposeCalls.Should().Be(1);
+            runner.Dispose();
+            work.DisposeCalls.Should().Be(1);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CancelWhileIteratorIsExecuting_DefersCleanupUntilTheStepReturns()
+        {
+            using var runner = new PoE2CoroutineRunner(TimeProvider.System);
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var work = new BlockingIterator(entered, release);
+            PoE2Coroutine coroutine = runner.Run(new PoE2Coroutine(work, this, "executing"));
+            Thread worker = new(() => runner.Advance());
+            worker.Start();
+            try
+            {
+                entered.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+                coroutine.Done().Should().BeTrue();
+                work.DisposeCalls.Should().Be(0);
+            }
+            finally
+            {
+                release.Set();
+                worker.Join();
+            }
+
+            work.DisposeCalls.Should().Be(1);
+            coroutine.IsDone.Should().BeTrue();
+        }
+
+        private sealed class TrackingIterator : IEnumerator, IDisposable
+        {
+            internal int MoveNextCalls { get; private set; }
+            internal int DisposeCalls { get; private set; }
+            public object Current => null!;
+            public bool MoveNext() { MoveNextCalls++; return false; }
+            public void Reset() => throw new NotSupportedException();
+            public void Dispose() => DisposeCalls++;
+        }
+
+        private sealed class BlockingIterator(ManualResetEventSlim entered, ManualResetEventSlim release) : IEnumerator, IDisposable
+        {
+            internal int DisposeCalls { get; private set; }
+            public object Current => null!;
+            public bool MoveNext()
+            {
+                entered.Set();
+                release.Wait(TimeSpan.FromSeconds(5));
+                return true;
+            }
+            public void Reset() => throw new NotSupportedException();
+            public void Dispose() => DisposeCalls++;
+        }
+
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [TestCategory("Regression")]
+        public void Dispose_ReleasesDispatcherWaitHandle_WithOrWithoutBackgroundLoop(bool startBackground)
+        {
+            var runner = new PoE2CoroutineRunner(TimeProvider.System);
+            var wake = (AutoResetEvent)RuntimeMemberAccessor.GetRequiredMemberValue(runner, "_wake")!;
+            if (startBackground)
+                runner.StartBackground();
+
+            runner.Dispose();
+            runner.Dispose();
+
+            FluentActions.Invoking(() => wake.WaitOne(0)).Should().Throw<ObjectDisposedException>();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CoroutineThreadContext_FollowsTheIteratorAcrossWorkers_WithoutLeakingIntoEitherWorker()
+        {
+            using var runner = new PoE2CoroutineRunner(TimeProvider.System);
+            int observedSection = -1;
+            long observedSleepTicks = -1;
+            IEnumerator Work()
+            {
+                using (new DlrReadScope(ProcessingSection.Click))
+                {
+                    ClickPipelineTiming.CurrentSleepTicks = 1234;
+                    yield return null;
+                    observedSection = DynamicAccess.CurrentDlrSection;
+                    observedSleepTicks = ClickPipelineTiming.CurrentSleepTicks;
+                }
+            }
+
+            runner.Run(new PoE2Coroutine(Work(), this, "context"));
+            int firstAfter = -1, secondAfter = -1;
+            long firstSleepAfter = -1, secondSleepAfter = -1;
+            Thread first = new(() =>
+            {
+                DynamicAccess.CurrentDlrSection = 1;
+                ClickPipelineTiming.CurrentSleepTicks = 11;
+                runner.Advance();
+                firstAfter = DynamicAccess.CurrentDlrSection;
+                firstSleepAfter = ClickPipelineTiming.CurrentSleepTicks;
+            });
+            Thread second = new(() =>
+            {
+                DynamicAccess.CurrentDlrSection = 2;
+                ClickPipelineTiming.CurrentSleepTicks = 22;
+                runner.Advance();
+                secondAfter = DynamicAccess.CurrentDlrSection;
+                secondSleepAfter = ClickPipelineTiming.CurrentSleepTicks;
+            });
+            first.Start();
+            first.Join();
+            second.Start();
+            second.Join();
+
+            observedSection.Should().Be((int)ProcessingSection.Click);
+            observedSleepTicks.Should().Be(1234);
+            firstAfter.Should().Be(1);
+            firstSleepAfter.Should().Be(11);
+            secondAfter.Should().Be(2);
+            secondSleepAfter.Should().Be(22);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void Cancel_RestoresCoroutineContextForIteratorCleanup_WithoutChangingCallerContext()
+        {
+            using var runner = new PoE2CoroutineRunner(TimeProvider.System);
+            int cleanupSection = -1;
+            long cleanupSleep = -1;
+            IEnumerator Work()
+            {
+                using (new DlrReadScope(ProcessingSection.Click))
+                {
+                    ClickPipelineTiming.CurrentSleepTicks = 1234;
+                    try { yield return null; }
+                    finally
+                    {
+                        cleanupSection = DynamicAccess.CurrentDlrSection;
+                        cleanupSleep = ClickPipelineTiming.CurrentSleepTicks;
+                    }
+                }
+            }
+
+            PoE2Coroutine coroutine = runner.Run(new PoE2Coroutine(Work(), this, "cancel-context"));
+            runner.Advance();
+            int previousSection = DynamicAccess.CurrentDlrSection;
+            long previousSleep = ClickPipelineTiming.CurrentSleepTicks;
+            try
+            {
+                DynamicAccess.CurrentDlrSection = 2;
+                ClickPipelineTiming.CurrentSleepTicks = 22;
+                coroutine.Done().Should().BeTrue();
+                DynamicAccess.CurrentDlrSection.Should().Be(2);
+                ClickPipelineTiming.CurrentSleepTicks.Should().Be(22);
+            }
+            finally
+            {
+                DynamicAccess.CurrentDlrSection = previousSection;
+                ClickPipelineTiming.CurrentSleepTicks = previousSleep;
+            }
+
+            cleanupSection.Should().Be((int)ProcessingSection.Click);
+            cleanupSleep.Should().Be(1234);
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void LifecycleBinding_OnlyClearsTheBoundRunner()
         {
             using var first = new PoE2CoroutineRunner(TimeProvider.System);
             using var second = new PoE2CoroutineRunner(TimeProvider.System);
-            PoE2CoroutineRuntime.Bind(first);
+            PoE2CoroutineRuntime.TryBindAfterShutdown(first).Should().BeTrue();
             try
             {
-                FluentActions.Invoking(() => PoE2CoroutineRuntime.Bind(second)).Should().Throw<InvalidOperationException>();
+                FluentActions.Invoking(() => PoE2CoroutineRuntime.TryBindAfterShutdown(second)).Should().Throw<InvalidOperationException>();
                 PoE2CoroutineRuntime.Unbind(second);
                 PoE2CoroutineRuntime.ParallelRunner.Should().BeSameAs(first);
             }

@@ -12,11 +12,17 @@ namespace ClickIt.Platforms.PoE2
         private Task? _dispatcher;
         private readonly Action _workerFinished;
         private bool _disposed;
+        private int _resourcesReleased;
 
         internal PoE2CoroutineRunner(TimeProvider time, Action<Exception>? reportError = null)
         {
             _scheduler = new(time, reportError);
             _workerFinished = Wake;
+        }
+
+        internal bool IsStopping
+        {
+            get { lock (_gate) return _disposed; }
         }
 
         internal PoE2Coroutine[] Coroutines
@@ -58,7 +64,11 @@ namespace ClickIt.Platforms.PoE2
         {
             while (!_shutdown.IsCancellationRequested)
             {
-                _scheduler.AdvanceConcurrent(maximumWorkers: 4, _workerFinished);
+                lock (_gate)
+                {
+                    if (!_disposed)
+                        _scheduler.AdvanceConcurrent(maximumWorkers: 4, _workerFinished);
+                }
                 _wake.WaitOne(_scheduler.GetNextWakeMilliseconds(maximumWorkers: 4));
             }
         }
@@ -101,6 +111,22 @@ namespace ClickIt.Platforms.PoE2
             try { dispatcher?.Wait(TimeSpan.FromSeconds(2)); }
             catch (AggregateException) { }
             _scheduler.WaitForBackgroundWorkers(TimeSpan.FromSeconds(2));
+
+            // The dispatcher can still be inside WaitOne after a timed-out wait.
+            // Its continuation owns the handles until that loop has exited.
+            if (dispatcher == null || dispatcher.IsCompleted)
+                ReleaseResources();
+            else
+                _ = dispatcher.ContinueWith(_ => ReleaseResources(), CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
+
+        private void ReleaseResources()
+        {
+            if (Interlocked.Exchange(ref _resourcesReleased, 1) != 0)
+                return;
+            _wake.Dispose();
+            _shutdown.Dispose();
         }
     }
 }

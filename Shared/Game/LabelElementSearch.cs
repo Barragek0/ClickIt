@@ -104,7 +104,7 @@ namespace ClickIt.Shared.Game
         internal static void AddNullElementToThreadLocal()
             => ThreadLocalElementsList.Value?.Add(null!);
 
-        internal static bool ElementContainsAnyStringsCore(IElementAdapter? root, IEnumerable<string> patterns)
+        internal static bool ElementContainsAnyStringsCore(IElementAdapter? root, IEnumerable<string> patterns, Func<string, string, bool>? matches = null)
         {
             if (root == null)
                 return false;
@@ -123,7 +123,7 @@ namespace ClickIt.Shared.Game
                 string text = element.GetText(512);
                 if (!string.IsNullOrEmpty(text))
                     for (int i = 0; i < patList.Length; i++)
-                        if (text.Contains(patList[i], StringComparison.Ordinal))
+                        if (matches != null ? matches(text, patList[i]) : text.Contains(patList[i], StringComparison.Ordinal))
                             return true;
 
 

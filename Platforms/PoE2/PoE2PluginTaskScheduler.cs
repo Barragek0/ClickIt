@@ -13,16 +13,22 @@ namespace ClickIt.Platforms.PoE2
 
         public IPluginTaskHandle Schedule(Func<IEnumerator<TimeSpan>> work) => _scheduler.Schedule(work);
         internal void SetHighPriority(IPluginTaskHandle handle, bool high) => _scheduler.SetHighPriority(handle, high);
-        internal IPluginTaskHandle ScheduleNested(Func<IEnumerator> work, Func<bool>? shouldYield = null)
+        internal IPluginTaskHandle ScheduleNested(Func<IEnumerator> work, Func<bool>? shouldYield = null,
+            Func<IEnumerator<TimeSpan>, IEnumerator<TimeSpan>>? wrap = null, Action? onAbandoned = null)
         {
             ArgumentNullException.ThrowIfNull(work);
-            return _scheduler.Schedule(() => NestedPluginTask.Flatten(work(), ConvertYield, shouldYield));
+            return _scheduler.Schedule(() =>
+            {
+                IEnumerator<TimeSpan> iterator = NestedPluginTask.Flatten(work(), ConvertYield, shouldYield);
+                return wrap == null ? iterator : wrap(iterator);
+            }, onAbandoned);
         }
 
         private static TimeSpan? ConvertYield(object value)
             => value is PoE2WaitTime wait ? TimeSpan.FromMilliseconds(wait.Milliseconds) : null;
 
-        internal IPluginTaskHandle ScheduleNamed(string name, Func<IEnumerator> work, Func<bool>? shouldYield = null)
+        internal IPluginTaskHandle ScheduleNamed(string name, Func<IEnumerator> work, Func<bool>? shouldYield = null,
+            Func<IEnumerator<TimeSpan>, IEnumerator<TimeSpan>>? wrap = null, Action? onAbandoned = null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
             ArgumentNullException.ThrowIfNull(work);
@@ -39,7 +45,7 @@ namespace ClickIt.Platforms.PoE2
                     if (_namedTasks.Count >= 64)
                         throw new InvalidOperationException("The named task limit has been reached.");
                 }
-                var task = ScheduleNested(work, shouldYield);
+                var task = ScheduleNested(work, shouldYield, wrap, onAbandoned);
                 _namedTasks[name] = task;
                 return task;
             }

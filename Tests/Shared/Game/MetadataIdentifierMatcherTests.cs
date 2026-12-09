@@ -26,6 +26,15 @@ namespace ClickIt.Tests.Shared.Game
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void StrongboxPath_RequiresCompleteSegmentInBothHosts()
+        {
+            const string path = "Metadata/Chests/StrongBoxes/ResearchStrongboxHigh";
+            MetadataIdentifierMatcher.ContainsSingle(path, string.Empty, "StrongBoxes/Research").Should().BeFalse();
+            MetadataIdentifierMatcher.ContainsSingle(path, string.Empty, "StrongBoxes/ResearchStrongboxHigh").Should().BeTrue();
+        }
+
+        [TestMethod]
         public void ContainsSingle_NameIdentifier_UsesItemNameContains()
         {
             bool result = MetadataIdentifierMatcher.ContainsSingle(

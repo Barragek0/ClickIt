@@ -63,9 +63,12 @@ namespace ClickIt.Core.Runtime
 
         public void StartCoroutines(BaseSettingsPlugin<ClickItSettings> plugin)
         {
-            _state.Runtime.AltarCoroutine = new Coroutine(MainScanForAltarsLogic(), plugin, PluginCoroutineNames.AltarScan, false);
-            _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.AltarCoroutine);
-            _state.Runtime.AltarCoroutine.Priority = CoroutinePriority.Normal;
+            if (!HostGame.IsPoE2)
+            {
+                _state.Runtime.AltarCoroutine = new Coroutine(MainScanForAltarsLogic(), plugin, PluginCoroutineNames.AltarScan, false);
+                _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.AltarCoroutine);
+                _state.Runtime.AltarCoroutine.Priority = CoroutinePriority.Normal;
+            }
 
             _state.Runtime.AreaBlockedUiRefreshCoroutine = new Coroutine(MainAreaBlockedUiRefreshCoroutine(), plugin, PluginCoroutineNames.BlockedUiRefresh, true);
             _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.AreaBlockedUiRefreshCoroutine);
@@ -291,8 +294,8 @@ namespace ClickIt.Core.Runtime
             }
 
             (PluginLazyModeContextSnapshot lazyModeContext, PluginClickRuntimeStateSnapshot runtimeState) = ResolveRegularClickRuntimeState(hotkeyActive);
-            bool ultimatumHoverEnabled = _settings.ShowUltimatumOptionOverlay?.Value == true
-                || _settings.IsInitialUltimatumClickEnabled() || _settings.IsOtherUltimatumClickEnabled();
+            bool ultimatumHoverEnabled = !HostGame.IsPoE2 && (_settings.ShowUltimatumOptionOverlay?.Value == true
+                || _settings.IsInitialUltimatumClickEnabled() || _settings.IsOtherUltimatumClickEnabled());
 
             bool CanHoverWhileClicking(bool allowWhenPaused)
                 => _settings.Enable?.Value == true
@@ -317,7 +320,8 @@ namespace ClickIt.Core.Runtime
                 {
                     clickPort.CancelOffscreenPathingState();
                     bool paused = GameInputSafety.IsPaused(_gameController);
-                    bool CanInteractWithUltimatum() => _state.Services.InputHandler?.CanClickForUltimatum(
+                    bool CanInteractWithUltimatum() => (!HostGame.IsPoE2 || _settings.Enable.Value)
+                        && _state.Services.InputHandler?.CanClickForUltimatum(
                         _gameController, runtimeState.HasLazyModeRestrictedItems, runtimeState.IsRitualActive, paused) == true;
                     if (gateDecision.ReadyByTime && CanInteractWithUltimatum())
                     {
@@ -553,11 +557,11 @@ namespace ClickIt.Core.Runtime
                     if (_settings.DebugMode.Value)
                         _state.Runtime.FlareDebug = $"evaluatedAt={now} inputsAt={_flareCacheAtMs} stacks={_cachedFlareCharges}/{_settings.DarknessDebuffStacks.Value} health={_cachedFlareHealth:F1}/{_settings.DelveFlareHealthThreshold.Value}% es={_cachedFlareEnergyShield:F1}/{_settings.DelveFlareEnergyShieldThreshold.Value}% thresholdsMet={useFlare} backgroundAllowed={backgroundAllowed} reason={failureReason ?? "none"} flareKey={_settings.DelveFlareHotkeyBinding}";
 
-                    if (useFlare && backgroundAllowed)
+                    if (useFlare && backgroundAllowed && !_state.Runtime.IsShuttingDown)
                     {
-                        Keyboard.KeyPress(_settings.DelveFlareHotkeyBinding, 50);
-                        _errorHandler.LogMessage($"Used delve flare (buff charges: {_cachedFlareCharges}, health: {_cachedFlareHealth:F1}%, es: {_cachedFlareEnergyShield:F1}%)", 5);
-                        usedFlare = true;
+                        usedFlare = _state.Runtime.TryDispatchInput(() => Keyboard.KeyPress(_settings.DelveFlareHotkeyBinding, 50));
+                        if (usedFlare)
+                            _errorHandler.LogMessage($"Used delve flare (buff charges: {_cachedFlareCharges}, health: {_cachedFlareHealth:F1}%, es: {_cachedFlareEnergyShield:F1}%)", 5);
                     }
                 }
                 else

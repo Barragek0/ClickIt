@@ -6,7 +6,7 @@ namespace ClickIt.Shared.Input
         private readonly Action<Keys, int> _keyPress = keyPress;
         private long _lastToggleItemsTimestampMs;
 
-        internal bool TriggerToggleItems()
+        internal bool TriggerToggleItems(Func<bool>? canSend = null)
         {
             if (!_settings.ToggleItems.Value)
                 return false;
@@ -23,8 +23,11 @@ namespace ClickIt.Shared.Input
 
             }
 
+            if (canSend?.Invoke() == false)
+                return false;
             _keyPress(_settings.ToggleItemsHotkeyBinding, 20);
-            _keyPress(_settings.ToggleItemsHotkeyBinding, 20);
+            if (canSend?.Invoke() != false)
+                _keyPress(_settings.ToggleItemsHotkeyBinding, 20);
             _lastToggleItemsTimestampMs = now;
             return true;
         }

@@ -46,10 +46,18 @@ namespace ClickIt
                 {
                     try
                     {
+#if CLICKIT_POE2
+                        if (!_runnerAwaitingPredecessor && !_deferredInitialiseFailed)
+#endif
                         PluginLifecycleCoordinator.Shutdown(this, EffectiveSettings);
                     }
                     finally
                     {
+#if CLICKIT_POE2
+                        if (_runnerAwaitingPredecessor)
+                            CancelPendingHostStartup();
+                        else
+#endif
                         OnHostShutdown();
                         PerformanceSettingsPanelRenderer.SetCurrent(static () => null);
                         ExileCorePerformanceApplier.SetGameControllerProvider(null);
@@ -68,6 +76,10 @@ namespace ClickIt
             ClickItSettings settings = Settings
                 ?? throw new InvalidOperationException("Settings is null during plugin initialization.");
 
+#if CLICKIT_POE2
+            if (DeferInitialiseForPreviousRunner(settings))
+                return true;
+#endif
             return PluginLifecycleCoordinator.Initialise(this, settings);
         }
 

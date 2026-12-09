@@ -22,13 +22,51 @@ namespace ClickIt.Shared.Input
         public InputHandler(ClickItSettings settings) : this(settings, null) { }
 
         private readonly ClickItSettings _settings = settings;
-        private readonly ToggleItemsController _toggleItemsController = new(settings, Keyboard.KeyPress);
+        private readonly ToggleItemsController _toggleItemsController = new(settings, (key, delay) =>
+        {
+            if (HostGame.IsPoE2)
+                Keyboard.KeyPressHotkey(settings.ToggleItemsHotkey, delay);
+            else
+                Keyboard.KeyPress(key, delay);
+        });
         private readonly InputHotkeyStateService _hotkeyStateService = new(settings);
         private static readonly Func<Keys, bool> NoKeyPressed = static _ => false;
         internal Func<bool>? IsPortalScrollWaiting { get; set; }
+        internal Func<bool>? IsShuttingDown { get; set; }
+        internal Func<Action, bool>? DispatchInput { get; set; }
+        internal bool IsInputAvailable => IsShuttingDown?.Invoke() != true;
+
+        internal bool TryDispatchInput(Action input)
+        {
+            if (DispatchInput != null)
+                return DispatchInput(input);
+            if (!IsInputAvailable)
+                return false;
+            input();
+            return true;
+        }
+
+        internal bool TryDispatchBackgroundInput(GameController gameController, Action input, bool allowWhenDisabled = false)
+        {
+            bool dispatched = false;
+            return TryDispatchInput(() =>
+            {
+                if (HostGame.IsPoE2 && ((!allowWhenDisabled && !_settings.Enable.Value) || !CanPerformBackgroundAutomation(gameController)))
+                    return;
+                input();
+                dispatched = true;
+            }) && dispatched;
+        }
 
         public bool TriggerToggleItems()
-            => _toggleItemsController.TriggerToggleItems();
+        {
+            bool toggled = false;
+            return TryDispatchInput(() => toggled = _toggleItemsController.TriggerToggleItems(
+                HostGame.IsPoE2
+                    ? () => _settings.Enable.Value && _settings.ToggleItems.Value
+                        && gameController != null && CanPerformBackgroundAutomation(gameController)
+                    : null)) && toggled;
+        }
 
         public int GetToggleItemsPostClickBlockMs()
             => _toggleItemsController.GetToggleItemsPostClickBlockMs();
@@ -44,7 +82,7 @@ namespace ClickIt.Shared.Input
 
         private bool CanClick(GameController gameController, bool hasLazyModeRestrictedItemsOnScreen, bool isRitualActive, bool allowWhenPaused, bool allowUltimatum)
         {
-            if (gameController == null)
+            if (!IsInputAvailable || gameController == null)
                 return false;
             if (!IsClickKeyStateActive(hasLazyModeRestrictedItemsOnScreen))
                 return false;
@@ -53,7 +91,7 @@ namespace ClickIt.Shared.Input
 
         internal bool CanPerformBackgroundAutomation(GameController gameController)
         {
-            if (gameController == null || IsPortalScrollWaiting?.Invoke() == true)
+            if (!IsInputAvailable || gameController == null || IsPortalScrollWaiting?.Invoke() == true)
                 return false;
 
             bool foreground = IsPOEActive(gameController);
@@ -94,6 +132,11 @@ namespace ClickIt.Shared.Input
             bool allowWhenPaused, bool allowUltimatum)
         {
             failureReason = null;
+            if (!IsInputAvailable)
+            {
+                failureReason = "Plugin is shutting down.";
+                return false;
+            }
             if (IsPortalScrollWaiting?.Invoke() == true)
             {
                 failureReason = "Waiting for portal scroll.";
@@ -146,9 +189,9 @@ namespace ClickIt.Shared.Input
 
         private bool EvaluateClickKeyState(bool hasLazyModeRestrictedItemsOnScreen, Func<Keys, bool> keyStateProvider, out bool clickHotkeyHeld)
         {
-            bool disableKeyActive = _hotkeyStateService.IsLazyModeDisableActive(keyStateProvider);
+            bool disableKeyActive = _hotkeyStateService.IsLazyModeDisableActive(keyStateProvider, keyStateProvider != NoKeyPressed);
             bool mouseButtonBlocked = GetMouseButtonBlockingState(_settings, keyStateProvider).mouseButtonBlocks;
-            clickHotkeyHeld = _hotkeyStateService.IsClickHotkeyActive(keyStateProvider);
+            clickHotkeyHeld = _hotkeyStateService.IsClickHotkeyActive(keyStateProvider, keyStateProvider != NoKeyPressed);
             return ResolveClickKeyStateActive(
                 _settings?.LazyMode?.Value == true,
                 hasLazyModeRestrictedItemsOnScreen,
@@ -167,7 +210,10 @@ namespace ClickIt.Shared.Input
                 || clickHotkeyHeld;
 
         public bool IsClickHotkeyActiveForCurrentInputState()
-            => _hotkeyStateService.IsClickHotkeyActive(GetKeyStateProvider());
+        {
+            Func<Keys, bool> provider = GetKeyStateProvider();
+            return _hotkeyStateService.IsClickHotkeyActive(provider, provider != NoKeyPressed);
+        }
 
         private Func<Keys, bool> GetKeyStateProvider(bool? isForeground = null)
             => !HostGame.IsPoE2 || (isForeground ?? IsPOEActive(gameController)) ? Keyboard.IsKeyDown : NoKeyPressed;
@@ -325,7 +371,7 @@ namespace ClickIt.Shared.Input
 
         private bool CanClickWithoutInputState(GameController gameController, bool allowWhenPaused)
         {
-            if (gameController == null)
+            if (!IsInputAvailable || gameController == null)
                 return false;
 
             return ShouldAllowClickWithoutInputState(
@@ -392,7 +438,7 @@ namespace ClickIt.Shared.Input
             Func<IReadOnlyList<LabelOnGround>?, bool>? hasLazyModeRestrictedItemsOnScreen)
         {
             Func<Keys, bool> keyStateProvider = GetKeyStateProvider();
-            bool hotkeyHeld = _hotkeyStateService.IsClickHotkeyActive(keyStateProvider);
+            bool hotkeyHeld = _hotkeyStateService.IsClickHotkeyActive(keyStateProvider, keyStateProvider != NoKeyPressed);
             if (!_settings.LazyMode.Value)
             {
                 return hotkeyHeld;
@@ -400,7 +446,7 @@ namespace ClickIt.Shared.Input
 
             List<LabelOnGround>? labels = cachedLabels?.Value;
             bool hasRestricted = hasLazyModeRestrictedItemsOnScreen?.Invoke(labels) ?? false;
-            bool disableKeyHeld = _hotkeyStateService.IsLazyModeDisableActive(keyStateProvider);
+            bool disableKeyHeld = _hotkeyStateService.IsLazyModeDisableActive(keyStateProvider, keyStateProvider != NoKeyPressed);
 
             if (hotkeyHeld)
             {
@@ -414,14 +460,17 @@ namespace ClickIt.Shared.Input
             => !hasRestrictedItems && !disableKeyActive && !mouseButtonBlocked;
 
         public bool IsLazyModeDisableActiveForCurrentInputState()
-            => _hotkeyStateService.IsLazyModeDisableActive(GetKeyStateProvider());
+        {
+            Func<Keys, bool> provider = GetKeyStateProvider();
+            return _hotkeyStateService.IsLazyModeDisableActive(provider, provider != NoKeyPressed);
+        }
 
         // Held mouse buttons pause lazy-mode clicking, but the click hotkey can override the block.
         public static (bool leftClickBlocks, bool rightClickBlocks, bool mouseButtonBlocks)
             GetMouseButtonBlockingState(ClickItSettings settings, Func<Keys, bool> keyStateProvider)
             => InputHotkeyStateService.GetMouseButtonBlockingState(settings, keyStateProvider);
 
-        private static bool IsPOEActive(GameController? gameController)
+        internal static bool IsPOEActive(GameController? gameController)
         {
             try
             {

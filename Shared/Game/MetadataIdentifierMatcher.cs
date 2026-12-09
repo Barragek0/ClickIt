@@ -48,6 +48,10 @@ namespace ClickIt.Shared.Game
                     && itemName.AsSpan().Contains(nameFragment, StringComparison.OrdinalIgnoreCase);
             }
 
+            if (HostGame.IsPoE2 && identifier.StartsWith("Items/", StringComparison.OrdinalIgnoreCase))
+                return metadataPath.StartsWith(identifier, StringComparison.OrdinalIgnoreCase)
+                    || metadataPath.Contains("/" + identifier, StringComparison.OrdinalIgnoreCase);
+
             bool strongboxIdentifier = identifier.Contains("StrongBoxes/", StringComparison.OrdinalIgnoreCase);
 
             if (strongboxIdentifier && ContainsWithPathBoundaries(metadataPath, identifier))

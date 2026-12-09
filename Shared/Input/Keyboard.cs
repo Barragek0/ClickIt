@@ -26,6 +26,63 @@ namespace ClickIt.Shared.Input
             Thread.Sleep(delay);
             KeyUp(key);
         }
+
+        internal static bool IsHotkeyDown(HotkeyNodeV2? hotkey, Func<Keys, bool> keyState)
+        {
+            if (hotkey?.Value == null)
+                return false;
+            if (!HostGame.IsPoE2)
+                return keyState(hotkey.Value.Key);
+            return IsChordDown(hotkey.Value.Key, hotkey.Value.Win, keyState);
+        }
+
+        internal static bool IsChordDown(Keys chord, bool win, Func<Keys, bool> keyState)
+        {
+            Keys key = chord & Keys.KeyCode;
+            return key != Keys.None && keyState(key)
+                && ((chord & Keys.Shift) == 0 || keyState(Keys.ShiftKey))
+                && ((chord & Keys.Control) == 0 || keyState(Keys.ControlKey))
+                && ((chord & Keys.Alt) == 0 || keyState(Keys.Menu))
+                && (!win || keyState(Keys.LWin) || keyState(Keys.RWin));
+        }
+
+        internal static void KeyPressHotkey(HotkeyNodeV2? hotkey, int delay)
+        {
+            if (hotkey?.Value == null)
+                return;
+            Keys chord = hotkey.Value.Key;
+            Keys key = chord & Keys.KeyCode;
+            if (key == Keys.None)
+                return;
+
+            bool shift = (chord & Keys.Shift) != 0 && !IsKeyDown(Keys.ShiftKey);
+            bool control = (chord & Keys.Control) != 0 && !IsKeyDown(Keys.ControlKey);
+            bool alt = (chord & Keys.Alt) != 0 && !IsKeyDown(Keys.Menu);
+            bool win = hotkey.Value.Win && !IsKeyDown(Keys.LWin) && !IsKeyDown(Keys.RWin);
+            try
+            {
+                if (shift) KeyDown(Keys.ShiftKey);
+                if (control) KeyDown(Keys.ControlKey);
+                if (alt) KeyDown(Keys.Menu);
+                if (win) KeyDown(Keys.LWin);
+                KeyPress(key, delay);
+            }
+            finally
+            {
+                if (win) KeyUp(Keys.LWin);
+                if (alt) KeyUp(Keys.Menu);
+                if (control) KeyUp(Keys.ControlKey);
+                if (shift) KeyUp(Keys.ShiftKey);
+            }
+        }
+
+        internal static void KeyPressSkillBinding(Keys binding, int delay)
+        {
+            if (HostGame.IsPoE2 && (binding & Keys.Modifiers) != 0)
+                KeyPressHotkey(new HotkeyNodeV2(binding), delay);
+            else
+                KeyPress(binding, delay);
+        }
         public static bool IsKeyDown(Keys key)
         {
             if (HostGame.IsPoE2)
