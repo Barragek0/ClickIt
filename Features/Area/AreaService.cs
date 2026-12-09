@@ -9,12 +9,11 @@ namespace ClickIt.Features.Area
         [
             snapshot => snapshot.HealthSquareRectangle,
             snapshot => snapshot.FlaskRectangle,
-            snapshot => snapshot.FlaskTertiaryRectangle,
             snapshot => snapshot.SkillsRectangle,
-            snapshot => snapshot.SkillsTertiaryRectangle,
             snapshot => snapshot.ManaSquareRectangle,
             snapshot => snapshot.BuffsAndDebuffsRectangle,
             snapshot => snapshot.ChatPanelBlockedRectangle,
+            snapshot => snapshot.NotificationButtonsBlockedRectangle,
             snapshot => snapshot.MapPanelBlockedRectangle,
             snapshot => snapshot.XpBarBlockedRectangle,
             snapshot => snapshot.DelveBlockedRectangle,
@@ -41,6 +40,7 @@ namespace ClickIt.Features.Area
         public RectangleF BuffsAndDebuffsRectangle => _blockedSnapshotProvider.CurrentSnapshot.BuffsAndDebuffsRectangle;
         public IReadOnlyList<RectangleF> BuffsAndDebuffsRectangles => _blockedSnapshotProvider.CurrentSnapshot.BuffsAndDebuffsRectangles;
         public RectangleF ChatPanelBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.ChatPanelBlockedRectangle;
+        public RectangleF NotificationButtonsBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.NotificationButtonsBlockedRectangle;
         public RectangleF MapPanelBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.MapPanelBlockedRectangle;
         public RectangleF XpBarBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.XpBarBlockedRectangle;
         public RectangleF DelveBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.DelveBlockedRectangle;
@@ -49,6 +49,29 @@ namespace ClickIt.Features.Area
         public long? BlockedUiRefreshAgeMs => ResolveRefreshAgeMs(Environment.TickCount64, _blockedSnapshotProvider.CurrentSnapshot.LastBlockedUiRectanglesRefreshTimestampMs);
         public long? BuffsAndDebuffsRefreshAgeMs => ResolveRefreshAgeMs(Environment.TickCount64, _blockedSnapshotProvider.CurrentSnapshot.LastBuffsAndDebuffsRectanglesRefreshTimestampMs);
         public int ConfiguredBlockedUiRefreshIntervalMs => ResolveBlockedUiRefreshIntervalMs();
+
+        internal string? BlockedUiReadFailure
+        {
+            get
+            {
+                if (!HostGame.IsPoE2)
+                    return null;
+                AreaBlockedSnapshot snapshot = _blockedSnapshotProvider.CurrentSnapshot;
+                if (snapshot.RefreshFailed) return "UI refresh failed";
+                if (snapshot.GameUiRootUnavailable) return "Game UI unavailable";
+                if (snapshot.QuestRootUnavailable) return "Quest tracker unavailable";
+                if (snapshot.BuffRootUnavailable) return "Buff and debuff UI unavailable";
+                if (snapshot.NotificationRootUnavailable) return "Notification UI unavailable";
+                if (snapshot.QuestWithoutRectangle) return "Quest tracker rectangle unavailable";
+                if (snapshot.BuffsWithoutRectangle) return "Buff rectangle unavailable";
+                if (snapshot.DebuffsWithoutRectangle) return "Debuff rectangle unavailable";
+                if (snapshot.NotificationsWithoutRectangle) return "Notification rectangle unavailable";
+                if (snapshot.ChatWithoutRectangle) return "Chat rectangle unavailable";
+                if (snapshot.XpWithoutRectangle) return "XP bar rectangle unavailable";
+                if (snapshot.MapWithoutRectangle) return "Map rectangle unavailable";
+                return null;
+            }
+        }
 
         internal void ApplyBlockedSnapshot(AreaBlockedSnapshot snapshot)
             => _blockedSnapshotProvider.ApplySnapshot(snapshot);
@@ -64,6 +87,8 @@ namespace ClickIt.Features.Area
         public bool PointIsInClickableArea(Vector2 point)
         {
             AreaBlockedSnapshot snapshot = _blockedSnapshotProvider.CurrentSnapshot;
+            if (HostGame.IsPoE2 && snapshot.HasUnreadableVisibleOverlay)
+                return false;
             if (!BlockedAreaGeometryEngine.PointInUiRectangle(point, snapshot.FullScreenRectangle))
                 return false;
 
@@ -72,6 +97,9 @@ namespace ClickIt.Features.Area
 
         private bool IsBlockedByAreaEvaluatorPipeline(AreaBlockedSnapshot snapshot, Vector2 point)
         {
+            if (BlockedAreaHitTestEngine.PointInOuterRegion(point, snapshot.FlaskTertiaryRectangle, snapshot.FullScreenRectangle, HostGame.IsPoE2, clipLeft: false)
+                || BlockedAreaHitTestEngine.PointInOuterRegion(point, snapshot.SkillsTertiaryRectangle, snapshot.FullScreenRectangle, HostGame.IsPoE2, clipLeft: true))
+                return true;
             foreach (var select in s_blockedRectangles)
                 if (BlockedAreaHitTestEngine.PointInBlockedUiRectangle(point, select(snapshot), snapshot.FullScreenRectangle))
                     return true;
@@ -87,11 +115,16 @@ namespace ClickIt.Features.Area
                 UpdateScreenAreas(controller);
 
             AreaBlockedSnapshot snapshot = _blockedSnapshotProvider.CurrentSnapshot;
+            if (HostGame.IsPoE2 && snapshot.HasUnreadableVisibleOverlay)
+                return false;
             RectangleF window = snapshot.FullScreenRectangle;
             if (!(region.Width > 0 && region.Height > 0 && region.Left >= 0 && region.Top >= 0
                 && region.Right <= window.Width && region.Bottom <= window.Height))
                 return false;
 
+            if (BlockedAreaHitTestEngine.RectangleOverlapsOuterRegion(region, snapshot.FlaskTertiaryRectangle, HostGame.IsPoE2, clipLeft: false)
+                || BlockedAreaHitTestEngine.RectangleOverlapsOuterRegion(region, snapshot.SkillsTertiaryRectangle, HostGame.IsPoE2, clipLeft: true))
+                return false;
             foreach (var select in s_blockedRectangles)
                 if (Overlaps(region, select(snapshot)))
                     return false;

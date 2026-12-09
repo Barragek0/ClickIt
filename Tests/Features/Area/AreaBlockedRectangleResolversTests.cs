@@ -3,6 +3,72 @@ namespace ClickIt.Tests.Features.Area
     [TestClass]
     public class AreaBlockedRectangleResolversTests
     {
+        private sealed class UnreadableQuestNode
+        {
+            public List<object> Children => throw new InvalidOperationException("Unavailable UI");
+        }
+
+        private sealed class UnreadableVisibleQuestRectangle
+        {
+            public bool IsValid => true;
+            public bool IsVisible => true;
+            public RectangleF ClientRect => throw new InvalidOperationException("Unavailable rectangle");
+        }
+
+        private sealed class QuestRows
+        {
+            public List<object> Children { get; } = [];
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2QuestTracker_ReportsVisibleRowWithUnreadableRectangle()
+        {
+            object row = new List<object> { new List<object> { new object(), new List<object> { new UnreadableVisibleQuestRectangle() } } };
+            var rows = new QuestRows();
+            rows.Children.Add(row);
+            object root = new List<object> { new List<object> { new List<object> { rows } } };
+            AreaBlockedRectangleCollectionResolver.ResolveQuestTrackerBlockedRectanglesFromRoot(root, true, out bool complete, out bool missing)
+                .Should().BeEmpty();
+            complete.Should().BeFalse();
+            missing.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2QuestTracker_ReportsThrowingChildReadAsIncomplete()
+        {
+            List<RectangleF> result = AreaBlockedRectangleCollectionResolver.ResolveQuestTrackerBlockedRectanglesFromRoot(
+                new UnreadableQuestNode(), true, out bool complete, out bool missing);
+            result.Should().BeEmpty();
+            complete.Should().BeFalse();
+            missing.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2QuestTracker_ConfirmedAbsentRootChildDoesNotPauseInput()
+        {
+            AreaBlockedRectangleCollectionResolver.ResolveQuestTrackerBlockedRectanglesFromRoot(
+                new List<object>(), true, out bool complete, out bool missing).Should().BeEmpty();
+            complete.Should().BeTrue();
+            missing.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2NotificationRectangle_DistinguishesHiddenAndUnavailable()
+        {
+            var root = new AreaUiNodeTraversalTests.FakeNode();
+            var button = EnsurePath(root, [4]);
+            button.ClientRect = new RectangleF(10, 20, 30, 40);
+            AreaBlockedRectangleResolver.ResolveKnownNotificationRectangleFromRoot(root).Should().Be(button.ClientRect);
+            button.IsVisible = false;
+            AreaBlockedRectangleResolver.ResolveKnownNotificationRectangleFromRoot(root).Should().Be(RectangleF.Empty);
+            button.IsValid = false;
+            AreaBlockedRectangleResolver.ResolveKnownNotificationRectangleFromRoot(root).Should().BeNull();
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void ButtonRectangles_CollectVisibleChildrenAcrossAllThreeContainers()
@@ -62,6 +128,28 @@ namespace ClickIt.Tests.Features.Area
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2BuffsAndDebuffs_UseSuppliedPathsAndIndependentVisibility()
+        {
+            var root = new AreaUiNodeTraversalTests.FakeNode();
+            var buff = EnsurePath(root, [1, 16, 6]);
+            buff.ClientRect = new RectangleF(3, 4, 100, 20);
+            var debuff = EnsurePath(root, [1, 17, 1]);
+            debuff.ClientRect = new RectangleF(10, 30, 90, 20);
+            EnsurePath(root, [1, 24]).ClientRect = new RectangleF(20, 30, 50, 50);
+            EnsurePath(root, [1, 25]).ClientRect = new RectangleF(50, 30, 50, 50);
+
+            AreaBlockedRectangleCollectionResolver.ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(root, isPoE2: true)
+                .Should().Be((buff.ClientRect, debuff.ClientRect));
+            buff.IsVisible = false;
+            AreaBlockedRectangleCollectionResolver.ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(root, isPoE2: true)
+                .Should().Be((RectangleF.Empty, debuff.ClientRect));
+            debuff.IsVisible = false;
+            AreaBlockedRectangleCollectionResolver.ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(root, isPoE2: true)
+                .Should().Be((RectangleF.Empty, RectangleF.Empty));
+        }
+
+        [TestMethod]
         public void ResolveBuffsAndDebuffsBlockedRectanglesFromRoot_ExcludesHiddenRectangles()
         {
             var root = new AreaUiNodeTraversalTests.FakeNode();
@@ -118,6 +206,67 @@ namespace ClickIt.Tests.Features.Area
         {
             AreaBlockedRectangleCollectionResolver.ResolveQuestTrackerBlockedRectanglesFromRoot(new AreaUiNodeTraversalTests.FakeNode())
                 .Should().BeEmpty();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2QuestTracker_UsesEachTextChildRatherThanTheRowOrParent()
+        {
+            var root = new AreaUiNodeTraversalTests.FakeNode();
+            EnsurePath(root, [0, 0, 0]).ClientRect = new RectangleF(1, 2, 500, 500);
+            EnsurePath(root, [0, 0, 0, 0]).ClientRect = new RectangleF(3, 4, 400, 40);
+            RectangleF first = new(20, 30, 100, 20);
+            RectangleF second = new(20, 60, 120, 20);
+            EnsurePath(root, [0, 0, 0, 0, 0, 1, 0]).ClientRect = first;
+            EnsurePath(root, [0, 0, 0, 1, 0, 1, 0]).ClientRect = second;
+            EnsurePath(root, [0, 0, 0, 2]);
+
+            AreaBlockedRectangleCollectionResolver.ResolveQuestTrackerBlockedRectanglesFromRoot(root, isPoE2: true)
+                .Should().Equal(first, second);
+            AreaBlockedRectangleCollectionResolver.ResolveQuestTrackerBlockedRectanglesFromRoot(root, true, out bool complete)
+                .Should().Equal(first, second);
+            complete.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2ChatAndNotifications_UseTheirRespectiveChildren()
+        {
+            RectangleF chat = new(10, 20, 100, 40);
+            RectangleF notification = new(30, 40, 50, 20);
+            AreaBlockedRectangleResolver.ResolveBlockedRectangleFromRoot(CreatePathRoot(chat, 10), AreaBlockedRectangleKind.ChatPanel, isPoE2: true)
+                .Should().Be(chat);
+            var chatRoot = CreateVisiblePathRoot(chat, 10);
+            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(chatRoot, AreaBlockedRectangleKind.ChatPanel, out bool missingChat)
+                .Should().Be(chat);
+            missingChat.Should().BeFalse();
+            EnsurePath(chatRoot, [10]).IsVisible = false;
+            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(chatRoot, AreaBlockedRectangleKind.ChatPanel, out missingChat)
+                .Should().Be(RectangleF.Empty);
+            missingChat.Should().BeFalse();
+            var notificationRoot = CreateVisiblePathRoot(notification, 4);
+            AreaBlockedRectangleResolver.ResolveBlockedRectangleFromRoot(notificationRoot, AreaBlockedRectangleKind.NotificationButtons, isPoE2: true)
+                .Should().Be(notification);
+            EnsurePath(notificationRoot, [4]).IsVisible = false;
+            AreaBlockedRectangleResolver.ResolveBlockedRectangleFromRoot(notificationRoot, AreaBlockedRectangleKind.NotificationButtons, isPoE2: true)
+                .Should().Be(RectangleF.Empty);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2MapRectangle_DistinguishesVisibleHiddenAndUnavailable()
+        {
+            RectangleF rect = new(10, 20, 100, 80);
+            var root = CreateVisiblePathRoot(rect, 2, 1);
+            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.MapPanel, out bool missing)
+                .Should().Be(rect);
+            missing.Should().BeFalse();
+            EnsurePath(root, [2, 1]).IsVisible = false;
+            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.MapPanel, out missing)
+                .Should().Be(RectangleF.Empty);
+            missing.Should().BeFalse();
+            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(null, AreaBlockedRectangleKind.MapPanel, out missing)
+                .Should().BeNull();
         }
 
         private static AreaUiNodeTraversalTests.FakeNode CreatePathRoot(RectangleF rect, params int[] path)

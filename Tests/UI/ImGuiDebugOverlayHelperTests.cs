@@ -4,6 +4,23 @@ namespace ClickIt.Tests.UI;
 public class ImGuiDebugOverlayHelperTests
 {
     [TestMethod]
+    [TestCategory("Regression")]
+    public void AppendStatus_ReportsUnreadableBlockedUiOnPoE2()
+    {
+        var area = new AreaService();
+        area.ApplyBlockedSnapshot(new AreaBlockedSnapshot { QuestRootUnavailable = true });
+        var overlay = new ImGuiDebugOverlay(new ClickItSettings(), areaService: area);
+        RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", DebugTelemetrySnapshot.Empty);
+        RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastBlockedUiReason", area.BlockedUiReadFailure);
+        var buffer = new System.Text.StringBuilder();
+        typeof(ImGuiDebugOverlay).GetMethod("AppendStatus", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(overlay, [buffer]);
+        if (HostGame.IsPoE2)
+            buffer.ToString().Should().Contain("Clicking Paused: Quest tracker unavailable");
+        else
+            buffer.ToString().Should().NotContain("Clicking Paused:");
+    }
+
+    [TestMethod]
     [TestCategory("Parity")]
     public void CopyAllUltimatum_PreservesExactTextAndStageOrder()
     {

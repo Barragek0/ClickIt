@@ -2,6 +2,79 @@ namespace ClickIt.Features.Area
 {
     internal static class AreaUiNodeTraversal
     {
+        internal static RectangleF? ResolveKnownVisibleRectangleFromNodePath(object? root, params int[] childPath)
+            => ResolveKnownVisibleRectangleFromNodePath(root, out _, childPath);
+
+        internal static RectangleF? ResolveKnownVisibleRectangleFromNodePath(object? root, out bool visibleWithoutRectangle, params int[] childPath)
+        {
+            visibleWithoutRectangle = true;
+            try
+            {
+                object? current = root;
+                foreach (int index in childPath)
+                {
+                    if (!TryGetKnownChild(current, index, out current, out bool absent))
+                    {
+                        if (!absent)
+                            return null;
+                        visibleWithoutRectangle = false;
+                        return RectangleF.Empty;
+                    }
+                }
+                if (!TryReadVisibility(current, out bool valid, out bool visible) || !valid)
+                    return null;
+                if (!visible)
+                {
+                    visibleWithoutRectangle = false;
+                    return RectangleF.Empty;
+                }
+                if (!TryGetClientRect(current!, out RectangleF rect)
+                    || !float.IsFinite(rect.X) || !float.IsFinite(rect.Y)
+                    || !float.IsFinite(rect.Width) || !float.IsFinite(rect.Height))
+                    return null;
+                visibleWithoutRectangle = false;
+                if (rect.Width <= 1f || rect.Height <= 1f)
+                    return RectangleF.Empty;
+                return rect;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        internal static bool TryGetKnownChild(object? source, int index, out object? child, out bool absent)
+        {
+            child = null;
+            absent = false;
+            if (source == null || index < 0)
+                return false;
+            if (source is Element element)
+            {
+                IList<Element> children = element.Children;
+                if (children == null)
+                    return false;
+                if (index >= children.Count)
+                {
+                    absent = true;
+                    return false;
+                }
+                child = children[index];
+                return child != null;
+            }
+            object? value = source is IList ? source
+                : TryReadMemberValue(source, "Children", out object? raw) ? raw : null;
+            if (value is not IList list)
+                return false;
+            if (index >= list.Count)
+            {
+                absent = true;
+                return false;
+            }
+            child = list[index];
+            return child != null;
+        }
+
         internal static RectangleF ResolveVisibleRectangleFromNodePath(object? root, params int[] childPath)
         {
             return TryResolveRectangleFromNodePath(root, requireVisibleElement: true, childPath: childPath, out RectangleF rect)
@@ -75,6 +148,45 @@ namespace ClickIt.Features.Area
             }
 
             return children;
+        }
+
+        internal static bool TryResolveChildNodes(object source, out List<object?> children)
+        {
+            children = [];
+            try
+            {
+                if (source is Element element)
+                {
+                    IList<Element> elementChildren = element.Children;
+                    if (elementChildren == null || elementChildren.Count > 256)
+                        return false;
+                    int elementCount = elementChildren.Count;
+                    for (int i = 0; i < elementCount; i++)
+                    {
+                        Element? child = elementChildren[i];
+                        if (child == null)
+                            return false;
+                        children.Add(child);
+                    }
+                    return elementChildren.Count == elementCount;
+                }
+                object? raw = TryReadMemberValue(source, "Children", out object? value) ? value : null;
+                if (raw is not IList list || list.Count > 256)
+                    return false;
+                int count = list.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    object? child = list[i];
+                    if (child == null)
+                        return false;
+                    children.Add(child);
+                }
+                return list.Count == count;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         internal static bool TryGetClientRect(object source, out RectangleF rect)

@@ -2,6 +2,21 @@ namespace ClickIt.Features.Area
 {
     internal sealed class AreaBlockedSnapshot
     {
+        internal bool BuffsWithoutRectangle { get; init; }
+        internal bool DebuffsWithoutRectangle { get; init; }
+        internal bool NotificationsWithoutRectangle { get; init; }
+        internal bool QuestWithoutRectangle { get; init; }
+        internal bool QuestRootUnavailable { get; init; }
+        internal bool BuffRootUnavailable { get; init; }
+        internal bool NotificationRootUnavailable { get; init; }
+        internal bool GameUiRootUnavailable { get; init; }
+        internal bool ChatWithoutRectangle { get; init; }
+        internal bool XpWithoutRectangle { get; init; }
+        internal bool MapWithoutRectangle { get; init; }
+        internal bool RefreshFailed { get; init; }
+        internal bool HasUnreadableVisibleOverlay => BuffsWithoutRectangle || DebuffsWithoutRectangle || NotificationsWithoutRectangle || QuestWithoutRectangle
+            || QuestRootUnavailable || BuffRootUnavailable || NotificationRootUnavailable || GameUiRootUnavailable || RefreshFailed
+            || ChatWithoutRectangle || XpWithoutRectangle || MapWithoutRectangle;
         internal long LastBlockedUiRectanglesRefreshTimestampMs { get; init; }
         internal long LastBuffsAndDebuffsRectanglesRefreshTimestampMs { get; init; }
         internal RectangleF FullScreenRectangle { get; init; } = RectangleF.Empty;
@@ -17,6 +32,7 @@ namespace ClickIt.Features.Area
         internal RectangleF DebuffsRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF BuffsAndDebuffsRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF ChatPanelBlockedRectangle { get; init; } = RectangleF.Empty;
+        internal RectangleF NotificationButtonsBlockedRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF MapPanelBlockedRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF XpBarBlockedRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF DelveBlockedRectangle { get; init; } = RectangleF.Empty;

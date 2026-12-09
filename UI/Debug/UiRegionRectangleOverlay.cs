@@ -35,11 +35,12 @@ namespace ClickIt.UI.Debug
             DrawRect(draw, _areaService.FullScreenRectangle, FullScreenColor);
             DrawRect(draw, _areaService.HealthSquareRectangle, LifeColor, "HP Orb");
             DrawRect(draw, _areaService.FlaskRectangle, LifeColor, "Flasks");
-            DrawRect(draw, _areaService.FlaskTertiaryRectangle, LifeColor, "Flasks");
+            DrawRect(draw, _areaService.FlaskTertiaryRectangle, LifeColor, "Flasks", clipTopRight: HostGame.IsPoE2);
             DrawRect(draw, _areaService.SkillsRectangle, SkillsColor, "Skills");
-            DrawRect(draw, _areaService.SkillsTertiaryRectangle, SkillsColor, "Skills");
+            DrawRect(draw, _areaService.SkillsTertiaryRectangle, SkillsColor, "Skills", clipTopLeft: HostGame.IsPoE2);
             DrawRect(draw, _areaService.ManaSquareRectangle, SkillsColor, "Mana Orb");
             DrawRect(draw, _areaService.ChatPanelBlockedRectangle, ChatColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.ChatPanel));
+            DrawRect(draw, _areaService.NotificationButtonsBlockedRectangle, ButtonsColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.NotificationButtons));
             DrawRect(draw, _areaService.MapPanelBlockedRectangle, MapColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.MapPanel));
             DrawRect(draw, _areaService.XpBarBlockedRectangle, XpBarColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.XpBar));
             DrawRect(draw, _areaService.DelveBlockedRectangle, DelveColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.Delve));
@@ -65,12 +66,32 @@ namespace ClickIt.UI.Debug
             return true;
         }
 
-        private static void DrawRect(ImDrawListPtr draw, RectangleF rect, Vector4 color, string? label = null)
+        private static void DrawRect(ImDrawListPtr draw, RectangleF rect, Vector4 color, string? label = null, bool clipTopRight = false, bool clipTopLeft = false)
         {
             if (!TryGetDrawRect(rect, out NumVector2 min, out NumVector2 max))
                 return;
             uint colorU32 = ImGui.GetColorU32(color);
-            draw.AddRect(min, max, colorU32);
+            if (clipTopRight)
+            {
+                NumVector2 topEnd = new(min.X + rect.Width * BlockedAreaHitTestEngine.PoE2OuterTopWidthRatio, min.Y);
+                NumVector2 bottomLeft = new(min.X, max.Y);
+                draw.AddLine(min, topEnd, colorU32);
+                draw.AddLine(topEnd, max, colorU32);
+                draw.AddLine(max, bottomLeft, colorU32);
+                draw.AddLine(bottomLeft, min, colorU32);
+            }
+            else if (clipTopLeft)
+            {
+                NumVector2 topStart = new(min.X + rect.Width * (1f - BlockedAreaHitTestEngine.PoE2OuterTopWidthRatio), min.Y);
+                NumVector2 topRight = new(max.X, min.Y);
+                NumVector2 bottomLeft = new(min.X, max.Y);
+                draw.AddLine(topStart, topRight, colorU32);
+                draw.AddLine(topRight, max, colorU32);
+                draw.AddLine(max, bottomLeft, colorU32);
+                draw.AddLine(bottomLeft, topStart, colorU32);
+            }
+            else
+                draw.AddRect(min, max, colorU32);
 
             if (string.IsNullOrWhiteSpace(label))
                 return;

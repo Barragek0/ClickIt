@@ -4,6 +4,39 @@ namespace ClickIt.Tests.Features.Area
     public class AreaBlockedSnapshotProviderTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2QuestTracker_PreservesPriorRowsDuringPartialReadAndRecovers()
+        {
+            var state = new AreaBlockedState();
+            RectangleF first = new(10, 10, 30, 20);
+            RectangleF second = new(10, 40, 30, 20);
+            AreaBlockedSnapshotProvider.ApplyPoE2QuestTrackerRectangles(state, [first, second], true, 1000);
+            AreaBlockedSnapshotProvider.ApplyPoE2QuestTrackerRectangles(state, [first], false, 1500);
+            state.QuestTrackerBlockedRectangles.Should().Equal(first, second);
+            AreaBlockedSnapshotProvider.ApplyPoE2QuestTrackerRectangles(state, [first], false, 2001);
+            state.QuestTrackerBlockedRectangles.Should().Equal(first);
+            AreaBlockedSnapshotProvider.ApplyPoE2QuestTrackerRectangles(state, [], true, 2100);
+            state.QuestTrackerBlockedRectangles.Should().BeEmpty();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void KnownBuffAndDebuffRectangles_RetainUnavailableAndClearHiddenIndependently()
+        {
+            var state = new AreaBlockedState();
+            RectangleF buff = new(10, 10, 30, 20);
+            RectangleF debuff = new(50, 10, 30, 20);
+            AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(state, buff, debuff);
+
+            AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(state, null, RectangleF.Empty);
+            state.BuffsAndDebuffsRectangles.Should().Equal(buff);
+
+            RectangleF replacement = new(15, 10, 25, 20);
+            AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(state, replacement, null);
+            state.BuffsAndDebuffsRectangles.Should().Equal(replacement);
+        }
+
+        [TestMethod]
         public void ApplySnapshot_ReplacesExistingBlockedRectangleCollections()
         {
             var provider = new AreaBlockedSnapshotProvider();
@@ -207,6 +240,20 @@ namespace ClickIt.Tests.Features.Area
             AssertRectangle(primary, 60, 0, 100, 40);
             AssertRectangle(secondary, 26.7f, 15, 60, 40);
             AssertRectangle(tertiary, 0.3930006f, 18.75f, 26.7f, 40);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2SideRegions_UseEqualHeightsAndPreserveOuterWidth()
+        {
+            RectangleF source = new(0, 0, 100, 40);
+            (_, RectangleF left, RectangleF leftOuter) = AreaBlockedSnapshotProvider.SplitBottomAnchoredThreeRectanglesFromLeft(source, 0.625f, 1f, 0.79f);
+            (_, RectangleF right, RectangleF rightOuter) = AreaBlockedSnapshotProvider.SplitBottomAnchoredThreeRectanglesFromRight(source, 0.625f, 1f, 0.79f);
+
+            (leftOuter.Width - leftOuter.X).Should().BeApproximately((left.Width - left.X) * 0.79f, 0.001f);
+            (leftOuter.Height - leftOuter.Y).Should().BeApproximately(left.Height - left.Y, 0.001f);
+            (rightOuter.Width - rightOuter.X).Should().BeApproximately((right.Width - right.X) * 0.79f, 0.001f);
+            (rightOuter.Height - rightOuter.Y).Should().BeApproximately(right.Height - right.Y, 0.001f);
         }
 
         [TestMethod]

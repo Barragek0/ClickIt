@@ -2,6 +2,18 @@ namespace ClickIt.Features.Area.Runtime
 {
     internal sealed class AreaBlockedState
     {
+        internal bool BuffsWithoutRectangle { get; set; }
+        internal bool DebuffsWithoutRectangle { get; set; }
+        internal bool NotificationsWithoutRectangle { get; set; }
+        internal bool QuestWithoutRectangle { get; set; }
+        internal bool QuestRootUnavailable { get; set; }
+        internal bool BuffRootUnavailable { get; set; }
+        internal bool NotificationRootUnavailable { get; set; }
+        internal bool GameUiRootUnavailable { get; set; }
+        internal bool ChatWithoutRectangle { get; set; }
+        internal bool XpWithoutRectangle { get; set; }
+        internal bool MapWithoutRectangle { get; set; }
+        internal bool RefreshFailed { get; set; }
         public RectangleF FullScreenRectangle { get; set; }
         public RectangleF HealthAndFlaskRectangle { get; set; }
         public RectangleF ManaAndSkillsRectangle { get; set; }
@@ -16,6 +28,7 @@ namespace ClickIt.Features.Area.Runtime
         public RectangleF BuffsAndDebuffsRectangle { get; set; }
         public List<RectangleF> BuffsAndDebuffsRectangles { get; } = [];
         public RectangleF ChatPanelBlockedRectangle { get; set; }
+        public RectangleF NotificationButtonsBlockedRectangle { get; set; }
         public RectangleF MapPanelBlockedRectangle { get; set; }
         public RectangleF XpBarBlockedRectangle { get; set; }
         public RectangleF DelveBlockedRectangle { get; set; }
@@ -30,6 +43,18 @@ namespace ClickIt.Features.Area.Runtime
         {
             return new AreaBlockedSnapshot
             {
+                BuffsWithoutRectangle = BuffsWithoutRectangle,
+                DebuffsWithoutRectangle = DebuffsWithoutRectangle,
+                NotificationsWithoutRectangle = NotificationsWithoutRectangle,
+                QuestWithoutRectangle = QuestWithoutRectangle,
+                QuestRootUnavailable = QuestRootUnavailable,
+                BuffRootUnavailable = BuffRootUnavailable,
+                NotificationRootUnavailable = NotificationRootUnavailable,
+                GameUiRootUnavailable = GameUiRootUnavailable,
+                ChatWithoutRectangle = ChatWithoutRectangle,
+                XpWithoutRectangle = XpWithoutRectangle,
+                MapWithoutRectangle = MapWithoutRectangle,
+                RefreshFailed = RefreshFailed,
                 LastBlockedUiRectanglesRefreshTimestampMs = LastBlockedUiRectanglesRefreshTimestampMs,
                 LastBuffsAndDebuffsRectanglesRefreshTimestampMs = LastBuffsAndDebuffsRectanglesRefreshTimestampMs,
                 FullScreenRectangle = FullScreenRectangle,
@@ -45,6 +70,7 @@ namespace ClickIt.Features.Area.Runtime
                 DebuffsRectangle = DebuffsRectangle,
                 BuffsAndDebuffsRectangle = BuffsAndDebuffsRectangle,
                 ChatPanelBlockedRectangle = ChatPanelBlockedRectangle,
+                NotificationButtonsBlockedRectangle = NotificationButtonsBlockedRectangle,
                 MapPanelBlockedRectangle = MapPanelBlockedRectangle,
                 XpBarBlockedRectangle = XpBarBlockedRectangle,
                 DelveBlockedRectangle = DelveBlockedRectangle,
@@ -56,6 +82,18 @@ namespace ClickIt.Features.Area.Runtime
 
         internal void ApplySnapshot(AreaBlockedSnapshot snapshot)
         {
+            BuffsWithoutRectangle = snapshot.BuffsWithoutRectangle;
+            DebuffsWithoutRectangle = snapshot.DebuffsWithoutRectangle;
+            NotificationsWithoutRectangle = snapshot.NotificationsWithoutRectangle;
+            QuestWithoutRectangle = snapshot.QuestWithoutRectangle;
+            QuestRootUnavailable = snapshot.QuestRootUnavailable;
+            BuffRootUnavailable = snapshot.BuffRootUnavailable;
+            NotificationRootUnavailable = snapshot.NotificationRootUnavailable;
+            GameUiRootUnavailable = snapshot.GameUiRootUnavailable;
+            ChatWithoutRectangle = snapshot.ChatWithoutRectangle;
+            XpWithoutRectangle = snapshot.XpWithoutRectangle;
+            MapWithoutRectangle = snapshot.MapWithoutRectangle;
+            RefreshFailed = snapshot.RefreshFailed;
             LastBlockedUiRectanglesRefreshTimestampMs = snapshot.LastBlockedUiRectanglesRefreshTimestampMs;
             LastBuffsAndDebuffsRectanglesRefreshTimestampMs = snapshot.LastBuffsAndDebuffsRectanglesRefreshTimestampMs;
             FullScreenRectangle = snapshot.FullScreenRectangle;
@@ -71,6 +109,7 @@ namespace ClickIt.Features.Area.Runtime
             DebuffsRectangle = snapshot.DebuffsRectangle;
             BuffsAndDebuffsRectangle = snapshot.BuffsAndDebuffsRectangle;
             ChatPanelBlockedRectangle = snapshot.ChatPanelBlockedRectangle;
+            NotificationButtonsBlockedRectangle = snapshot.NotificationButtonsBlockedRectangle;
             MapPanelBlockedRectangle = snapshot.MapPanelBlockedRectangle;
             XpBarBlockedRectangle = snapshot.XpBarBlockedRectangle;
             DelveBlockedRectangle = snapshot.DelveBlockedRectangle;

@@ -28,34 +28,69 @@ namespace ClickIt.Features.Area
         {
             using (LockManager.AcquireStatic(_syncLock))
             {
-                long now = Environment.TickCount64;
-                bool areaChanged = HasAreaChanged(gameController);
-                bool snapshotChanged = false;
-
-                if (BlockedAreaRefreshScheduler.ShouldRefresh(
-                    now,
-                    _blockedState.LastBlockedUiRectanglesRefreshTimestampMs,
-                    blockedUiRefreshIntervalMs,
-                    forceRefresh: areaChanged || forceBlockedUiRefresh))
+                try { UpdateScreenAreasCore(gameController, blockedUiRefreshIntervalMs, forceBlockedUiRefresh); }
+                catch when (HostGame.IsPoE2)
                 {
-                    RefreshMainBlockedAreas(gameController, now);
+                    _blockedState.RefreshFailed = true;
+                    long now = Environment.TickCount64;
                     _blockedState.LastBlockedUiRectanglesRefreshTimestampMs = now;
-                    snapshotChanged = true;
-                }
-
-                if (BlockedAreaRefreshScheduler.ShouldRefresh(
-                    now,
-                    _blockedState.LastBuffsAndDebuffsRectanglesRefreshTimestampMs,
-                    blockedUiRefreshIntervalMs,
-                    forceRefresh: forceBlockedUiRefresh))
-                {
-                    RefreshBuffAndDebuffAreas(gameController);
                     _blockedState.LastBuffsAndDebuffsRectanglesRefreshTimestampMs = now;
-                    snapshotChanged = true;
-                }
-
-                if (snapshotChanged)
                     PublishCurrentSnapshot();
+                }
+            }
+        }
+
+        private void UpdateScreenAreasCore(GameController gameController, int blockedUiRefreshIntervalMs, bool forceBlockedUiRefresh)
+        {
+            long now = Environment.TickCount64;
+            bool areaChanged = HasAreaChanged(gameController);
+            bool snapshotChanged = false;
+
+            if (HostGame.IsPoE2 && areaChanged)
+            {
+                ApplyBuffAndDebuffRectangles(_blockedState, RectangleF.Empty, RectangleF.Empty);
+                _blockedState.NotificationButtonsBlockedRectangle = RectangleF.Empty;
+                _blockedState.ChatPanelBlockedRectangle = RectangleF.Empty;
+                _blockedState.XpBarBlockedRectangle = RectangleF.Empty;
+                _blockedState.MapPanelBlockedRectangle = RectangleF.Empty;
+                _blockedState.BuffsWithoutRectangle = false;
+                _blockedState.DebuffsWithoutRectangle = false;
+                _blockedState.NotificationsWithoutRectangle = false;
+                _blockedState.QuestWithoutRectangle = false;
+                _blockedState.ChatWithoutRectangle = false;
+                _blockedState.XpWithoutRectangle = false;
+                _blockedState.MapWithoutRectangle = false;
+                _blockedState.QuestTrackerBlockedRectangles.Clear();
+                _blockedState.LastQuestTrackerRectanglesSuccessTimestampMs = 0;
+                _blockedState.LastBuffsAndDebuffsRectanglesRefreshTimestampMs = 0;
+            }
+
+            if (BlockedAreaRefreshScheduler.ShouldRefresh(
+                now,
+                _blockedState.LastBlockedUiRectanglesRefreshTimestampMs,
+                blockedUiRefreshIntervalMs,
+                forceRefresh: areaChanged || forceBlockedUiRefresh))
+            {
+                RefreshMainBlockedAreas(gameController, now);
+                _blockedState.LastBlockedUiRectanglesRefreshTimestampMs = now;
+                snapshotChanged = true;
+            }
+
+            if (BlockedAreaRefreshScheduler.ShouldRefresh(
+                now,
+                _blockedState.LastBuffsAndDebuffsRectanglesRefreshTimestampMs,
+                blockedUiRefreshIntervalMs,
+                forceRefresh: forceBlockedUiRefresh))
+            {
+                RefreshBuffAndDebuffAreas(gameController);
+                _blockedState.LastBuffsAndDebuffsRectanglesRefreshTimestampMs = now;
+                snapshotChanged = true;
+            }
+
+            if (snapshotChanged)
+            {
+                _blockedState.RefreshFailed = false;
+                PublishCurrentSnapshot();
             }
         }
 
@@ -117,6 +152,24 @@ namespace ClickIt.Features.Area
             RectangleF winRect = GameWindowRectResolver.Resolve(gameController);
             (RectangleF fullScreen, RectangleF leftCombined, RectangleF rightCombined) = ResolveMainUiRegions(winRect);
 
+            if (HostGame.IsPoE2 && _blockedState.FullScreenRectangle != ToStandard(fullScreen))
+            {
+                ApplyBuffAndDebuffRectangles(_blockedState, RectangleF.Empty, RectangleF.Empty);
+                _blockedState.NotificationButtonsBlockedRectangle = RectangleF.Empty;
+                _blockedState.ChatPanelBlockedRectangle = RectangleF.Empty;
+                _blockedState.XpBarBlockedRectangle = RectangleF.Empty;
+                _blockedState.MapPanelBlockedRectangle = RectangleF.Empty;
+                _blockedState.BuffsWithoutRectangle = false;
+                _blockedState.DebuffsWithoutRectangle = false;
+                _blockedState.NotificationsWithoutRectangle = false;
+                _blockedState.QuestWithoutRectangle = false;
+                _blockedState.ChatWithoutRectangle = false;
+                _blockedState.XpWithoutRectangle = false;
+                _blockedState.MapWithoutRectangle = false;
+                _blockedState.QuestTrackerBlockedRectangles.Clear();
+                _blockedState.LastQuestTrackerRectanglesSuccessTimestampMs = 0;
+                _blockedState.LastBuffsAndDebuffsRectanglesRefreshTimestampMs = 0;
+            }
             _blockedState.FullScreenRectangle = ToStandard(fullScreen);
             _blockedState.HealthAndFlaskRectangle = ToStandard(leftCombined);
             _blockedState.ManaAndSkillsRectangle = ToStandard(rightCombined);
@@ -124,7 +177,7 @@ namespace ClickIt.Features.Area
             (RectangleF healthSquare, RectangleF flask, RectangleF flaskTertiary) = SplitBottomAnchoredThreeRectanglesFromLeft(
                 leftCombined,
                 SideCompanionHeightRatio,
-                SideTertiaryCompanionHeightRatio,
+                HostGame.IsPoE2 ? 1f : SideTertiaryCompanionHeightRatio,
                 SideTertiaryCompanionWidthRatio);
             _blockedState.HealthSquareRectangle = ToStandard(healthSquare);
             _blockedState.FlaskRectangle = ToStandard(flask);
@@ -133,7 +186,7 @@ namespace ClickIt.Features.Area
             (RectangleF manaSquare, RectangleF skills, RectangleF skillsTertiary) = SplitBottomAnchoredThreeRectanglesFromRight(
                 rightCombined,
                 SideCompanionHeightRatio,
-                SideTertiaryCompanionHeightRatio,
+                HostGame.IsPoE2 ? 1f : SideTertiaryCompanionHeightRatio,
                 SideTertiaryCompanionWidthRatio);
             _blockedState.ManaSquareRectangle = ToStandard(manaSquare);
             _blockedState.SkillsRectangle = ToStandard(skills);
@@ -141,14 +194,55 @@ namespace ClickIt.Features.Area
 
             RefreshQuestTrackerAreas(gameController, now);
 
-            _blockedState.ChatPanelBlockedRectangle = AreaBlockedRectangleResolver.ResolveBlockedRectangle(gameController, AreaBlockedRectangleKind.ChatPanel);
-            _blockedState.MapPanelBlockedRectangle = ShouldUpdateMapPanelBlockedRectangle(IsInTownOrHideout(gameController))
-                ? AreaBlockedRectangleResolver.ResolveBlockedRectangle(gameController, AreaBlockedRectangleKind.MapPanel)
-                : RectangleF.Empty;
-            _blockedState.XpBarBlockedRectangle = AreaBlockedRectangleResolver.ResolveBlockedRectangle(gameController, AreaBlockedRectangleKind.XpBar);
+            object? gameUi = HostGame.IsPoE2 ? AreaUiSnapshotReader.TryGetIngameUiPropertySafely(gameController, "GameUI") : null;
+            if (HostGame.IsPoE2)
+            {
+                _blockedState.GameUiRootUnavailable = gameUi == null;
+                RectangleF? chat = AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(gameUi, AreaBlockedRectangleKind.ChatPanel, out bool missingChat);
+                RectangleF? xp = AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(gameUi, AreaBlockedRectangleKind.XpBar, out bool missingXp);
+                _blockedState.ChatWithoutRectangle = chat.HasValue ? false : missingChat || _blockedState.ChatWithoutRectangle;
+                _blockedState.XpWithoutRectangle = xp.HasValue ? false : missingXp || _blockedState.XpWithoutRectangle;
+                _blockedState.ChatPanelBlockedRectangle = chat ?? _blockedState.ChatPanelBlockedRectangle;
+                _blockedState.XpBarBlockedRectangle = xp ?? _blockedState.XpBarBlockedRectangle;
+            }
+            else
+            {
+                _blockedState.ChatPanelBlockedRectangle = AreaBlockedRectangleResolver.ResolveBlockedRectangle(gameController, AreaBlockedRectangleKind.ChatPanel);
+            }
+            if (HostGame.IsPoE2)
+            {
+                object? notificationRoot = AreaUiSnapshotReader.TryGetIngameUiPropertySafely(gameController, "NotificationButtonContainer");
+                _blockedState.NotificationRootUnavailable = notificationRoot == null;
+                RectangleF? notification = AreaBlockedRectangleResolver.ResolveKnownNotificationRectangleFromRoot(notificationRoot, out bool missingNotification);
+                _blockedState.NotificationsWithoutRectangle = notification.HasValue ? false : missingNotification || _blockedState.NotificationsWithoutRectangle;
+                _blockedState.NotificationButtonsBlockedRectangle = notification ?? _blockedState.NotificationButtonsBlockedRectangle;
+            }
+            else
+                _blockedState.NotificationButtonsBlockedRectangle = RectangleF.Empty;
+            bool updateMap = ShouldUpdateMapPanelBlockedRectangle(IsInTownOrHideout(gameController));
+            if (HostGame.IsPoE2 && updateMap)
+            {
+                object? mapRoot = AreaUiSnapshotReader.TryGetIngameUiPropertySafely(gameController, "Map");
+                bool missingMap = false;
+                RectangleF? map = mapRoot == null ? null
+                    : AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(mapRoot, AreaBlockedRectangleKind.MapPanel, out missingMap);
+                _blockedState.MapWithoutRectangle = map.HasValue ? false : missingMap || _blockedState.MapWithoutRectangle;
+                _blockedState.MapPanelBlockedRectangle = map ?? _blockedState.MapPanelBlockedRectangle;
+            }
+            else
+            {
+                _blockedState.MapPanelBlockedRectangle = updateMap
+                    ? AreaBlockedRectangleResolver.ResolveBlockedRectangle(gameController, AreaBlockedRectangleKind.MapPanel)
+                    : RectangleF.Empty;
+                if (HostGame.IsPoE2)
+                    _blockedState.MapWithoutRectangle = false;
+            }
+            if (!HostGame.IsPoE2)
+                _blockedState.XpBarBlockedRectangle = AreaBlockedRectangleResolver.ResolveBlockedRectangle(gameController, AreaBlockedRectangleKind.XpBar);
             _blockedState.DelveBlockedRectangle = AreaBlockedRectangleResolver.ResolveBlockedRectangle(gameController, AreaBlockedRectangleKind.Delve);
             _blockedState.ButtonRectangles.Clear();
-            _blockedState.ButtonRectangles.AddRange(AreaBlockedRectangleCollectionResolver.ResolveButtonRectangles(gameController));
+            if (!HostGame.IsPoE2 || !_blockedState.GameUiRootUnavailable)
+                _blockedState.ButtonRectangles.AddRange(AreaBlockedRectangleCollectionResolver.ResolveButtonRectangles(gameController));
         }
 
         internal static (RectangleF fullScreen, RectangleF leftCombined, RectangleF rightCombined) ResolveMainUiRegions(RectangleF winRect)
@@ -174,12 +268,48 @@ namespace ClickIt.Features.Area
 
         private void RefreshQuestTrackerAreas(GameController gameController, long now)
         {
+            if (HostGame.IsPoE2)
+            {
+                object? root = AreaUiSnapshotReader.TryGetIngameUiPropertySafely(gameController, "QuestTracker");
+                _blockedState.QuestRootUnavailable = root == null;
+                List<RectangleF> rectangles = AreaBlockedRectangleCollectionResolver.ResolveQuestTrackerBlockedRectanglesFromRoot(root, true, out bool complete, out bool missingVisible);
+                _blockedState.QuestWithoutRectangle = missingVisible || (_blockedState.QuestWithoutRectangle && !complete);
+                ApplyPoE2QuestTrackerRectangles(_blockedState, rectangles, complete, now);
+                return;
+            }
             List<RectangleF> current = AreaBlockedRectangleCollectionResolver.ResolveQuestTrackerBlockedRectangles(gameController);
             ApplyQuestTrackerRectangles(_blockedState, current, now);
         }
 
+        internal static void ApplyPoE2QuestTrackerRectangles(AreaBlockedState state, IReadOnlyList<RectangleF> current, bool complete, long now)
+        {
+            if (complete)
+            {
+                state.QuestTrackerBlockedRectangles.Clear();
+                state.QuestTrackerBlockedRectangles.AddRange(current);
+                state.LastQuestTrackerRectanglesSuccessTimestampMs = now;
+                return;
+            }
+            if (now - state.LastQuestTrackerRectanglesSuccessTimestampMs > QuestTrackerRectanglesHoldLastGoodMs)
+                state.QuestTrackerBlockedRectangles.Clear();
+            foreach (RectangleF rectangle in current)
+                if (!state.QuestTrackerBlockedRectangles.Contains(rectangle))
+                    state.QuestTrackerBlockedRectangles.Add(rectangle);
+        }
+
         private void RefreshBuffAndDebuffAreas(GameController gameController)
         {
+            if (HostGame.IsPoE2)
+            {
+                object? root = AreaUiSnapshotReader.TryGetIngameUiPropertySafely(gameController, "Root");
+                _blockedState.BuffRootUnavailable = root == null;
+                RectangleF? knownBuffs = AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missingBuffs, 1, 16, 6);
+                RectangleF? knownDebuffs = AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missingDebuffs, 1, 17, 1);
+                _blockedState.BuffsWithoutRectangle = knownBuffs.HasValue ? false : missingBuffs || _blockedState.BuffsWithoutRectangle;
+                _blockedState.DebuffsWithoutRectangle = knownDebuffs.HasValue ? false : missingDebuffs || _blockedState.DebuffsWithoutRectangle;
+                ApplyKnownBuffAndDebuffRectangles(_blockedState, knownBuffs, knownDebuffs);
+                return;
+            }
             (RectangleF buffs, RectangleF debuffs) = AreaBlockedRectangleCollectionResolver.ResolveBuffsAndDebuffsBlockedRectangles(gameController);
             ApplyBuffAndDebuffRectangles(_blockedState, buffs, debuffs);
         }
@@ -217,6 +347,9 @@ namespace ClickIt.Features.Area
                 ? blockedState.BuffsAndDebuffsRectangles[0]
                 : RectangleF.Empty;
         }
+
+        internal static void ApplyKnownBuffAndDebuffRectangles(AreaBlockedState state, RectangleF? buffs, RectangleF? debuffs)
+            => ApplyBuffAndDebuffRectangles(state, buffs ?? state.BuffsRectangle, debuffs ?? state.DebuffsRectangle);
 
         private static RectangleF BuildLinkedBottomRectangle(
             RectangleF source,

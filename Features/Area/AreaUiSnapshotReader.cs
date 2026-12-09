@@ -5,6 +5,12 @@ namespace ClickIt.Features.Area
         internal static object? TryGetIngameUiProperty(GameController? gameController, string propertyName)
             => TryResolveIngameUiProperty(gameController?.IngameState?.IngameUi, propertyName);
 
+        internal static object? TryGetIngameUiPropertySafely(GameController? gameController, string propertyName)
+        {
+            try { return TryGetIngameUiProperty(gameController, propertyName); }
+            catch { return null; }
+        }
+
         internal static object? TryResolveIngameUiProperty(object? ingameUi, string propertyName)
         {
             if (ingameUi == null || string.IsNullOrWhiteSpace(propertyName))
@@ -16,6 +22,7 @@ namespace ClickIt.Features.Area
                 "ChatPanel" => TryGetIngameUiMember(ingameUi, DynamicAccessProfiles.IngameUiChatPanel),
                 "Map" => TryGetIngameUiMember(ingameUi, DynamicAccessProfiles.IngameUiMap),
                 "GameUI" => TryGetIngameUiMember(ingameUi, DynamicAccessProfiles.IngameUiGameUi),
+                "NotificationButtonContainer" => TryGetIngameUiMember(ingameUi, DynamicAccessProfiles.IngameUiNotificationButtons),
                 "Root" => TryGetIngameUiMember(ingameUi, DynamicAccessProfiles.IngameUiRoot),
                 "SkillBar.Skills" => TryGetIngameUiMember(ingameUi, DynamicAccessProfiles.IngameUiSkillBarSkills),
                 _ => null,

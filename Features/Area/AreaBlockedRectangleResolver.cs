@@ -6,6 +6,7 @@ namespace ClickIt.Features.Area
         MapPanel,
         XpBar,
         Delve,
+        NotificationButtons,
     }
 
     internal static class AreaBlockedRectangleResolver
@@ -17,23 +18,42 @@ namespace ClickIt.Features.Area
             ("Map", "Map", [2, 1], false),
             ("XP Bar", "GameUI", [0], false),
             ("Delve", "SkillBar.Skills", [13, 0], false),
+            ("Notifications", "NotificationButtonContainer", [4], true),
         ];
+
+        private static readonly (string Label, string RootProperty, int[] Path, bool RequireVisible) PoE2Chat = ("Chat", "GameUI", [10], false);
 
         internal static RectangleF ResolveBlockedRectangle(GameController gameController, AreaBlockedRectangleKind kind)
         {
-            (_, string rootProperty, _, _) = ByKind[(int)kind];
-            return ResolveBlockedRectangleFromRoot(AreaUiSnapshotReader.TryGetIngameUiProperty(gameController, rootProperty), kind);
+            (_, string rootProperty, _, _) = GetMapping(kind, HostGame.IsPoE2);
+            return ResolveBlockedRectangleFromRoot(AreaUiSnapshotReader.TryGetIngameUiProperty(gameController, rootProperty), kind, HostGame.IsPoE2);
         }
 
-        internal static RectangleF ResolveBlockedRectangleFromRoot(object? root, AreaBlockedRectangleKind kind)
+        internal static RectangleF ResolveBlockedRectangleFromRoot(object? root, AreaBlockedRectangleKind kind, bool isPoE2 = false)
         {
-            (_, _, int[] path, bool requireVisible) = ByKind[(int)kind];
+            (_, _, int[] path, bool requireVisible) = GetMapping(kind, isPoE2);
             return requireVisible
                 ? AreaUiNodeTraversal.ResolveVisibleRectangleFromNodePath(root, path)
                 : AreaUiNodeTraversal.ResolveRectangleFromNodePath(root, path);
         }
 
+        internal static RectangleF? ResolveKnownNotificationRectangleFromRoot(object? root, out bool visibleWithoutRectangle)
+            => AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root,
+                out visibleWithoutRectangle, ByKind[(int)AreaBlockedRectangleKind.NotificationButtons].Path);
+
+        internal static RectangleF? ResolveKnownPoE2RectangleFromRoot(object? root, AreaBlockedRectangleKind kind, out bool visibleWithoutRectangle)
+            => AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root,
+                out visibleWithoutRectangle, GetMapping(kind, true).Path);
+
+        internal static RectangleF? ResolveKnownNotificationRectangleFromRoot(object? root)
+            => AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, ByKind[(int)AreaBlockedRectangleKind.NotificationButtons].Path);
+
         internal static string GetLabel(AreaBlockedRectangleKind kind)
             => ByKind[(int)kind].Label;
+
+        private static (string Label, string RootProperty, int[] Path, bool RequireVisible) GetMapping(AreaBlockedRectangleKind kind, bool isPoE2)
+            => isPoE2 && kind == AreaBlockedRectangleKind.ChatPanel
+                ? PoE2Chat
+                : ByKind[(int)kind];
     }
 }

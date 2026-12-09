@@ -28,10 +28,14 @@ namespace ClickIt.Features.Area
         }
 
         internal static (RectangleF Buffs, RectangleF Debuffs) ResolveBuffsAndDebuffsBlockedRectangles(GameController gameController)
-            => ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(AreaUiSnapshotReader.TryGetIngameUiProperty(gameController, "Root"));
+            => ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(AreaUiSnapshotReader.TryGetIngameUiProperty(gameController, "Root"), HostGame.IsPoE2);
 
-        internal static (RectangleF Buffs, RectangleF Debuffs) ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(object? root)
+        internal static (RectangleF Buffs, RectangleF Debuffs) ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(object? root, bool isPoE2 = false)
         {
+            if (isPoE2)
+                return (AreaUiNodeTraversal.ResolveVisibleRectangleFromNodePath(root, 1, 16, 6),
+                    AreaUiNodeTraversal.ResolveVisibleRectangleFromNodePath(root, 1, 17, 1));
+
             if (!AreaUiNodeTraversal.TryGetChildNode(root, 1, out object? child1) || child1 == null)
                 return (RectangleF.Empty, RectangleF.Empty);
 
@@ -39,29 +43,108 @@ namespace ClickIt.Features.Area
         }
 
         internal static List<RectangleF> ResolveQuestTrackerBlockedRectangles(GameController gameController)
-            => ResolveQuestTrackerBlockedRectanglesFromRoot(AreaUiSnapshotReader.TryGetIngameUiProperty(gameController, "QuestTracker"));
+            => ResolveQuestTrackerBlockedRectanglesFromRoot(AreaUiSnapshotReader.TryGetIngameUiProperty(gameController, "QuestTracker"), HostGame.IsPoE2);
 
-        internal static List<RectangleF> ResolveQuestTrackerBlockedRectanglesFromRoot(object? root)
+        internal static List<RectangleF> ResolveQuestTrackerBlockedRectanglesFromRoot(object? root, bool isPoE2 = false)
+            => ResolveQuestTrackerBlockedRectanglesFromRoot(root, isPoE2, out _);
+
+        internal static List<RectangleF> ResolveQuestTrackerBlockedRectanglesFromRoot(object? root, bool isPoE2, out bool complete)
+            => ResolveQuestTrackerBlockedRectanglesFromRoot(root, isPoE2, out complete, out _);
+
+        internal static List<RectangleF> ResolveQuestTrackerBlockedRectanglesFromRoot(object? root, bool isPoE2, out bool complete, out bool visibleWithoutRectangle)
+        {
+            visibleWithoutRectangle = false;
+            if (!isPoE2)
+                return ResolveQuestTrackerBlockedRectanglesCore(root, false, out complete, ref visibleWithoutRectangle);
+            try
+            {
+                List<RectangleF> rectangles = ResolveQuestTrackerBlockedRectanglesCore(root, true, out complete, ref visibleWithoutRectangle);
+                visibleWithoutRectangle |= !complete;
+                return rectangles;
+            }
+            catch
+            {
+                complete = false;
+                visibleWithoutRectangle = true;
+                return [];
+            }
+        }
+
+        private static List<RectangleF> ResolveQuestTrackerBlockedRectanglesCore(object? root, bool isPoE2, out bool complete, ref bool visibleWithoutRectangle)
         {
             List<RectangleF> blocked = [];
+            complete = false;
+            if (isPoE2)
+                return ResolvePoE2QuestTrackerRectangles(root, out complete, ref visibleWithoutRectangle);
             if (!AreaUiNodeTraversal.TryGetChildNode(root, 0, out object? child0) || child0 == null)
                 return blocked;
             if (!AreaUiNodeTraversal.TryGetChildNode(child0, 0, out object? rowsRoot) || rowsRoot == null)
                 return blocked;
 
             List<object?> children = AreaUiNodeTraversal.ResolveChildNodes(rowsRoot);
+            complete = true;
             for (int i = 0; i < children.Count; i++)
             {
-                if (!AreaUiNodeTraversal.TryGetChildNode(children[i], 1, out object? clickableContainer) || clickableContainer == null)
+                object? row = children[i];
+                if (!AreaUiNodeTraversal.TryGetChildNode(row, 1, out object? clickableContainer) || clickableContainer == null)
+                {
+                    complete = false;
                     continue;
-
+                }
                 if (!AreaUiNodeTraversal.TryGetClientRect(clickableContainer, out RectangleF clickableRect))
+                {
+                    complete = false;
                     continue;
+                }
 
                 if (clickableRect.Width > 1f && clickableRect.Height > 1f)
                     blocked.Add(clickableRect);
             }
 
+            return blocked;
+        }
+
+        private static List<RectangleF> ResolvePoE2QuestTrackerRectangles(object? root, out bool complete, ref bool visibleWithoutRectangle)
+        {
+            List<RectangleF> blocked = [];
+            complete = false;
+            object? current = root;
+            for (int i = 0; i < 3; i++)
+            {
+                if (!AreaUiNodeTraversal.TryGetKnownChild(current, 0, out current, out bool absent))
+                {
+                    complete = absent;
+                    return blocked;
+                }
+            }
+
+            complete = AreaUiNodeTraversal.TryResolveChildNodes(current!, out List<object?> rows);
+            foreach (object? row in rows)
+            {
+                object? node = row;
+                bool pathAvailable = true;
+                foreach (int index in new[] { 0, 1, 0 })
+                {
+                    if (AreaUiNodeTraversal.TryGetKnownChild(node, index, out node, out bool absent))
+                        continue;
+                    if (!absent)
+                        complete = false;
+                    pathAvailable = false;
+                    break;
+                }
+                if (!pathAvailable)
+                    continue;
+                if (!AreaUiNodeTraversal.TryGetClientRect(node!, out RectangleF rect)
+                    || !float.IsFinite(rect.X) || !float.IsFinite(rect.Y)
+                    || !float.IsFinite(rect.Width) || !float.IsFinite(rect.Height))
+                {
+                    complete = false;
+                    visibleWithoutRectangle = true;
+                    continue;
+                }
+                if (rect.Width > 1f && rect.Height > 1f)
+                    blocked.Add(rect);
+            }
             return blocked;
         }
 

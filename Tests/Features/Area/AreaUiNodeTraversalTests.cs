@@ -3,6 +3,55 @@ namespace ClickIt.Tests.Features.Area
     [TestClass]
     public class AreaUiNodeTraversalTests
     {
+        private sealed class UnreadableVisibleNode
+        {
+            public bool IsValid => true;
+            public bool IsVisible => true;
+            public RectangleF ClientRect => throw new InvalidOperationException("Unavailable rectangle");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void KnownVisibleRectangle_ReportsUnreadableVisibleBoundary()
+        {
+            object root = new List<object> { new UnreadableVisibleNode() };
+            AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missing, 0).Should().BeNull();
+            missing.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TryResolveChildNodes_DistinguishesEmptyFromIncompleteCollection()
+        {
+            var root = new FakeNode();
+            AreaUiNodeTraversal.TryResolveChildNodes(root, out List<object?> empty).Should().BeTrue();
+            empty.Should().BeEmpty();
+            root.Children.Add(new FakeNode());
+            root.Children.Add(null!);
+            AreaUiNodeTraversal.TryResolveChildNodes(root, out List<object?> partial).Should().BeFalse();
+            partial.Should().ContainSingle();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void KnownVisibleRectangle_DistinguishesHiddenFromUnavailable()
+        {
+            var root = new FakeNode();
+            var leaf = new FakeNode { ClientRect = new RectangleF(10, 20, 40, 50) };
+            root.Children.Add(leaf);
+
+            AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, 0).Should().Be(leaf.ClientRect);
+            leaf.IsVisible = false;
+            AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, 0).Should().Be(RectangleF.Empty);
+            leaf.IsValid = false;
+            AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, 0).Should().BeNull();
+            AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missing, 1).Should().Be(RectangleF.Empty);
+            missing.Should().BeFalse();
+            object unreadableRoot = new List<object?> { null };
+            AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(unreadableRoot, out missing, 0).Should().BeNull();
+            missing.Should().BeTrue();
+        }
+
         [TestMethod]
         public void TryResolveRectangleFromNodePath_ReturnsFalse_WhenPathOrRectangleIsInvalid()
         {

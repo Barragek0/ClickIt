@@ -9,7 +9,8 @@ internal sealed partial class ImGuiDebugOverlay(
     ClickItSettings settings,
     PerformanceMonitor? performanceMonitor = null,
     BlightService? blight = null,
-    IDebugTelemetrySource? telemetrySource = null)
+    IDebugTelemetrySource? telemetrySource = null,
+    AreaService? areaService = null)
 {
     private const string WindowTitle = "ClickIt Debug Info";
     private const float WindowMinWidth = 1240f;
@@ -26,6 +27,8 @@ internal sealed partial class ImGuiDebugOverlay(
     private readonly PerformanceMonitor? _performanceMonitor = performanceMonitor;
     private readonly BlightService? _blight = blight;
     private readonly IDebugTelemetrySource? _telemetrySource = telemetrySource;
+    private readonly AreaService? _areaService = areaService;
+    private string? _lastBlockedUiReason;
     private DebugTelemetrySnapshot? _lastSnapshot;
     private PerformanceMetricsSnapshot _lastPerformance;
     private long _lastPerformanceSnapshotMs;
@@ -111,6 +114,7 @@ internal sealed partial class ImGuiDebugOverlay(
             _lastSnapshot = _telemetrySource.GetSnapshot();
         if (_lastSnapshot == null)
             _lastSnapshot = DebugTelemetrySnapshot.Empty;
+        _lastBlockedUiReason = _areaService?.BlockedUiReadFailure;
 
         // The performance snapshot recomputes every section's stats and allocates snapshot arrays/dictionaries on each call; rebuild it on a cadence instead of every frame (the underlying buffers change at 200ms anyway).
         long now = Environment.TickCount64;
@@ -369,6 +373,8 @@ internal sealed partial class ImGuiDebugOverlay(
         else
             DrawLiteralColored(s.CachedLabelsAvailable ? CWhite : CMuted,
                 $"Cached Labels: {(s.CachedLabelsAvailable ? s.CachedLabelCount.ToString() : "N/A")}");
+        if (_lastBlockedUiReason is string blockedUiReason)
+            DrawLiteralColored(CGold, $"Clicking paused: {blockedUiReason}");
     }
 
     private void RenderPerformanceSection()
@@ -1732,6 +1738,7 @@ internal sealed partial class ImGuiDebugOverlay(
     {
         if (_telemetrySource != null)
             _lastSnapshot = _telemetrySource.GetSnapshot();
+        _lastBlockedUiReason = _areaService?.BlockedUiReadFailure;
         if (_performanceMonitor != null)
             _lastPerformance = _performanceMonitor.GetDebugSnapshot();
         // Build + copy on a background task so a big blight web never freezes the render thread.
@@ -1802,6 +1809,8 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine($"  Area: {s.CurrentAreaName}");
         sb.AppendLine($"  Items on Ground: {s.VisibleItemCount}");
         sb.AppendLine($"  Cached Labels: {(s.CachedLabelsAvailable ? s.CachedLabelCount.ToString() : "N/A")}");
+        if (_lastBlockedUiReason is string blockedUiReason)
+            sb.AppendLine($"  Clicking Paused: {blockedUiReason}");
         if (s.PlayerPositionAvailable)
             sb.AppendLine($"  Player Pos: ({s.PlayerPositionX:F1}, {s.PlayerPositionY:F1})");
         sb.AppendLine();
