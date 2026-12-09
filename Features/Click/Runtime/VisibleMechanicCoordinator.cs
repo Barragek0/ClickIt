@@ -23,6 +23,7 @@ namespace ClickIt.Features.Click.Runtime
     internal interface IVisibleMechanicQueryPort
     {
         Entity? ResolveNextShrineCandidate();
+        Entity? ResolveShrineNearCursor(Vector2 cursorAbsolute, Vector2 windowTopLeft) => ResolveNextShrineCandidate();
         bool HasClickableShrine();
 
         VisibleMechanicSelectionSnapshot GetVisibleMechanicSelectionSnapshotForLabels(IReadOnlyList<LabelOnGround>? labelsOverride)
@@ -127,6 +128,20 @@ namespace ClickIt.Features.Click.Runtime
 
         public bool HasClickableShrine()
             => ResolveNextShrineCandidate() != null;
+
+        public Entity? ResolveShrineNearCursor(Vector2 cursorAbsolute, Vector2 windowTopLeft)
+        {
+            if (!_dependencies.Settings.ClickShrines.Value)
+                return null;
+            return _dependencies.ShrineService.GetNearestClickableShrine(
+                isInClickableArea: pos => _dependencies.PointIsInClickableArea(pos, MechanicIds.Shrines),
+                cursorDistanceResolver: shrine => TryProjectEntityScreenAbsolute(shrine, windowTopLeft, out Vector2 position)
+                    ? ManualCursorSelectionMath.GetManualCursorDistanceSquaredInEitherSpace(cursorAbsolute, position, windowTopLeft)
+                    : float.MaxValue,
+                isDistanceEligible: distance => !_dependencies.Settings.ClickDistanceEnabled.Value
+                    || distance <= _dependencies.Settings.ClickDistance.Value,
+                prioritizeCursor: true);
+        }
 
         public CursedCurrencyCandidate? ResolveNextCursedCurrencyCandidate()
             => CursedCurrencyTargets.ResolveNextCandidate();

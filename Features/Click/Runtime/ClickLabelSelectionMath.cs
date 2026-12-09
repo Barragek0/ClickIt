@@ -16,8 +16,7 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
 
             return DynamicAccess.TryGetLabelItemOnGround(lbl, out Entity? item)
-                && DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string path)
-                && path.Contains("strongbox", StringComparison.OrdinalIgnoreCase);
+                && MechanicClassifier.IsStrongbox(item);
         }
 
         internal static bool IsLabelSuppressionTriad(bool leverSuppressed, bool ultimatumSuppressed, bool fullyOverlapped)

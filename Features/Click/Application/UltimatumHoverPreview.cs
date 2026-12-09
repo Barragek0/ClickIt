@@ -102,7 +102,8 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
 
                 bool panelVisible = UltimatumPanelUiQuery.TryGetVisiblePanel(
                     dependencies.GameController, logFailures: false, static _ => { }, out UltimatumPanel? panel);
-                if ((panelVisible ? panel?.Address ?? 0 : 0) != _panelAddress
+                if ((HostGame.IsPoE2 && !panelVisible)
+                    || (panelVisible ? panel?.Address ?? 0 : 0) != _panelAddress
                     || (dependencies.Settings.ShowUltimatumOptionOverlay?.Value != true
                         && !(panelVisible ? dependencies.Settings.IsOtherUltimatumClickEnabled() : dependencies.Settings.IsInitialUltimatumClickEnabled()))
                     || Keyboard.IsHostKeyDown(Keys.LButton) || Keyboard.IsHostKeyDown(Keys.RButton)
@@ -145,7 +146,7 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
                 finally
                 {
                     if (dependencies.GameController.Window?.IsForeground() == true && CursorStillAt(current.X, current.Y))
-                        Mouse.SetCursorPos(original.X, original.Y);
+                        TryMoveCursor(original.X, original.Y);
                 }
                 return true;
             }
@@ -187,7 +188,7 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
         if (rect.Width <= 0 || rect.Height <= 0 || !IsInside(window, new Mouse.POINT { X = x, Y = y })
             || !dependencies.IsClickableInEitherSpace(point, "Ultimatum")
             || dependencies.GameController.Window?.IsForeground() != true
-            || !CursorStillAt(current.X, current.Y) || !canClick() || !Mouse.SetCursorPos(x, y))
+            || !CursorStillAt(current.X, current.Y) || !canClick() || !TryMoveCursor(x, y, canClick))
             return false;
         current = new Mouse.POINT { X = x, Y = y };
         long deadline = Environment.TickCount64 + HoverWaitLimitMs;
@@ -261,6 +262,18 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
 
     private static bool CursorStillAt(int x, int y)
         => Mouse.GetCursorPos(out Mouse.POINT cursor) && cursor.X == x && cursor.Y == y;
+
+    private bool TryMoveCursor(int x, int y, Func<bool>? canMove = null)
+    {
+        if (dependencies.DispatchInput == null)
+            return (!HostGame.IsPoE2 || canMove?.Invoke() != false) && Mouse.SetCursorPos(x, y);
+        bool moved = false;
+        return dependencies.DispatchInput(() =>
+        {
+            if (!HostGame.IsPoE2 || canMove?.Invoke() != false)
+                moved = Mouse.SetCursorPos(x, y);
+        }) && moved;
+    }
 
     private static bool IsInside(RectangleF window, Mouse.POINT cursor)
         => cursor.X >= window.Left && cursor.X < window.Right && cursor.Y >= window.Top && cursor.Y < window.Bottom;

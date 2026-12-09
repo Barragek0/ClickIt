@@ -11,16 +11,10 @@ namespace ClickIt.Features.Click.Selection
 
             if (entityPath != null)
             {
-                if (!entityPath.Contains("strongbox", StringComparison.OrdinalIgnoreCase))
+                string name = HostGame.IsPoE2 && DynamicAccess.TryReadString(item, DynamicAccessProfiles.RenderName, out string renderName)
+                    ? renderName : string.Empty;
+                if (!MechanicClassifier.IsStrongboxIdentity(entityPath, name))
                     return false;
-            }
-            else
-            {
-                if (!DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string path)
-                    || !path.Contains("strongbox", StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
             }
 
             return MechanicClassifier.IsLockedStrongbox(item, delveEncounterActive);

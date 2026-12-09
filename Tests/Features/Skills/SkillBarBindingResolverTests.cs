@@ -123,6 +123,23 @@ namespace ClickIt.Tests.Features.Skills
 
         [TestMethod]
         [TestCategory("Boundary")]
+        public void TryMapKeyTextToKeys_PreservesSupportedPoE2Modifiers()
+        {
+            SkillBarBindingResolver.TryMapKeyTextToKeys("Ctrl + Shift + Q", out Keys chord).Should().BeTrue();
+            chord.Should().Be(HostGame.IsPoE2 ? Keys.Control | Keys.Shift | Keys.Q : Keys.Q);
+            if (!HostGame.IsPoE2)
+                return;
+            SkillBarBindingResolver.TryMapKeyTextToKeys("Alt+F5", out Keys alt).Should().BeTrue();
+            alt.Should().Be(Keys.Alt | Keys.F5);
+            SkillBarBindingResolver.TryMapKeyTextToKeys("Win+Q", out _).Should().BeFalse();
+            SkillBarBindingResolver.TryMapKeyTextToKeys("Ctrl++Q", out _).Should().BeFalse();
+            SkillBarBindingResolver.TryMapKeyTextToKeys("Ctrl+Ctrl+Q", out _).Should().BeFalse();
+            SkillBarBindingResolver.TryMapKeyTextToKeys("Ctrl+Shift", out _).Should().BeFalse();
+            SkillBarBindingResolver.TryMapKeyTextToKeys("Ctrl+RMB", out _).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
         public void TryMapKeyTextToKeys_ParsesKeyboardBinds_AndRejectsMouseOnlyBinds()
         {
             SkillBarBindingResolver.TryMapKeyTextToKeys("Q", out Keys q).Should().BeTrue();

@@ -60,6 +60,7 @@ namespace ClickIt.Features.Pathfinding.Terrain
             walkable = [];
             dims = default;
             fromCache = false;
+            cache.UsingUnconfirmedOwner = false;
 
             if (data == null || !TryGetRawGridDims(rawPathData, out int gridWidth, out int gridHeight) || gridHeight == 0)
                 return false;
@@ -71,8 +72,10 @@ namespace ClickIt.Features.Pathfinding.Terrain
                 bool waitForOwner = cache.OwnerChange.ShouldWait(cache.DataOwnerAddress, dataAddress, now);
                 bool sameOwner = dataAddress == cache.DataOwnerAddress;
                 cache.UsingUnconfirmedOwner = !sameOwner && waitForOwner;
+                if (cache.UsingUnconfirmedOwner)
+                    return false;
                 if ((sameOwner && !forceRefresh && !HasChangedNear(rawPathData, cache, start) && !HasChangedNear(rawPathData, cache, goal)
-                    && !HasChangedRows(rawPathData, cache)) || (!sameOwner && waitForOwner))
+                    && !HasChangedRows(rawPathData, cache)))
                 {
                     dims = new PathfindingService.GridPoint(gridWidth, gridHeight);
                     walkable = cache.Walkable;

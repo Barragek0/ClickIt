@@ -104,6 +104,11 @@ namespace ClickIt.Tests.Features.Click
             SettlersOreCandidate? candidate = selector.ResolveNextSettlersOreCandidate();
 
             candidate.Should().BeNull();
+            if (HostGame.IsPoE2)
+            {
+                logs.Should().BeEmpty();
+                return;
+            }
             logs.Should().ContainSingle();
             logs[0].StartsWith("[ResolveNextSettlersOreTargetSelector]", StringComparison.Ordinal).Should().BeFalse();
             logs[0].StartsWith("[SettlersOre]", StringComparison.Ordinal).Should().BeTrue();

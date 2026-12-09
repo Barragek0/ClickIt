@@ -10,6 +10,8 @@ namespace ClickIt.Features.Click.Runtime.TestSeams
         RectangleF GetWindowRectangle(GameController gameController);
 
         bool TryProjectWorldToScreen(GameController gameController, Entity target, out Vector2 targetScreen);
+
+        PathMovementMode ReadMovementBindings(GameController gameController, out MovementBindings bindings);
     }
 
     internal sealed class OffscreenRuntimeSeam : IOffscreenRuntimeSeam
@@ -19,6 +21,9 @@ namespace ClickIt.Features.Click.Runtime.TestSeams
         private OffscreenRuntimeSeam()
         {
         }
+
+        public PathMovementMode ReadMovementBindings(GameController gameController, out MovementBindings bindings)
+            => PathKeyboardMovement.ReadBindings(gameController, out bindings);
 
         public Entity? GetPlayer(GameController gameController)
         {

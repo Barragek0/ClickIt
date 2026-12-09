@@ -122,7 +122,7 @@ namespace ClickIt.Features.Click
             }
             catch
             {
-                return true;
+                return false;
             }
         }
     }

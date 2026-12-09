@@ -6,13 +6,16 @@ namespace ClickIt.Features.Click.State
         internal long InitialDelayUntilTimestampMs;
         internal long NextPollTimestampMs;
         internal long LastNewItemTimestampMs;
+        internal long UnreadableSampleSinceTimestampMs;
         internal int PollIntervalMs;
         internal int QuietWindowMs;
         internal readonly HashSet<long> KnownGroundItemAddresses = [];
         internal bool PendingOpenConfirmationActive;
         internal string? PendingOpenMechanicId;
+        internal string? PendingOpenOriginalMechanicId;
         internal long PendingOpenItemAddress;
         internal long PendingOpenLabelAddress;
+        internal long PendingOpenStartedAtMs;
         internal bool SourceGridValid;
         internal Vector2 SourceGrid;
     }

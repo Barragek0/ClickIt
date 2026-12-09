@@ -49,7 +49,7 @@ namespace ClickIt.Tests.Features.Click
                 _ => true,
                 (_, _) => true,
                 _ => { },
-                (_, _, _) => true,
+                (_, _, _, _) => true,
                 () => { },
                 () => false,
                 debugEvents.Add));
@@ -155,7 +155,7 @@ namespace ClickIt.Tests.Features.Click
             List<string> logs = [];
             SetDebugLog(service, messageFactory => logs.Add(messageFactory()));
 
-            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", null!, Vector2.Zero);
+            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", null!, Vector2.Zero, false);
 
             result.Should().BeFalse();
             logs.Should().Contain(log => log.Contains("Begin button not found", StringComparison.Ordinal));
@@ -175,7 +175,7 @@ namespace ClickIt.Tests.Features.Click
                 "outside",
                 "reject",
                 "click",
-                false);
+                false, false);
 
             result.Should().BeFalse();
         }
@@ -198,7 +198,7 @@ namespace ClickIt.Tests.Features.Click
                 "outside",
                 "reject",
                 "click",
-                false);
+                false, false);
 
             result.Should().BeFalse();
             logs.Should().ContainSingle().Which.Should().Contain("reject");
@@ -230,7 +230,7 @@ namespace ClickIt.Tests.Features.Click
                 "outside",
                 "reject",
                 "click",
-                false);
+                false, false);
 
             result.Should().BeTrue();
             clicks.Should().ContainSingle();
@@ -246,7 +246,7 @@ namespace ClickIt.Tests.Features.Click
             UltimatumAutomationService service = CreateService();
             LabelOnGround label = CreateUltimatumLabel(beginButton: null);
 
-            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", label, Vector2.Zero);
+            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", label, Vector2.Zero, false);
 
             result.Should().BeFalse();
         }
@@ -260,7 +260,7 @@ namespace ClickIt.Tests.Features.Click
                 ensureCursorInsideGameWindowForClick: static _ => true,
                 isClickableInEitherSpace: static (_, _) => false);
 
-            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", label, new Vector2(100f, 200f));
+            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", label, new Vector2(100f, 200f), false);
 
             result.Should().BeFalse();
         }
@@ -279,7 +279,7 @@ namespace ClickIt.Tests.Features.Click
                 performClick: (clickPosition, element, _) => clicks.Add((clickPosition, element)),
                 recordClickInterval: () => clickIntervals++);
 
-            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", label, new Vector2(100f, 200f));
+            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", label, new Vector2(100f, 200f), false);
 
             result.Should().BeTrue();
             clicks.Should().ContainSingle();
@@ -337,7 +337,7 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
-        public void IsGruelingGauntletPassiveActive_ReturnsTrue_WhenAtlasPassiveExists()
+        public void IsGruelingGauntletPassiveActive_UsesAtlasPassiveOnlyOnPoE1()
         {
             ResetGruelingDetectionStore();
             GameController gameController = CreateGameControllerWithIngameData(new FakeIngameData
@@ -353,9 +353,9 @@ namespace ClickIt.Tests.Features.Click
 
             bool result = InvokePrivate<bool>(service, "IsGruelingGauntletPassiveActive");
 
-            result.Should().BeTrue();
+            result.Should().Be(!HostGame.IsPoE2);
             UltimatumGruelingGauntletDetectionStore.TryGet(out bool isActive).Should().BeTrue();
-            isActive.Should().BeTrue();
+            isActive.Should().Be(!HostGame.IsPoE2);
         }
 
         [TestMethod]
@@ -521,8 +521,26 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void TryClickPreferredModifier_PropagatesManualAuthorizationToChoiceAndBegin()
+        {
+            List<bool> authorizations = [];
+            TestOptionElement option = new(new RectangleF(10f, 20f, 30f, 40f));
+            TestOptionElement beginButton = new(new RectangleF(50f, 60f, 30f, 40f));
+            LabelOnGround label = CreateUltimatumLabel(options: [(option, "Ruin III")], beginButton: beginButton);
+            UltimatumAutomationService service = CreateService(
+                settings: CreateInitialUltimatumEnabledSettings(),
+                recordManualAuthorization: authorizations.Add);
+
+            service.TryClickPreferredModifier(label, Vector2.Zero, allowWhenHotkeyInactive: true).Should().BeTrue();
+            authorizations.Should().Equal(true, true);
+        }
+
+        [TestMethod]
         public void TryClickPreferredModifier_ReturnsFalse_WhenGruelingBeginClickFails()
         {
+            if (HostGame.IsPoE2)
+                return;
             List<UltimatumDebugEvent> debugEvents = [];
             TestOptionElement beginButton = new(new RectangleF(50f, 60f, 30f, 40f));
             LabelOnGround label = CreateUltimatumLabel(
@@ -556,6 +574,8 @@ namespace ClickIt.Tests.Features.Click
         [TestMethod]
         public void TryClickPreferredModifier_ReturnsTrue_WhenGruelingBeginClickSucceeds()
         {
+            if (HostGame.IsPoE2)
+                return;
             List<UltimatumDebugEvent> debugEvents = [];
             List<(Vector2 ClickPosition, Element? ClickElement)> clicks = [];
             TestOptionElement beginButton = new(new RectangleF(50f, 60f, 30f, 40f));
@@ -599,7 +619,8 @@ namespace ClickIt.Tests.Features.Click
             Func<Vector2, string, bool>? isClickableInEitherSpace = null,
             Action<Vector2, Element?, bool>? performClick = null,
             Action? recordClickInterval = null,
-            Func<bool>? shouldCaptureUltimatumDebug = null)
+            Func<bool>? shouldCaptureUltimatumDebug = null,
+            Action<bool>? recordManualAuthorization = null)
         {
             settings ??= new ClickItSettings();
             if (!useNullGameController)
@@ -620,7 +641,7 @@ namespace ClickIt.Tests.Features.Click
                 ensureCursorInsideGameWindowForClick,
                 isClickableInEitherSpace,
                 _ => { },
-                (position, element, allowPaused) => { performClick(position, element, allowPaused); return true; },
+                (position, element, allowPaused, allowInactive) => { recordManualAuthorization?.Invoke(allowInactive); performClick(position, element, allowPaused); return true; },
                 recordClickInterval,
                 shouldCaptureUltimatumDebug,
                 publishUltimatumDebug));

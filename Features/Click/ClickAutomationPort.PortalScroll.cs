@@ -3,7 +3,7 @@ namespace ClickIt.Features.Click
     public sealed partial class ClickAutomationPort
     {
         private const string PortalScrollPath = "MiscellaneousObjects/MultiplexPortal";
-        private const int PortalScrollWaitMs = 2000;
+        internal static int PortalScrollWaitMs => HostGame.IsPoE2 ? 4000 : 2000;
         private readonly Lock _portalScrollLock = new();
         private readonly HashSet<long> _existingPortalAddresses = [];
         private long _portalScrollDeadline;
@@ -38,7 +38,9 @@ namespace ClickIt.Features.Click
             bool foreground = _gameController.Window?.IsForeground() == true;
             Keys key = _settings.PortalScrollHotkey.Value.Key;
             bool down = _settings.Enable.Value && _settings.PortalScrollAutomation.Value
-                && foreground && key != Keys.None && Keyboard.IsHostKeyDown(key);
+                && foreground && key != Keys.None && (HostGame.IsPoE2
+                    ? Keyboard.IsHotkeyDown(_settings.PortalScrollHotkey, Keyboard.IsHostKeyDown)
+                    : Keyboard.IsHostKeyDown(key));
             bool pressed = down && !_portalScrollKeyWasDown;
             _portalScrollKeyWasDown = down;
             if (pressed && !IsPortalScrollWaiting())

@@ -13,7 +13,7 @@ namespace ClickIt.Features.Click.Selection
 
         internal CursedCurrencyCandidate? ResolveNextCandidate()
         {
-            if (!_dependencies.Settings.ClickUltimatumCursedCurrency.Value)
+            if (HostGame.IsPoE2 || !_dependencies.Settings.ClickUltimatumCursedCurrency.Value)
                 return null;
 
             try
@@ -54,7 +54,7 @@ namespace ClickIt.Features.Click.Selection
         internal bool TryRefreshCandidate(Entity? entity, out CursedCurrencyCandidate candidate)
         {
             candidate = default;
-            if (!_dependencies.Settings.ClickUltimatumCursedCurrency.Value || entity == null)
+            if (HostGame.IsPoE2 || !_dependencies.Settings.ClickUltimatumCursedCurrency.Value || entity == null)
                 return false;
 
             try

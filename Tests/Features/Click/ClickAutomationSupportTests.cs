@@ -130,6 +130,22 @@ namespace ClickIt.Tests.Features.Click
             loggedMessage.Should().BeNull();
         }
 
+        [DataTestMethod]
+        [DataRow(0)]
+        [DataRow(1)]
+        [DataRow(2)]
+        [TestCategory("Boundary")]
+        public void EnsureCursorInsideGameWindowForClick_RejectsUnreadableOrEmptyWindow(int mode)
+        {
+            var settings = new ClickItSettings();
+            settings.VerifyCursorInGameWindowBeforeClick.Value = true;
+            var support = CreateSupport(settings,
+                getWindowRectangle: () => mode == 0 ? throw new InvalidOperationException() : new RectangleF(0, 0, mode == 1 ? 0 : 100, 100),
+                getCursorPosition: () => mode == 2 ? throw new InvalidOperationException() : new Vector2(0, 0));
+
+            support.EnsureCursorInsideGameWindowForClick("cursor unavailable").Should().BeFalse();
+        }
+
         [TestMethod]
         public void HoldDebugTelemetryAfterSuccessfulInteraction_InvokesFreeze_WhenDebugRenderingEnabled()
         {

@@ -45,14 +45,14 @@ namespace ClickIt.Features.Click.Selection
 
             if (_dependencies.LabelInteraction.TryHandleHarvestUpgrade(hoveredLabel, mechanicId, windowTopLeft,
                 out bool readyToOpenUpgradedTree, out _, allowWhenHotkeyInactive: true)
-                || _dependencies.LabelInteraction.TryCorruptEssence(hoveredLabel, mechanicId, windowTopLeft))
+                || _dependencies.LabelInteraction.TryCorruptEssence(hoveredLabel, mechanicId, windowTopLeft, allowWhenHotkeyInactive: true))
                 return true;
 
             if (_dependencies.LabelInteraction.IsEssenceOpeningBlocked(hoveredLabel, mechanicId))
                 return false;
 
-            if (_dependencies.Settings.IsInitialUltimatumClickEnabled() && UltimatumLabelMath.IsUltimatumLabel(hoveredLabel))
-                return _dependencies.UltimatumAutomation.TryClickPreferredModifier(hoveredLabel, windowTopLeft);
+            if (!HostGame.IsPoE2 && _dependencies.Settings.IsInitialUltimatumClickEnabled() && UltimatumLabelMath.IsUltimatumLabel(hoveredLabel))
+                return _dependencies.UltimatumAutomation.TryClickPreferredModifier(hoveredLabel, windowTopLeft, allowWhenHotkeyInactive: true);
 
             (bool resolved, Vector2 clickPos) = _dependencies.LabelInteraction.TryResolveLabelClickPositionResult(hoveredLabel, mechanicId, windowTopLeft, allLabels);
             if (!resolved)

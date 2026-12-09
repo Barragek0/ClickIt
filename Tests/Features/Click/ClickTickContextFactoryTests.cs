@@ -67,10 +67,12 @@ namespace ClickIt.Tests.Features.Click
             var chestState = new ChestLootSettlementState
             {
                 PendingOpenConfirmationActive = true,
-                PendingOpenMechanicId = MechanicIds.BasicChests
+                PendingOpenMechanicId = MechanicIds.BasicChests,
+                PendingOpenItemAddress = 42,
+                PendingOpenStartedAtMs = Environment.TickCount64
             };
             var chestLootSettlement = CreateChestLootSettlementTracker(settings, chestState);
-            var factory = CreateFactory(chestLootSettlement: chestLootSettlement);
+            var factory = CreateFactory(chestLootSettlement: chestLootSettlement, getLabelsForRegularSelection: static () => []);
 
             bool created = factory.TryCreateRegularClickContext(out ClickTickContext context);
 

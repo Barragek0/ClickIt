@@ -629,7 +629,7 @@ namespace ClickIt.Features.Click.Core
                         recordLeverClick: _dependencies.Pathing.PathfindingLabelSuppression.RecordLeverClick);
             }
 
-            return new ExecutionResult(true);
+            return new ExecutionResult(!HostGame.IsPoE2 || clicked);
         }
 
         private ExecutionResult HandleVisibleLabelResolveFailure(ClickTickContext context, ClickCandidates candidates, Entity? nextLabelItem)

@@ -21,10 +21,15 @@ public sealed class PortalScrollTests
 
     [TestMethod]
     [TestCategory("Settings")]
-    public void PortalScroll_IsDisabledAndUnboundByDefault()
+    public void PortalScroll_IsDisabledWithHostSpecificDefaultKey()
     {
         var settings = new ClickItSettings();
         settings.PortalScrollAutomation.Value.Should().BeFalse();
-        settings.PortalScrollHotkey.Value.Key.Should().Be(Keys.None);
+        settings.PortalScrollHotkey.Value.Key.Should().Be(HostGame.IsPoE2 ? Keys.T : Keys.None);
     }
+
+    [TestMethod]
+    [TestCategory("Boundary")]
+    public void PortalWait_UsesTheHostSpecificTimeout()
+        => ClickAutomationPort.PortalScrollWaitMs.Should().Be(HostGame.IsPoE2 ? 4000 : 2000);
 }

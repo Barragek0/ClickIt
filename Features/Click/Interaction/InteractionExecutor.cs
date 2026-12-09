@@ -4,11 +4,15 @@ namespace ClickIt.Features.Click.Interaction
         ClickItSettings settings,
         PerformanceMonitor performanceMonitor,
         Func<bool> isClickHotkeyActive,
-        ErrorHandler? errorHandler = null)
+        Func<GameController?, RectangleF> resolveWindow,
+        ErrorHandler? errorHandler = null,
+        Func<bool>? isInputAvailable = null,
+        Func<Action, bool>? dispatchInput = null)
     {
         private readonly ClickItSettings _settings = settings;
         private readonly PerformanceMonitor _performanceMonitor = performanceMonitor;
         private readonly Func<bool> _isClickHotkeyActive = isClickHotkeyActive;
+        private readonly Func<GameController?, RectangleF> _resolveWindow = resolveWindow;
         private readonly ErrorHandler? _errorHandler = errorHandler;
         private long _lastClickTimestampMs;
         private long _successfulClickSequence;
@@ -78,10 +82,19 @@ namespace ClickIt.Features.Click.Interaction
                 return false;
             }
 
-            if (_settings?.LeftHanded?.Value == true)
-                Mouse.RightClick();
-            else
-                Mouse.LeftClick();
+            Func<bool>? dispatchCheck = HostGame.IsPoE2 && validateSettledHover == null && expectedElement != null
+                ? () => canDispatchClick?.Invoke() != false && IsExpectedHoverCurrent(expectedElement, gameController, forceUiHoverVerification)
+                : canDispatchClick;
+            Action click = _settings?.LeftHanded?.Value == true ? Mouse.RightClick : Mouse.LeftClick;
+            if (!DispatchInput(click, dispatchCheck))
+            {
+                if (HostGame.IsPoE2)
+                {
+                    RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
+                    swTotal.Stop();
+                }
+                return false;
+            }
 
             _performanceMonitor.MarkInterval(interval);
             _performanceMonitor.RecordClickDispatch();
@@ -135,16 +148,18 @@ namespace ClickIt.Features.Click.Interaction
                 if (GameInputSafety.ShouldBlockInput(gameController, _settings) || canDispatchClick?.Invoke() == false)
                     return false;
 
+                Func<bool>? dispatchCheck = HostGame.IsPoE2 && expectedElement != null
+                    ? () => canDispatchClick?.Invoke() != false && IsExpectedHoverCurrent(expectedElement, gameController, forceUiHoverVerification)
+                    : canDispatchClick;
                 bool rightButton = _settings?.LeftHanded?.Value == true;
-                if (rightButton)
-                    Mouse.RightMouseDown();
-                else
-                    Mouse.LeftMouseDown();
+                Action press = rightButton ? Mouse.RightMouseDown : Mouse.LeftMouseDown;
+                if (!DispatchInput(press, dispatchCheck))
+                    return false;
 
                 try
                 {
-                    while (Keyboard.IsKeyDown(clickKey) && !GameInputSafety.ShouldBlockInput(gameController, _settings)
-                        && canDispatchClick?.Invoke() != false)
+                    while ((HostGame.IsPoE2 ? Keyboard.IsHotkeyDown(_settings.ClickLabelKey, Keyboard.IsKeyDown) : Keyboard.IsKeyDown(clickKey)) && !GameInputSafety.ShouldBlockInput(gameController, _settings)
+                        && dispatchCheck?.Invoke() != false)
                         ClickPipelineTiming.Sleep(10);
                 }
                 finally
@@ -176,6 +191,24 @@ namespace ClickIt.Features.Click.Interaction
                 return false;
 
             return !lazyModeEnabled && !clickHotkeyActive;
+        }
+
+        private bool IsExpectedHoverCurrent(Element expectedElement, GameController? gameController, bool forceVerification)
+        {
+            if (!forceVerification && _settings.LazyMode.Value != true && _settings.VerifyUIHoverWhenNotLazy.Value != true)
+                return true;
+            try
+            {
+                long expectedAddress = expectedElement.Address;
+                return expectedAddress != 0
+                    && DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.GameControllerIngameState, out object? state)
+                    && DynamicAccess.TryGetDynamicValue(state, DynamicAccessProfiles.UIHoverElement, out object? hover)
+                    && hover is Element element && element.Address == expectedAddress;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         internal static Vector2 ResolveClickExecutionPosition(Vector2 requestedPosition, bool avoidCursorMove)
@@ -246,7 +279,7 @@ namespace ClickIt.Features.Click.Interaction
             }
 
             Vector2 executionPosition = ResolveClickExecutionPosition(position, avoidCursorMove);
-            if (!LabelClickPointSearch.TryValidateAutomationScreenPoint(executionPosition, gameController, out string invalidPointReason))
+            if (!LabelClickPointSearch.TryValidateAutomationScreenPoint(executionPosition, gameController, _resolveWindow, out string invalidPointReason))
             {
                 _errorHandler?.LogMessage(true, true, $"InteractionExecutor: Skipping {clickKind} at {executionPosition} ({invalidPointReason}).", 10);
                 swTotal.Stop();
@@ -260,7 +293,8 @@ namespace ClickIt.Features.Click.Interaction
                     swTotal.Stop();
                     return false;
                 }
-                Input.SetCursorPos(new NumVector2(executionPosition.X, executionPosition.Y));
+                if (!TryDispatchCursorMove(executionPosition, gameController, allowWhenPaused, allowWhenDisabled: false))
+                    return false;
             }
 
             int settleMs = _settings?.LazyMode?.Value == true ? _settings.LazyModeUIHoverSleep.Value : 10;
@@ -320,6 +354,13 @@ namespace ClickIt.Features.Click.Interaction
                 return false;
             }
 
+            if (ShouldSkipClickWhenNotLazyAndHotkeyInactive(lazyModeEnabled, _isClickHotkeyActive(), allowWhenHotkeyInactive))
+            {
+                RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
+                swTotal.Stop();
+                return false;
+            }
+
             if (logExpectedElementMissing && expectedAddress == 0)
                 _errorHandler?.LogMessage(true, true, "InteractionExecutor: UIHover verification skipped - expectedElement is null", 5);
 
@@ -350,7 +391,7 @@ namespace ClickIt.Features.Click.Interaction
         }
 
         private bool IsPausedInputBlocked(GameController? gameController, bool allowWhenPaused)
-            => GameInputSafety.ShouldBlockInput(gameController, _settings, allowWhenPaused);
+            => isInputAvailable?.Invoke() == false || GameInputSafety.ShouldBlockInput(gameController, _settings, allowWhenPaused);
 
         private void RestoreCursorIfLazyMode(SystemDrawingPoint before, GameController? gameController, bool allowWhenPaused = false)
         {
@@ -361,11 +402,12 @@ namespace ClickIt.Features.Click.Interaction
                     ClickPipelineTiming.Sleep(restoreDelayMs);
 
                     Vector2 beforeVec = new(before.X, before.Y);
-                    if (!LabelClickPointSearch.TryValidateAutomationScreenPoint(beforeVec, gameController, out _))
+                    if (!LabelClickPointSearch.TryValidateAutomationScreenPoint(beforeVec, gameController, _resolveWindow, out _))
                         return;
 
-                    if (!Mouse.DisableNativeInput && !IsPausedInputBlocked(gameController, allowWhenPaused))
-                        Input.SetCursorPos(new NumVector2(beforeVec.X, beforeVec.Y));
+                    if (!Mouse.DisableNativeInput && !IsPausedInputBlocked(gameController, allowWhenPaused)
+                        && !TryDispatchCursorMove(beforeVec, gameController, allowWhenPaused, allowWhenDisabled: true))
+                        return;
 
                     _errorHandler?.LogMessage(true, true, $"InteractionExecutor: Restored cursor to {before}", 5);
                 }
@@ -374,6 +416,41 @@ namespace ClickIt.Features.Click.Interaction
                     _errorHandler?.LogMessage(true, true, $"InteractionExecutor: Failed to restore cursor position: {ex.Message}", 10);
                 }
 
+        }
+
+        private bool DispatchInput(Action input, Func<bool>? canDispatchClick = null)
+        {
+            if (HostGame.IsPoE2 && canDispatchClick != null)
+            {
+                bool sent = false;
+                bool entered = DispatchInput(() =>
+                {
+                    if (!canDispatchClick())
+                        return;
+                    input();
+                    sent = true;
+                });
+                return entered && sent;
+            }
+            if (dispatchInput != null)
+                return dispatchInput(input);
+            if (isInputAvailable?.Invoke() == false)
+                return false;
+            input();
+            return true;
+        }
+
+        private bool TryDispatchCursorMove(Vector2 position, GameController? gameController, bool allowWhenPaused, bool allowWhenDisabled)
+        {
+            bool moved = false;
+            return DispatchInput(() =>
+            {
+                if (HostGame.IsPoE2 && ((!allowWhenDisabled && !_settings.Enable.Value)
+                    || !InputHandler.IsPOEActive(gameController) || IsPausedInputBlocked(gameController, allowWhenPaused)))
+                    return;
+                Input.SetCursorPos(new NumVector2(position.X, position.Y));
+                moved = true;
+            }) && moved;
         }
     }
 }

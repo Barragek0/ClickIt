@@ -3,6 +3,18 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class UltimatumOverlayTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void IsEnabled_RespectsHostWithoutChangingSavedSetting()
+        {
+            var settings = new ClickItSettings();
+            settings.ShowUltimatumOptionOverlay.Value = true;
+            var overlay = new UltimatumOverlay(() => null, () => { });
+
+            overlay.IsEnabled(settings).Should().Be(!HostGame.IsPoE2);
+            settings.ShowUltimatumOptionOverlay.Value.Should().BeTrue();
+        }
+
         private sealed class ProbeOptionElement(RectangleF clientRect) : Element
         {
             public RectangleF CurrentRect { get; set; } = clientRect;

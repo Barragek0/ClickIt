@@ -29,7 +29,7 @@ namespace ClickIt.Features.Click.Selection
             if (_dependencies.LabelInteraction.TryCorruptEssence(nextLabel, mechanicId, windowTopLeft))
                 return true;
 
-            if (!_dependencies.Settings.IsInitialUltimatumClickEnabled() || !UltimatumLabelMath.IsUltimatumLabel(nextLabel))
+            if (HostGame.IsPoE2 || !_dependencies.Settings.IsInitialUltimatumClickEnabled() || !UltimatumLabelMath.IsUltimatumLabel(nextLabel))
                 return false;
 
             if (_dependencies.UltimatumAutomation.TryClickPreferredModifier(nextLabel, windowTopLeft))

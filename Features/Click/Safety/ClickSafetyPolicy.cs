@@ -15,7 +15,11 @@ namespace ClickIt.Features.Click.Safety
 
         public static bool IsCursorInsideWindow(RectangleF windowArea, Vector2 cursorAbsolute)
         {
-            return cursorAbsolute.X >= windowArea.X
+            return float.IsFinite(windowArea.X) && float.IsFinite(windowArea.Y)
+                && float.IsFinite(windowArea.Width) && float.IsFinite(windowArea.Height)
+                && windowArea.Width > 0f && windowArea.Height > 0f
+                && float.IsFinite(cursorAbsolute.X) && float.IsFinite(cursorAbsolute.Y)
+                && cursorAbsolute.X >= windowArea.X
                 && cursorAbsolute.Y >= windowArea.Y
                 && cursorAbsolute.X <= windowArea.X + windowArea.Width
                 && cursorAbsolute.Y <= windowArea.Y + windowArea.Height;

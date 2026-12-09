@@ -3,6 +3,76 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class ClickLabelInteractionServiceTests
     {
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(false, false, false)]
+        [DataRow(true, false, true)]
+        [DataRow(false, true, true)]
+        public void ResolvedLabel_MissingHoverIdentityIsRejectedOnlyWhenRequired(bool lazy, bool verify, bool strict)
+        {
+            var label = OffscreenStickyTargetGraphShaper.CreateVisibleLabel(EntityProbeFactory.Create(path: "Metadata/CraftingUnlocks/Recipe"));
+            var settings = new ClickItSettings();
+            settings.LazyMode.Value = lazy;
+            settings.VerifyUIHoverWhenNotLazy.Value = verify;
+            var service = CreateService(request => request.CanDispatchClick!(),
+                labelInteractionPort: new MutableMechanicPort { MechanicId = MechanicIds.CraftingRecipes }, settings: settings);
+
+            service.PerformResolvedLabelInteraction(Vector2.Zero, label, MechanicIds.CraftingRecipes)
+                .Should().Be(!HostGame.IsPoE2 || !strict);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TrackedLabel_ForcedHoverVerificationRejectsMissingIdentityOnPoE2()
+        {
+            var label = OffscreenStickyTargetGraphShaper.CreateVisibleLabel(EntityProbeFactory.Create(path: "Metadata/Chests/Abyss"));
+            var service = CreateService(request => request.CanDispatchClick?.Invoke() != false,
+                labelInteractionPort: new MutableMechanicPort { MechanicId = MechanicIds.AbyssChests }, settings: new ClickItSettings());
+
+            service.PerformTrackedLabelClick(Vector2.Zero, label, true, MechanicIds.AbyssChests, [label])
+                .Should().Be(!HostGame.IsPoE2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ResolvedLabel_RechecksEntityValidityAtDispatchOnPoE2()
+        {
+            var item = (EntityProbe)EntityProbeFactory.Create(path: "Metadata/CraftingUnlocks/Recipe");
+            var label = OffscreenStickyTargetGraphShaper.CreateVisibleLabel(item);
+            var port = new MutableMechanicPort { MechanicId = MechanicIds.CraftingRecipes };
+            var service = CreateService(request =>
+            {
+                request.CanDispatchClick!().Should().BeTrue();
+                item.IsValid = false;
+                return request.CanDispatchClick();
+            }, labelInteractionPort: port, settings: new ClickItSettings());
+
+            bool clicked = service.PerformResolvedLabelInteraction(Vector2.Zero, label, MechanicIds.CraftingRecipes);
+
+            clicked.Should().Be(!HostGame.IsPoE2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TrackedChestRetry_RechecksOriginalMechanicOnPoE2()
+        {
+            var port = new MutableMechanicPort { MechanicId = MechanicIds.AbyssChests };
+            var label = OffscreenStickyTargetGraphShaper.CreateVisibleLabel(EntityProbeFactory.Create(path: "Metadata/Chests/Abyss"));
+            var service = CreateService(request =>
+            {
+                if (!HostGame.IsPoE2)
+                    return request.CanDispatchClick == null;
+                request.CanDispatchClick.Should().NotBeNull();
+                request.CanDispatchClick!().Should().BeTrue();
+                port.MechanicId = null;
+                return request.CanDispatchClick();
+            }, labelInteractionPort: port, settings: new ClickItSettings());
+
+            bool clicked = service.PerformTrackedLabelClick(Vector2.Zero, label, false, MechanicIds.AbyssChests, [label]);
+
+            clicked.Should().Be(!HostGame.IsPoE2);
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void CrawlerChartCheck_RequiresAReadableValidClosedChart()

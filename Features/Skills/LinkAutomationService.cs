@@ -157,7 +157,7 @@ internal sealed class LinkAutomationService(
         PublishDebugSnapshot(debug);
 
         // The projection reads Entity.PosNum in world space and returns game-client coordinates. Validate that point before converting it to desktop coordinates.
-        if (Keyboard.IsKeyDown(binding.BoundKey)
+        if (Keyboard.IsKeyDown(HostGame.IsPoE2 ? binding.BoundKey & Keys.KeyCode : binding.BoundKey)
             || !EntityScreenProjection.TryProjectEntityScreen(_gameController, target, out Vector2 targetClientPosition))
         {
             PublishDebugSnapshot(debug with { Status = "Target projection unavailable or skill key held", PositionCheck = "Projection/key check failed" });
@@ -206,21 +206,22 @@ internal sealed class LinkAutomationService(
             HasTargetPosition = true
         };
         PublishDebugSnapshot(debug);
-        if (GameInputSafety.ShouldBlockInput(_gameController, _settings))
+        if (!_inputHandler.CanPerformBackgroundAutomation(_gameController))
         {
-            PublishDebugSnapshot(debug with { Status = "Skipped: game is paused" });
+            PublishDebugSnapshot(debug with { Status = "Skipped: background input is blocked" });
             return;
         }
-        Input.SetCursorPos(new NumVector2(targetScreenPosition.X, targetScreenPosition.Y));
+        if (!_inputHandler.TryDispatchBackgroundInput(_gameController, () => Input.SetCursorPos(new NumVector2(targetScreenPosition.X, targetScreenPosition.Y))))
+            return;
         PublishDebugSnapshot(debug with { Status = _destructive ? "Cursor move requested; casting Destructive Link" : "Cursor move requested; casting Flame Link" });
 
         bool attempted = false;
         try
         {
             ClickPipelineTiming.Sleep(10);
-            if (GameInputSafety.ShouldBlockInput(_gameController, _settings))
+            if (!_inputHandler.CanPerformBackgroundAutomation(_gameController))
             {
-                PublishDebugSnapshot(debug with { Status = "Skipped: game is paused" });
+                PublishDebugSnapshot(debug with { Status = "Skipped: background input is blocked" });
                 return;
             }
             if (!LinkAutomationPolicy.IsNonPlayerTarget(target))
@@ -229,14 +230,15 @@ internal sealed class LinkAutomationService(
                 return;
             }
 
-            attempted = true;
-            Keyboard.KeyPress(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs);
+            attempted = _inputHandler.TryDispatchBackgroundInput(_gameController, () => Keyboard.KeyPressSkillBinding(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs));
+            if (!attempted)
+                return;
         }
         finally
         {
             // Skill automation always restores the user's cursor; the lazy-mode cursor setting only applies to ClickIt's item-click flow.
-            if (!GameInputSafety.ShouldBlockInput(_gameController, _settings))
-                Input.SetCursorPos(new NumVector2(cursorBefore.X, cursorBefore.Y));
+            if (_inputHandler.CanPerformBackgroundAutomation(_gameController))
+                _inputHandler.TryDispatchBackgroundInput(_gameController, () => Input.SetCursorPos(new NumVector2(cursorBefore.X, cursorBefore.Y)), allowWhenDisabled: true);
             if (attempted)
                 RecordCastAttempt(targetId);
         }

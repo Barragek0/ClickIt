@@ -28,7 +28,7 @@ namespace ClickIt.Features.Click
         public ProcessingSection ProcessingSection => ProcessingSection.Ultimatum;
 
         public bool IsEnabled(ClickItSettings settings)
-            => settings.ShowUltimatumOptionOverlay?.Value == true;
+            => !HostGame.IsPoE2 && settings.ShowUltimatumOptionOverlay?.Value == true;
 
         public void Refresh(OverlayRefreshContext ctx)
             => _refreshPreview();

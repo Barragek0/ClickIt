@@ -506,6 +506,12 @@ namespace ClickIt.Tests.Features.Click
 
         private sealed class StubOffscreenRuntimeSeam : IOffscreenRuntimeSeam
         {
+            public PathMovementMode ReadMovementBindings(GameController gameController, out MovementBindings bindings)
+            {
+                bindings = default;
+                return PathMovementMode.Click;
+            }
+
             public Entity? Player { get; init; }
 
             public Vector2 PlayerGrid { get; init; }

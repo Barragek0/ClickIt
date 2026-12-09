@@ -15,12 +15,14 @@ namespace ClickIt.Features.Click.Selection
     {
         private readonly ManualCursorVisibleMechanicSelectorDependencies _dependencies = dependencies;
 
-        internal bool TryClick(Vector2 cursorAbsolute, Vector2 windowTopLeft)
+        internal bool TryClick(Vector2 cursorAbsolute, Vector2 windowTopLeft, Func<string?, Entity?, bool>? allowCandidate = null)
         {
             float bestDistanceSq = float.MaxValue;
             ManualCursorVisibleMechanicSelection? selected = null;
 
-            Entity? shrine = _dependencies.VisibleMechanics.ResolveNextShrineCandidate();
+            Entity? shrine = HostGame.IsPoE2
+                ? _dependencies.VisibleMechanics.ResolveShrineNearCursor(cursorAbsolute, windowTopLeft)
+                : _dependencies.VisibleMechanics.ResolveNextShrineCandidate();
             if (shrine != null && TryProjectEntityScreenPosition(_dependencies.GameController, shrine, out Vector2 shrineClickPos))
             {
                 TrySelectCandidate(
@@ -81,6 +83,11 @@ namespace ClickIt.Features.Click.Selection
                 return false;
 
             ManualCursorVisibleMechanicSelection resolvedSelection = selected.Value;
+            string? selectedMechanic = resolvedSelection.IsShrine ? MechanicIds.Shrines
+                : resolvedSelection.IsCursedCurrency ? MechanicIds.UltimatumCursedCurrency
+                : resolvedSelection.SettlersMechanicId ?? MechanicIds.LostShipment;
+            if (allowCandidate?.Invoke(selectedMechanic, resolvedSelection.Entity) == false)
+                return false;
             bool clicked = _dependencies.LabelInteraction.PerformManualCursorInteraction(
                 cursorAbsolute,
                 !resolvedSelection.IsShrine && SettlersMechanicPolicy.RequiresHoldClick(resolvedSelection.SettlersMechanicId),

@@ -1,10 +1,18 @@
 namespace ClickIt.Features.Click.Runtime
 {
-    // Accumulates intentional safety sleeps in the click pipeline (cursor-settle, UI-hover verification, post-click settle, movement-skill cast) so the measured click "processing" time can be separated from deliberate wait time. Thread-static because the click coroutine is a dedicated thread; Reset/Consume bracket each click tick on that same thread.
+    // Accumulates intentional safety sleeps so click processing time excludes deliberate waits.
+    // PoE2 restores this thread-local value around each coroutine step, including after a worker change.
     internal static class ClickPipelineTiming
     {
         [ThreadStatic]
         private static long s_sleepTicks;
+
+        // PoE2's scheduler restores this ambient value when a coroutine changes workers.
+        internal static long CurrentSleepTicks
+        {
+            get => s_sleepTicks;
+            set => s_sleepTicks = value;
+        }
 
         internal static void Sleep(int milliseconds)
         {

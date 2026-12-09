@@ -9,7 +9,11 @@ namespace ClickIt.Features.Click.Runtime
         Func<string, bool> EnsureCursorInsideGameWindowForClick,
         Func<Vector2, string, bool> PointIsInClickableArea,
         Action<string> DebugLog,
-        Func<long>? GetTimestampMs = null);
+        Func<long>? GetTimestampMs = null,
+        Func<bool>? IsInputAvailable = null,
+        Func<Action, bool>? DispatchInput = null,
+        Func<bool>? IsAutomaticInputActive = null,
+        Func<bool>? CanDispatchMovementInput = null);
 
     internal sealed class MovementSkillCoordinator(MovementSkillCoordinatorDependencies dependencies)
     {
@@ -20,14 +24,14 @@ namespace ClickIt.Features.Click.Runtime
         private string? _castDelayTargetPath;
         private long _castDelayStartTimestampMs;
 
-        public bool TryUseMovementSkillForOffscreenPathing(string targetPath, Vector2 targetScreen, bool builtPath, out Vector2 castPoint, out string debugReason)
+        public bool TryUseMovementSkillForOffscreenPathing(string targetPath, Vector2 targetScreen, bool builtPath, out Vector2 castPoint, out string debugReason, Func<bool>? canContinueMovement = null)
         {
             castPoint = default;
             debugReason = string.Empty;
 
-            if (GameInputSafety.ShouldBlockInput(_dependencies.GameController, _dependencies.Settings))
+            if (_dependencies.IsInputAvailable?.Invoke() == false || GameInputSafety.ShouldBlockInput(_dependencies.GameController, _dependencies.Settings))
             {
-                debugReason = "Skipped: game is paused.";
+                debugReason = "Skipped: input is unavailable or the game is paused.";
                 return false;
             }
 
@@ -84,30 +88,34 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
             }
 
-            if (GameInputSafety.ShouldBlockInput(_dependencies.GameController, _dependencies.Settings))
+            if (_dependencies.IsInputAvailable?.Invoke() == false || GameInputSafety.ShouldBlockInput(_dependencies.GameController, _dependencies.Settings))
             {
-                debugReason = "Skipped: game is paused.";
+                debugReason = "Skipped: input is unavailable or the game is paused.";
                 return false;
             }
 
             if (!Mouse.DisableNativeInput)
             {
-                Input.SetCursorPos(new NumVector2(castPoint.X, castPoint.Y));
+                Vector2 position = castPoint;
+                if (!DispatchInput(() => Input.SetCursorPos(new NumVector2(position.X, position.Y)), canContinueMovement))
+                    return false;
                 ClickPipelineTiming.Sleep(10);
             }
 
-            if (GameInputSafety.ShouldBlockInput(_dependencies.GameController, _dependencies.Settings))
+            if (_dependencies.IsInputAvailable?.Invoke() == false || GameInputSafety.ShouldBlockInput(_dependencies.GameController, _dependencies.Settings))
             {
-                debugReason = "Skipped: game is paused.";
+                debugReason = "Skipped: input is unavailable or the game is paused.";
                 return false;
             }
 
-            Keyboard.KeyPress(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs);
-            _dependencies.RuntimeState.LastMovementSkillUseTimestampMs = now;
+            if (!DispatchInput(() => Keyboard.KeyPressSkillBinding(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs), canContinueMovement))
+                return false;
+            long castCompletedAt = HostGame.IsPoE2 ? _getTimestampMs() : now;
+            _dependencies.RuntimeState.LastMovementSkillUseTimestampMs = castCompletedAt;
             int postCastClickBlockMs = ResolveMovementSkillPostCastClickBlockMsForCast(binding.InternalName);
-            _dependencies.RuntimeState.MovementSkillPostCastClickBlockUntilTimestampMs = postCastClickBlockMs > 0 ? now + postCastClickBlockMs : 0;
+            _dependencies.RuntimeState.MovementSkillPostCastClickBlockUntilTimestampMs = postCastClickBlockMs > 0 ? castCompletedAt + postCastClickBlockMs : 0;
             int statusPollWindowMs = MovementSkillMath.ResolveMovementSkillStatusPollWindowMs(postCastClickBlockMs, binding.InternalName);
-            _dependencies.RuntimeState.MovementSkillStatusPollUntilTimestampMs = statusPollWindowMs > 0 ? now + statusPollWindowMs : 0;
+            _dependencies.RuntimeState.MovementSkillStatusPollUntilTimestampMs = statusPollWindowMs > 0 ? castCompletedAt + statusPollWindowMs : 0;
             _dependencies.RuntimeState.LastUsedMovementSkillEntry = statusPollWindowMs > 0 ? binding.Entry : null;
             _dependencies.PerformanceMonitor.RecordClickInterval();
             _dependencies.DebugLog($"[TryUseMovementSkillForOffscreenPathing] Cast movement skill '{binding.InternalName}' with key '{binding.BoundKey}'");
@@ -157,6 +165,30 @@ namespace ClickIt.Features.Click.Runtime
             _dependencies.RuntimeState.MovementSkillStatusPollUntilTimestampMs = 0;
             _dependencies.RuntimeState.LastUsedMovementSkillEntry = null;
             return false;
+        }
+
+        private bool DispatchInput(Action input, Func<bool>? canContinueMovement = null)
+        {
+            bool performed = false;
+            void DispatchIfAuthorized()
+            {
+                if (_dependencies.IsAutomaticInputActive?.Invoke() == false)
+                    return;
+                if (HostGame.IsPoE2 && (!_dependencies.Settings.Enable.Value
+                    || _dependencies.Settings.UseMovementSkillsForOffscreenPathfinding.Value != true
+                    || _dependencies.CanDispatchMovementInput?.Invoke() != true
+                    || canContinueMovement?.Invoke() == false))
+                    return;
+                input();
+                performed = true;
+            }
+
+            if (_dependencies.DispatchInput != null)
+                return _dependencies.DispatchInput(DispatchIfAuthorized) && performed;
+            if (_dependencies.IsInputAvailable?.Invoke() == false)
+                return false;
+            DispatchIfAuthorized();
+            return performed;
         }
 
         public int ResolveMovementSkillPostCastClickBlockMsForCast(string? movementSkillInternalName)

@@ -32,6 +32,11 @@ namespace ClickIt.Tests.Features.Click
                 static (_, _) => true);
             try
             {
+                if (HostGame.IsPoE2)
+                {
+                    resolver.ResolveCursedCurrencyWalkTarget().Should().BeNull();
+                    return;
+                }
                 resolver.ResolveCursedCurrencyWalkTarget().Should().BeSameAs(currency);
                 (resolver.ResolveCursedCurrencyWalkTarget(new HashSet<long> { 42 }) == null).Should().BeTrue();
                 resolver.ResolveCursedCurrencyWalkTarget(new HashSet<long> { 43 }).Should().BeSameAs(currency);
@@ -63,7 +68,7 @@ namespace ClickIt.Tests.Features.Click
                 path: "Metadata/MiscellaneousObjects/Ultimatum/UltimatumCursedCurrency/UltiimatumCursedCurrencyChaos",
                 address: 42, distancePlayer: 100f);
 
-            resolver.IsEligibleCursedCurrencyWalkTarget(target).Should().BeTrue();
+            resolver.IsEligibleCursedCurrencyWalkTarget(target).Should().Be(!HostGame.IsPoE2);
             settings.ClickUltimatumCursedCurrency.Value = false;
             resolver.IsEligibleCursedCurrencyWalkTarget(target).Should().BeFalse();
             settings.ClickUltimatumCursedCurrency.Value = true;

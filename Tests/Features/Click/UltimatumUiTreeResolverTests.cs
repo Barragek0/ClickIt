@@ -73,6 +73,22 @@ namespace ClickIt.Tests.Features.Click
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void ResolveKnownTooltipModifier_RecognizesPoE2TierFiveOnlyOnPoE2()
+        {
+            string result = UltimatumUiTreeResolver.ResolveKnownTooltipModifier(
+                new ReflectionFriendlyTextNode { Text = "Reduced Resistances V" });
+            result.Should().Be(HostGame.IsPoE2 ? "Reduced Resistances V" : string.Empty);
+            if (HostGame.IsPoE2)
+            {
+                UltimatumModifierPriorityMatcher.GetModifierPriorityIndex(result, new ClickItSettings().GetUltimatumModifierPriority())
+                    .Should().NotBe(int.MaxValue);
+                UltimatumUiTreeResolver.ResolveKnownTooltipModifier(new ReflectionFriendlyTextNode { Text = "Entangling Monsters" })
+                    .Should().Be("Entangling Monsters");
+            }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ResolveKnownTooltipModifier_FindsTieredTitleAfterUnrelatedText()
         {
             var tooltip = new ReflectionFriendlyNode

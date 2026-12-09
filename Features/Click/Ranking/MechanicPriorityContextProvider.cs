@@ -19,10 +19,11 @@ namespace ClickIt.Features.Click.Ranking
 
         public void Refresh()
         {
+            var (order, ignoreDistance, within) = _settings.GetMechanicPrioritySettings();
             _ = _snapshotProvider.Refresh(
-                _settings.GetMechanicPriorityOrder(),
-                _settings.GetMechanicPriorityIgnoreDistanceIds(),
-                _settings.GetMechanicPriorityIgnoreDistanceWithinById());
+                order,
+                ignoreDistance,
+                within);
         }
     }
 }

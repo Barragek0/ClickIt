@@ -148,8 +148,9 @@ namespace ClickIt.Features.Pathfinding
             long terrainAllocStart = GC.GetAllocatedBytesForCurrentThread();
             if (!PathTerrainSnapshotProvider.TryRefreshTerrainData(gameController, _terrainCache, out bool[][] walkable, out GridPoint dims, out bool terrainFromCache, forceTerrainRefresh, start, goal))
             {
-                AddDebugStage("Pathfind: aborted - terrain/pathfinding data unavailable");
-                return Fail("Terrain/pathfinding data unavailable.");
+                string reason = _terrainCache.UsingUnconfirmedOwner ? UnconfirmedTerrainFailureReason : "Terrain/pathfinding data unavailable.";
+                AddDebugStage($"Pathfind: aborted - {reason}");
+                return Fail(reason);
             }
 
             AddDebugStage(terrainFromCache

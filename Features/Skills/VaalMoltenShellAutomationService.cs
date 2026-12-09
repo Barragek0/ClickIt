@@ -19,7 +19,7 @@ internal sealed class VaalMoltenShellAutomationService(ClickItSettings settings,
             object? skillBar = gameController.IngameState?.IngameUi?.SkillBar;
             if (!SkillBarBindingResolver.TryFindReadySkillBinding(skillBar, "vaal_molten_shell", out SkillBinding binding, out _)
                 || !SkillBarBindingResolver.TryResolveSkillRuntimeState(binding.Entry, out bool isUsing, out bool? allowed, out bool? usable)
-                || isUsing || allowed == false || usable != true || Keyboard.IsKeyDown(binding.BoundKey))
+                || isUsing || allowed == false || usable != true || Keyboard.IsKeyDown(HostGame.IsPoE2 ? binding.BoundKey & Keys.KeyCode : binding.BoundKey))
                 return;
 
             if (!always)
@@ -48,7 +48,8 @@ internal sealed class VaalMoltenShellAutomationService(ClickItSettings settings,
                 }
             }
 
-            Keyboard.KeyPress(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs);
+            if (inputHandler.CanPerformBackgroundAutomation(gameController))
+                inputHandler.TryDispatchBackgroundInput(gameController, () => Keyboard.KeyPressSkillBinding(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs));
         }
         catch
         {

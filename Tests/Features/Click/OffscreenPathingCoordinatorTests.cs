@@ -334,6 +334,8 @@ namespace ClickIt.Tests.Features.Click
 
             InvokeTryStartTraversal(coordinator, currency, out _).Should().BeFalse();
             runtimeState.StickyOffscreenTargetAddress.Should().Be(0);
+            if (HostGame.IsPoE2)
+                return;
             Thread.Sleep(70);
             InvokeTryStartTraversal(coordinator, currency, out _).Should().BeTrue();
             runtimeState.StickyOffscreenTargetAddress.Should().Be(12);
@@ -352,6 +354,8 @@ namespace ClickIt.Tests.Features.Click
                 address: 12, path: "Metadata/MiscellaneousObjects/Ultimatum/UltimatumCursedCurrency/UltiimatumCursedCurrencyChaos", distancePlayer: 20f);
 
             InvokeTryStartTraversal(coordinator, currency, out _).Should().BeFalse();
+            if (HostGame.IsPoE2)
+                return;
             Thread.Sleep(70);
             RuntimeMemberAccessor.SetRequiredMember(coordinator, "_blockedTargetAddress", 12L);
             RuntimeMemberAccessor.SetRequiredMember(coordinator, "_blockedAtMs", Environment.TickCount64);
@@ -1418,6 +1422,10 @@ namespace ClickIt.Tests.Features.Click
             captured.Should().NotBeNull(string.Join(" | ", logs));
             captured!.Value.Interval.Should().Be(IntervalKind.Walk);
             captured.Value.ValidateSettledHover.Should().NotBeNull();
+            if (HostGame.IsPoE2)
+                captured.Value.CanDispatchClick.Should().NotBeNull("protected walking rechecks its settings at dispatch");
+            else
+                captured.Value.CanDispatchClick.Should().BeNull();
             LabelClickPointSearch.IsPointInsideRect(captured.Value.ClientClickPosition!.Value, crawlerRect).Should().BeFalse();
         }
 
@@ -1718,6 +1726,12 @@ namespace ClickIt.Tests.Features.Click
 
         private sealed class StubOffscreenRuntimeSeam : IOffscreenRuntimeSeam
         {
+            public PathMovementMode ReadMovementBindings(GameController gameController, out MovementBindings bindings)
+            {
+                bindings = default;
+                return PathMovementMode.Click;
+            }
+
             public Entity? Player { get; init; }
 
             public Vector2 PlayerGrid { get; init; }

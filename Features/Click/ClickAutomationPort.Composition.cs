@@ -56,12 +56,13 @@ namespace ClickIt.Features.Click
             ClickAutomationSupport.EnsureCursorInsideGameWindowForClick,
             ClickAutomationSupport.IsClickableInEitherSpace,
             ClickAutomationSupport.DebugLog,
-            (clickPos, clickElement, allowWhenPaused) => LockedInteractionDispatcher.PerformClick(clickPos, clickElement, _gameController, allowWhenPaused: allowWhenPaused,
+            (clickPos, clickElement, allowWhenPaused, allowWhenHotkeyInactive) => LockedInteractionDispatcher.PerformClick(clickPos, clickElement, _gameController, allowWhenPaused: allowWhenPaused, allowWhenHotkeyInactive: allowWhenHotkeyInactive,
                 canDispatchClick: () => allowWhenPaused ? _settings.IsOtherUltimatumClickEnabled() : _settings.IsInitialUltimatumClickEnabled()),
             _performanceMonitor.RecordClickInterval,
             ClickAutomationSupport.ShouldCaptureUltimatumDebug,
             ClickAutomationSupport.PublishUltimatumEvent,
-            LockedInteractionDispatcher.ElementLock));
+            LockedInteractionDispatcher.ElementLock,
+            _inputHandler.TryDispatchInput));
 
         private ClickLabelInteractionService LabelInteraction => field ??= new(new ClickLabelInteractionServiceDependencies(
             _settings,
@@ -82,7 +83,10 @@ namespace ClickIt.Features.Click
             _inventory,
             IsClientPointClickable: PointIsInClickableArea,
             CanStartSimulacrumRound: label => ChestLootSettlement.CanStartSimulacrumRound(
-                label, Environment.TickCount64, out _, refreshDrops: true)));
+                label, Environment.TickCount64, out _, refreshDrops: true),
+            IsInputAvailable: () => _inputHandler.IsInputAvailable,
+            DispatchInput: _inputHandler.TryDispatchInput,
+            CanDispatchManualInput: CanDispatchManualInput));
 
         private ChestLootSettlementTracker ChestLootSettlement => field ??= new(new ChestLootSettlementTrackerDependencies(
             _settings,
@@ -149,7 +153,9 @@ namespace ClickIt.Features.Click
             GetDelveLabels: () => AreaClassification.IsAzuriteMine(_gameController) ? VisibleLabelSnapshots.GetCachedLabels() : null,
             GetSimulacrumLabels: VisibleLabelSnapshots.GetCachedLabels,
             CanApproachSimulacrum: refresh => ChestLootSettlement.CanApproachSimulacrum(
-                Environment.TickCount64, out _, refreshDrops: refresh)));
+                  Environment.TickCount64, out _, refreshDrops: refresh),
+              InputHandler: _inputHandler,
+              IsAutomaticInputActive: _isAutomaticInputActive));
 
         private ClickRuntimeEngine RegularClick => field ??= new(new ClickRuntimeEngineDependencies(
             Telemetry: new ClickTelemetryDependencies(
@@ -175,7 +181,11 @@ namespace ClickIt.Features.Click
             () => OffscreenPathing.GetRemainingOffscreenPathNodeCount(),
             ClickAutomationSupport.EnsureCursorInsideGameWindowForClick,
             PointIsInClickableArea,
-            ClickAutomationSupport.DebugLog));
+            ClickAutomationSupport.DebugLog,
+            IsInputAvailable: () => _inputHandler.IsInputAvailable,
+            DispatchInput: _inputHandler.TryDispatchInput,
+            IsAutomaticInputActive: _isAutomaticInputActive,
+            CanDispatchMovementInput: () => _inputHandler.CanClick(_gameController, isRitualActive: EntityHelpers.IsRitualActive(_gameController))));
 
         private ClickTickContextFactory TickContextFactory => field ??= new(new ClickTickContextFactoryDependencies(
             getWindowRectangle: () => GameWindowRectResolver.Resolve(_gameController),

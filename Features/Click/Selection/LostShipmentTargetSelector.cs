@@ -13,7 +13,7 @@ namespace ClickIt.Features.Click.Selection
 
         internal LostShipmentCandidate? ResolveNextLostShipmentCandidate(IReadOnlyList<LabelOnGround>? labelsOverride = null)
         {
-            if (!_dependencies.Settings.ClickLostShipmentCrates.Value)
+            if (HostGame.IsPoE2 || !_dependencies.Settings.ClickLostShipmentCrates.Value)
                 return null;
 
             try

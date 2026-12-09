@@ -89,7 +89,8 @@ namespace ClickIt.Features.Shrines
         public Entity? GetNearestClickableShrine(
             Func<Vector2, bool>? isInClickableArea = null,
             Func<Entity, float>? cursorDistanceResolver = null,
-            Func<float, bool>? isDistanceEligible = null)
+            Func<float, bool>? isDistanceEligible = null,
+            bool prioritizeCursor = false)
         {
             Entity? nearestShrine = null;
             float minDistance = float.MaxValue;
@@ -118,6 +119,14 @@ namespace ClickIt.Features.Shrines
                 }
 
                 float cursorDistance = cursorDistanceResolver?.Invoke(shrine) ?? float.MaxValue;
+                if (prioritizeCursor)
+                {
+                    if (!float.IsFinite(cursorDistance) || cursorDistance >= minCursorDistance)
+                        continue;
+                    minCursorDistance = cursorDistance;
+                    nearestShrine = shrine;
+                    continue;
+                }
                 bool isCloserByDistance = distance < minDistance;
                 bool isDistanceTieButCursorCloser = SystemMath.Abs(distance - minDistance) <= 0.001f
                     && cursorDistance < minCursorDistance;

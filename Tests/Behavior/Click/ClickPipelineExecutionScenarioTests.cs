@@ -139,7 +139,8 @@ namespace ClickIt.Tests.Behavior.Click
                 GroundItemsDecision());
 
             harness.InteractionsExecuted.Should().Be(0);
-            result.ShouldRunPostActions.Should().BeTrue("the existing execution path requests post actions after a rejected dispatch");
+            result.ShouldRunPostActions.Should().Be(!HostGame.IsPoE2,
+                "a rejected PoE2 click must not trigger the item-view post action");
         }
 
 #if CLICKIT_POE2
@@ -222,6 +223,7 @@ namespace ClickIt.Tests.Behavior.Click
             config.ClickDelveSpawners = true;
             config.ClickEssences = essenceEnabled;
             var harness = new ClickPipelineScenarioFactory.ScenarioHarness(config);
+            harness.Settings.CorruptAllEssences.Value = true;
             RectangleF fossilRect = new(500, 300, 160, 40);
             RectangleF essenceRect = new(essenceOffscreen ? 2200 : 700, 300, 160, 40);
             var fossil = ClickPipelineScenarioFactory.CreateLabel(fossilRect,
@@ -445,6 +447,7 @@ namespace ClickIt.Tests.Behavior.Click
             harness.CurrentLabels = [starter];
 
             long now = Environment.TickCount64;
+            if (HostGame.IsPoE2) harness.SettlementTracker.ObserveSimulacrumRound(now - 500);
             harness.SettlementTracker.ObserveSimulacrumRound(now);
             harness.ExecutionEngine.Execute(harness.CreateContext(true, harness.CurrentLabels),
                 harness.CreateCandidates(starter, MechanicIds.Simulacrum), GroundItemsDecision());

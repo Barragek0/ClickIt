@@ -55,10 +55,17 @@ namespace ClickIt.Features.Altars
         }
 
         public void ProcessAltarScanningLogic()
-            => ScanPipeline.ProcessScan(
+        {
+            if (HostGame.IsPoE2)
+            {
+                _altarStore.Clear();
+                return;
+            }
+            ScanPipeline.ProcessScan(
                 _cachedLabels,
                 _settings.HighlightExarchAltars,
                 _settings.HighlightEaterAltars);
+        }
 
     }
 }

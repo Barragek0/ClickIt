@@ -63,7 +63,7 @@ namespace ClickIt.Features.Click.Interaction
                 return false;
 
             if (gameWindowRect.Width <= 0 || gameWindowRect.Height <= 0)
-                return true;
+                return false;
 
             if (!TryGetIntersection(gameWindowRect, virtualScreenRect, out RectangleF allowedRect))
                 return false;
@@ -72,6 +72,9 @@ namespace ClickIt.Features.Click.Interaction
         }
 
         internal static bool TryValidateAutomationScreenPoint(Vector2 point, GameController? gameController, out string reason)
+            => TryValidateAutomationScreenPoint(point, gameController, GameWindowRectResolver.Resolve, out reason);
+
+        internal static bool TryValidateAutomationScreenPoint(Vector2 point, GameController? gameController, Func<GameController?, RectangleF> resolveWindow, out string reason)
         {
             RectangleF virtualScreenRect = GetVirtualScreenBounds();
             if (!IsPointInsideRect(point, virtualScreenRect))
@@ -80,7 +83,13 @@ namespace ClickIt.Features.Click.Interaction
                 return false;
             }
 
-            RectangleF gameWindowRect = GameWindowRectResolver.Resolve(gameController);
+            RectangleF gameWindowRect;
+            try { gameWindowRect = resolveWindow(gameController); }
+            catch
+            {
+                reason = "game window bounds are unavailable";
+                return false;
+            }
             if (!IsSafeAutomationPoint(point, gameWindowRect, virtualScreenRect))
             {
                 reason = $"outside safe game window bounds {gameWindowRect}";

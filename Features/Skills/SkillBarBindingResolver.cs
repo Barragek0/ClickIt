@@ -234,6 +234,27 @@ namespace ClickIt.Features.Skills
                 return false;
 
             string normalized = keyText.Trim().ToUpperInvariant();
+            Keys modifiers = Keys.None;
+            if (HostGame.IsPoE2 && normalized.Contains('+'))
+            {
+                string[] parts = normalized.Split('+', StringSplitOptions.TrimEntries);
+                if (parts.Length < 2 || parts.Any(static part => part.Length == 0))
+                    return false;
+                for (int i = 0; i < parts.Length - 1; i++)
+                {
+                    Keys modifier = parts[i] switch
+                    {
+                        "CTRL" or "CONTROL" => Keys.Control,
+                        "SHIFT" => Keys.Shift,
+                        "ALT" => Keys.Alt,
+                        _ => Keys.None,
+                    };
+                    if (modifier == Keys.None || (modifiers & modifier) != 0)
+                        return false;
+                    modifiers |= modifier;
+                }
+                normalized = parts[^1];
+            }
             string[] modifierSplit = normalized.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (modifierSplit.Length > 0)
                 normalized = modifierSplit[^1];
@@ -248,24 +269,32 @@ namespace ClickIt.Features.Skills
                 char c = normalized[0];
                 if (c is >= 'A' and <= 'Z')
                 {
-                    key = Keys.A + (c - 'A');
+                    key = (Keys.A + (c - 'A')) | modifiers;
                     return true;
                 }
 
                 if (c is >= '0' and <= '9')
                 {
-                    key = Keys.D0 + (c - '0');
+                    key = (Keys.D0 + (c - '0')) | modifiers;
                     return true;
                 }
             }
 
             if (normalized.StartsWith('F') && int.TryParse(normalized[1..], out int fNum) && fNum >= 1 && fNum <= 24)
             {
-                key = Keys.F1 + (fNum - 1);
+                key = (Keys.F1 + (fNum - 1)) | modifiers;
                 return true;
             }
 
-            return Enum.TryParse(normalized, ignoreCase: true, out key);
+            if (!Enum.TryParse(normalized, ignoreCase: true, out key) || (HostGame.IsPoE2 && key == Keys.None))
+                return false;
+            key |= modifiers;
+            if (HostGame.IsPoE2 && (key & Keys.KeyCode) == Keys.None)
+            {
+                key = Keys.None;
+                return false;
+            }
+            return true;
         }
 
         internal static List<object?> GetThreadSkillBarEntriesBuffer(int capacity)

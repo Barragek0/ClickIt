@@ -3,12 +3,286 @@ namespace ClickIt.Tests.Features.Click.Interaction
     [TestClass]
     public class InteractionExecutorTests
     {
+        [DataTestMethod]
+        [DataRow(0)]
+        [DataRow(1)]
+        [DataRow(2)]
+        [TestCategory("Regression")]
+        public void LockedDispatcher_RechecksAutomaticClickPolicyOnPoE2(int mode)
+        {
+            var settings = new ClickItSettings();
+            settings.LazyMode.Value = true;
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow);
+            int checks = 0;
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true,
+                isAutomaticInputActive: () => false,
+                canDispatchAutomaticInput: (_, _) => { checks++; return false; });
+            GameController? controller = UnpausedInputController.Create();
+
+            bool dispatched = mode switch
+            {
+                0 => dispatcher.PerformClick(new Vector2(50, 50), null, controller),
+                1 => dispatcher.PerformHoldClick(new Vector2(50, 50), null, controller),
+                _ => dispatcher.PerformGuardedClick(new Vector2(50, 50), controller, IntervalKind.Click, static _ => true, false),
+            };
+
+            dispatched.Should().BeFalse();
+            checks.Should().Be(HostGame.IsPoE2 ? 1 : 0);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void LockedDispatcher_LeavesManualAndPortalAuthorizationToTheirOwnOwners()
+        {
+            var settings = new ClickItSettings();
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow);
+            int checks = 0;
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true,
+                canDispatchAutomaticInput: (_, _) => { checks++; return false; });
+            GameController? controller = UnpausedInputController.Create();
+
+            dispatcher.PerformClick(new Vector2(-500, -500), null, controller, allowWhenHotkeyInactive: true).Should().BeFalse();
+            dispatcher.PerformClick(new Vector2(-500, -500), null, controller, allowWhenHotkeyInactive: true, portalScrollClick: true).Should().BeFalse();
+            checks.Should().Be(0);
+        }
+
+        [DataTestMethod]
+        [DataRow(0)]
+        [DataRow(1)]
+        [DataRow(2)]
+        [TestCategory("Regression")]
+        public void LockedDispatcher_RechecksManualModeOnPoE2(int mode)
+        {
+            var settings = new ClickItSettings();
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow);
+            int checks = 0;
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true,
+                canDispatchManualInput: () => { checks++; return false; });
+            GameController? controller = UnpausedInputController.Create();
+
+            bool dispatched = mode switch
+            {
+                0 => dispatcher.PerformClick(new Vector2(-500, -500), null, controller, allowWhenHotkeyInactive: true),
+                1 => dispatcher.PerformHoldClick(new Vector2(-500, -500), null, controller, allowWhenHotkeyInactive: true),
+                _ => dispatcher.PerformGuardedClick(new Vector2(-500, -500), controller, IntervalKind.Click, static _ => true, true),
+            };
+
+            dispatched.Should().BeFalse();
+            checks.Should().Be(HostGame.IsPoE2 ? 1 : 0);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void LockedDispatcher_PortalClickDoesNotRequireManualMode()
+        {
+            var settings = new ClickItSettings();
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow);
+            int checks = 0;
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true,
+                canDispatchManualInput: () => { checks++; return false; });
+
+            dispatcher.PerformClick(new Vector2(-500, -500), null, UnpausedInputController.Create(),
+                allowWhenHotkeyInactive: true, portalScrollClick: true).Should().BeFalse();
+            checks.Should().Be(0);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void LockedDispatcher_RejectsManualClickWhenModeChangesDuringPreparationOnPoE2()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            var settings = new ClickItSettings();
+            var monitor = new PerformanceMonitor(settings);
+            var executor = new InteractionExecutor(settings, monitor, () => true, TestWindow);
+            int checks = 0;
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true,
+                canDispatchManualInput: () => ++checks == 1);
+
+            bool dispatched = dispatcher.PerformClick(new Vector2(50, 50), null, UnpausedInputController.Create(),
+                allowWhenHotkeyInactive: true);
+
+            dispatched.Should().BeFalse();
+            checks.Should().Be(2);
+            monitor.GetDebugSnapshot().Intervals.Should().NotContainKey(IntervalKind.Click);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void InputDispatch_RechecksAuthorizationInsideDispatchBoundary()
+        {
+            var settings = new ClickItSettings();
+            bool enabled = true;
+            bool sent = false;
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow,
+                dispatchInput: action => { enabled = false; action(); return true; });
+            MethodInfo method = typeof(InteractionExecutor).GetMethod("DispatchInput", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+            bool result = (bool)method.Invoke(executor, [new Action(() => sent = true), new Func<bool>(() => enabled)])!;
+
+            result.Should().Be(!HostGame.IsPoE2);
+            sent.Should().Be(!HostGame.IsPoE2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CursorMove_RejectsUnavailableForegroundInsideDispatchOnPoE2()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+
+            var settings = new ClickItSettings();
+            bool enteredDispatch = false;
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow,
+                dispatchInput: action => { enteredDispatch = true; action(); return true; });
+            MethodInfo method = typeof(InteractionExecutor).GetMethod("TryDispatchCursorMove", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+            bool moved = (bool)method.Invoke(executor, [new Vector2(50, 50), null, false, false])!;
+
+            enteredDispatch.Should().BeTrue();
+            moved.Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [DataRow(0)]
+        [DataRow(1)]
+        [DataRow(2)]
+        [TestCategory("Regression")]
+        public void LockedDispatcher_RejectsAutomaticInputWhenLazyModeBecomesBlocked(int mode)
+        {
+            var settings = new ClickItSettings();
+            settings.LazyMode.Value = true;
+            var monitor = new PerformanceMonitor(settings);
+            var executor = new InteractionExecutor(settings, monitor, () => false, TestWindow);
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true, isAutomaticInputActive: () => false);
+            GameController? controller = UnpausedInputController.Create();
+
+            bool dispatched = mode switch
+            {
+                0 => dispatcher.PerformClick(new Vector2(50, 50), null, controller),
+                1 => dispatcher.PerformHoldClick(new Vector2(50, 50), null, controller),
+                _ => dispatcher.PerformGuardedClick(new Vector2(50, 50), controller, IntervalKind.Click, static _ => true, false),
+            };
+
+            dispatched.Should().BeFalse();
+            monitor.GetDebugSnapshot().Intervals.Should().NotContainKey(IntervalKind.Click);
+        }
+
+        [DataTestMethod]
+        [DataRow(0)]
+        [DataRow(1)]
+        [DataRow(2)]
+        [TestCategory("Regression")]
+        public void LockedDispatcher_RejectsEveryClickPathWhenGameLosesFocus(int mode)
+        {
+            var settings = new ClickItSettings();
+            settings.LazyMode.Value = true;
+            var monitor = new PerformanceMonitor(settings);
+            var executor = new InteractionExecutor(settings, monitor, () => true, TestWindow);
+            int focusChecks = 0;
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => { focusChecks++; return false; });
+            GameController? controller = UnpausedInputController.Create();
+
+            bool dispatched = mode switch
+            {
+                0 => dispatcher.PerformClick(new Vector2(50, 50), null, controller),
+                1 => dispatcher.PerformHoldClick(new Vector2(50, 50), null, controller),
+                _ => dispatcher.PerformGuardedClick(new Vector2(50, 50), controller, IntervalKind.Click, static _ => true, false),
+            };
+
+            dispatched.Should().BeFalse();
+            focusChecks.Should().Be(1);
+            monitor.GetDebugSnapshot().Intervals.Should().NotContainKey(IntervalKind.Click);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void LockedDispatcher_RejectsClickWhenFocusChangesDuringPreparation()
+        {
+            var settings = new ClickItSettings();
+            var monitor = new PerformanceMonitor(settings);
+            var executor = new InteractionExecutor(settings, monitor, () => true, TestWindow);
+            int focusChecks = 0;
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => ++focusChecks == 1);
+
+            bool dispatched = dispatcher.PerformClick(new Vector2(50, 50), null, UnpausedInputController.Create());
+
+            dispatched.Should().BeFalse();
+            focusChecks.Should().Be(2);
+            monitor.GetDebugSnapshot().Intervals.Should().NotContainKey(IntervalKind.Click);
+        }
+
+        [DataTestMethod]
+        [DataRow(0)]
+        [DataRow(1)]
+        [DataRow(2)]
+        [TestCategory("Regression")]
+        public void LockedDispatcher_RejectsAllClickPathsAfterShutdownStarts(int mode)
+        {
+            var settings = new ClickItSettings();
+            var monitor = new PerformanceMonitor(settings);
+            var executor = new InteractionExecutor(settings, monitor, () => true, TestWindow);
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true, isInputAvailable: () => false);
+
+            bool dispatched = mode switch
+            {
+                0 => dispatcher.PerformClick(new Vector2(50, 50), null, UnpausedInputController.Create()),
+                1 => dispatcher.PerformHoldClick(new Vector2(50, 50), null, UnpausedInputController.Create()),
+                _ => dispatcher.PerformGuardedClick(new Vector2(50, 50), UnpausedInputController.Create(), IntervalKind.Click, static _ => true, false),
+            };
+
+            dispatched.Should().BeFalse();
+            monitor.GetDebugSnapshot().Intervals.Should().NotContainKey(IntervalKind.Click);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PerformClick_RejectsShutdownDuringPreparation()
+        {
+            var settings = new ClickItSettings();
+            var monitor = new PerformanceMonitor(settings);
+            bool active = true;
+            var executor = new InteractionExecutor(settings, monitor, () => { active = false; return true; }, TestWindow, isInputAvailable: () => active);
+
+            executor.PerformClick(new Vector2(50, 50), gameController: UnpausedInputController.Create()).Should().BeFalse();
+            monitor.GetDebugSnapshot().Intervals.Should().NotContainKey(IntervalKind.Click);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PerformClick_DoesNotReportDispatchWhenInputBoundaryRejectsIt()
+        {
+            var settings = new ClickItSettings();
+            var monitor = new PerformanceMonitor(settings);
+            var executor = new InteractionExecutor(settings, monitor, () => true, TestWindow, dispatchInput: _ => false);
+
+            executor.PerformClick(new Vector2(50, 50), gameController: UnpausedInputController.Create()).Should().BeFalse();
+            monitor.GetDebugSnapshot().Intervals.Should().NotContainKey(IntervalKind.Click);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PerformClick_RejectsClickWhenHotkeyIsReleasedDuringPreparation()
+        {
+            var settings = new ClickItSettings();
+            settings.LazyMode.Value = false;
+            var monitor = new PerformanceMonitor(settings);
+            int hotkeyChecks = 0;
+            var executor = new InteractionExecutor(settings, monitor, () => ++hotkeyChecks == 1, TestWindow);
+
+            bool dispatched = executor.PerformClick(new Vector2(50, 50), gameController: UnpausedInputController.Create());
+
+            dispatched.Should().BeFalse();
+            hotkeyChecks.Should().Be(2);
+            monitor.GetDebugSnapshot().Intervals.Should().NotContainKey(IntervalKind.Click);
+        }
+
         [TestMethod]
         public void PerformClick_MarksClickInterval_WhenClickIsDispatched()
         {
             var settings = new ClickItSettings();
             var monitor = new PerformanceMonitor(settings);
-            var executor = new InteractionExecutor(settings, monitor, () => true);
+            var executor = new InteractionExecutor(settings, monitor, () => true, TestWindow);
 
             executor.PerformClick(new Vector2(50f, 50f), gameController: UnpausedInputController.Create());
             executor.PerformClick(new Vector2(50f, 50f), gameController: UnpausedInputController.Create());
@@ -24,7 +298,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
         {
             var settings = new ClickItSettings();
             var monitor = new PerformanceMonitor(settings);
-            var executor = new InteractionExecutor(settings, monitor, () => true);
+            var executor = new InteractionExecutor(settings, monitor, () => true, TestWindow);
 
             executor.PerformClick(new Vector2(50f, 50f), gameController: UnpausedInputController.Create(), interval: IntervalKind.Walk);
             executor.PerformClick(new Vector2(50f, 50f), gameController: UnpausedInputController.Create(), interval: IntervalKind.Walk);
@@ -41,7 +315,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
         {
             var settings = new ClickItSettings();
             var monitor = new PerformanceMonitor(settings);
-            var executor = new InteractionExecutor(settings, monitor, () => false);
+            var executor = new InteractionExecutor(settings, monitor, () => false, TestWindow);
 
             executor.PerformClick(new Vector2(50f, 50f), gameController: UnpausedInputController.Create(), interval: IntervalKind.Walk);
 
@@ -53,7 +327,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
         {
             var settings = new ClickItSettings();
             var monitor = new PerformanceMonitor(settings);
-            var executor = new InteractionExecutor(settings, monitor, () => false);
+            var executor = new InteractionExecutor(settings, monitor, () => false, TestWindow);
 
             executor.PerformClick(new Vector2(50f, 50f), gameController: UnpausedInputController.Create());
 
@@ -73,6 +347,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 settings,
                 new PerformanceMonitor(settings),
                 () => true,
+                TestWindow,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
             RuntimeMemberAccessor.SetRequiredMember(executor, "_lastClickTimestampMs", Environment.TickCount64);
@@ -93,6 +368,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 settings,
                 new PerformanceMonitor(settings),
                 () => true,
+                TestWindow,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
             executor.PerformClick(new Vector2(-5000f, -5000f), gameController: UnpausedInputController.Create());
@@ -117,6 +393,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 settings,
                 new PerformanceMonitor(settings),
                 () => true,
+                TestWindow,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
             RuntimeMemberAccessor.SetRequiredMember(executor, "_lastClickTimestampMs", Environment.TickCount64);
@@ -140,6 +417,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 settings,
                 new PerformanceMonitor(settings),
                 () => true,
+                TestWindow,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
             executor.PerformClickAndHold(new Vector2(-5000f, -5000f), gameController: UnpausedInputController.Create());
@@ -159,6 +437,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 settings,
                 new PerformanceMonitor(settings),
                 () => false,
+                TestWindow,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
             executor.PerformClick(new Vector2(-5000f, -5000f), gameController: UnpausedInputController.Create(), allowWhenHotkeyInactive: true);
@@ -181,6 +460,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 settings,
                 new PerformanceMonitor(settings),
                 () => false,
+                TestWindow,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
             executor.PerformClickAndHold(new Vector2(-5000f, -5000f), gameController: UnpausedInputController.Create(), allowWhenHotkeyInactive: true);
@@ -268,6 +548,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 settings,
                 new PerformanceMonitor(settings),
                 () => true,
+                TestWindow,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
             bool ok = InvokeTryPrepareClickExecution(
@@ -277,7 +558,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 gameController: null,
                 forceUiHoverVerification: false,
                 allowWhenHotkeyInactive: false,
-                avoidCursorMove: true,
+                avoidCursorMove: false,
                 clickKind: "click",
                 hoverMismatchMessage: "hover mismatch",
                 logExpectedElementMissing: true,
@@ -299,6 +580,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 settings,
                 new PerformanceMonitor(settings),
                 () => true,
+                TestWindow,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
             Element expectedElement = CreateElementWithAddress(123);
 
@@ -309,7 +591,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 gameController: null,
                 forceUiHoverVerification: true,
                 allowWhenHotkeyInactive: false,
-                avoidCursorMove: true,
+                avoidCursorMove: false,
                 clickKind: "click",
                 hoverMismatchMessage: "hover mismatch",
                 logExpectedElementMissing: true,
@@ -321,12 +603,44 @@ namespace ClickIt.Tests.Features.Click.Interaction
         }
 
 #if CLICKIT_POE2
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [TestCategory("Regression")]
+        public void PerformClick_RechecksHoverInsideInputDispatch(bool changeHover)
+        {
+            var settings = new ClickItSettings();
+            settings.VerifyUIHoverWhenNotLazy.Value = true;
+            var monitor = new PerformanceMonitor(settings);
+            Element expected = CreateElementWithAddress(123);
+            var state = new MutableHoverState { UIHoverElement = expected };
+            var controller = (UnpausedInputController.ControllerProbe)UnpausedInputController.Create()!;
+            controller.IngameState = state;
+            var executor = new InteractionExecutor(settings, monitor, () => true, TestWindow,
+                dispatchInput: action =>
+                {
+                    if (changeHover)
+                        state.UIHoverElement = CreateElementWithAddress(456);
+                    action();
+                    return true;
+                });
+
+            bool clicked = executor.PerformClick(new Vector2(50, 50), expected, controller);
+
+            clicked.Should().Be(!changeHover);
+        }
+
+        public sealed class MutableHoverState
+        {
+            public Element? UIHoverElement { get; set; }
+        }
+
         [TestMethod]
         [TestCategory("Boundary")]
         public void TryPrepareClickExecution_RejectsUnreadableHoverState()
         {
             var settings = new ClickItSettings();
-            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true);
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow);
             var controller = (UnpausedInputController.ControllerProbe)UnpausedInputController.Create()!;
             controller.IngameState = new object();
 
@@ -345,7 +659,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
         {
             var settings = new ClickItSettings();
             settings.LazyMode.Value = true;
-            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true);
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow);
 
             InvokePrivateVoid(executor, "MarkLazyModeClickCompleted");
 
@@ -356,7 +670,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
         public void MarkLazyModeClickCompleted_DoesNotUpdateTimestamp_WhenLazyModeDisabled()
         {
             var settings = new ClickItSettings();
-            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true);
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow);
             RuntimeMemberAccessor.SetRequiredMember(executor, "_lastClickTimestampMs", 77L);
 
             InvokePrivateVoid(executor, "MarkLazyModeClickCompleted");
@@ -370,7 +684,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
             var settings = new ClickItSettings();
             settings.LazyMode.Value = true;
             settings.LazyModeClickLimiting.Value = 500;
-            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true);
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow);
 
             InvokePrivateBool(executor, "TryConsumeLazyModeLimiter").Should().BeTrue();
         }
@@ -386,6 +700,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 settings,
                 new PerformanceMonitor(settings),
                 () => true,
+                TestWindow,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
             InvokePrivateVoid(executor, "RestoreCursorIfLazyMode", [new System.Drawing.Point(10, 20), null, false]);
@@ -406,6 +721,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 settings,
                 new PerformanceMonitor(settings),
                 () => true,
+                TestWindow,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
             InvokePrivateVoid(executor, "RestoreCursorIfLazyMode", [new System.Drawing.Point(10, 20), null, false]);
@@ -426,6 +742,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 settings,
                 new PerformanceMonitor(settings),
                 () => true,
+                TestWindow,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
             InvokePrivateVoid(executor, "RestoreCursorIfLazyMode", [new System.Drawing.Point(-5000, -5000), null, false]);
@@ -470,6 +787,8 @@ namespace ClickIt.Tests.Features.Click.Interaction
             before = (System.Drawing.Point)args[10]!;
             return result;
         }
+
+        private static RectangleF TestWindow(GameController? controller) => new(0, 0, 1920, 1080);
 
         private static bool InvokePrivateBool(object instance, string methodName)
             => InvokePrivate<bool>(instance, methodName, []);

@@ -20,7 +20,8 @@ namespace ClickIt.Features.Click
         PerformanceMonitor PerformanceMonitor,
         Action<string, int>? FreezeDebugTelemetrySnapshot,
         PluginManager? PluginManager = null,
-        InventoryInteractionPolicy? Inventory = null);
+        InventoryInteractionPolicy? Inventory = null,
+        Func<bool>? IsAutomaticInputActive = null);
 
     public sealed partial class ClickAutomationPort
     {
@@ -46,6 +47,7 @@ namespace ClickIt.Features.Click
         private readonly TimeCache<List<LabelOnGround>> _cachedLabels;
         private readonly PerformanceMonitor _performanceMonitor;
         private readonly InventoryInteractionPolicy? _inventory;
+        private readonly Func<bool>? _isAutomaticInputActive;
         private readonly InteractionExecutor _interactionExecutor;
         private readonly ChestLootSettlementState _chestLootSettlementState = new();
         private readonly ClickRuntimeState _runtimeState = new();
@@ -61,6 +63,12 @@ namespace ClickIt.Features.Click
 
         internal Func<Vector2, string, bool> PointIsInClickableArea { get; }
         internal Func<Vector2, string, bool> ForceRefreshPointIsInClickableArea { get; }
+
+        private bool CanDispatchManualInput()
+            => _settings.Enable.Value && _settings.ClickOnManualUiHoverOnly.Value && !_settings.LazyMode.Value
+                && !_inputHandler.IsClickHotkeyActiveForCurrentInputState()
+                && _inputHandler.CanClickWithoutInputState(_gameController)
+                && !EntityHelpers.IsRitualActive(_gameController);
 
         private readonly ClickSuccessAnchor _clickSuccessAnchor = new();
 
@@ -87,6 +95,7 @@ namespace ClickIt.Features.Click
             PerformanceMonitor performanceMonitor = _performanceMonitor = dependencies.PerformanceMonitor ?? throw new ArgumentNullException(nameof(dependencies.PerformanceMonitor));
             Action<string, int>? freezeDebugTelemetrySnapshot = dependencies.FreezeDebugTelemetrySnapshot;
             _inventory = dependencies.Inventory;
+            _isAutomaticInputActive = dependencies.IsAutomaticInputActive;
             ClickAutomationSupport = new ClickAutomationSupport(new ClickAutomationSupportDependencies(
                 Settings: settings,
                 TelemetryStore: new ClickTelemetryStore(settings),
@@ -99,27 +108,37 @@ namespace ClickIt.Features.Click
                 PointIsInClickableArea: pointIsInClickableArea,
                 LogMessage: message => errorHandler.LogMessage(message),
                 FreezeDebugTelemetrySnapshot: freezeDebugTelemetrySnapshot));
-            _interactionExecutor = new InteractionExecutor(settings, performanceMonitor, inputHandler.IsClickHotkeyActiveForCurrentInputState, errorHandler);
+            _interactionExecutor = new InteractionExecutor(settings, performanceMonitor, inputHandler.IsClickHotkeyActiveForCurrentInputState, GameWindowRectResolver.Resolve, errorHandler, () => inputHandler.IsInputAvailable, inputHandler.TryDispatchInput);
             _inputHandler.IsPortalScrollWaiting = IsPortalScrollWaiting;
-            LockedInteractionDispatcher = new LockedInteractionDispatcher(_interactionExecutor, IsPortalScrollWaiting);
+            LockedInteractionDispatcher = new LockedInteractionDispatcher(_interactionExecutor, InputHandler.IsPOEActive, IsPortalScrollWaiting,
+                () => inputHandler.IsInputAvailable && (!HostGame.IsPoE2 || settings.Enable.Value), _isAutomaticInputActive,
+                (controller, allowPaused) => controller != null && (allowPaused
+                    ? inputHandler.CanClickForUltimatum(controller, restricted: false, EntityHelpers.IsRitualActive(controller), allowWhenPaused: true)
+                    : inputHandler.CanClick(controller, isRitualActive: EntityHelpers.IsRitualActive(controller))),
+                CanDispatchManualInput);
             _mechanicPriorityContextProvider = new MechanicPriorityContextProvider(settings, new MechanicPrioritySnapshotService());
             _autoAuguryFatesClickService = new AutoAuguryFatesClickService(settings, dependencies.PluginManager,
                 _gameController, ClickAutomationSupport.IsClickableInEitherSpace,
                 (position, validateSettledHover, controlClick, allowWhenPaused) =>
                 {
-                    if (!ClickAutomationSupport.EnsureCursorInsideGameWindowForClick("[AutoAugury] Cursor outside game window")
+                    if (!inputHandler.IsInputAvailable || !ClickAutomationSupport.EnsureCursorInsideGameWindowForClick("[AutoAugury] Cursor outside game window")
                         || Keyboard.IsHostKeyDown(Keys.ControlKey))
                         return false;
+                    bool controlPressed = false;
                     try
                     {
                         if (controlClick && !Mouse.DisableNativeInput)
-                            Keyboard.KeyDown(Keys.LControlKey);
+                        {
+                            controlPressed = inputHandler.TryDispatchInput(() => Keyboard.KeyDown(Keys.LControlKey));
+                            if (!controlPressed)
+                                return false;
+                        }
                         return LockedInteractionDispatcher.PerformClick(
                             position, null, _gameController, validateSettledHover: validateSettledHover, allowWhenPaused: allowWhenPaused);
                     }
                     finally
                     {
-                        if (controlClick && !Mouse.DisableNativeInput)
+                        if (controlPressed)
                             Keyboard.KeyUp(Keys.LControlKey);
                     }
                 },
@@ -150,13 +169,33 @@ namespace ClickIt.Features.Click
             SystemDrawingPoint cursor = Mouse.GetCursorPosition();
             Vector2 cursorAbsolute = new(cursor.X, cursor.Y);
 
-            if (AltarAutomation.TryClickManualCursorPreferredAltarOption(cursorAbsolute, windowTopLeft))
+            bool settlementBlocking = false;
+            if (HostGame.IsPoE2)
+            {
+                bool RetryHoveredChest(LabelOnGround pending, string? pendingMechanic)
+                    => ManualCursorLabels.TryResolveCandidate(allLabels, cursorAbsolute, windowTopLeft, out LabelOnGround? hovered, out string? currentMechanic)
+                        && ReferenceEquals(pending, hovered)
+                        && string.Equals(pendingMechanic, currentMechanic, StringComparison.OrdinalIgnoreCase)
+                        && ManualCursorLabelInteraction.TryClickCandidate(hovered, currentMechanic, cursorAbsolute, windowTopLeft, allLabels);
+                if (ChestLootSettlement.TryHandlePendingChestOpenConfirmation(windowTopLeft, allLabels, RetryHoveredChest))
+                    return false;
+                settlementBlocking = ChestLootSettlement.IsPostChestLootSettlementBlocking(Environment.TickCount64, out _);
+            }
+
+            bool AllowCandidate(string? id, Entity? entity)
+                => !settlementBlocking || ChestLootSettlement.ShouldAllowMechanicInteractionDuringPostChestLootSettlement(id, entity, out _);
+
+            if (!settlementBlocking && AltarAutomation.TryClickManualCursorPreferredAltarOption(cursorAbsolute, windowTopLeft))
                 return true;
 
             if (ManualCursorLabels.TryResolveCandidate(allLabels, cursorAbsolute, windowTopLeft, out LabelOnGround? hoveredLabel, out string? mechanicId))
-                return ManualCursorLabelInteraction.TryClickCandidate(hoveredLabel, mechanicId, cursorAbsolute, windowTopLeft, allLabels);
+            {
+                DynamicAccess.TryGetLabelItemOnGround(hoveredLabel, out Entity? hoveredItem);
+                return AllowCandidate(mechanicId, hoveredItem)
+                    && ManualCursorLabelInteraction.TryClickCandidate(hoveredLabel, mechanicId, cursorAbsolute, windowTopLeft, allLabels);
+            }
 
-            return ManualCursorVisibleMechanics.TryClick(cursorAbsolute, windowTopLeft);
+            return ManualCursorVisibleMechanics.TryClick(cursorAbsolute, windowTopLeft, AllowCandidate);
         }
 
         internal IEnumerator ProcessRegularClick()
@@ -171,7 +210,7 @@ namespace ClickIt.Features.Click
         {
             if (!GameInputSafety.IsPaused(_gameController))
                 return false;
-            if (UltimatumPanelUiQuery.TryGetVisiblePanelObject(_gameController, false, _ => { }, out _))
+            if (!HostGame.IsPoE2 && UltimatumPanelUiQuery.TryGetVisiblePanelObject(_gameController, false, _ => { }, out _))
             {
                 TryHandleUltimatumWindow();
                 return true;
@@ -186,17 +225,19 @@ namespace ClickIt.Features.Click
             }
             catch { return false; }
 
-            return UltimatumAutomation.TryHandlePanelUi(new Vector2(window.X, window.Y));
+            return !HostGame.IsPoE2 && UltimatumAutomation.TryHandlePanelUi(new Vector2(window.X, window.Y));
         }
 
         internal bool TryHandleUltimatumWindow()
         {
+            if (HostGame.IsPoE2)
+                return false;
             RectangleF window = GameWindowRectResolver.Resolve(_gameController);
             return UltimatumAutomation.TryHandlePanelUi(new Vector2(window.X, window.Y));
         }
 
         internal bool TryProbeUltimatumHoverDuringClick(bool allowWhenPaused, Func<bool> canClick)
-            => !MovementSkills.TryGetMovementSkillPostCastBlockState(Environment.TickCount64, out _)
+            => !HostGame.IsPoE2 && !MovementSkills.TryGetMovementSkillPostCastBlockState(Environment.TickCount64, out _)
                 && UltimatumAutomation.TryProbeHoverDuringClick(allowWhenPaused, canClick);
 
         internal bool IsAutoAuguryPluginAvailable()
@@ -212,7 +253,7 @@ namespace ClickIt.Features.Click
             => UltimatumAutomation.RefreshUltimatumPreview();
 
         private bool TryHandleUltimatumPanelUi(Vector2 windowTopLeft)
-            => UltimatumAutomation.TryHandlePanelUi(windowTopLeft);
+            => !HostGame.IsPoE2 && UltimatumAutomation.TryHandlePanelUi(windowTopLeft);
 
         private IReadOnlyList<LabelOnGround>? GetLabelsForRegularSelection()
             => VisibleLabelSnapshots.GetCachedLabels();

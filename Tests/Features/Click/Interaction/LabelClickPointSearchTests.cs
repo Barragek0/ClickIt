@@ -97,6 +97,15 @@ namespace ClickIt.Tests.Features.Click.Interaction
         }
 
         [TestMethod]
+        [TestCategory("Boundary")]
+        public void IsSafeAutomationPoint_RejectsMissingGameWindowBounds()
+        {
+            RectangleF virtualScreen = new(0, 0, 1920, 1080);
+            LabelClickPointSearch.IsSafeAutomationPoint(new Vector2(50, 50), RectangleF.Empty, virtualScreen)
+                .Should().BeFalse();
+        }
+
+        [TestMethod]
         [TestCategory("Regression")]
         public void IsSafeAutomationPoint_UsesResolvedClientAreaBounds_InWindowedMode()
         {

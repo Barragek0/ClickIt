@@ -351,9 +351,13 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
-        public void ShouldBlockOffscreenTraversalAfterPathBuildFailure_BlocksOnlyNoRouteFailure()
+        public void ShouldBlockOffscreenTraversalAfterPathBuildFailure_BlocksNoRouteAndUnconfirmedTerrain()
         {
             OffscreenPathingMath.ShouldBlockOffscreenTraversalAfterPathBuildFailure(PathfindingService.AStarNoRouteFailureReason)
+                .Should()
+                .BeTrue();
+
+            OffscreenPathingMath.ShouldBlockOffscreenTraversalAfterPathBuildFailure(PathfindingService.UnconfirmedTerrainFailureReason)
                 .Should()
                 .BeTrue();
 

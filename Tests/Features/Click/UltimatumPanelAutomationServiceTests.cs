@@ -533,7 +533,7 @@ namespace ClickIt.Tests.Features.Click
                 _ => true,
                 (_, _) => true,
                 _ => { },
-                (_, _, _) => true,
+                (_, _, _, _) => true,
                 () => { },
                 () => false,
                 publishUltimatumDebug);

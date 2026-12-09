@@ -79,7 +79,7 @@ namespace ClickIt.Features.Click.Selection
         {
             long now = Environment.TickCount64;
             EntityEventHub hub = EntityEventHub.Instance;
-            if (_dependencies.Settings.ClickUltimatumCursedCurrency.Value)
+            if (!HostGame.IsPoE2 && _dependencies.Settings.ClickUltimatumCursedCurrency.Value)
             {
                 hub.EnsureSubscribed(_dependencies.GameController);
                 if (hub.UltimatumCursedCurrency.Count > 0
@@ -101,7 +101,7 @@ namespace ClickIt.Features.Click.Selection
                     && !MechanicIds.IsSimulacrumPath(cachedPath)
                     && !MechanicIds.IsFatesBossPath(cachedPath)
                     && (!MechanicIds.IsFatesCardPath(cachedPath)
-                        || (_dependencies.Settings.ClickFates.Value && IsTargetableFateCard(_cachedWalkTarget, cachedPath)))
+                        || (!HostGame.IsPoE2 && _dependencies.Settings.ClickFates.Value && IsTargetableFateCard(_cachedWalkTarget, cachedPath)))
                     && (!AreaClassification.IsAzuriteMine(_dependencies.GameController)
                         || !cachedPath.Contains("strongbox", StringComparison.OrdinalIgnoreCase)
                         || !_dependencies.LabelInteraction.IsLockedStrongbox(_cachedWalkTarget, _dependencies.VisibleLabelSnapshots.GetCachedLabels()))
@@ -128,13 +128,13 @@ namespace ClickIt.Features.Click.Selection
             if (MechanicIds.IsDelveOffscreenWalkTargetPath(path))
                 return settings.ClickAzuriteVeins.Value;
             if (OffscreenPathingMath.IsEldritchAltarPath(path))
-                return OffscreenPathingMath.GetEldritchAltarMechanicIdForPath(settings.ClickExarchAltars.Value, settings.ClickEaterAltars.Value, path) != null;
+                return !HostGame.IsPoE2 && OffscreenPathingMath.GetEldritchAltarMechanicIdForPath(settings.ClickExarchAltars.Value, settings.ClickEaterAltars.Value, path) != null;
             if (EntityEventHub.IsShrineEntity(path, target))
                 return settings.ClickShrines.Value;
             if (DynamicAccess.TryGetDynamicValue(target, DynamicAccessProfiles.Type, out object? type)
                 && type is EntityType entityType
                 && (entityType == EntityType.AreaTransition || path.Contains("AreaTransition", StringComparison.OrdinalIgnoreCase)))
-                return MechanicClassifier.GetAreaTransitionMechanicId(settings.ClickAreaTransitions.Value, settings.ClickLabyrinthTrials.Value, entityType, path) != null;
+                return MechanicClassifier.GetAreaTransitionMechanicId(settings.ClickAreaTransitions.Value, !HostGame.IsPoE2 && settings.ClickLabyrinthTrials.Value, entityType, path) != null;
 
             IReadOnlyList<LabelOnGround>? labels = _dependencies.VisibleLabelSnapshots.GetCachedLabels();
             if (labels == null || !DynamicAccess.TryReadEntityAddress(target, out long targetAddress) || targetAddress == 0)
@@ -210,7 +210,7 @@ namespace ClickIt.Features.Click.Selection
         private Entity? ResolveCursedCurrencyWalkTarget(TraversalProbe probe)
         {
             ClickItSettings settings = _dependencies.Settings;
-            if (!settings.ClickUltimatumCursedCurrency.Value
+            if (HostGame.IsPoE2 || !settings.ClickUltimatumCursedCurrency.Value
                 || (probe.RequiredMechanicId != null && probe.RequiredMechanicId != MechanicIds.UltimatumCursedCurrency))
                 return null;
 
@@ -256,7 +256,7 @@ namespace ClickIt.Features.Click.Selection
 
         internal bool IsEligibleCursedCurrencyWalkTarget(Entity entity)
         {
-            if (!_dependencies.Settings.ClickUltimatumCursedCurrency.Value
+            if (HostGame.IsPoE2 || !_dependencies.Settings.ClickUltimatumCursedCurrency.Value
                 || !DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsValid, out bool valid)
                 || !DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsHidden, out bool hidden)
                 || !DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsTargetable, out bool targetable)
@@ -269,7 +269,7 @@ namespace ClickIt.Features.Click.Selection
         }
 
         private Entity? ResolveNearestOffscreenFateCard(TraversalProbe probe)
-            => !_dependencies.Settings.ClickFates.Value ? null : ResolveNearestOffscreenEntityTarget(
+            => HostGame.IsPoE2 || !_dependencies.Settings.ClickFates.Value ? null : ResolveNearestOffscreenEntityTarget(
                 probe, IsTargetableFateCard, static (_, _) => MechanicIds.Fates).Target;
 
         private static bool IsTargetableFateCard(Entity entity, string path)
@@ -278,7 +278,7 @@ namespace ClickIt.Features.Click.Selection
 
         private (Entity? Target, string? MechanicId) ResolveNearestOffscreenEldritchAltarTarget(TraversalProbe probe)
         {
-            if (!_dependencies.Settings.ClickExarchAltars.Value && !_dependencies.Settings.ClickEaterAltars.Value)
+            if (HostGame.IsPoE2 || (!_dependencies.Settings.ClickExarchAltars.Value && !_dependencies.Settings.ClickEaterAltars.Value))
                 return (null, null);
 
             return ResolveNearestOffscreenEntityTarget(
@@ -292,7 +292,8 @@ namespace ClickIt.Features.Click.Selection
 
         private (Entity? Target, string? MechanicId) ResolveNearestOffscreenAreaTransitionTarget(TraversalProbe probe)
         {
-            if (!_dependencies.Settings.ClickAreaTransitions.Value && !_dependencies.Settings.ClickLabyrinthTrials.Value)
+            bool clickLabyrinthTrials = !HostGame.IsPoE2 && _dependencies.Settings.ClickLabyrinthTrials.Value;
+            if (!_dependencies.Settings.ClickAreaTransitions.Value && !clickLabyrinthTrials)
                 return (null, null);
 
             return ResolveNearestOffscreenEntityTarget(
@@ -300,7 +301,7 @@ namespace ClickIt.Features.Click.Selection
                 includeEntity: (_, _) => true,
                 resolveMechanicId: (entity, path) => MechanicClassifier.GetAreaTransitionMechanicId(
                     _dependencies.Settings.ClickAreaTransitions.Value,
-                    _dependencies.Settings.ClickLabyrinthTrials.Value,
+                    clickLabyrinthTrials,
                     entity.Type,
                     path));
         }
@@ -313,7 +314,7 @@ namespace ClickIt.Features.Click.Selection
                 && !_dependencies.Settings.ClickAzuriteVeins.Value
                 && !_dependencies.Settings.ClickBasicChests.Value
                 && !_dependencies.Settings.ClickLeagueChestsOther.Value
-                && ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(_dependencies.Settings, true).Count == 0)
+                && ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(_dependencies.Settings, true, includePoE1Only: !HostGame.IsPoE2).Count == 0)
                 return (null, null);
 
             return ResolveNearestOffscreenEntityTarget(
@@ -332,7 +333,7 @@ namespace ClickIt.Features.Click.Selection
                 ? renderName : string.Empty;
             return MechanicClassifier.GetChestMechanicIdFromConfiguredRules(
                 settings.ClickBasicChests.Value, true, settings.ClickLeagueChestsOther.Value,
-                ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true),
+                ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, includePoE1Only: !HostGame.IsPoE2),
                 EntityType.Chest, path, name);
         }
         private Entity? ResolveNearestOffscreenShrineTarget(TraversalProbe probe)

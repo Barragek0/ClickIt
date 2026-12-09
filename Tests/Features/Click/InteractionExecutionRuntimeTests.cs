@@ -3,6 +3,34 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class InteractionExecutionRuntimeTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void Execute_GuardedHoverAlsoRechecksDispatchAuthorizationOnPoE2()
+        {
+            bool enabled = true;
+            bool hoverChecked = false;
+            var runtime = new InteractionExecutionRuntime(new InteractionExecutionRuntimeDependencies(
+                _ => true, _ => true, _ => { },
+                (_, _, _, _, _, _, _, _) => false,
+                (_, _, _, _, _, _, _) => false,
+                () => { },
+                PerformGuardedClick: (_, _, _, hover, _, guard) =>
+                {
+                    hoverChecked = hover(null);
+                    enabled = false;
+                    return guard?.Invoke() == true;
+                }));
+
+            bool result = runtime.Execute(new InteractionExecutionRequest(
+                ClickPosition: Vector2.Zero, ExpectedElement: null, Controller: null,
+                UseHoldClick: false, ForceUiHoverVerification: false, AllowWhenHotkeyInactive: false,
+                AvoidCursorMove: false, OutsideWindowLogMessage: "outside",
+                ValidateSettledHover: _ => true, CanDispatchClick: () => enabled));
+
+            result.Should().BeFalse();
+            hoverChecked.Should().Be(HostGame.IsPoE2);
+        }
+
         [DataTestMethod]
         [TestCategory("Scenario")]
         [DataRow(false)]

@@ -1,15 +1,32 @@
 namespace ClickIt.Features.Click.Interaction
 {
-    internal sealed class LockedInteractionDispatcher(InteractionExecutor interactionExecutor, Func<bool>? isPortalWaiting = null)
+    internal sealed class LockedInteractionDispatcher(
+        InteractionExecutor interactionExecutor,
+        Func<GameController?, bool> isGameForeground,
+        Func<bool>? isPortalWaiting = null,
+        Func<bool>? isInputAvailable = null,
+        Func<bool>? isAutomaticInputActive = null,
+        Func<GameController?, bool, bool>? canDispatchAutomaticInput = null,
+        Func<bool>? canDispatchManualInput = null)
     {
         private readonly InteractionExecutor _interactionExecutor = interactionExecutor;
 
         internal object ElementLock { get; } = new();
 
-        internal bool PerformGuardedClick(Vector2 point, GameController? controller, IntervalKind interval, Func<Element?, bool> validate, bool allowWhenHotkeyInactive)
+        private bool CanDispatch(GameController? controller, bool allowWhenHotkeyInactive, bool allowWhenPaused,
+            bool portalScrollClick, Func<bool>? additionalCheck)
+            => isInputAvailable?.Invoke() != false && isGameForeground(controller)
+                && (portalScrollClick || isPortalWaiting?.Invoke() != true)
+                && (!HostGame.IsPoE2 || portalScrollClick || !allowWhenHotkeyInactive || canDispatchManualInput?.Invoke() != false)
+                && (allowWhenHotkeyInactive || portalScrollClick || !HostGame.IsPoE2 || canDispatchAutomaticInput?.Invoke(controller, allowWhenPaused) != false)
+                && (allowWhenHotkeyInactive || isAutomaticInputActive?.Invoke() != false)
+                && additionalCheck?.Invoke() != false;
+
+        internal bool PerformGuardedClick(Vector2 point, GameController? controller, IntervalKind interval, Func<Element?, bool> validate, bool allowWhenHotkeyInactive, Func<bool>? canDispatchClick = null)
         {
             using (LockManager.AcquireStatic(ElementLock))
-                return isPortalWaiting?.Invoke() != true && _interactionExecutor.PerformClick(point, gameController: controller, allowWhenHotkeyInactive: allowWhenHotkeyInactive, interval: interval, validateSettledHover: validate, canDispatchClick: () => isPortalWaiting?.Invoke() != true);
+                return isPortalWaiting?.Invoke() != true && _interactionExecutor.PerformClick(point, gameController: controller, allowWhenHotkeyInactive: allowWhenHotkeyInactive, interval: interval, validateSettledHover: validate,
+                    canDispatchClick: () => CanDispatch(controller, allowWhenHotkeyInactive, false, false, canDispatchClick));
         }
 
         internal bool PerformClick(
@@ -30,7 +47,7 @@ namespace ClickIt.Features.Click.Interaction
                 if (!portalScrollClick && isPortalWaiting?.Invoke() == true)
                     return false;
                 return _interactionExecutor.PerformClick(clickPos, expectedElement, controller, forceUiHoverVerification, allowWhenHotkeyInactive, avoidCursorMove, interval, validateSettledHover, allowWhenPaused,
-                    () => (portalScrollClick || isPortalWaiting?.Invoke() != true) && (canDispatchClick?.Invoke() != false));
+                    () => CanDispatch(controller, allowWhenHotkeyInactive, allowWhenPaused, portalScrollClick, canDispatchClick));
             }
         }
 
@@ -48,7 +65,7 @@ namespace ClickIt.Features.Click.Interaction
                 if (isPortalWaiting?.Invoke() == true)
                     return false;
                 return _interactionExecutor.PerformClickAndHold(clickPos, expectedElement, controller, forceUiHoverVerification, allowWhenHotkeyInactive, avoidCursorMove,
-                    () => isPortalWaiting?.Invoke() != true && (canDispatchClick?.Invoke() != false));
+                    () => CanDispatch(controller, allowWhenHotkeyInactive, false, false, canDispatchClick));
             }
         }
     }

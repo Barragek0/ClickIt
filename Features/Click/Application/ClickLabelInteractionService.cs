@@ -17,7 +17,10 @@ namespace ClickIt.Features.Click.Application
         Action<Func<string>>? CraftingLog = null,
         InventoryInteractionPolicy? Inventory = null,
         Func<Vector2, string, bool>? IsClientPointClickable = null,
-        Func<LabelOnGround, bool>? CanStartSimulacrumRound = null);
+        Func<LabelOnGround, bool>? CanStartSimulacrumRound = null,
+        Func<bool>? IsInputAvailable = null,
+        Func<Action, bool>? DispatchInput = null,
+        Func<bool>? CanDispatchManualInput = null);
 
     internal sealed class ClickLabelInteractionService(ClickLabelInteractionServiceDependencies dependencies)
     {
@@ -43,6 +46,26 @@ namespace ClickIt.Features.Click.Application
         private const int VaalOrbWarningHoldMs = 3_000;
         private const long BlightChestDebugCaptureIntervalMs = 500;
         private readonly ClickLabelInteractionServiceDependencies _dependencies = dependencies;
+        private bool DispatchInput(Action input, Func<bool>? authorization = null)
+        {
+            if (_dependencies.DispatchInput != null)
+            {
+                if (authorization == null)
+                    return _dependencies.DispatchInput(input);
+                bool sent = false;
+                return _dependencies.DispatchInput(() =>
+                {
+                    if (authorization?.Invoke() == false)
+                        return;
+                    input();
+                    sent = true;
+                }) && sent;
+            }
+            if (_dependencies.IsInputAvailable?.Invoke() == false || authorization?.Invoke() == false)
+                return false;
+            input();
+            return true;
+        }
         private long _lastBlightChestDebugCaptureTimestampMs;
         private long _lastActionRowDebugTimestampMs;
         private long _vaalOrbWarningUntil;
@@ -148,14 +171,14 @@ namespace ClickIt.Features.Click.Application
             }
         }
 
-        internal bool TryCorruptEssence(LabelOnGround label, string? mechanicId, Vector2 windowTopLeft)
+        internal bool TryCorruptEssence(LabelOnGround label, string? mechanicId, Vector2 windowTopLeft, bool allowWhenHotkeyInactive = false)
         {
             if (!string.Equals(mechanicId, MechanicIds.Essences, StringComparison.OrdinalIgnoreCase)
                 || !EssenceService.HasCorruptionSelection(_dependencies.Settings))
                 return false;
 
             lock (_essenceCorruptionLock)
-                return TryCorruptEssenceLocked(label, windowTopLeft);
+                return TryCorruptEssenceLocked(label, windowTopLeft, allowWhenHotkeyInactive);
         }
 
         internal bool HasClickableGroundLoot(IReadOnlyList<LabelOnGround>? labels, Vector2 windowTopLeft)
@@ -263,7 +286,7 @@ namespace ClickIt.Features.Click.Application
             return true;
         }
 
-        private bool TryCorruptEssenceLocked(LabelOnGround label, Vector2 windowTopLeft)
+        private bool TryCorruptEssenceLocked(LabelOnGround label, Vector2 windowTopLeft, bool allowWhenHotkeyInactive)
         {
             if (!AreaUiSnapshotReader.TryReadCurrentAreaHash(_dependencies.GameController, out long areaHash))
                 return true;
@@ -305,7 +328,7 @@ namespace ClickIt.Features.Click.Application
 
                 if (IsRecrystallisationActive() && ShouldCorruptEssenceSecondTime(label))
                 {
-                    if (TryClickVaalOrb(label, windowTopLeft, () => IsRecrystallisationActive() && ShouldCorruptEssenceSecondTime(label)))
+                    if (TryClickVaalOrb(label, windowTopLeft, () => IsRecrystallisationActive() && ShouldCorruptEssenceSecondTime(label), allowWhenHotkeyInactive))
                         _essenceSecondCorruptionLabels.Add(id);
                     return true;
                 }
@@ -327,7 +350,7 @@ namespace ClickIt.Features.Click.Application
                     return false;
                 }
 
-                if (!TryClickVaalOrb(label, windowTopLeft, () => CanStillCorruptFirstTime(label)))
+                if (!TryClickVaalOrb(label, windowTopLeft, () => CanStillCorruptFirstTime(label), allowWhenHotkeyInactive))
                     return true;
 
                 _essenceFirstCorruptionAttempts[essenceId] =
@@ -363,9 +386,9 @@ namespace ClickIt.Features.Click.Application
             return true;
         }
 
-        private bool TryClickVaalOrb(LabelOnGround label, Vector2 windowTopLeft, Func<bool> canStillClick)
+        private bool TryClickVaalOrb(LabelOnGround label, Vector2 windowTopLeft, Func<bool> canStillClick, bool allowWhenHotkeyInactive)
             => TryClickLabelAction(label, windowTopLeft, LabelActionButtons.VaalOrb, alternateRowIndex: 2,
-                canStillClick: canStillClick) == LabelActionResult.Clicked;
+                allowWhenHotkeyInactive: allowWhenHotkeyInactive, canStillClick: canStillClick) == LabelActionResult.Clicked;
 
         private bool ShouldCorruptEssenceSecondTime(LabelOnGround label)
         {
@@ -395,6 +418,8 @@ namespace ClickIt.Features.Click.Application
             int rowIndex = LabelActionButtons.DefaultRowIndex, int? alternateRowIndex = null,
             bool allowWhenHotkeyInactive = false, Func<bool>? canStillClick = null)
         {
+            bool CanContinue() => canStillClick?.Invoke() != false
+                && (!HostGame.IsPoE2 || !allowWhenHotkeyInactive || _dependencies.CanDispatchManualInput?.Invoke() != false);
             object? root = LabelActionButtons.ReadVisibleLabelRoot(label);
             string path = ResolveLabelItemPath(label, explicitPath: null);
             long searchDeadline = Environment.TickCount64 + 1_000;
@@ -425,7 +450,7 @@ namespace ClickIt.Features.Click.Application
                 bool blocked = false;
                 for (int index = 0; index < count; index++)
                 {
-                    if (Environment.TickCount64 >= searchDeadline || canStillClick?.Invoke() == false)
+                    if (Environment.TickCount64 >= searchDeadline || !CanContinue())
                         return LabelActionResult.Unavailable;
 
                     if (LabelActionButtons.ReadButtonElement(root, row, index) is not Element { Address: not 0 } button)
@@ -456,6 +481,7 @@ namespace ClickIt.Features.Click.Application
                     string outcome = "input rejected before hover check";
                     bool sent = ExecuteInteraction(point, button, _dependencies.GameController, useHoldClick: false,
                         allowWhenHotkeyInactive: allowWhenHotkeyInactive,
+                        canDispatchClick: HostGame.IsPoE2 ? CanContinue : null,
                         validateSettledHover: hover =>
                         {
                             // The dispatcher already gave hover a frame to settle. Allow a
@@ -506,7 +532,7 @@ namespace ClickIt.Features.Click.Application
                                     SystemDrawingPoint cursor = Mouse.GetCursorPosition();
                                     return LabelClickPointSearch.IsPointInsideRect(new Vector2(cursor.X, cursor.Y) - windowTopLeft, currentRect)
                                         && _dependencies.IsClickableInEitherSpace(point, path)
-                                        && (canStillClick?.Invoke() ?? true);
+                                        && CanContinue();
                                 }
                                 if (Environment.TickCount64 >= deadline)
                                 {
@@ -514,19 +540,20 @@ namespace ClickIt.Features.Click.Application
                                     if (!retriedHover && !Mouse.DisableNativeInput && Environment.TickCount64 + 200 < searchDeadline
                                         && !GameInputSafety.ShouldBlockInput(_dependencies.GameController, _dependencies.Settings)
                                         && LabelClickPointSearch.IsPointInsideRect(new Vector2(cursor.X, cursor.Y) - windowTopLeft, currentRect)
-                                        && (canStillClick?.Invoke() ?? true)
+                                        && CanContinue()
                                         && TryFindTooltipResetPoint(currentRect, windowTopLeft, _dependencies.IsInsideWindowInEitherSpace, out Vector2 resetPoint))
                                     {
                                         retriedHover = true;
-                                        if (GameInputSafety.ShouldBlockInput(_dependencies.GameController, _dependencies.Settings))
+                                        if (_dependencies.IsInputAvailable?.Invoke() == false || GameInputSafety.ShouldBlockInput(_dependencies.GameController, _dependencies.Settings))
                                         {
                                             outcome = "game is paused";
                                             return false;
                                         }
-                                        Input.SetCursorPos(new NumVector2(resetPoint.X, resetPoint.Y));
+                                        if (!DispatchInput(() => Input.SetCursorPos(new NumVector2(resetPoint.X, resetPoint.Y)), HostGame.IsPoE2 ? CanContinue : null))
+                                            return false;
                                         ClickPipelineTiming.Sleep(40);
                                         SystemDrawingPoint movedCursor = Mouse.GetCursorPosition();
-                                        if (_dependencies.GameController.Window?.IsForeground() != true || canStillClick?.Invoke() == false
+                                        if (_dependencies.GameController.Window?.IsForeground() != true || !CanContinue()
                                             || Math.Abs(movedCursor.X - resetPoint.X) > 2f || Math.Abs(movedCursor.Y - resetPoint.Y) > 2f
                                             || LabelActionButtons.ReadVisibleButton(LabelActionButtons.ReadVisibleLabelRoot(label), row, index)
                                                 is not Element refreshed || refreshed.Address != address
@@ -536,12 +563,13 @@ namespace ClickIt.Features.Click.Application
                                             outcome = "icon or interaction changed during tooltip retry";
                                             return false;
                                         }
-                                        if (GameInputSafety.ShouldBlockInput(_dependencies.GameController, _dependencies.Settings))
+                                        if (_dependencies.IsInputAvailable?.Invoke() == false || GameInputSafety.ShouldBlockInput(_dependencies.GameController, _dependencies.Settings))
                                         {
                                             outcome = "game is paused";
                                             return false;
                                         }
-                                        Input.SetCursorPos(new NumVector2(point.X, point.Y));
+                                        if (!DispatchInput(() => Input.SetCursorPos(new NumVector2(point.X, point.Y)), HostGame.IsPoE2 ? CanContinue : null))
+                                            return false;
                                         ClickPipelineTiming.Sleep(60);
                                         deadline = Environment.TickCount64 + 120;
                                         hover = state.UIHoverElement;
@@ -624,16 +652,24 @@ namespace ClickIt.Features.Click.Application
             bool avoidCursorMove = false)
             => ExecuteInteraction(clickPos, expectedElement, controller, false, forceUiHoverVerification, allowWhenHotkeyInactive, avoidCursorMove);
 
-        internal bool PerformTrackedLabelClick(Vector2 clickPos, LabelOnGround? label, bool forceUiHoverVerification)
+        internal bool IsTrackedLabelStillEligible(LabelOnGround? label, string? mechanicId, IReadOnlyList<LabelOnGround>? allLabels)
+            => CreateLabelDispatchCheck(label, mechanicId, allLabels)?.Invoke() == true;
+
+        internal bool PerformTrackedLabelClick(Vector2 clickPos, LabelOnGround? label, bool forceUiHoverVerification,
+            string? mechanicId, IReadOnlyList<LabelOnGround>? allLabels)
         {
             CaptureBlightChestDebug(label, mechanicId: null, reason: "reclick", requireChestMechanic: false);
-            return PerformLabelClick(
+            Element? expectedElement = DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? rawLabel)
+                ? rawLabel as Element : null;
+            return ExecuteInteraction(
                 clickPos,
-                DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? rawLabel)
-                    ? rawLabel as Element
-                    : null,
+                expectedElement,
                 _dependencies.GameController,
-                forceUiHoverVerification);
+                useHoldClick: false,
+                forceUiHoverVerification: forceUiHoverVerification,
+                canDispatchClick: HostGame.IsPoE2
+                    ? CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
+                        CreateLabelHoverIdentityCheck(label, expectedElement, forceUiHoverVerification)) : null);
         }
 
         internal bool PerformMechanicClick(Vector2 clickPos, IntervalKind interval = IntervalKind.Click, Func<Element?, bool>? validateSettledHover = null, Vector2? clientClickPosition = null, Func<bool>? canDispatchClick = null)
@@ -661,17 +697,48 @@ namespace ClickIt.Features.Click.Application
                 return false;
 
             CaptureBlightChestDebug(label, mechanicId, "click", requireChestMechanic: true);
+            Element? expectedElement = DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? rawLabel)
+                ? rawLabel as Element : null;
+            bool forceHoverVerification = OffscreenPathingMath.ShouldForceUiHoverVerificationForLabel(label);
             return ExecuteInteraction(
                 clickPos,
-                DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? rawLabel)
-                    ? rawLabel as Element
-                    : null,
+                expectedElement,
                 _dependencies.GameController,
                 SettlersMechanicPolicy.RequiresHoldClick(mechanicId),
-                forceUiHoverVerification: OffscreenPathingMath.ShouldForceUiHoverVerificationForLabel(label),
+                forceUiHoverVerification: forceHoverVerification,
                 allowWhenHotkeyInactive: allowWhenHotkeyInactive,
                 clientClickPosition: clientClickPosition,
-                canDispatchClick: CreateLabelDispatchCheck(label, mechanicId, allLabels));
+                canDispatchClick: CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
+                    HostGame.IsPoE2 ? CreateLabelHoverIdentityCheck(label, expectedElement, forceHoverVerification) : null));
+        }
+
+        private Func<bool> CreateLabelHoverIdentityCheck(LabelOnGround? label, Element? expectedElement, bool forceVerification)
+        {
+            long expectedAddress;
+            try
+            {
+                expectedAddress = expectedElement?.Address ?? 0;
+            }
+            catch
+            {
+                expectedAddress = 0;
+            }
+            return () =>
+            {
+                if (!forceVerification && !_dependencies.Settings.LazyMode.Value
+                    && !_dependencies.Settings.VerifyUIHoverWhenNotLazy.Value)
+                    return true;
+                try
+                {
+                    return expectedAddress != 0
+                        && DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? current)
+                        && current is Element currentElement && currentElement.Address == expectedAddress;
+                }
+                catch
+                {
+                    return false;
+                }
+            };
         }
 
         internal bool IsLockedStrongbox(Entity item, IReadOnlyList<LabelOnGround>? allLabels)
@@ -684,6 +751,11 @@ namespace ClickIt.Features.Click.Application
         private Func<bool>? CreateLabelDispatchCheck(LabelOnGround? label, string? mechanicId, IReadOnlyList<LabelOnGround>? allLabels)
         {
             Func<bool>? specialCheck = CreateSpecialLabelDispatchCheck(label, mechanicId, allLabels);
+            if (HostGame.IsPoE2 && label != null)
+                specialCheck = CombineDispatchChecks(() =>
+                    DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item)
+                    && DynamicAccess.TryReadBool(item, DynamicAccessProfiles.IsValid, out bool valid) && valid,
+                    specialCheck);
             if (label == null || string.IsNullOrWhiteSpace(mechanicId)
                 || mechanicId == MechanicIds.DelveAzuriteOnGround
                 || (mechanicId == MechanicIds.Items && MechanicIds.IsDelveAzuriteShardPath(ResolveLabelItemPath(label, explicitPath: null))))

@@ -4,6 +4,40 @@ namespace ClickIt.Tests.Features.Click
     public class MovementSkillCoordinatorTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void MovementDispatch_RechecksSafetyInsideInputBoundary()
+        {
+            var settings = new ClickItSettings();
+            settings.Enable.Value = true;
+            settings.UseMovementSkillsForOffscreenPathfinding.Value = true;
+            bool safe = true;
+            bool sent = false;
+            var coordinator = new MovementSkillCoordinator(new MovementSkillCoordinatorDependencies(
+                settings, null!, new ClickRuntimeState(), new PerformanceMonitor(settings), () => 0,
+                _ => true, (_, _) => true, _ => { },
+                DispatchInput: action => { safe = false; action(); return true; },
+                IsAutomaticInputActive: () => true,
+                CanDispatchMovementInput: () => safe));
+            MethodInfo dispatch = typeof(MovementSkillCoordinator).GetMethod("DispatchInput", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+            bool result = (bool)dispatch.Invoke(coordinator, [new Action(() => sent = true), null])!;
+
+            result.Should().Be(!HostGame.IsPoE2);
+            sent.Should().Be(!HostGame.IsPoE2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TryUseMovementSkill_StopsBeforeHostReadsWhenShuttingDown()
+        {
+            var coordinator = CreateCoordinator(new ClickRuntimeState(), isInputAvailable: static () => false);
+
+            coordinator.TryUseMovementSkillForOffscreenPathing("target", new Vector2(50, 50), true, out _, out string reason)
+                .Should().BeFalse();
+            reason.Should().Contain("input is unavailable");
+        }
+
+        [TestMethod]
         public void TryGetMovementSkillPostCastBlockState_ReturnsTrue_WhenTimingWindowIsStillActive()
         {
             var runtimeState = new ClickRuntimeState
@@ -328,7 +362,8 @@ namespace ClickIt.Tests.Features.Click
             GameController? gameController = null,
             Func<Vector2, string, bool>? pointIsInClickableArea = null,
             Func<string, bool>? ensureCursorInsideGameWindowForClick = null,
-            Func<long>? getTimestampMs = null)
+            Func<long>? getTimestampMs = null,
+            Func<bool>? isInputAvailable = null)
         {
             settings ??= new ClickItSettings();
             if (HostGame.IsPoE2)
@@ -343,7 +378,8 @@ namespace ClickIt.Tests.Features.Click
                 EnsureCursorInsideGameWindowForClick: ensureCursorInsideGameWindowForClick ?? (static _ => true),
                 PointIsInClickableArea: pointIsInClickableArea ?? (static (_, _) => true),
                 DebugLog: static _ => { },
-                GetTimestampMs: getTimestampMs));
+                GetTimestampMs: getTimestampMs,
+                IsInputAvailable: isInputAvailable));
         }
 
         public sealed class FakeSkillEntry

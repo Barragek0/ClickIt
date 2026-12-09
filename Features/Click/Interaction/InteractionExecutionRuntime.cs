@@ -21,7 +21,7 @@ namespace ClickIt.Features.Click.Interaction
         Func<Vector2, Element?, GameController?, bool, bool, bool, IntervalKind, Func<bool>?, bool> PerformLockedClick,
         Func<Vector2, Element?, GameController?, bool, bool, bool, Func<bool>?, bool> PerformLockedHoldClick,
         Action RecordClickInterval,
-        Func<Vector2, GameController?, IntervalKind, Func<Element?, bool>, bool, bool>? PerformGuardedClick = null,
+        Func<Vector2, GameController?, IntervalKind, Func<Element?, bool>, bool, Func<bool>?, bool>? PerformGuardedClick = null,
         Func<SystemDrawingPoint?>? GetCursorPosition = null);
 
     internal interface IInteractionExecutionRuntime
@@ -39,7 +39,7 @@ namespace ClickIt.Features.Click.Interaction
 
         public bool Execute(InteractionExecutionRequest request)
         {
-            if ((request.CanDispatchClick != null || request.AvoidCursorMove) && request.ValidateSettledHover != null)
+            if ((request.AvoidCursorMove || (!HostGame.IsPoE2 && request.CanDispatchClick != null)) && request.ValidateSettledHover != null)
                 return false;
 
             if (!_dependencies.EnsureCursorInsideGameWindowForClick(request.OutsideWindowLogMessage))
@@ -71,7 +71,7 @@ namespace ClickIt.Features.Click.Interaction
             // Only treat the interaction as executed when the executor actually sent the click — internal rejections must not run the success aftermath.
             bool clicked = request.ValidateSettledHover is { } validate
                 ? !request.UseHoldClick && _dependencies.PerformGuardedClick?.Invoke(
-                    request.ClickPosition, request.Controller, request.Interval, validate, request.AllowWhenHotkeyInactive) == true
+                    request.ClickPosition, request.Controller, request.Interval, validate, request.AllowWhenHotkeyInactive, canDispatchClick) == true
                 : request.UseHoldClick
                 ? _dependencies.PerformLockedHoldClick(
                     request.ClickPosition,

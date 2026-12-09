@@ -54,7 +54,7 @@ namespace ClickIt.Tests.Features.Click
                 EnsureCursorInsideGameWindowForClick: static _ => true,
                 IsClickableInEitherSpace: static (_, _) => true,
                 DebugLog: static _ => { },
-                PerformClick: static (_, _, _) => true,
+                PerformClick: static (_, _, _, _) => true,
                 RecordClickInterval: static () => { },
                 ShouldCaptureUltimatumDebug: static () => false,
                 PublishUltimatumDebug: static _ => { }));

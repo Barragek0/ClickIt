@@ -5,6 +5,239 @@ namespace ClickIt.Tests.Features.Click
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void PendingConfirmation_UsesManualRetryWithoutAutomaticClickOnPoE2()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            var settings = new ClickItSettings();
+            var state = new ChestLootSettlementState();
+            Entity item = OffscreenStickyTargetGraphShaper.CreateActiveStickyEntity(address: 0x100);
+            LabelOnGround label = OffscreenStickyTargetGraphShaper.CreateVisibleLabel(item);
+            var tracker = CreateTracker(settings, state, labelInteractionPort: new ChestMechanicPort(MechanicIds.LeagueChests));
+            tracker.MarkPendingChestOpenConfirmation(MechanicIds.LeagueChests, label);
+            int retries = 0;
+
+            tracker.TryHandlePendingChestOpenConfirmation(default, [label], (pending, mechanic) =>
+            {
+                pending.Should().BeSameAs(label);
+                mechanic.Should().Be(MechanicIds.LeagueChests);
+                retries++;
+                return false;
+            }).Should().BeTrue();
+            retries.Should().Be(1);
+            state.PendingOpenConfirmationActive.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PendingRetry_CancelsWhenOriginalMechanicIsNoLongerEligibleOnPoE2()
+        {
+            var settings = new ClickItSettings();
+            var state = new ChestLootSettlementState();
+            Entity item = OffscreenStickyTargetGraphShaper.CreateActiveStickyEntity(address: 0x100);
+            LabelOnGround label = OffscreenStickyTargetGraphShaper.CreateVisibleLabel(item);
+            var tracker = CreateTracker(settings, state, labelInteractionPort: new ChestMechanicPort(null));
+            tracker.MarkPendingChestOpenConfirmation(MechanicIds.LeagueChests, label);
+
+            bool handled = tracker.TryHandlePendingChestOpenConfirmation(default, [label]);
+
+            handled.Should().Be(!HostGame.IsPoE2);
+            state.PendingOpenConfirmationActive.Should().Be(!HostGame.IsPoE2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PendingConfirmation_ChecksRawLabelsBeforeTrustingEmptyCachedListOnPoE2()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            var settings = new ClickItSettings();
+            var state = new ChestLootSettlementState
+            {
+                PendingOpenConfirmationActive = true,
+                PendingOpenMechanicId = MechanicIds.BasicChests,
+                PendingOpenItemAddress = 42,
+                PendingOpenStartedAtMs = Environment.TickCount64
+            };
+            var rawLabels = new List<LabelOnGround> { new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 42) } };
+            var tracker = CreateTracker(settings, state, addressProvider: new GroundLabelEntityAddressProvider(() => rawLabels));
+
+            tracker.TryHandlePendingChestOpenConfirmation(default, []).Should().BeTrue();
+            state.PendingOpenConfirmationActive.Should().BeTrue();
+            state.IsWatcherActive.Should().BeFalse();
+            rawLabels.Clear();
+            tracker.TryHandlePendingChestOpenConfirmation(default, []).Should().BeTrue();
+            state.PendingOpenConfirmationActive.Should().BeFalse();
+            state.IsWatcherActive.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PendingConfirmation_UsesVisibleHostListWhenChestIsNoLongerVisible()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            var settings = new ClickItSettings();
+            var state = new ChestLootSettlementState
+            {
+                PendingOpenConfirmationActive = true,
+                PendingOpenMechanicId = MechanicIds.BasicChests,
+                PendingOpenItemAddress = 42,
+                PendingOpenStartedAtMs = Environment.TickCount64
+            };
+            var all = new List<LabelOnGround> { new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 42) } };
+            var tracker = CreateTracker(settings, state, addressProvider: new GroundLabelEntityAddressProvider(() => all, () => []));
+
+            tracker.TryHandlePendingChestOpenConfirmation(default, []).Should().BeTrue();
+            state.IsWatcherActive.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PendingConfirmation_WaitsForUnavailableLabelsOnPoE2()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            var settings = new ClickItSettings();
+            var state = new ChestLootSettlementState
+            {
+                PendingOpenConfirmationActive = true,
+                PendingOpenMechanicId = MechanicIds.BasicChests,
+                PendingOpenItemAddress = 42,
+                PendingOpenStartedAtMs = Environment.TickCount64
+            };
+            var tracker = CreateTracker(settings, state);
+
+            tracker.TryHandlePendingChestOpenConfirmation(default, null).Should().BeTrue();
+            state.PendingOpenConfirmationActive.Should().BeTrue();
+            state.IsWatcherActive.Should().BeFalse();
+            tracker.TryHandlePendingChestOpenConfirmation(default, []).Should().BeTrue();
+            state.PendingOpenConfirmationActive.Should().BeFalse();
+            state.IsWatcherActive.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UnavailableSamples_WaitForRecoveryThenRestartQuietWindowOnPoE2()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            var settings = new ClickItSettings();
+            var state = new ChestLootSettlementState { IsWatcherActive = true, NextPollTimestampMs = 100, LastNewItemTimestampMs = 100, PollIntervalMs = 100, QuietWindowMs = 100 };
+            List<LabelOnGround>? labels = null;
+            var tracker = CreateTracker(settings, state, addressProvider: new GroundLabelEntityAddressProvider(() => labels));
+
+            tracker.IsPostChestLootSettlementBlocking(200, out string reason).Should().BeTrue();
+            reason.Should().Contain("readable");
+            labels = [];
+            tracker.IsPostChestLootSettlementBlocking(300, out _).Should().BeTrue();
+            state.LastNewItemTimestampMs.Should().Be(300);
+            tracker.IsPostChestLootSettlementBlocking(400, out _).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UnavailableSamples_StopWaitingAfterBoundedIntervalOnPoE2()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            var settings = new ClickItSettings();
+            var state = new ChestLootSettlementState { IsWatcherActive = true, NextPollTimestampMs = 100, LastNewItemTimestampMs = 100, PollIntervalMs = 100, QuietWindowMs = 100 };
+            var tracker = CreateTracker(settings, state, addressProvider: new GroundLabelEntityAddressProvider(() => null));
+
+            tracker.IsPostChestLootSettlementBlocking(200, out _).Should().BeTrue();
+            tracker.IsPostChestLootSettlementBlocking(2200, out _).Should().BeFalse();
+            state.IsWatcherActive.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void QuietWindow_ResamplesBeforeFinishingOnPoE2()
+        {
+            var settings = new ClickItSettings();
+            var state = new ChestLootSettlementState
+            {
+                IsWatcherActive = true,
+                InitialDelayUntilTimestampMs = 100,
+                NextPollTimestampMs = 600,
+                LastNewItemTimestampMs = 100,
+                PollIntervalMs = 500,
+                QuietWindowMs = 100
+            };
+            var labels = new List<LabelOnGround> { new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 41) } };
+            var provider = new GroundLabelEntityAddressProvider(() => labels);
+            provider.Collect().Should().Contain(41);
+            labels[0] = new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 42) };
+            var tracker = CreateTracker(settings, state, addressProvider: provider);
+
+            bool blocked = tracker.IsPostChestLootSettlementBlocking(200, out _);
+
+            blocked.Should().Be(HostGame.IsPoE2);
+            state.IsWatcherActive.Should().Be(HostGame.IsPoE2);
+            if (HostGame.IsPoE2)
+            {
+                state.KnownGroundItemAddresses.Should().Contain(42);
+                state.LastNewItemTimestampMs.Should().Be(200);
+            }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void DisabledWait_CancelsPendingConfirmationOnPoE2()
+        {
+            var settings = new ClickItSettings();
+            settings.PauseAfterOpeningBasicChests.Value = false;
+            var state = new ChestLootSettlementState { PendingOpenConfirmationActive = true, PendingOpenMechanicId = MechanicIds.BasicChests };
+            var tracker = CreateTracker(settings, state);
+
+            bool handled = tracker.TryHandlePendingChestOpenConfirmation(default, []);
+
+            handled.Should().Be(!HostGame.IsPoE2);
+            state.PendingOpenConfirmationActive.Should().Be(!HostGame.IsPoE2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void DisabledWait_CancelsActiveWatchOnPoE2()
+        {
+            var settings = new ClickItSettings();
+            settings.PauseAfterOpeningBasicChests.Value = false;
+            var state = new ChestLootSettlementState { IsWatcherActive = true, InitialDelayUntilTimestampMs = 300 };
+            var tracker = CreateTracker(settings, state);
+
+            bool blocked = tracker.IsPostChestLootSettlementBlocking(200, out _);
+
+            blocked.Should().Be(!HostGame.IsPoE2);
+            state.IsWatcherActive.Should().Be(!HostGame.IsPoE2);
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(MechanicIds.AbyssChests)]
+        [DataRow(MechanicIds.BreachHands)]
+        [DataRow(MechanicIds.ExpeditionChests)]
+        [DataRow(MechanicIds.SekhemasCaches)]
+        public void MarkPending_PoE2LeagueChestUsesSharedSettlement(string mechanicId)
+        {
+            var settings = new ClickItSettings();
+            settings.PauseAfterOpeningBasicChests.Value = true;
+            var state = new ChestLootSettlementState();
+            Entity item = OffscreenStickyTargetGraphShaper.CreateActiveStickyEntity(address: 0x100);
+            LabelOnGround label = OffscreenStickyTargetGraphShaper.CreateVisibleLabel(item);
+            var tracker = CreateTracker(settings, state);
+
+            tracker.MarkPendingChestOpenConfirmation(mechanicId, label);
+
+            state.PendingOpenConfirmationActive.Should().Be(HostGame.IsPoE2);
+            if (HostGame.IsPoE2)
+            {
+                state.PendingOpenMechanicId.Should().Be(MechanicIds.LeagueChests);
+                state.PendingOpenOriginalMechanicId.Should().Be(mechanicId);
+            }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void PendingLockedDelveChestWithoutCompletion_CancelsRetry()
         {
             var settings = new ClickItSettings();
@@ -64,8 +297,8 @@ namespace ClickIt.Tests.Features.Click
 
             tracker.MarkPendingChestOpenConfirmation(MechanicIds.BasicChests, chestLabel: null);
 
-            state.PendingOpenConfirmationActive.Should().BeTrue();
-            state.PendingOpenMechanicId.Should().Be(MechanicIds.BasicChests);
+            state.PendingOpenConfirmationActive.Should().Be(!HostGame.IsPoE2);
+            state.PendingOpenMechanicId.Should().Be(HostGame.IsPoE2 ? null : MechanicIds.BasicChests);
             state.PendingOpenItemAddress.Should().Be(0);
             state.PendingOpenLabelAddress.Should().Be(0);
             state.SourceGridValid.Should().BeFalse();
@@ -325,12 +558,78 @@ namespace ClickIt.Tests.Features.Click
             Entity stickyItem = OffscreenStickyTargetGraphShaper.CreateActiveStickyEntity(address: 0x100);
             LabelOnGround label = OffscreenStickyTargetGraphShaper.CreateVisibleLabel(stickyItem);
 
-            var tracker = CreateTracker(settings, state);
+            var tracker = CreateTracker(settings, state, labelInteractionPort: new ChestMechanicPort(MechanicIds.LeagueChests));
             tracker.MarkPendingChestOpenConfirmation(MechanicIds.LeagueChests, label);
 
             bool handled = tracker.TryHandlePendingChestOpenConfirmation(default, new[] { label });
 
             handled.Should().BeTrue("a non-blight pending chest still gets the reclick retry");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SimulacrumSettlement_PoE2UsesIndependentInitialAndQuietDelays()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+
+            var settings = new ClickItSettings();
+            settings.SimulacrumInitialDelayMs.Value = 500;
+            settings.SimulacrumQuietWindowMs.Value = 100;
+            List<LabelOnGround> labels = [];
+            int areaRevision = 0;
+            var tracker = new ChestLootSettlementTracker(new ChestLootSettlementTrackerDependencies(
+                settings, new ChestLootSettlementState(), new GroundLabelEntityAddressProvider(() => labels),
+                ClickTestDebugPublisherFactory.Create(), ClickTestServiceFactory.CreateLabelInteractionService(),
+                GetAreaRevision: () => areaRevision, HasSeenSimulacrumStarter: static () => true));
+
+            tracker.ObserveSimulacrumRound(1000);
+            tracker.ObserveSimulacrumRound(1499);
+            tracker.CanApproachSimulacrum(1499, out _).Should().BeFalse();
+            tracker.ObserveSimulacrumRound(1500);
+            tracker.CanApproachSimulacrum(1500, out _).Should().BeTrue();
+            labels.Add(new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 43, type: EntityType.WorldItem) });
+            tracker.ObserveSimulacrumRound(1600);
+            tracker.CanApproachSimulacrum(1699, out _).Should().BeFalse();
+            tracker.ObserveSimulacrumRound(1700);
+            tracker.CanApproachSimulacrum(1700, out _).Should().BeTrue();
+            areaRevision++;
+            tracker.ObserveSimulacrumRound(1800);
+            tracker.CanApproachSimulacrum(1800, out _).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SimulacrumSettlement_ConcurrentObservationRejectsDispatchWithoutBlocking()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+
+            var settings = new ClickItSettings();
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            List<LabelOnGround> labels = [];
+            var tracker = new ChestLootSettlementTracker(new ChestLootSettlementTrackerDependencies(
+                settings, new ChestLootSettlementState(),
+                new GroundLabelEntityAddressProvider(() => { entered.Set(); release.Wait(TimeSpan.FromSeconds(5)); return labels; }),
+                ClickTestDebugPublisherFactory.Create(), ClickTestServiceFactory.CreateLabelInteractionService(),
+                HasSeenSimulacrumStarter: static () => true));
+
+            tracker.ObserveSimulacrumRound(500);
+            Task observation = Task.Run(() => tracker.ObserveSimulacrumRound(1000));
+            try
+            {
+                entered.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+                tracker.CanApproachSimulacrum(1000, out string reason, refreshDrops: true).Should().BeFalse();
+                reason.Should().Contain("observation");
+                tracker.ObserveSimulacrumRound(1001);
+            }
+            finally
+            {
+                release.Set();
+                observation.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+            }
+            tracker.CanApproachSimulacrum(1001, out _).Should().BeTrue();
         }
 
         [TestMethod]
@@ -356,6 +655,7 @@ namespace ClickIt.Tests.Features.Click
                 GetSimulacrumLabels: () => labels, GetAreaRevision: () => areaRevision,
                 HasSeenSimulacrumStarter: static () => true));
 
+            if (HostGame.IsPoE2) tracker.ObserveSimulacrumRound(500);
             tracker.ObserveSimulacrumRound(1000);
             labels.Add(new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 43, type: EntityType.WorldItem) });
             tracker.ObserveSimulacrumRound(1100);
@@ -390,6 +690,7 @@ namespace ClickIt.Tests.Features.Click
                 ClickTestDebugPublisherFactory.Create(), ClickTestServiceFactory.CreateLabelInteractionService(),
                 GetSimulacrumLabels: () => [starter]));
 
+            if (HostGame.IsPoE2) tracker.ObserveSimulacrumRound(500);
             tracker.ObserveSimulacrumRound(1000);
             tracker.CanStartSimulacrumRound(starter, 1000, out string reason).Should().BeFalse();
             reason.Should().Contain("first Simulacrum drop observation");
@@ -424,6 +725,7 @@ namespace ClickIt.Tests.Features.Click
                 ClickTestDebugPublisherFactory.Create(), ClickTestServiceFactory.CreateLabelInteractionService(),
                 GetSimulacrumLabels: () => labels, GetLastSimulacrumDropAt: () => lastDropEvent));
 
+            if (HostGame.IsPoE2) tracker.ObserveSimulacrumRound(500);
             tracker.ObserveSimulacrumRound(1000);
             tracker.CanApproachSimulacrum(1000, out _).Should().BeTrue();
             labels.Add(new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 43, type: EntityType.WorldItem) });
@@ -438,19 +740,29 @@ namespace ClickIt.Tests.Features.Click
             tracker.CanApproachSimulacrum(2080, out _).Should().BeFalse();
         }
 
+        private sealed class ChestMechanicPort(string? mechanicId) : ILabelInteractionPort
+        {
+            public SelectionDebugSummary GetSelectionDebugSummary(IReadOnlyList<LabelOnGround>? labels, int startIndex, int maxCount) => default;
+            public void LogSelectionDiagnostics(IReadOnlyList<LabelOnGround>? labels, int startIndex, int maxCount) { }
+            public string? GetMechanicIdForLabel(LabelOnGround? label) => mechanicId;
+            public bool ShouldCorruptEssence(LabelOnGround label) => false;
+        }
+
         private static ChestLootSettlementTracker CreateTracker(
             ClickItSettings settings,
             ChestLootSettlementState state,
             Func<IReadOnlySet<long>>? snapshotProvider = null,
-            Func<LabelOnGround, string?, bool>? shouldSuppressBlightChestClick = null)
+            Func<LabelOnGround, string?, bool>? shouldSuppressBlightChestClick = null,
+            GroundLabelEntityAddressProvider? addressProvider = null,
+            ILabelInteractionPort? labelInteractionPort = null)
         {
             _ = snapshotProvider;
             return new ChestLootSettlementTracker(new ChestLootSettlementTrackerDependencies(
                 Settings: settings,
                 State: state,
-                GroundLabelEntityAddresses: new GroundLabelEntityAddressProvider(static () => null),
+                GroundLabelEntityAddresses: addressProvider ?? new GroundLabelEntityAddressProvider(static () => []),
                 ClickDebugPublisher: ClickTestDebugPublisherFactory.Create(),
-                LabelInteraction: ClickTestServiceFactory.CreateLabelInteractionService(),
+                LabelInteraction: ClickTestServiceFactory.CreateLabelInteractionService(labelInteractionPort: labelInteractionPort),
                 ShouldSuppressBlightChestClick: shouldSuppressBlightChestClick));
         }
     }

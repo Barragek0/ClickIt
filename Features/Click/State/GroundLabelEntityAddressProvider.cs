@@ -63,6 +63,30 @@ namespace ClickIt.Features.Click.State
             return _cachedGroundLabelEntityAddresses;
         }
 
+        internal bool TryCollectFresh(out HashSet<long> addresses, bool visibleOnly = false)
+        {
+            addresses = [];
+            try
+            {
+                IList<LabelOnGround>? labels = visibleOnly && _getVisibleLabels != null ? _getVisibleLabels() : _getLabels();
+                if (labels == null)
+                    return false;
+                int count = labels.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    long address = TryResolveEntityAddress(labels[i]);
+                    if (address == 0)
+                        return false;
+                    addresses.Add(address);
+                }
+                return labels.Count == count;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         internal bool TryObserveNewWorldItems(HashSet<long> knownAddresses, out bool foundNew)
         {
             foundNew = false;

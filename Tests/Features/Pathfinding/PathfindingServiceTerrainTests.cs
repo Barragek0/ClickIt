@@ -110,19 +110,23 @@
             WeakReference<IngameData> owner = cache.DataOwner!;
 
             PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, next, nextTerrain, 20, 2_000,
-                out bool[][] pending, out _, out fromCache).Should().BeTrue();
-            fromCache.Should().BeTrue();
-            pending.Should().BeSameAs(original);
-            pending[0].Should().Equal(true, false);
+                out bool[][] pending, out _, out fromCache).Should().BeFalse();
+            fromCache.Should().BeFalse();
+            pending.Should().BeEmpty();
+            cache.UsingUnconfirmedOwner.Should().BeTrue();
+            cache.Walkable.Should().BeSameAs(original);
+            original[0].Should().Equal(true, false);
 
             PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, next, nextTerrain, 20, 2_100,
-                out pending, out _, out fromCache, forceRefresh: true).Should().BeTrue();
-            fromCache.Should().BeTrue("an unconfirmed owner must not replace the last good terrain");
-            pending[0].Should().Equal(true, false);
+                out pending, out _, out fromCache, forceRefresh: true).Should().BeFalse();
+            fromCache.Should().BeFalse("unconfirmed terrain must not be used for a route");
+            pending.Should().BeEmpty();
+            original[0].Should().Equal(true, false);
 
             PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, next, nextTerrain, 20, 2_150,
                 out bool[][] refreshed, out var dims, out fromCache).Should().BeTrue();
             fromCache.Should().BeFalse();
+            cache.UsingUnconfirmedOwner.Should().BeFalse();
             dims.Should().Be(new PathfindingService.GridPoint(2, 1));
             refreshed.Should().BeSameAs(original);
             refreshed[0].Should().Equal(false, true);
@@ -157,6 +161,28 @@
             dims.Should().Be(new PathfindingService.GridPoint(3, 1));
             cache.Walkable.Should().BeSameAs(replacement).And.NotBeSameAs(original);
             replacement[0].Should().Equal(false, true, true);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TerrainRefresh_ResumesCachedTerrainWhenOwnerReverts()
+        {
+            PathfindingTerrainCache cache = new();
+            IngameData first = ExileCoreOpaqueFactory.CreateOpaque<IngameData>();
+            IngameData next = ExileCoreOpaqueFactory.CreateOpaque<IngameData>();
+            int[][] terrain = [[1, 0]];
+
+            PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, first, terrain, 10, 1_000,
+                out bool[][] original, out _, out _).Should().BeTrue();
+            PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, next, new int[][] { [0, 1] }, 20, 2_000,
+                out _, out _, out _).Should().BeFalse();
+            PathTerrainSnapshotProvider.TryRefreshTerrainData(cache, first, terrain, 10, 2_001,
+                out bool[][] restored, out _, out bool fromCache).Should().BeTrue();
+
+            cache.UsingUnconfirmedOwner.Should().BeFalse();
+            fromCache.Should().BeTrue();
+            restored.Should().BeSameAs(original);
+            restored[0].Should().Equal(true, false);
         }
 
         [TestMethod]

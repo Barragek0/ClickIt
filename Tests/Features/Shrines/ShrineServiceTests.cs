@@ -4,6 +4,25 @@ namespace ClickIt.Tests.Features.Shrines
     public class ShrineServiceTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void GetNearestClickableShrine_CanPrioritizeCursorWithoutChangingAutomaticOrder()
+        {
+            var service = CreateService();
+            Entity nearPlayer = EntityProbeFactory.Create(distancePlayer: 10);
+            Entity nearCursor = EntityProbeFactory.Create(distancePlayer: 40);
+            var cache = new TimedValueCache<int, List<Entity>>(200);
+            cache.SetValue(0, 0, [nearPlayer, nearCursor]);
+            RuntimeMemberAccessor.SetRequiredMember(service, "_shrineCache", cache);
+            RuntimeMemberAccessor.SetRequiredMember(service, "_shrineCacheTimer", new Stopwatch());
+            float CursorDistance(Entity entity) => ReferenceEquals(entity, nearCursor) ? 1 : 100;
+
+            service.GetNearestClickableShrine(cursorDistanceResolver: CursorDistance).Should().BeSameAs(nearPlayer);
+            service.GetNearestClickableShrine(cursorDistanceResolver: CursorDistance, prioritizeCursor: true).Should().BeSameAs(nearCursor);
+            service.GetNearestClickableShrine(cursorDistanceResolver: CursorDistance,
+                isDistanceEligible: distance => distance < 20, prioritizeCursor: true).Should().BeSameAs(nearPlayer);
+        }
+
+        [TestMethod]
         public void InvalidateCache_ClearsCachedShrines()
         {
             var service = CreateService();

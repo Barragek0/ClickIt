@@ -8,11 +8,12 @@ namespace ClickIt.Features.Click.Application
         Func<string, bool> EnsureCursorInsideGameWindowForClick,
         Func<Vector2, string, bool> IsClickableInEitherSpace,
         Action<Func<string>> DebugLog,
-        Func<Vector2, Element?, bool, bool> PerformClick,
+        Func<Vector2, Element?, bool, bool, bool> PerformClick,
         Action RecordClickInterval,
         Func<bool> ShouldCaptureUltimatumDebug,
         Action<UltimatumDebugEvent> PublishUltimatumDebug,
-        object? CursorInteractionLock = null);
+        object? CursorInteractionLock = null,
+        Func<Action, bool>? DispatchInput = null);
 
     internal sealed class UltimatumAutomationService
     {
@@ -33,7 +34,7 @@ namespace ClickIt.Features.Click.Application
                 IsGruelingGauntletPassiveActive));
             _panelAutomationService = new UltimatumPanelAutomationService(new UltimatumPanelAutomationServiceDependencies(
                 dependencies,
-                TryClickElement,
+                (element, point, outside, rejected, log, paused) => TryClickElement(element, point, outside, rejected, log, paused),
                 IsGruelingGauntletPassiveActive,
                 GetGruelingGauntletDetectionForDebug,
                 ReadProbedModifier: _previewService.ReadProbedModifier));
@@ -50,14 +51,14 @@ namespace ClickIt.Features.Click.Application
             {
                 if (panelVisible)
                     TryHandlePanelUi(topLeft);
-                else if (_previewService.TryGetGroundLabel(GameWindowRectResolver.Resolve(_dependencies.GameController), out LabelOnGround? label) && label != null)
+                else if (!HostGame.IsPoE2 && _previewService.TryGetGroundLabel(GameWindowRectResolver.Resolve(_dependencies.GameController), out LabelOnGround? label) && label != null)
                     TryClickPreferredModifier(label, topLeft);
             });
 
         public bool TryHandlePanelUi(Vector2 windowTopLeft)
             => _panelAutomationService.TryHandlePanelUi(windowTopLeft);
 
-        public bool TryClickPreferredModifier(LabelOnGround label, Vector2 windowTopLeft)
+        public bool TryClickPreferredModifier(LabelOnGround label, Vector2 windowTopLeft, bool allowWhenHotkeyInactive = false)
         {
             if (label == null)
             {
@@ -122,7 +123,7 @@ namespace ClickIt.Features.Click.Application
                     _dependencies.Settings.IsUltimatumTakeRewardButtonClickEnabled());
                 _dependencies.DebugLog(() => $"[TryClickPreferredUltimatumModifier] Grueling Gauntlet action={decision.Saturation.Action}, saturatedModifier='{decision.Saturation.SaturatedModifier}', shouldTakeReward={decision.Saturation.ShouldTakeReward}");
 
-                bool clickedBegin = TryClickBeginButton(label, windowTopLeft);
+                bool clickedBegin = TryClickBeginButton(label, windowTopLeft, allowWhenHotkeyInactive);
                 _dependencies.PublishUltimatumDebug(new UltimatumDebugEvent("InitialGruelingHandled", "InitialLabel", false, true)
                 {
                     HasSaturatedChoice = decision.Saturation.HasSaturatedChoice,
@@ -185,7 +186,7 @@ namespace ClickIt.Features.Click.Application
                 windowTopLeft,
                 "[TryClickPreferredUltimatumModifier] Skipping click - cursor outside PoE window",
                 $"[TryClickPreferredUltimatumModifier] Rejected by clickable-area check. best='{bestModifier}',",
-                $"[TryClickPreferredUltimatumModifier] Clicking '{bestModifier}' (priority index {bestIndex}) at");
+                $"[TryClickPreferredUltimatumModifier] Clicking '{bestModifier}' (priority index {bestIndex}) at", allowWhenHotkeyInactive: allowWhenHotkeyInactive);
 
             if (!clicked)
             {
@@ -201,7 +202,7 @@ namespace ClickIt.Features.Click.Application
             }
 
             ClickPipelineTiming.Sleep(UltimatumChoiceToBeginDelayMs);
-            bool clickedBeginButton = TryClickBeginButton(label, windowTopLeft);
+            bool clickedBeginButton = TryClickBeginButton(label, windowTopLeft, allowWhenHotkeyInactive);
             _dependencies.PublishUltimatumDebug(new UltimatumDebugEvent("InitialHandled", "InitialLabel", false, false)
             {
                 CandidateCount = options.Count,
@@ -214,7 +215,7 @@ namespace ClickIt.Features.Click.Application
             return clickedBeginButton;
         }
 
-        private bool TryClickElement(Element element, Vector2 windowTopLeft, string outsideWindowLog, string rejectedClickableAreaLogPrefix, string clickLog, bool allowWhenPaused = false)
+        private bool TryClickElement(Element element, Vector2 windowTopLeft, string outsideWindowLog, string rejectedClickableAreaLogPrefix, string clickLog, bool allowWhenPaused = false, bool allowWhenHotkeyInactive = false)
         {
             if (allowWhenPaused ? !_dependencies.Settings.IsOtherUltimatumClickEnabled() : !_dependencies.Settings.IsInitialUltimatumClickEnabled())
                 return false;
@@ -230,7 +231,7 @@ namespace ClickIt.Features.Click.Application
                 _dependencies.EnsureCursorInsideGameWindowForClick,
                 _dependencies.IsClickableInEitherSpace,
                 message => _dependencies.DebugLog(() => message),
-                (clickPos, clickElement, allowPaused) => _dependencies.PerformClick(clickPos, clickElement, allowPaused),
+                (clickPos, clickElement, allowPaused) => _dependencies.PerformClick(clickPos, clickElement, allowPaused, allowWhenHotkeyInactive),
                 _dependencies.RecordClickInterval,
                 allowWhenPaused);
         }
@@ -249,7 +250,7 @@ namespace ClickIt.Features.Click.Application
             return false;
         }
 
-        private bool TryClickBeginButton(LabelOnGround label, Vector2 windowTopLeft)
+        private bool TryClickBeginButton(LabelOnGround label, Vector2 windowTopLeft, bool allowWhenHotkeyInactive)
         {
             List<string> diagnostics = new(8);
             Element? beginButton = UltimatumUiTreeResolver.GetUltimatumBeginButton(label, diagnostics);
@@ -261,7 +262,7 @@ namespace ClickIt.Features.Click.Application
                 return false;
             }
 
-            if (!TryClickElement(beginButton, windowTopLeft, "[TryClickUltimatumBeginButton] Skipping click - cursor outside PoE window", "[TryClickUltimatumBeginButton] Rejected by clickable-area check.", "[TryClickUltimatumBeginButton] Clicking Begin at"))
+            if (!TryClickElement(beginButton, windowTopLeft, "[TryClickUltimatumBeginButton] Skipping click - cursor outside PoE window", "[TryClickUltimatumBeginButton] Rejected by clickable-area check.", "[TryClickUltimatumBeginButton] Clicking Begin at", allowWhenHotkeyInactive: allowWhenHotkeyInactive))
                 return false;
 
             ClickPipelineTiming.Sleep(UltimatumPostBeginDelayMs + UltimatumPostBeginAdditionalClickDelayMs);
@@ -279,7 +280,7 @@ namespace ClickIt.Features.Click.Application
 
         private bool IsGruelingGauntletPassiveActive()
         {
-            bool isActive = _gruelingGauntletDetector.IsActive(TryGetIngameData(_dependencies.GameController));
+            bool isActive = !HostGame.IsPoE2 && _gruelingGauntletDetector.IsActive(TryGetIngameData(_dependencies.GameController));
             UltimatumGruelingGauntletDetectionStore.Publish(isActive);
             return isActive;
         }
