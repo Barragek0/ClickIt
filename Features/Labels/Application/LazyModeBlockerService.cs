@@ -66,6 +66,7 @@ namespace ClickIt.Features.Labels.Application
         private readonly GameController? _gameController;
         private readonly Action<string> _logRestriction;
         private readonly Func<long> _nowProvider;
+        private readonly Func<IReadOnlyList<LabelOnGround>?, bool>? _isLabelSnapshotUnavailable;
         private readonly TimedValueCache<int, LazyModeRestrictionResult> _cachedNearbyMonsterRestrictionCacheState
             = new(
                 NearbyMonsterRestrictionCacheDurationMs,
@@ -82,12 +83,14 @@ namespace ClickIt.Features.Labels.Application
             ClickItSettings settings,
             GameController? gameController,
             Action<string> logRestriction,
-            Func<long>? nowProvider = null)
+            Func<long>? nowProvider = null,
+            Func<IReadOnlyList<LabelOnGround>?, bool>? isLabelSnapshotUnavailable = null)
         {
             _settings = settings;
             _gameController = gameController;
             _logRestriction = logRestriction;
             _nowProvider = nowProvider ?? (static () => Environment.TickCount64);
+            _isLabelSnapshotUnavailable = isLabelSnapshotUnavailable;
             RestrictedItemsLookup = HasRestrictedItemsOnScreen;
         }
 
@@ -134,6 +137,8 @@ namespace ClickIt.Features.Labels.Application
 
         private LazyModeRestrictionResult ResolveLockedChestRestriction(IReadOnlyList<LabelOnGround>? allLabels)
         {
+            if (HostGame.IsPoE2 && (allLabels == null || _isLabelSnapshotUnavailable?.Invoke(allLabels) == true))
+                return new LazyModeRestrictionResult(true, "Ground labels are unavailable");
             if (allLabels == null)
                 return default;
             // The label set is stable while labels move with the camera, so this check is time-gated and re-reads screen rectangles on its short cadence.
@@ -176,13 +181,20 @@ namespace ClickIt.Features.Labels.Application
             if (TryGetCachedNearbyMonsterRestriction(nowMs, restrictionSettings.Signature, out LazyModeRestrictionResult cachedRestriction))
                 return cachedRestriction;
 
-            List<Entity>? entities = _gameController?.EntityListWrapper?.OnlyValidEntities;
-            if (entities == null)
-                return default;
+            try
+            {
+                List<Entity>? entities = _gameController?.EntityListWrapper?.OnlyValidEntities;
+                if (entities == null)
+                    return HostGame.IsPoE2 ? new LazyModeRestrictionResult(true, "Nearby monsters are unavailable") : default;
 
-            LazyModeRestrictionResult restriction = EvaluateNearbyMonsterRestrictionResult(entities, restrictionSettings);
-            CacheNearbyMonsterRestriction(nowMs, restrictionSettings.Signature, restriction);
-            return restriction;
+                LazyModeRestrictionResult restriction = EvaluateNearbyMonsterRestrictionResult(entities, restrictionSettings);
+                CacheNearbyMonsterRestriction(nowMs, restrictionSettings.Signature, restriction);
+                return restriction;
+            }
+            catch when (HostGame.IsPoE2)
+            {
+                return new LazyModeRestrictionResult(true, "Nearby monsters are unavailable");
+            }
         }
 
         private bool TryGetCachedNearbyMonsterRestriction(

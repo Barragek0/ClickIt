@@ -23,6 +23,11 @@ namespace ClickIt.Features.Labels.Selection
         // Same-instance label set while the visible label addresses are unchanged (activates downstream ReferenceEquals-gated caches).
         private readonly StableLabelSetCache _stableSet = new();
         private readonly List<LabelOnGround> _emptyLabels = [];
+        // A distinct empty snapshot carries read failure through the existing cache without changing its public shape.
+        private readonly List<LabelOnGround> _unavailableLabels = [];
+
+        internal bool IsUnavailableSnapshot(IReadOnlyList<LabelOnGround>? labels)
+            => labels == null || ReferenceEquals(labels, _unavailableLabels);
 
         public LabelReadModelService(GameController gameController, Action<double>? recordProcessingMs = null, Action<long>? recordAllocationBytes = null, Action<LabelScanAllocationBreakdown>? recordAllocationBreakdown = null, Action? markScan = null)
         {
@@ -64,7 +69,7 @@ namespace ClickIt.Features.Labels.Selection
                 {
                     breakdown = new LabelScanAllocationBreakdown(readBytes, 0, 0, 0, readBytes);
                     _stableSet.Reset();
-                    return _emptyLabels;
+                    return HostGame.IsPoE2 && groundLabels == null ? _unavailableLabels : _emptyLabels;
                 }
 
                 long listAllocStart = GC.GetAllocatedBytesForCurrentThread();
@@ -110,6 +115,11 @@ namespace ClickIt.Features.Labels.Selection
 
                 // Same instance while the visible label set is unchanged so downstream caches that key on the list reference only re-run on real label-set changes.
                 return _stableSet.Resolve(validLabels);
+            }
+            catch when (HostGame.IsPoE2)
+            {
+                _stableSet.Reset();
+                return _unavailableLabels;
             }
             finally
             {

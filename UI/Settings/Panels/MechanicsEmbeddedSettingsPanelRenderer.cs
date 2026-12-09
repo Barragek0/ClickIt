@@ -47,14 +47,17 @@ namespace ClickIt.UI.Settings.Panels
                     _settings.CorruptAllEssences,
                     "Overrides the essence table and attempts to corrupt every eligible essence encounter.",
                     GetSettingTextColor(_settings.CorruptAllEssences.Value));
-                SettingsUiRenderHelpers.DrawToggleNodeControl(
+                if (!HostGame.IsPoE2)
+                    SettingsUiRenderHelpers.DrawToggleNodeControl(
                     "Only corrupt when there are no Deafening##EssenceSkipIfDeafening",
                     _settings.EssenceCorruptionSkipIfDeafening,
                     "Never corrupt an essence whose label reads Deafening, whether it is the first corruption or a second one.");
                 SettingsUiRenderHelpers.DrawToggleNodeControl(
                     "Only corrupt when there are no special essences##EssenceSkipIfSpecialEssence",
                     _settings.EssenceCorruptionSkipIfSpecialEssence,
-                    "Never corrupt an essence that is one of the corruption-only essences (Hysteria, Insanity, Horror, Delirium, Desolation, or Trickery).\n\nThis applies to the first corruption and to the second, so a special essence is left alone rather than risked.");
+                    HostGame.IsPoE2
+                        ? "Never corrupt an essence containing Hysteria, Insanity, Horror, Delirium, the Abyss, or the Breach."
+                        : "Never corrupt an essence that is one of the corruption-only essences (Hysteria, Insanity, Horror, Delirium, Desolation, or Trickery).\n\nThis applies to the first corruption and to the second, so a special essence is left alone rather than risked.");
 
                 if (_settings.ShowEssenceCorruptionTablePanel)
                     _essenceCorruptionPanelRenderer.DrawPanel();
@@ -87,7 +90,8 @@ namespace ClickIt.UI.Settings.Panels
                 ImGui.Spacing();
                 SettingsUiRenderHelpers.DrawToggleNodeControl("Wait for Drops to Settle##Simulacrum", _settings.WaitForSimulacrumDropsToSettle,
                     "Wait for loot from the previous round to finish dropping.\nEligible loot still takes priority.");
-                SettingsUiRenderHelpers.DrawRangeNodeControl("Initial delay (ms)##Simulacrum", _settings.SimulacrumInitialDelayMs, 100, 1500, "Time to wait before polling for drops.");
+                SettingsUiRenderHelpers.DrawRangeNodeControl("Initial delay (ms)##Simulacrum", _settings.SimulacrumInitialDelayMs, 100, 1500,
+                    HostGame.IsPoE2 ? "Time to wait after first detecting the starter before the initial drop observation." : "Time to wait before polling for drops.");
                 SettingsUiRenderHelpers.DrawRangeNodeControl("Poll interval (ms)##Simulacrum", _settings.SimulacrumPollIntervalMs, 50, 500, "How often to check for new drops.");
                 SettingsUiRenderHelpers.DrawRangeNodeControl("Quiet window (ms)##Simulacrum", _settings.SimulacrumQuietWindowMs, 100, 2000, "Time without new drops required to start the next round.");
             }
@@ -565,6 +569,9 @@ namespace ClickIt.UI.Settings.Panels
                 _ultimatumSettingsPanelRenderer.DrawModifierTablePanel(embedded: true);
                 ImGui.TreePop();
             }
+
+            if (HostGame.IsPoE2)
+                return;
 
             bool takeRewardOpen = ImGui.TreeNode("Grueling Gauntlet##MechanicsUltimatumTakeReward");
             if (!takeRewardOpen)

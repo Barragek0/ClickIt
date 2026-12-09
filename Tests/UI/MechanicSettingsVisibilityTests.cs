@@ -5,6 +5,58 @@ namespace ClickIt.Tests.UI
     {
         [TestMethod]
         [TestCategory("Settings")]
+        public void MechanicsRenderer_FiltersEntriesForTheCurrentHost()
+        {
+            var settings = new ClickItSettings();
+            var renderer = new MechanicsTablePanelRenderer(settings, null!);
+            var method = typeof(MechanicsTablePanelRenderer).GetMethod("GetVisibleEntries", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var entries = (IReadOnlyList<MechanicToggleTableEntry>)method.Invoke(renderer, null)!;
+
+            entries.Should().BeEquivalentTo(settings.GetMechanicTableEntries()
+                .Where(entry => MechanicSettingsVisibility.IsVisible(entry, HostGame.IsPoE2)));
+            entries.Any(entry => entry.Id == MechanicIds.AbyssChests).Should().Be(HostGame.IsPoE2);
+            settings.GetMechanicTableEntries().Should().Contain(entry => entry.Id == MechanicIds.AbyssChests);
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void StrongboxRenderer_FiltersEntriesForTheCurrentHost()
+        {
+            StrongboxFilterPanelRenderer.VisibleEntries.Should().BeEquivalentTo(
+                ClickItSettings.StrongboxTableEntries.Where(entry => entry.IsAvailable(HostGame.IsPoE2)));
+            StrongboxFilterPanelRenderer.VisibleEntries.Any(entry => entry.Id == "researcher").Should().Be(HostGame.IsPoE2);
+            StrongboxFilterPanelRenderer.VisibleEntries.Any(entry => entry.Id == "arcanist").Should().Be(!HostGame.IsPoE2);
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void ResetStrongboxFilters_PreservesHiddenSelections()
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureStrongboxFiltersInitialized(settings);
+            string hidden = HostGame.IsPoE2 ? "arcanist" : "researcher";
+            settings.StrongboxDontClickIds.Remove(hidden);
+            settings.StrongboxClickIds.Add(hidden);
+            settings.StrongboxClickIds.Remove("large");
+            settings.StrongboxDontClickIds.Add("large");
+
+            MechanicSettingsVisibility.ResetVisibleStrongboxTypes(settings);
+
+            settings.StrongboxClickIds.Should().Contain(hidden).And.Contain("large");
+            settings.StrongboxDontClickIds.Should().NotContain(hidden).And.NotContain("large");
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void CommonMechanics_KeepTheirSubmenus()
+        {
+            var method = typeof(MechanicsTablePanelRenderer).GetMethod("HasMechanicEntrySubmenu", BindingFlags.Static | BindingFlags.NonPublic)!;
+            foreach (string id in new[] { MechanicIds.Items, MechanicIds.Essences, MechanicIds.Strongboxes, MechanicIds.Simulacrum })
+                ((bool)method.Invoke(null, [id])!).Should().BeTrue(id);
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
         public void PoE2_HidesUnavailableMechanicRowsWithoutChangingSavedNodes()
         {
             var settings = new ClickItSettings();
@@ -32,7 +84,9 @@ namespace ClickIt.Tests.UI
         public void PoE1_RetainsAllRows_AndPoE2HidesUnavailablePriorityRows()
         {
             var settings = new ClickItSettings();
-            settings.GetMechanicTableEntries().Should().OnlyContain(entry => MechanicSettingsVisibility.IsVisible(entry, isPoE2: false));
+            var poe2OnlyIds = new[] { MechanicIds.AbyssChests, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches };
+            settings.GetMechanicTableEntries().Should().OnlyContain(entry =>
+                MechanicSettingsVisibility.IsVisible(entry, isPoE2: false) == !poe2OnlyIds.Contains(entry.Id));
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.Blight, isPoE2: true).Should().BeFalse();
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.DelveAzuriteOnGround, isPoE2: true).Should().BeFalse();
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.Items, isPoE2: true).Should().BeTrue();
@@ -48,6 +102,10 @@ namespace ClickIt.Tests.UI
         [DataRow(MechanicIds.Fates)]
         [DataRow(MechanicIds.Memories)]
         [DataRow(MechanicIds.LabyrinthTrials)]
+        [DataRow(MechanicIds.UltimatumInitialOverlay)]
+        [DataRow(MechanicIds.UltimatumWindow)]
+        [DataRow(MechanicIds.UltimatumCursedCurrency)]
+        [DataRow(MechanicIds.AlvaTempleDoors)]
         [DataRow(MechanicIds.AltarsSearingExarch)]
         [DataRow(MechanicIds.SettlersVerisium)]
         public void PoE1OnlyMechanics_AreHiddenFromBothTablesInPoE2(string id)
@@ -71,6 +129,39 @@ namespace ClickIt.Tests.UI
         {
             MechanicSettingsVisibility.IsItemCategoryVisible(id, isPoE2: true).Should().Be(visibleInPoE2);
             MechanicSettingsVisibility.IsItemCategoryVisible(id, isPoE2: false).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        [DataRow("maps", true, false)]
+        [DataRow("waystones", false, true)]
+        [DataRow("runes", false, true)]
+        [DataRow("soul-cores", false, true)]
+        [DataRow("tablets", false, true)]
+        [DataRow("wombgifts", true, true)]
+        [DataRow("stone-of-passage", true, false)]
+        public void ItemCategories_UseCatalogAvailabilityForBothGames(string id, bool poe1, bool poe2)
+        {
+            MechanicSettingsVisibility.IsItemCategoryVisible(id, isPoE2: false).Should().Be(poe1);
+            MechanicSettingsVisibility.IsItemCategoryVisible(id, isPoE2: true).Should().Be(poe2);
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void ResetItemFilters_PreservesSelectionsForTheOtherGame()
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            string hidden = HostGame.IsPoE2 ? "maps" : "waystones";
+            settings.ItemTypeWhitelistIds.Remove(hidden);
+            settings.ItemTypeBlacklistIds.Add(hidden);
+            settings.ItemTypeWhitelistIds.Remove("currency");
+            settings.ItemTypeBlacklistIds.Add("currency");
+
+            MechanicSettingsVisibility.ResetVisibleItemCategories(settings);
+
+            settings.ItemTypeBlacklistIds.Should().Contain(hidden).And.NotContain("currency");
+            settings.ItemTypeWhitelistIds.Should().Contain("currency").And.NotContain(hidden);
         }
 
         [TestMethod]

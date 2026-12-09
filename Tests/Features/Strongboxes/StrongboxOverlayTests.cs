@@ -3,6 +3,62 @@ namespace ClickIt.Tests.Features.Strongboxes
     [TestClass]
     public class StrongboxOverlayTests
     {
+        private static string LargeStrongboxPath => HostGame.IsPoE2
+            ? "Metadata/Chests/StrongBoxes/LargeStrongboxHigh"
+            : "Metadata/Chests/StrongBoxes/Large";
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("cartographer", "Metadata/Chests/StrongBoxes/Cartographer")]
+        [DataRow("cartographer", "Metadata/Chests/StrongBoxes/CartographerLowMaps")]
+        [DataRow("cartographer", "Metadata/Chests/StrongBoxes/CartographerMidMaps")]
+        [DataRow("cartographer", "Metadata/Chests/StrongBoxes/CartographerHighMaps")]
+        [DataRow("cartographer", "Metadata/Chests/StrongBoxes/CartographerEndMaps")]
+        [DataRow("large", "Metadata/Chests/StrongBoxes/LargeHardMode")]
+        [DataRow("regular", "Metadata/Chests/StrongBoxes/StrongboxHardMode")]
+        [DataRow("vaal-vessel", "Metadata/Chests/StrongBoxes/VaalEmpoweredChest")]
+        public void PoE1Catalog_RecognizesDocumentedStrongboxVariants(string id, string path)
+        {
+            var entry = ClickItSettings.StrongboxTableEntriesById[id];
+            MetadataIdentifierMatcher.ContainsAny(path, string.Empty, entry.MetadataIdentifiers).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RenderFromLabels_RecognizesTheSelectedHostStrongbox()
+        {
+            bool poe2 = HostGame.IsPoE2;
+            var settings = new ClickItSettings { StrongboxClickIds = [poe2 ? "large" : "arcanist"] };
+            var queue = new DeferredDrawQueue();
+            var overlay = new StrongboxOverlay();
+            RectangleF window = new(100f, 100f, 1280f, 720f);
+            LabelOnGround label = CreateStrongboxLabel(poe2 ? "Metadata/Chests/Unknown" : "Metadata/Chests/StrongBoxes/Arcanist",
+                new RectangleF(50f, 60f, 100f, 40f), poe2 ? "Large Strongbox" : "Arcanist's Strongbox");
+
+            overlay.Refresh(CreateRefreshContext(settings, [label], window));
+            overlay.Draw(CreateDrawContext(settings, window, queue));
+
+            queue.GetPendingFrameSnapshot().Should().ContainSingle();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RenderFromLabels_UsesKnownPathWhenRenderNameIsUnavailable()
+        {
+            bool poe2 = HostGame.IsPoE2;
+            var settings = new ClickItSettings { StrongboxClickIds = [poe2 ? "researcher" : "arcanist"] };
+            var queue = new DeferredDrawQueue();
+            var overlay = new StrongboxOverlay();
+            RectangleF window = new(100f, 100f, 1280f, 720f);
+            LabelOnGround label = CreateStrongboxLabel(poe2 ? "Metadata/Chests/StrongBoxes/ResearchStrongboxHigh" : "Metadata/Chests/StrongBoxes/Arcanist",
+                new RectangleF(50f, 60f, 100f, 40f), string.Empty);
+
+            overlay.Refresh(CreateRefreshContext(settings, [label], window));
+            overlay.Draw(CreateDrawContext(settings, window, queue));
+
+            queue.GetPendingFrameSnapshot().Should().ContainSingle();
+        }
+
         [TestMethod]
         public void ContainsStrongboxUniqueIdentifier_ReturnsTrue_WhenSpecialIdentifierExists()
         {
@@ -18,6 +74,15 @@ namespace ClickIt.Tests.Features.Strongboxes
             StrongboxOverlay.ContainsStrongboxUniqueIdentifier([]).Should().BeFalse();
             StrongboxOverlay.ContainsStrongboxUniqueIdentifier(["metadata/a", "metadata/b"]).Should().BeFalse();
             StrongboxOverlay.ContainsStrongboxUniqueIdentifier(null).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UnknownRarity_WithUniqueExcluded_UsesHostPolicy()
+        {
+            StrongboxOverlay.IsStrongboxClickableBySettings("Metadata/Chests/StrongBoxes/Arcanist", "Arcanist's Strongbox",
+                ["Metadata/Chests/StrongBoxes/Arcanist"], ["special:strongbox-unique"], null)
+                .Should().Be(!HostGame.IsPoE2);
         }
 
         [TestMethod]
@@ -100,8 +165,8 @@ namespace ClickIt.Tests.Features.Strongboxes
         {
             var settings = new ClickItSettings
             {
-                StrongboxClickIds = ["arcanist"],
-                StrongboxDontClickIds = ["artisan"]
+                StrongboxClickIds = ["large"],
+                StrongboxDontClickIds = ["ornate"]
             };
             var overlay = new StrongboxOverlay();
 
@@ -110,32 +175,32 @@ namespace ClickIt.Tests.Features.Strongboxes
             IReadOnlyList<string> initialClickMetadata = GetCachedMetadata(overlay, "_cachedClickMetadata");
             IReadOnlyList<string> initialDontClickMetadata = GetCachedMetadata(overlay, "_cachedDontClickMetadata");
 
-            initialClickMetadata.Should().Contain(metadata => metadata.Contains("Arcanist", StringComparison.OrdinalIgnoreCase));
-            initialDontClickMetadata.Should().Contain(metadata => metadata.Contains("Artisan", StringComparison.OrdinalIgnoreCase));
+            initialClickMetadata.Should().Contain(metadata => metadata.Contains("Large", StringComparison.OrdinalIgnoreCase));
+            initialDontClickMetadata.Should().Contain(metadata => metadata.Contains("Ornate", StringComparison.OrdinalIgnoreCase));
 
-            settings.StrongboxClickIds = ["artisan"];
-            settings.StrongboxDontClickIds = ["arcanist"];
+            settings.StrongboxClickIds = ["ornate"];
+            settings.StrongboxDontClickIds = ["large"];
 
             InvokeEnsureStrongboxMetadataCache(overlay, settings);
 
             IReadOnlyList<string> updatedClickMetadata = GetCachedMetadata(overlay, "_cachedClickMetadata");
             IReadOnlyList<string> updatedDontClickMetadata = GetCachedMetadata(overlay, "_cachedDontClickMetadata");
 
-            updatedClickMetadata.Should().Contain(metadata => metadata.Contains("Artisan", StringComparison.OrdinalIgnoreCase));
-            updatedClickMetadata.Should().NotContain(metadata => metadata.Contains("Arcanist", StringComparison.OrdinalIgnoreCase));
-            updatedDontClickMetadata.Should().Contain(metadata => metadata.Contains("Arcanist", StringComparison.OrdinalIgnoreCase));
-            updatedDontClickMetadata.Should().NotContain(metadata => metadata.Contains("Artisan", StringComparison.OrdinalIgnoreCase));
+            updatedClickMetadata.Should().Contain(metadata => metadata.Contains("Ornate", StringComparison.OrdinalIgnoreCase));
+            updatedClickMetadata.Should().NotContain(metadata => metadata.Contains("Large", StringComparison.OrdinalIgnoreCase));
+            updatedDontClickMetadata.Should().Contain(metadata => metadata.Contains("Large", StringComparison.OrdinalIgnoreCase));
+            updatedDontClickMetadata.Should().NotContain(metadata => metadata.Contains("Ornate", StringComparison.OrdinalIgnoreCase));
         }
 
         [TestMethod]
         public void RenderFromLabels_EnqueuesFrame_ForOnScreenClickableStrongbox()
         {
-            var settings = new ClickItSettings { StrongboxClickIds = ["arcanist"] };
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
             var queue = new DeferredDrawQueue();
             var overlay = new StrongboxOverlay();
             RectangleF window = new(100f, 100f, 1280f, 720f);
 
-            overlay.Refresh(CreateRefreshContext(settings, [CreateStrongboxLabel("Metadata/Chests/StrongBoxes/Arcanist", new RectangleF(50f, 60f, 100f, 40f))], window));
+            overlay.Refresh(CreateRefreshContext(settings, [CreateStrongboxLabel(LargeStrongboxPath, new RectangleF(50f, 60f, 100f, 40f))], window));
             overlay.Draw(CreateDrawContext(settings, window, queue));
 
             queue.GetPendingFrameSnapshot().Should().ContainSingle();
@@ -144,12 +209,12 @@ namespace ClickIt.Tests.Features.Strongboxes
         [TestMethod]
         public void RenderFromLabels_SkipsStrongboxFullyOffScreen()
         {
-            var settings = new ClickItSettings { StrongboxClickIds = ["arcanist"] };
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
             var queue = new DeferredDrawQueue();
             var overlay = new StrongboxOverlay();
             RectangleF window = new(100f, 100f, 1280f, 720f);
 
-            overlay.Refresh(CreateRefreshContext(settings, [CreateStrongboxLabel("Metadata/Chests/StrongBoxes/Arcanist", new RectangleF(9000f, 9000f, 100f, 40f))], window));
+            overlay.Refresh(CreateRefreshContext(settings, [CreateStrongboxLabel(LargeStrongboxPath, new RectangleF(9000f, 9000f, 100f, 40f))], window));
             overlay.Draw(CreateDrawContext(settings, window, queue));
 
             queue.GetPendingFrameSnapshot().Should().BeEmpty();
@@ -158,7 +223,7 @@ namespace ClickIt.Tests.Features.Strongboxes
         [TestMethod]
         public void RenderFromLabels_SkipsOnScreenNonStrongboxLabel()
         {
-            var settings = new ClickItSettings { StrongboxClickIds = ["arcanist"] };
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
             var queue = new DeferredDrawQueue();
             var overlay = new StrongboxOverlay();
             RectangleF window = new(100f, 100f, 1280f, 720f);
@@ -173,12 +238,12 @@ namespace ClickIt.Tests.Features.Strongboxes
         public void Refresh_RescansLabels_WhenLabelSetChanges()
         {
             // Refresh runs every frame; the expensive scan re-runs only when the label snapshot or render state changes (the label-ref guard short-circuits unchanged calls).
-            var settings = new ClickItSettings { StrongboxClickIds = ["arcanist"] };
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
             var queue = new DeferredDrawQueue();
             var overlay = new StrongboxOverlay();
             RectangleF window = new(100f, 100f, 1280f, 720f);
 
-            overlay.Refresh(CreateRefreshContext(settings, [CreateStrongboxLabel("Metadata/Chests/StrongBoxes/Arcanist", new RectangleF(50f, 60f, 100f, 40f))], window));
+            overlay.Refresh(CreateRefreshContext(settings, [CreateStrongboxLabel(LargeStrongboxPath, new RectangleF(50f, 60f, 100f, 40f))], window));
             overlay.Draw(CreateDrawContext(settings, window, queue));
             queue.GetPendingFrameSnapshot().Should().ContainSingle();
 
@@ -192,11 +257,11 @@ namespace ClickIt.Tests.Features.Strongboxes
         [TestMethod]
         public void Refresh_DoesNotRescan_WhenLabelSnapshotUnchanged()
         {
-            var settings = new ClickItSettings { StrongboxClickIds = ["arcanist"] };
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
             var overlay = new StrongboxOverlay();
             RectangleF window = new(100f, 100f, 1280f, 720f);
 
-            IReadOnlyList<LabelOnGround> labels = [CreateStrongboxLabel("Metadata/Chests/StrongBoxes/Arcanist", new RectangleF(50f, 60f, 100f, 40f))];
+            IReadOnlyList<LabelOnGround> labels = [CreateStrongboxLabel(LargeStrongboxPath, new RectangleF(50f, 60f, 100f, 40f))];
             overlay.Refresh(CreateRefreshContext(settings, labels, window));
 
             GetPrivateField<IReadOnlyList<LabelOnGround>>(overlay, "_lastScannedLabels").Should().BeSameAs(labels);
@@ -207,18 +272,73 @@ namespace ClickIt.Tests.Features.Strongboxes
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void Refresh_RetriesUnknownRarityAfterItBecomesReadableOnPoE2()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"], StrongboxDontClickIds = ["unique-strongbox"] };
+            var overlay = new StrongboxOverlay();
+            var queue = new DeferredDrawQueue();
+            RectangleF window = new(100, 100, 1280, 720);
+            var label = (StrongboxProbeLabel)CreateStrongboxLabel(LargeStrongboxPath, new RectangleF(50, 60, 100, 40));
+            var item = (EntityProbe)label.ItemOnGround!;
+            item.Rarity = null;
+            IReadOnlyList<LabelOnGround> labels = [label];
+
+            overlay.Refresh(CreateRefreshContext(settings, labels, window));
+            overlay.Draw(CreateDrawContext(settings, window, queue));
+            queue.GetPendingFrameSnapshot().Should().BeEmpty();
+
+            item.Rarity = MonsterRarity.White;
+            typeof(StrongboxOverlay).GetField("_nextIncompleteRetryMs", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(overlay, Environment.TickCount64 - 1);
+            overlay.Refresh(CreateRefreshContext(settings, labels, window));
+            overlay.Draw(CreateDrawContext(settings, window, queue));
+            queue.GetPendingFrameSnapshot().Should().ContainSingle();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void Refresh_PublishesNewSnapshotOnlyWhenLockStateChanges()
+        {
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
+            var overlay = new StrongboxOverlay();
+            var chest = (StrongboxChestProbe)RuntimeHelpers.GetUninitializedObject(typeof(StrongboxChestProbe));
+            IReadOnlyList<LabelOnGround> labels = [CreateStrongboxLabel(LargeStrongboxPath, new RectangleF(50, 60, 100, 40), chest: chest)];
+            RectangleF window = new(100, 100, 1280, 720);
+            overlay.Refresh(CreateRefreshContext(settings, labels, window));
+            object holder = typeof(StrongboxOverlay).GetField("_snapshot", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(overlay)!;
+            PropertyInfo current = holder.GetType().GetProperty("Current")!;
+            var original = (System.Collections.IList)current.GetValue(holder)!;
+            original.Count.Should().Be(1);
+
+            overlay.Refresh(CreateRefreshContext(settings, labels, window));
+            current.GetValue(holder).Should().BeSameAs(original);
+            chest.IsLocked = true;
+            overlay.Refresh(CreateRefreshContext(settings, labels, window));
+
+            var updated = (System.Collections.IList)current.GetValue(holder)!;
+            updated.Should().NotBeSameAs(original);
+            PropertyInfo locked = original[0]!.GetType().GetProperty("IsLocked")!;
+            ((bool)locked.GetValue(original[0])!).Should().BeFalse();
+            ((bool)locked.GetValue(updated[0])!).Should().BeTrue();
+        }
+
+        [TestMethod]
         public void Refresh_Rescans_WhenRenderStateChanges()
         {
-            var settings = new ClickItSettings { StrongboxClickIds = ["arcanist"] };
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
             var overlay = new StrongboxOverlay();
             RectangleF window = new(100f, 100f, 1280f, 720f);
 
-            IReadOnlyList<LabelOnGround> first = [CreateStrongboxLabel("Metadata/Chests/StrongBoxes/Arcanist", new RectangleF(50f, 60f, 100f, 40f))];
+            IReadOnlyList<LabelOnGround> first = [CreateStrongboxLabel(LargeStrongboxPath, new RectangleF(50f, 60f, 100f, 40f))];
             overlay.Refresh(CreateRefreshContext(settings, first, window));
 
             // Changing the click filter replaces the cached metadata -> different render state.
-            settings.StrongboxClickIds = ["artisan"];
-            IReadOnlyList<LabelOnGround> second = [CreateStrongboxLabel("Metadata/Chests/StrongBoxes/Artisan", new RectangleF(50f, 60f, 100f, 40f))];
+            settings.StrongboxClickIds = ["ornate"];
+            IReadOnlyList<LabelOnGround> second = [CreateStrongboxLabel(HostGame.IsPoE2 ? "Metadata/Chests/StrongBoxes/OrnateStrongboxHigh" : "Metadata/Chests/StrongBoxes/Ornate", new RectangleF(50f, 60f, 100f, 40f))];
             overlay.Refresh(CreateRefreshContext(settings, second, window));
 
             GetPrivateField<IReadOnlyList<LabelOnGround>>(overlay, "_lastScannedLabels").Should().BeSameAs(second);
@@ -228,7 +348,7 @@ namespace ClickIt.Tests.Features.Strongboxes
         public void Draw_GreenUnopenedBox_HugsChild0Frame()
         {
             // Unopened (green) boxes hug the label's Child[0] text frame — the base label element is bigger before the strongbox opens, so the box must be drawn around the child.
-            var settings = new ClickItSettings { StrongboxClickIds = ["arcanist"] };
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
             var queue = new DeferredDrawQueue();
             var overlay = new StrongboxOverlay();
             RectangleF window = new(100f, 100f, 1280f, 720f);
@@ -237,7 +357,7 @@ namespace ClickIt.Tests.Features.Strongboxes
             {
                 Child0 = new StrongboxProbeElement(new RectangleF(55f, 65f, 30f, 20f)),
             };
-            LabelOnGround sb = CreateStrongboxLabel("Metadata/Chests/StrongBoxes/Arcanist", label.GetClientRect(), labelElement: label);
+            LabelOnGround sb = CreateStrongboxLabel(LargeStrongboxPath, label.GetClientRect(), labelElement: label);
 
             overlay.Refresh(CreateRefreshContext(settings, [sb], window));
             overlay.Draw(CreateDrawContext(settings, window, queue));
@@ -253,12 +373,12 @@ namespace ClickIt.Tests.Features.Strongboxes
         public void Draw_GreenUnopenedBox_FallsBackToLabelRect_WhenNoChild()
         {
             // Unopened (green) with no readable child frame falls back to the label element rect.
-            var settings = new ClickItSettings { StrongboxClickIds = ["arcanist"] };
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
             var queue = new DeferredDrawQueue();
             var overlay = new StrongboxOverlay();
             RectangleF window = new(100f, 100f, 1280f, 720f);
 
-            LabelOnGround sb = CreateStrongboxLabel("Metadata/Chests/StrongBoxes/Arcanist", new RectangleF(50f, 60f, 100f, 40f));
+            LabelOnGround sb = CreateStrongboxLabel(LargeStrongboxPath, new RectangleF(50f, 60f, 100f, 40f));
 
             overlay.Refresh(CreateRefreshContext(settings, [sb], window));
             overlay.Draw(CreateDrawContext(settings, window, queue));
@@ -274,7 +394,7 @@ namespace ClickIt.Tests.Features.Strongboxes
         public void Draw_RedOpenedBox_UsesLabelElementRect()
         {
             // Regression: opened (red) boxes must use the label element rect — the same geometry the click pipeline uses — not the Child[0] frame, which is rebuilt and sits at a wrong offset once the strongbox opens (caused red boxes in incorrect places).
-            var settings = new ClickItSettings { StrongboxClickIds = ["arcanist"] };
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
             var queue = new DeferredDrawQueue();
             var overlay = new StrongboxOverlay();
             RectangleF window = new(100f, 100f, 1280f, 720f);
@@ -285,7 +405,7 @@ namespace ClickIt.Tests.Features.Strongboxes
             };
             Chest chest = (StrongboxChestProbe)RuntimeHelpers.GetUninitializedObject(typeof(StrongboxChestProbe));
             ((StrongboxChestProbe)chest).IsLocked = true;
-            LabelOnGround sb = CreateStrongboxLabel("Metadata/Chests/StrongBoxes/Arcanist", label.GetClientRect(), labelElement: label, chest: chest);
+            LabelOnGround sb = CreateStrongboxLabel(LargeStrongboxPath, label.GetClientRect(), labelElement: label, chest: chest);
 
             overlay.Refresh(CreateRefreshContext(settings, [sb], window));
             overlay.Draw(CreateDrawContext(settings, window, queue));
@@ -301,13 +421,13 @@ namespace ClickIt.Tests.Features.Strongboxes
         public void Draw_RendersStrongbox_ThatWasOffScreenAtScanTime()
         {
             // Regression: the scan must cache strongboxes by label identity, not on-screen state. A strongbox that was off-screen when the snapshot was built renders the moment any part of its label is on screen at draw time — no rescan required.
-            var settings = new ClickItSettings { StrongboxClickIds = ["arcanist"] };
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
             var queue = new DeferredDrawQueue();
             var overlay = new StrongboxOverlay();
             RectangleF window = new(100f, 100f, 1280f, 720f);
 
             // Off-screen at refresh time (label rect far outside the window)…
-            StrongboxProbeLabel probe = (StrongboxProbeLabel)CreateStrongboxLabel("Metadata/Chests/StrongBoxes/Arcanist", new RectangleF(9000f, 9000f, 100f, 40f));
+            StrongboxProbeLabel probe = (StrongboxProbeLabel)CreateStrongboxLabel(LargeStrongboxPath, new RectangleF(9000f, 9000f, 100f, 40f));
             IReadOnlyList<LabelOnGround> labels = [probe];
             overlay.Refresh(CreateRefreshContext(settings, labels, window));
 
@@ -326,7 +446,7 @@ namespace ClickIt.Tests.Features.Strongboxes
         public void Draw_GreenBox_FallsBackToLabelRect_WhenChildIsNearOrigin()
         {
             // Regression: a label entering/leaving the screen edge reports its Child[0] local rect near the window's top-left corner while the parent label is elsewhere. The box must not flash at the corner; it falls back to the positioned parent label rect.
-            var settings = new ClickItSettings { StrongboxClickIds = ["arcanist"] };
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
             var queue = new DeferredDrawQueue();
             var overlay = new StrongboxOverlay();
             RectangleF window = new(100f, 100f, 1280f, 720f);
@@ -335,7 +455,7 @@ namespace ClickIt.Tests.Features.Strongboxes
             {
                 Child0 = new StrongboxProbeElement(new RectangleF(5f, 5f, 30f, 20f)),
             };
-            LabelOnGround sb = CreateStrongboxLabel("Metadata/Chests/StrongBoxes/Arcanist", label.GetClientRect(), labelElement: label);
+            LabelOnGround sb = CreateStrongboxLabel(LargeStrongboxPath, label.GetClientRect(), labelElement: label);
 
             overlay.Refresh(CreateRefreshContext(settings, [sb], window));
             overlay.Draw(CreateDrawContext(settings, window, queue));
@@ -350,7 +470,7 @@ namespace ClickIt.Tests.Features.Strongboxes
         public void Draw_GreenBox_FallsBackToLabelRect_WhenChildIsOutsideLabel()
         {
             // Regression: a mid-layout child can report a rect far from its parent label (not near the origin). The box must not render at the wrong position; it falls back to the label.
-            var settings = new ClickItSettings { StrongboxClickIds = ["arcanist"] };
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
             var queue = new DeferredDrawQueue();
             var overlay = new StrongboxOverlay();
             RectangleF window = new(100f, 100f, 1280f, 720f);
@@ -359,7 +479,7 @@ namespace ClickIt.Tests.Features.Strongboxes
             {
                 Child0 = new StrongboxProbeElement(new RectangleF(400f, 300f, 30f, 20f)),
             };
-            LabelOnGround sb = CreateStrongboxLabel("Metadata/Chests/StrongBoxes/Arcanist", label.GetClientRect(), labelElement: label);
+            LabelOnGround sb = CreateStrongboxLabel(LargeStrongboxPath, label.GetClientRect(), labelElement: label);
 
             overlay.Refresh(CreateRefreshContext(settings, [sb], window));
             overlay.Draw(CreateDrawContext(settings, window, queue));
@@ -374,12 +494,12 @@ namespace ClickIt.Tests.Features.Strongboxes
         public void Draw_SkipsStrongbox_WhenLabelRectIsAtOrigin()
         {
             // A rebuilt label element (strongbox opening) briefly reports an origin rect; no frame is drawn rather than flashing at the window's top-left.
-            var settings = new ClickItSettings { StrongboxClickIds = ["arcanist"] };
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
             var queue = new DeferredDrawQueue();
             var overlay = new StrongboxOverlay();
             RectangleF window = new(100f, 100f, 1280f, 720f);
 
-            LabelOnGround sb = CreateStrongboxLabel("Metadata/Chests/StrongBoxes/Arcanist", new RectangleF(0f, 0f, 100f, 40f));
+            LabelOnGround sb = CreateStrongboxLabel(LargeStrongboxPath, new RectangleF(0f, 0f, 100f, 40f));
 
             overlay.Refresh(CreateRefreshContext(settings, [sb], window));
             overlay.Draw(CreateDrawContext(settings, window, queue));
@@ -391,7 +511,7 @@ namespace ClickIt.Tests.Features.Strongboxes
         public void Draw_BeforeFirstRefresh_DoesNotThrow()
         {
             // Regression: the snapshot must start empty (not null) so the first frame after plugin load — before the refresh coroutine's first iteration — cannot NRE while iterating.
-            var settings = new ClickItSettings { StrongboxClickIds = ["arcanist"] };
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
             var queue = new DeferredDrawQueue();
             var overlay = new StrongboxOverlay();
             RectangleF window = new(100f, 100f, 1280f, 720f);
@@ -407,9 +527,11 @@ namespace ClickIt.Tests.Features.Strongboxes
         private static OverlayRenderContext CreateDrawContext(ClickItSettings settings, RectangleF window, DeferredDrawQueue queue)
             => new(settings, GameController: null, Graphics: null, WindowArea: window, Labels: null, queue);
 
-        private static LabelOnGround CreateStrongboxLabel(string path, RectangleF rect, string renderName = "Strongbox", StrongboxProbeElement? labelElement = null, Chest? chest = null)
+        private static LabelOnGround CreateStrongboxLabel(string path, RectangleF rect, string? renderName = null, StrongboxProbeElement? labelElement = null, Chest? chest = null)
         {
+            renderName ??= path.Contains("/Large", StringComparison.OrdinalIgnoreCase) ? "Large Strongbox" : "Strongbox";
             Entity item = EntityProbeFactory.Create(path: path, renderName: renderName);
+            ((EntityProbe)item).Rarity = MonsterRarity.White;
             if (chest != null)
                 EntityProbeFactory.WithComponent<Chest>(item, chest);
             StrongboxProbeLabel label = (StrongboxProbeLabel)RuntimeHelpers.GetUninitializedObject(typeof(StrongboxProbeLabel));

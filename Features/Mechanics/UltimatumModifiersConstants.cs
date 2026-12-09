@@ -24,7 +24,7 @@
             "Stalking Ruin"
         };
 
-        public static readonly string[] AllModifierNames =
+        private static readonly string[] PoE1ModifierNames =
         [
             "Resistant Monsters",
             "Shielding Monsters",
@@ -75,7 +75,61 @@
             "Stalking Ruin"
         ];
 
+        private static readonly (string Name, int Tiers)[] PoE2Modifiers =
+        [
+            ("Reduced Recovery", 5), ("Lessened Reach", 5), ("Time Paradox", 3), ("Damaged Defences", 5),
+            ("Reduced Resistances", 5), ("Drought", 5), ("Escalating Damage Taken", 3), ("Occasional Impotence", 1),
+            ("Monster Speed", 3), ("Prismatic Monsters", 5), ("Chaotic Monsters", 5), ("Deadly Monsters", 5),
+            ("Toxic Monsters", 5), ("Resistant Monsters", 5), ("Unstoppable Monsters", 3), ("Shielding Monsters", 5),
+            ("Volatile Fiends", 5), ("Enraged Bosses", 3), ("Lethal Rare Monsters", 3), ("Temple Traps", 2),
+            ("Random Projectiles", 1), ("Stormcaller Runes", 3), ("Impending Doom", 2), ("Blood Globules", 2),
+            ("Vaal Omnitect", 3), ("Pyramid Beams", 2), ("Petrification Statues", 3), ("Stalking Shade", 3),
+            ("Burning Turrets", 3), ("Shocking Turrets", 3), ("Heart Tethers", 3), ("Blood Mist", 1), ("Entangling Monsters", 1)
+        ];
+        private static readonly HashSet<string> PoE2ModifierNames = new(PoE2Modifiers.Select(item => item.Name), StringComparer.OrdinalIgnoreCase);
+        private static readonly IReadOnlyDictionary<string, string> PoE2Descriptions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Reduced Recovery"] = "Reduces life, mana and energy shield recovery.",
+            ["Lessened Reach"] = "Reduces area of effect and projectile speed.",
+            ["Time Paradox"] = "Buffs expire faster and debuffs expire slower.",
+            ["Damaged Defences"] = "Reduces armour, evasion and energy shield.",
+            ["Reduced Resistances"] = "Reduces elemental resistances and, at higher tiers, maximum resistances.",
+            ["Drought"] = "Reduces flask and charm charges gained from monsters.",
+            ["Escalating Damage Taken"] = "Damage taken increases over time in each room.",
+            ["Occasional Impotence"] = "You and your minions periodically deal no damage.",
+            ["Monster Speed"] = "Monsters move and use skills faster.",
+            ["Prismatic Monsters"] = "Monsters gain extra elemental damage.",
+            ["Chaotic Monsters"] = "Monsters gain extra chaos damage.",
+            ["Deadly Monsters"] = "Monsters gain increased critical hit chance.",
+            ["Toxic Monsters"] = "Monsters can inflict bleeding and poison.",
+            ["Resistant Monsters"] = "Monsters gain resistances.",
+            ["Unstoppable Monsters"] = "Monsters resist slowing and stunning.",
+            ["Shielding Monsters"] = "Monsters gain extra maximum energy shield based on their life.",
+            ["Volatile Fiends"] = "Monsters can release volatiles on death.",
+            ["Enraged Bosses"] = "Bosses gain toughness and damage.",
+            ["Lethal Rare Monsters"] = "Increases rare monsters and can add a rare modifier.",
+            ["Temple Traps"] = "Physical spike traps appear in the arena.",
+            ["Random Projectiles"] = "Your projectiles travel in random directions.",
+            ["Stormcaller Runes"] = "Runes call lightning storms when occupied.",
+            ["Impending Doom"] = "Expanding rings explode for physical damage.",
+            ["Blood Globules"] = "Tracking blood globules deal physical damage.",
+            ["Vaal Omnitect"] = "A Vaal machine attacks nearby players.",
+            ["Pyramid Beams"] = "Rotating beams inflict corrupted blood.",
+            ["Petrification Statues"] = "Statues petrify players in their gaze.",
+            ["Stalking Shade"] = "An invulnerable shade applies Ruin.",
+            ["Burning Turrets"] = "Turrets fire projectiles.",
+            ["Shocking Turrets"] = "Turrets fire lightning projectiles.",
+            ["Heart Tethers"] = "Heart tethers slow players and punish breaking them.",
+            ["Blood Mist"] = "Monsters inside the mist are immune to damage.",
+            ["Entangling Monsters"] = "Monster hits inflict grasping vines."
+        };
+        public static readonly string[] AllModifierNames = HostGame.IsPoE2
+            ? [.. PoE1ModifierNames.Concat(PoE2Modifiers.Select(item => item.Name)).Distinct(StringComparer.OrdinalIgnoreCase)]
+            : PoE1ModifierNames;
         public static readonly string[] AllModifierNamesWithStages = BuildAllModifierNamesWithStages();
+
+        internal static bool IsModifierAvailable(string name)
+            => !HostGame.IsPoE2 || PoE2ModifierNames.Contains(name);
 
         public static readonly IReadOnlyDictionary<string, string> ModifierDescriptions =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -127,6 +181,10 @@
 
         public static string GetDescription(string modifierName)
         {
+            if (HostGame.IsPoE2)
+            {
+                return PoE2Descriptions.TryGetValue(modifierName, out string? poe2Description) ? poe2Description : string.Empty;
+            }
             if (ModifierDescriptions.TryGetValue(modifierName, out string? description))
                 return description;
 
@@ -165,6 +223,15 @@
                     if (seen.Add(stagedName))
                         ordered.Add(stagedName);
                 }
+            }
+
+            if (HostGame.IsPoE2)
+            {
+                string[] suffixes = ["II", "III", "IV", "V"];
+                foreach ((string name, int tiers) in PoE2Modifiers)
+                    for (int i = 0; i < tiers - 1; i++)
+                        if (seen.Add($"{name} {suffixes[i]}"))
+                            ordered.Add($"{name} {suffixes[i]}");
             }
 
             return [.. ordered];

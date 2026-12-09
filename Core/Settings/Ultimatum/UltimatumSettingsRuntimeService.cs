@@ -4,16 +4,19 @@ namespace ClickIt.Core.Settings.Ultimatum
     {
         internal static IReadOnlyList<string> GetModifierPriority(ClickItSettings settings)
         {
-            settings.EnsureUltimatumModifiersInitialized();
-            ClickItSettingsRuntimeCacheState runtimeCache = settings.TransientState.RuntimeCache;
-
-            if (HasMatchingPrioritySnapshot(settings))
+            lock (settings.UltimatumPrioritySync)
             {
+                settings.EnsureUltimatumModifiersInitialized();
+                ClickItSettingsRuntimeCacheState runtimeCache = settings.TransientState.RuntimeCache;
+
+                if (HasMatchingPrioritySnapshot(settings))
+                {
+                    return runtimeCache.UltimatumPrioritySnapshot;
+                }
+
+                runtimeCache.UltimatumPrioritySnapshot = [.. settings.UltimatumModifierPriority];
                 return runtimeCache.UltimatumPrioritySnapshot;
             }
-
-            runtimeCache.UltimatumPrioritySnapshot = [.. settings.UltimatumModifierPriority];
-            return runtimeCache.UltimatumPrioritySnapshot;
         }
 
         internal static IReadOnlyCollection<string> GetTakeRewardModifierNames(ClickItSettings settings)

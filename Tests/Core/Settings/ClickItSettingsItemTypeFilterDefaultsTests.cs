@@ -27,7 +27,8 @@ namespace ClickIt.Tests.Core.Settings
             IReadOnlyList<string> identifiers = whitelist
                 ? settings.GetItemTypeWhitelistMetadataIdentifiers()
                 : settings.GetItemTypeBlacklistMetadataIdentifiers();
-            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, identifiers).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, identifiers).Should().Be(
+                !HostGame.IsPoE2 || !path.EndsWith("/ExpeditionLogbook", StringComparison.OrdinalIgnoreCase));
         }
 
         [TestMethod]
@@ -94,14 +95,14 @@ namespace ClickIt.Tests.Core.Settings
 
             var settings = new ClickItSettings();
             settings.ItemTypeWhitelistIds.Remove(id);
-            settings.GetItemTypeWhitelistMetadataIdentifiers().Should().Contain("Viscera/Viscera");
+            settings.GetItemTypeWhitelistMetadataIdentifiers().Contains("Viscera/Viscera").Should().Be(!HostGame.IsPoE2);
             settings.ItemTypeWhitelistIds.Should().Contain(id);
 
             settings.ItemTypeWhitelistIds.Remove(id);
             settings.ItemTypeBlacklistIds.Add(id);
             var blacklist = settings.GetItemTypeBlacklistMetadataIdentifiers();
             MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(
-                "Metadata/Items/Viscera/VisceraExample", string.Empty, blacklist).Should().BeTrue();
+                "Metadata/Items/Viscera/VisceraExample", string.Empty, blacklist).Should().Be(!HostGame.IsPoE2);
             MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(
                 "Metadata/Items/Viscera/OtherItem", string.Empty, blacklist).Should().BeFalse();
             settings.GetItemTypeWhitelistMetadataIdentifiers().Should().NotContain("Viscera/Viscera");
@@ -123,8 +124,8 @@ namespace ClickIt.Tests.Core.Settings
             var whitelistMetadata = settings.GetItemTypeWhitelistMetadataIdentifiers();
             var blacklistMetadata = settings.GetItemTypeBlacklistMetadataIdentifiers();
 
-            whitelistMetadata.Should().Contain(x => x.Contains("Items/Jewels/JewelPassiveTreeExpansion", StringComparison.OrdinalIgnoreCase));
-            blacklistMetadata.Should().Contain(x => x.Contains("Items/Jewels/JewelAbyss", StringComparison.OrdinalIgnoreCase));
+            whitelistMetadata.Any(x => x.Contains("Items/Jewels/JewelPassiveTreeExpansion", StringComparison.OrdinalIgnoreCase)).Should().Be(!HostGame.IsPoE2);
+            blacklistMetadata.Any(x => x.Contains("Items/Jewels/JewelAbyss", StringComparison.OrdinalIgnoreCase)).Should().Be(!HostGame.IsPoE2);
             blacklistMetadata.Should().Contain(x => x.Equals("special:jewels-regular", StringComparison.OrdinalIgnoreCase));
         }
 
@@ -162,14 +163,14 @@ namespace ClickIt.Tests.Core.Settings
         {
             var settings = new ClickItSettings();
 
-            settings.StrongboxClickIds = ["arcanist"];
-            settings.StrongboxDontClickIds = ["artisan"];
-            settings.GetStrongboxClickMetadataIdentifiers().Should().Contain(x => x.Contains("Arcanist", StringComparison.OrdinalIgnoreCase));
+            settings.StrongboxClickIds = ["large"];
+            settings.StrongboxDontClickIds = ["ornate"];
+            settings.GetStrongboxClickMetadataIdentifiers().Should().Contain(x => x.Contains("Large", StringComparison.OrdinalIgnoreCase));
 
-            settings.StrongboxClickIds = ["artisan"];
-            settings.StrongboxDontClickIds = ["arcanist"];
+            settings.StrongboxClickIds = ["ornate"];
+            settings.StrongboxDontClickIds = ["large"];
 
-            settings.GetStrongboxClickMetadataIdentifiers().Should().NotContain(x => x.Contains("Arcanist", StringComparison.OrdinalIgnoreCase));
+            settings.GetStrongboxClickMetadataIdentifiers().Should().NotContain(x => x.Contains("Large", StringComparison.OrdinalIgnoreCase));
         }
 
         [TestMethod]

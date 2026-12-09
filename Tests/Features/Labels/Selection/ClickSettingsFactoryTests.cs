@@ -4,6 +4,47 @@ namespace ClickIt.Tests.Features.Labels.Selection
     public class ClickSettingsFactoryTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void Create_UsesHostApplicableMechanicsWithoutChangingSavedSettings()
+        {
+            var settings = new ClickItSettings();
+            settings.ClickHeistDoors.Value = true;
+            settings.ClickLabyrinthTrials.Value = true;
+            settings.ClickHarvest.Value = true;
+            settings.ClickFates.Value = true;
+            settings.ClickBetrayal.Value = true;
+            settings.ClickBlightPump.Value = true;
+            settings.ClickAlvaTempleDoors.Value = true;
+            settings.ClickUltimatumChoices.Value = true;
+            settings.ClickUltimatumCursedCurrency.Value = true;
+            settings.ClickInitialUltimatum.Value = true;
+            settings.ClickAreaTransitions.Value = true;
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+
+            ClickSettings result = factory.Create(null);
+
+            result.ClickHeistDoors.Should().Be(!HostGame.IsPoE2);
+            result.ClickLabyrinthTrials.Should().Be(!HostGame.IsPoE2);
+            result.ClickHarvest.Should().Be(!HostGame.IsPoE2);
+            result.ClickFates.Should().Be(!HostGame.IsPoE2);
+            result.ClickBetrayal.Should().Be(!HostGame.IsPoE2);
+            result.ClickBlightPump.Should().Be(!HostGame.IsPoE2);
+            result.ClickAlvaTempleDoors.Should().Be(!HostGame.IsPoE2);
+            result.ClickOtherUltimatum.Should().Be(!HostGame.IsPoE2);
+            result.ClickUltimatumCursedCurrency.Should().Be(!HostGame.IsPoE2);
+            result.ClickInitialUltimatum.Should().Be(!HostGame.IsPoE2);
+            result.ClickAreaTransitions.Should().BeTrue();
+            settings.ClickHeistDoors.Value.Should().BeTrue();
+            settings.ClickLabyrinthTrials.Value.Should().BeTrue();
+            settings.ClickHarvest.Value.Should().BeTrue();
+            settings.ClickFates.Value.Should().BeTrue();
+            settings.ClickUltimatumCursedCurrency.Value.Should().BeTrue();
+            settings.ClickInitialUltimatum.Value.Should().BeTrue();
+            settings.ClickAlvaTempleDoors.Value.Should().BeTrue();
+            settings.ClickUltimatumChoices.Value.Should().BeTrue();
+        }
+
+        [TestMethod]
         public void Create_UsesSettingsValues_WhenNoLazyRestrictionApplied()
         {
             var settings = new ClickItSettings();
@@ -20,7 +61,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             result.ClickDistanceEnabled.Should().BeFalse("Search Radius is optional and disabled by default");
             result.ClickDistance.Should().Be(100);
             result.ClickLeagueChests.Should().BeTrue();
-            result.ClickSettlersOre.Should().Be(settings.ClickSettlersOre.Value);
+            result.ClickSettlersOre.Should().Be(!HostGame.IsPoE2 && settings.ClickSettlersOre.Value);
             result.ClickStrongboxes.Should().Be(settings.ClickStrongboxes.Value);
             result.ClickLabyrinthTrials.Should().Be(settings.ClickLabyrinthTrials.Value);
             result.ClickHeistDoors.Should().Be(settings.ClickHeistDoors.Value);
@@ -41,7 +82,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
 
             result.ClickLeagueChests.Should().BeTrue();
             result.ClickLeagueChestsOther.Should().BeFalse();
-            result.EnabledLeagueChestSpecificIds.Should().Contain(MechanicIds.HeistSecureLocker);
+            result.EnabledLeagueChestSpecificIds.Contains(MechanicIds.HeistSecureLocker).Should().Be(!HostGame.IsPoE2);
             result.EnabledLeagueChestSpecificIds.Should().NotContain(MechanicIds.HeistSecureRepository);
         }
 
@@ -99,7 +140,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
 
             ClickSettings result = factory.Create(null);
 
-            result.ClickSettlersOre.Should().BeTrue();
+            result.ClickSettlersOre.Should().Be(!HostGame.IsPoE2);
         }
 
         [TestMethod]
@@ -132,8 +173,8 @@ namespace ClickIt.Tests.Features.Labels.Selection
             hotkeyHeld = true;
             ClickSettings overrideResult = factory.Create(null);
             overrideResult.ClickLeagueChests.Should().BeTrue();
-            overrideResult.ClickSettlersOre.Should().BeTrue();
-            overrideResult.EnabledLeagueChestSpecificIds.Should().Contain(MechanicIds.HeistSecureLocker);
+            overrideResult.ClickSettlersOre.Should().Be(!HostGame.IsPoE2);
+            overrideResult.EnabledLeagueChestSpecificIds.Contains(MechanicIds.HeistSecureLocker).Should().Be(!HostGame.IsPoE2);
 
             settings.ClickHeistSecureLocker.Value = false;
             hotkeyHeld = false;
@@ -175,7 +216,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             var entries = settings.GetMechanicTableEntries().Where(entry =>
                 (entry.GroupId == "league-chests" && entry.Id != MechanicIds.LeagueChests)
                 || entry.Id is MechanicIds.HeistSecureLocker or MechanicIds.HeistSecureRepository or MechanicIds.HeistHazards).ToArray();
-            entries.Should().HaveCount(26);
+            entries.Should().HaveCount(30);
             foreach (var entry in entries)
                 entry.Node.Value = false;
 
@@ -208,7 +249,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             result.ClickExarch.Should().BeFalse("exarch altar clicks are disabled by default (spec 22/20)");
             result.ClickInitialUltimatum.Should().BeFalse("initial ultimatum clicks are disabled by default (spec 23/20)");
             result.ClickOtherUltimatum.Should().BeFalse("ultimatum choice-panel clicks are disabled by default (spec 23/20)");
-            result.ClickUltimatumCursedCurrency.Should().BeTrue("Ultimatum Cursed Currency clicks are enabled by default");
+            result.ClickUltimatumCursedCurrency.Should().Be(!HostGame.IsPoE2);
             result.ClickStrongboxes.Should().BeTrue("strongbox clicks are enabled by default (spec 14)");
             result.ClickItems.Should().BeTrue("ground item pickup is enabled by default (spec 14)");
             result.ClickEssences.Should().BeTrue("essence clicks are enabled by default (spec 14)");
@@ -229,7 +270,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
                 _ => false,
                 _ => false);
 
-            factory.Create(null).ClickUltimatumCursedCurrency.Should().BeTrue();
+            factory.Create(null).ClickUltimatumCursedCurrency.Should().Be(!HostGame.IsPoE2);
         }
     }
 }

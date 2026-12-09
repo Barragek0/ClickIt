@@ -57,29 +57,31 @@ namespace ClickIt.UI.Settings.Panels
 
         private void DrawModifierPriorityRows()
         {
-            for (int i = 0; i < _settings.UltimatumModifierPriority.Count; i++)
+            IReadOnlyList<string> priority = _settings.GetUltimatumModifierPriority();
+            for (int i = 0; i < priority.Count; i++)
             {
-                string modifier = _settings.UltimatumModifierPriority[i];
+                string modifier = priority[i];
                 if (!ShouldRenderModifierPriorityRow(modifier))
                     continue;
 
-                DrawModifierPriorityRow(i, modifier);
+                DrawModifierPriorityRow(i, modifier, priority);
             }
         }
 
         private bool ShouldRenderModifierPriorityRow(string modifier)
-            => SettingsUiRenderHelpers.MatchesSearch(_settings.UiState.UltimatumSearchFilter, modifier);
+            => UltimatumModifiersConstants.IsModifierAvailable(modifier)
+                && SettingsUiRenderHelpers.MatchesSearch(_settings.UiState.UltimatumSearchFilter, modifier);
 
-        private bool DrawModifierPriorityRow(int index, string modifier)
+        private bool DrawModifierPriorityRow(int index, string modifier, IReadOnlyList<string> priority)
         {
-            BeginModifierPriorityRow(index);
+            BeginModifierPriorityRow(index, priority.Count);
 
-            if (TryMoveModifierPriority(index, moveUp: true))
+            if (TryMoveModifierPriority(index, priority, moveUp: true))
                 return true;
 
             ImGui.SameLine();
 
-            if (TryMoveModifierPriority(index, moveUp: false))
+            if (TryMoveModifierPriority(index, priority, moveUp: false))
                 return true;
 
             ImGui.SameLine();
@@ -94,30 +96,42 @@ namespace ClickIt.UI.Settings.Panels
             return false;
         }
 
-        private void BeginModifierPriorityRow(int index)
+        private static void BeginModifierPriorityRow(int index, int count)
         {
             ImGui.TableNextRow();
             ImGui.TableSetColumnIndex(0);
 
-            Vector4 priorityColor = SettingsUiRenderHelpers.GetUltimatumPriorityRowColor(index, _settings.UltimatumModifierPriority.Count);
+            Vector4 priorityColor = SettingsUiRenderHelpers.GetUltimatumPriorityRowColor(index, count);
             ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg0, ImGui.GetColorU32(priorityColor));
         }
 
-        private bool TryMoveModifierPriority(int index, bool moveUp)
+        private bool TryMoveModifierPriority(int index, IReadOnlyList<string> priority, bool moveUp)
         {
             int targetIndex = moveUp ? index - 1 : index + 1;
+            while (targetIndex >= 0 && targetIndex < priority.Count && !UltimatumModifiersConstants.IsModifierAvailable(priority[targetIndex]))
+                targetIndex += moveUp ? -1 : 1;
             ImGuiDir direction = moveUp ? ImGuiDir.Up : ImGuiDir.Down;
             string buttonId = moveUp ? $"UltimatumUp_{index}" : $"UltimatumDown_{index}";
-            bool enabled = moveUp
-                ? index > 0
-                : index < _settings.UltimatumModifierPriority.Count - 1;
+            bool enabled = targetIndex >= 0 && targetIndex < priority.Count;
 
             if (!SettingsUiRenderHelpers.DrawArrowButton(direction, buttonId, enabled))
                 return false;
 
-            (_settings.UltimatumModifierPriority[index], _settings.UltimatumModifierPriority[targetIndex]) =
-                (_settings.UltimatumModifierPriority[targetIndex], _settings.UltimatumModifierPriority[index]);
+            SwapModifierPriority(index, targetIndex, priority[index], priority[targetIndex]);
             return true;
+        }
+
+        private void SwapModifierPriority(int first, int second, string firstName, string secondName)
+        {
+            lock (_settings.UltimatumPrioritySync)
+            {
+                List<string> order = _settings.UltimatumModifierPriority;
+                if (first < 0 || second < 0 || first >= order.Count || second >= order.Count
+                    || !string.Equals(order[first], firstName, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(order[second], secondName, StringComparison.OrdinalIgnoreCase))
+                    return;
+                (order[first], order[second]) = (order[second], order[first]);
+            }
         }
 
         private static void DrawModifierPriorityDescriptionWhenHovered(string modifier)

@@ -18,7 +18,7 @@ namespace ClickIt
         public ToggleNode PortalScrollAutomation { get; set; } = new ToggleNode(false);
 
         [IgnoreMenu]
-        public HotkeyNodeV2 PortalScrollHotkey { get; set; } = new HotkeyNodeV2(Keys.None);
+        public HotkeyNodeV2 PortalScrollHotkey { get; set; } = new HotkeyNodeV2(HostGame.IsPoE2 ? Keys.T : Keys.None);
 
         [IgnoreMenu]
         [JsonIgnore]

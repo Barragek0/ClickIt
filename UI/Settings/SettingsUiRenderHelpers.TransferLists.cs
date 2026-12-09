@@ -96,7 +96,8 @@ namespace ClickIt.UI.Settings
             Vector4 textColor,
             Func<T, string> getId,
             Func<T, string> getDisplayName,
-            Func<T, string, bool> matchesSearch)
+            Func<T, string, bool> matchesSearch,
+            Action<string>? onMove = null)
         {
             ImGui.PushID(id);
 
@@ -115,6 +116,7 @@ namespace ClickIt.UI.Settings
                 if (arrowClicked)
                 {
                     MoveTransferListEntry(source, target, entryId);
+                    onMove?.Invoke(entryId);
                     break;
                 }
             }

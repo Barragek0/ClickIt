@@ -2,6 +2,8 @@ namespace ClickIt
 {
     public partial class ClickItSettings
     {
+        internal object UltimatumPrioritySync { get; } = new();
+
         internal IReadOnlyList<string> GetUltimatumModifierPriority()
             => UltimatumSettingsRuntimeService.GetModifierPriority(this);
 

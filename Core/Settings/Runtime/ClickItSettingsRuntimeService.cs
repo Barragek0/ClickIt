@@ -19,50 +19,59 @@ namespace ClickIt.Core.Settings.Runtime
 
         internal static IReadOnlyList<string> GetMechanicPriorityOrder(ClickItSettings settings)
         {
-            ClickItSettingsRuntimeCacheState runtimeCache = settings.TransientState.RuntimeCache;
-
-            // Cache-first: skip the full sanitize on the steady-state hot path; it only runs when the settings changed (snapshot mismatch).
-            if (settings.MechanicPriorityOrder != null && HasMatchingMechanicPrioritySnapshot(settings))
+            lock (settings.MechanicPrioritySync)
             {
+                ClickItSettingsRuntimeCacheState runtimeCache = settings.TransientState.RuntimeCache;
+
+                // Cache-first: skip the full sanitize on the steady-state hot path; it only runs when the settings changed (snapshot mismatch).
+                if (settings.MechanicPriorityOrder != null && HasMatchingMechanicPrioritySnapshot(settings))
+                {
+                    return runtimeCache.MechanicPrioritySnapshot;
+                }
+
+                SettingsDefaultsService.EnsureMechanicPrioritiesInitialized(settings);
+                runtimeCache.MechanicPrioritySnapshot = [.. (settings.MechanicPriorityOrder ?? [])];
                 return runtimeCache.MechanicPrioritySnapshot;
             }
-
-            SettingsDefaultsService.EnsureMechanicPrioritiesInitialized(settings);
-            runtimeCache.MechanicPrioritySnapshot = [.. (settings.MechanicPriorityOrder ?? [])];
-            return runtimeCache.MechanicPrioritySnapshot;
         }
 
         internal static IReadOnlyCollection<string> GetMechanicPriorityIgnoreDistanceIds(ClickItSettings settings)
         {
-            ClickItSettingsRuntimeCacheState runtimeCache = settings.TransientState.RuntimeCache;
-
-            // Cache-first: skip the full sanitize on the steady-state hot path; it only runs when the settings changed (snapshot mismatch).
-            if (settings.MechanicPriorityIgnoreDistanceIds != null && HasMatchingMechanicIgnoreDistanceSnapshot(settings))
+            lock (settings.MechanicPrioritySync)
             {
+                ClickItSettingsRuntimeCacheState runtimeCache = settings.TransientState.RuntimeCache;
+
+                // Cache-first: skip the full sanitize on the steady-state hot path; it only runs when the settings changed (snapshot mismatch).
+                if (settings.MechanicPriorityIgnoreDistanceIds != null && HasMatchingMechanicIgnoreDistanceSnapshot(settings))
+                {
+                    return runtimeCache.MechanicIgnoreDistanceSnapshot;
+                }
+
+                SettingsDefaultsService.EnsureMechanicPrioritiesInitialized(settings);
+                runtimeCache.MechanicIgnoreDistanceSnapshot = [.. (settings.MechanicPriorityIgnoreDistanceIds ?? []).OrderBy(static x => x, ClickItSettings.PriorityComparer)];
                 return runtimeCache.MechanicIgnoreDistanceSnapshot;
             }
-
-            SettingsDefaultsService.EnsureMechanicPrioritiesInitialized(settings);
-            runtimeCache.MechanicIgnoreDistanceSnapshot = [.. (settings.MechanicPriorityIgnoreDistanceIds ?? []).OrderBy(static x => x, ClickItSettings.PriorityComparer)];
-            return runtimeCache.MechanicIgnoreDistanceSnapshot;
         }
 
         internal static IReadOnlyDictionary<string, int> GetMechanicPriorityIgnoreDistanceWithinById(ClickItSettings settings)
         {
-            ClickItSettingsRuntimeCacheState runtimeCache = settings.TransientState.RuntimeCache;
-
-            // Cache-first: skip the full sanitize on the steady-state hot path; it only runs when the settings changed (snapshot mismatch).
-            if (settings.MechanicPriorityIgnoreDistanceWithinById != null && HasMatchingMechanicIgnoreDistanceWithinSnapshot(settings))
+            lock (settings.MechanicPrioritySync)
             {
+                ClickItSettingsRuntimeCacheState runtimeCache = settings.TransientState.RuntimeCache;
+
+                // Cache-first: skip the full sanitize on the steady-state hot path; it only runs when the settings changed (snapshot mismatch).
+                if (settings.MechanicPriorityIgnoreDistanceWithinById != null && HasMatchingMechanicIgnoreDistanceWithinSnapshot(settings))
+                {
+                    return runtimeCache.MechanicIgnoreDistanceWithinMapSnapshot;
+                }
+
+                SettingsDefaultsService.EnsureMechanicPrioritiesInitialized(settings);
+                runtimeCache.MechanicIgnoreDistanceWithinSnapshot = [.. (settings.MechanicPriorityIgnoreDistanceWithinById ?? []).OrderBy(static x => x.Key, ClickItSettings.PriorityComparer)];
+                runtimeCache.MechanicIgnoreDistanceWithinMapSnapshot = new Dictionary<string, int>(
+                    runtimeCache.MechanicIgnoreDistanceWithinSnapshot.ToDictionary(static x => x.Key, static x => x.Value, ClickItSettings.PriorityComparer),
+                    ClickItSettings.PriorityComparer);
                 return runtimeCache.MechanicIgnoreDistanceWithinMapSnapshot;
             }
-
-            SettingsDefaultsService.EnsureMechanicPrioritiesInitialized(settings);
-            runtimeCache.MechanicIgnoreDistanceWithinSnapshot = [.. (settings.MechanicPriorityIgnoreDistanceWithinById ?? []).OrderBy(static x => x.Key, ClickItSettings.PriorityComparer)];
-            runtimeCache.MechanicIgnoreDistanceWithinMapSnapshot = new Dictionary<string, int>(
-                runtimeCache.MechanicIgnoreDistanceWithinSnapshot.ToDictionary(static x => x.Key, static x => x.Value, ClickItSettings.PriorityComparer),
-                ClickItSettings.PriorityComparer);
-            return runtimeCache.MechanicIgnoreDistanceWithinMapSnapshot;
         }
 
         private static bool HasMatchingMechanicPrioritySnapshot(ClickItSettings settings)

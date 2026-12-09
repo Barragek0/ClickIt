@@ -4,6 +4,20 @@ namespace ClickIt.Tests.Features.Mechanics
     public class MechanicPrioritySnapshotServiceTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void Refresh_DoesNotCountHiddenPoE1RowsBetweenPoE2Priorities()
+        {
+            var service = new MechanicPrioritySnapshotService();
+            string[] priorities = [MechanicIds.Items, MechanicIds.AltarsSearingExarch, MechanicIds.AltarsEaterOfWorlds, MechanicIds.Essences];
+
+            MechanicPrioritySnapshot snapshot = service.Refresh(priorities, [], new Dictionary<string, int>());
+
+            snapshot.PriorityIndexMap[MechanicIds.Items].Should().Be(0);
+            snapshot.PriorityIndexMap[MechanicIds.Essences].Should().Be(HostGame.IsPoE2 ? 1 : 3);
+            priorities.Should().HaveCount(4);
+        }
+
+        [TestMethod]
         [TestCategory("Parity")]
         public void Refresh_MapsGroupPriorityIndexToSpecificMechanicIds()
         {
@@ -35,7 +49,7 @@ namespace ClickIt.Tests.Features.Mechanics
                 new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase));
 
             snapshot.PriorityIndexMap[MechanicIds.UltimatumCursedCurrency]
-                .Should().Be(snapshot.PriorityIndexMap[MechanicIds.UltimatumWindow] + 1);
+                .Should().Be(snapshot.PriorityIndexMap[MechanicIds.UltimatumWindow] + (HostGame.IsPoE2 ? 0 : 1));
         }
 
         [TestMethod]
@@ -90,8 +104,8 @@ namespace ClickIt.Tests.Features.Mechanics
 
             first.PriorityIndexMap[MechanicIds.LeagueChests].Should().Be(0);
             first.PriorityIndexMap[MechanicIds.HeistHazards].Should().Be(1);
-            first.PriorityIndexMap[MechanicIds.Doors].Should().Be(2);
-            first.PriorityIndexMap[MechanicIds.HeistDoors].Should().Be(3);
+            first.PriorityIndexMap[MechanicIds.Doors].Should().Be(HostGame.IsPoE2 ? 1 : 2);
+            first.PriorityIndexMap[MechanicIds.HeistDoors].Should().Be(HostGame.IsPoE2 ? 2 : 3);
             first.IgnoreDistanceSet.Should().Contain(MechanicIds.HeistHazards);
             first.IgnoreDistanceSet.Should().Contain(MechanicIds.HeistDoors);
             first.IgnoreDistanceWithinByMechanicId[MechanicIds.HeistHazards].Should().Be(11);

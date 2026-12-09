@@ -13,6 +13,10 @@ namespace ClickIt.Features.Essence
 
         internal bool IsActive(object? ingameData)
         {
+            // This passive ID is from PoE1 and cannot authorize a second PoE2 action.
+            if (HostGame.IsPoE2)
+                return false;
+
             long now = _tickProvider();
             lock (_lock)
             {

@@ -14,6 +14,7 @@ namespace ClickIt.Features.Strongboxes
         private const string StrongboxUniqueIdentifier = "special:strongbox-unique";
         private const float StrongboxCornerExclusion = 30f;
         private const float ChildLabelOverlapTolerance = 4f;
+        private const int IncompleteMetadataRetryMs = 1000;
 
         public StrongboxOverlay(BreakdownRecorder? recordBreakdown = null)
         {
@@ -25,7 +26,7 @@ namespace ClickIt.Features.Strongboxes
             bool ShowFrames,
             IReadOnlyList<string> ClickMetadata,
             IReadOnlyList<string> DontClickMetadata);
-        private readonly record struct StrongboxLabelMetadata(Chest? Chest, string Path, string RenderName, bool IsUnique);
+        private readonly record struct StrongboxLabelMetadata(Chest? Chest, string Path, string RenderName, bool? IsUnique);
         private record struct CachedStrongbox(LabelOnGround Label, StrongboxLabelMetadata Metadata, bool IsLocked);
 
         private static readonly List<CachedStrongbox> s_emptyStrongboxes = [];
@@ -39,6 +40,7 @@ namespace ClickIt.Features.Strongboxes
         private IReadOnlyList<LabelOnGround>? _lastScannedLabels;
         private int _lastScannedCount;
         private StrongboxRenderState _lastScannedRenderState;
+        private long _nextIncompleteRetryMs;
 
         public string Name => "Strongbox";
 
@@ -51,7 +53,12 @@ namespace ClickIt.Features.Strongboxes
         public ProcessingSection ProcessingSection => ProcessingSection.Strongbox;
 
         public bool IsEnabled(ClickItSettings settings)
-            => settings.ShowStrongboxFrames.Value || (settings.StrongboxClickIds?.Count ?? 0) > 0;
+        {
+            if (settings.ShowStrongboxFrames.Value)
+                return true;
+            lock (settings.StrongboxFilterSync)
+                return (settings.StrongboxClickIds?.Count ?? 0) > 0;
+        }
 
         // Coroutine thread — the only place this overlay reads labels / game memory.
         public void Refresh(OverlayRefreshContext ctx)
@@ -72,6 +79,7 @@ namespace ClickIt.Features.Strongboxes
             {
                 _snapshot.Replace(s_emptyStrongboxes);
                 _lastScannedLabels = null;
+                _nextIncompleteRetryMs = 0;
                 RecordStrongboxBreakdown(metaBytes, metaMs, resolveBytes, resolveMs, 0, 0);
                 return;
             }
@@ -83,7 +91,8 @@ namespace ClickIt.Features.Strongboxes
             // The refresh runs every frame; the expensive scan only re-runs when the label snapshot or the render state (settings) actually changed.
             if (ReferenceEquals(_lastScannedLabels, ctx.Labels)
                 && _lastScannedCount == (ctx.Labels?.Count ?? 0)
-                && _lastScannedRenderState == renderState)
+                && _lastScannedRenderState == renderState
+                && (!HostGame.IsPoE2 || _nextIncompleteRetryMs == 0 || Environment.TickCount64 < _nextIncompleteRetryMs))
             {
                 RecordStrongboxBreakdown(metaBytes, metaMs, resolveBytes, resolveMs, 0, 0);
                 return;
@@ -95,7 +104,8 @@ namespace ClickIt.Features.Strongboxes
 
             long scanStart = Stopwatch.GetTimestamp();
             long scanAllocStart = GC.GetAllocatedBytesForCurrentThread();
-            _snapshot.Replace(ScanStrongboxes(ctx.Labels, renderState, delveEncounterActive));
+            _snapshot.Replace(ScanStrongboxes(ctx.Labels, renderState, delveEncounterActive, out bool incomplete));
+            _nextIncompleteRetryMs = HostGame.IsPoE2 && incomplete ? Environment.TickCount64 + IncompleteMetadataRetryMs : 0;
             double scanMs = (Stopwatch.GetTimestamp() - scanStart) * 1000.0 / Stopwatch.Frequency;
             long scanBytes = GC.GetAllocatedBytesForCurrentThread() - scanAllocStart;
 
@@ -120,11 +130,18 @@ namespace ClickIt.Features.Strongboxes
         private void RefreshLockedStates(bool? delveEncounterActive)
         {
             List<CachedStrongbox> cached = _snapshot.Current;
+            List<CachedStrongbox>? updated = null;
             for (int i = 0; i < cached.Count; i++)
             {
                 CachedStrongbox sb = cached[i];
-                cached[i] = sb with { IsLocked = IsStrongboxLocked(sb.Label, sb.Metadata.Chest, delveEncounterActive) };
+                bool isLocked = IsStrongboxLocked(sb.Label, sb.Metadata.Chest, delveEncounterActive);
+                if (isLocked == sb.IsLocked)
+                    continue;
+                updated ??= [.. cached];
+                updated[i] = sb with { IsLocked = isLocked };
             }
+            if (updated != null)
+                _snapshot.Replace(updated);
         }
 
         // Render thread — cached data + fresh per-frame projection, enqueue only.
@@ -191,8 +208,10 @@ namespace ClickIt.Features.Strongboxes
         private static List<CachedStrongbox> ScanStrongboxes(
             IReadOnlyList<LabelOnGround>? labels,
             StrongboxRenderState renderState,
-            bool? delveEncounterActive)
+            bool? delveEncounterActive,
+            out bool incomplete)
         {
+            incomplete = false;
             if (labels == null)
                 return [];
 
@@ -200,8 +219,13 @@ namespace ClickIt.Features.Strongboxes
             foreach (LabelOnGround label in labels)
             {
                 StrongboxLabelMetadata metadata = ResolveStrongboxLabelMetadata(label);
-                if (string.IsNullOrEmpty(metadata.Path) || metadata.Path.IndexOf("strongbox", StringComparison.OrdinalIgnoreCase) < 0)
+                if (HostGame.IsPoE2 && string.IsNullOrEmpty(metadata.Path))
+                    incomplete = true;
+                if (!MechanicClassifier.IsStrongboxIdentity(metadata.Path, metadata.RenderName))
                     continue;
+
+                if (HostGame.IsPoE2 && (string.IsNullOrEmpty(metadata.RenderName) || metadata.IsUnique == null || metadata.Chest == null))
+                    incomplete = true;
 
                 if (!IsStrongboxClickableBySettings(metadata.Path, metadata.RenderName, renderState.ClickMetadata, renderState.DontClickMetadata, metadata.IsUnique))
                     continue;
@@ -234,7 +258,7 @@ namespace ClickIt.Features.Strongboxes
 
             StrongboxLabelMetadata metadata = sb.Metadata;
             string itemPathRaw = metadata.Path;
-            if (string.IsNullOrEmpty(itemPathRaw) || itemPathRaw.IndexOf("strongbox", StringComparison.OrdinalIgnoreCase) < 0)
+            if (!MechanicClassifier.IsStrongboxIdentity(itemPathRaw, metadata.RenderName))
                 return false;
 
             if (!IsStrongboxClickableBySettings(itemPathRaw, metadata.RenderName, renderState.ClickMetadata, renderState.DontClickMetadata, metadata.IsUnique))
@@ -268,12 +292,14 @@ namespace ClickIt.Features.Strongboxes
             return false;
         }
 
-        internal static bool IsStrongboxClickableBySettings(string path, string itemName, IReadOnlyList<string> clickMetadata, IReadOnlyList<string> dontClickMetadata, bool isUniqueStrongbox)
+        internal static bool IsStrongboxClickableBySettings(string path, string itemName, IReadOnlyList<string> clickMetadata, IReadOnlyList<string> dontClickMetadata, bool? isUniqueStrongbox)
         {
             if (string.IsNullOrEmpty(path) || clickMetadata == null || clickMetadata.Count == 0)
                 return false;
 
-            if (isUniqueStrongbox)
+            if (HostGame.IsPoE2 && isUniqueStrongbox == null && ContainsStrongboxUniqueIdentifier(dontClickMetadata))
+                return false;
+            if (isUniqueStrongbox == true)
             {
                 if (ContainsStrongboxUniqueIdentifier(dontClickMetadata))
                     return false;
@@ -281,12 +307,12 @@ namespace ClickIt.Features.Strongboxes
                 return ContainsStrongboxUniqueIdentifier(clickMetadata);
             }
 
-            bool dontClickMatch = MetadataIdentifierMatcher.ContainsAny(path, itemName, dontClickMetadata);
+            bool dontClickMatch = MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, itemName, dontClickMetadata);
 
             if (dontClickMatch)
                 return false;
 
-            return MetadataIdentifierMatcher.ContainsAny(path, itemName, clickMetadata);
+            return MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, itemName, clickMetadata);
         }
 
         private static bool HasMatchingSnapshot(HashSet<string>? currentIds, HashSet<string>? snapshot)
@@ -302,19 +328,21 @@ namespace ClickIt.Features.Strongboxes
 
         private void EnsureStrongboxMetadataCache(ClickItSettings settings)
         {
-            if (HasMatchingSnapshot(settings.StrongboxClickIds, _clickIdsSnapshot)
-                && HasMatchingSnapshot(settings.StrongboxDontClickIds, _dontClickIdsSnapshot))
+            lock (settings.StrongboxFilterSync)
             {
-                return;
+                if (HasMatchingSnapshot(settings.StrongboxClickIds, _clickIdsSnapshot)
+                    && HasMatchingSnapshot(settings.StrongboxDontClickIds, _dontClickIdsSnapshot))
+                {
+                    return;
+                }
+
+                (_cachedClickMetadata, _cachedDontClickMetadata) = settings.GetStrongboxMetadataIdentifiers();
+
+                HashSet<string> currentClickIds = settings.StrongboxClickIds ?? [];
+                HashSet<string> currentDontClickIds = settings.StrongboxDontClickIds ?? [];
+                _clickIdsSnapshot = new HashSet<string>(currentClickIds, StringComparer.OrdinalIgnoreCase);
+                _dontClickIdsSnapshot = new HashSet<string>(currentDontClickIds, StringComparer.OrdinalIgnoreCase);
             }
-
-            _cachedClickMetadata = settings.GetStrongboxClickMetadataIdentifiers();
-            _cachedDontClickMetadata = settings.GetStrongboxDontClickMetadataIdentifiers();
-
-            HashSet<string> currentClickIds = settings.StrongboxClickIds ?? [];
-            HashSet<string> currentDontClickIds = settings.StrongboxDontClickIds ?? [];
-            _clickIdsSnapshot = new HashSet<string>(currentClickIds, StringComparer.OrdinalIgnoreCase);
-            _dontClickIdsSnapshot = new HashSet<string>(currentDontClickIds, StringComparer.OrdinalIgnoreCase);
         }
 
         private static StrongboxLabelMetadata ResolveStrongboxLabelMetadata(LabelOnGround? label)
@@ -327,9 +355,9 @@ namespace ClickIt.Features.Strongboxes
             string renderName = DynamicAccess.TryReadString(item, DynamicAccessProfiles.RenderName, out string resolvedRenderName)
                 ? resolvedRenderName
                 : string.Empty;
-            bool isUnique = DynamicAccess.TryGetDynamicValue(item, DynamicAccessProfiles.Rarity, out object? rawRarity)
-                && rawRarity is MonsterRarity rarity
-                && rarity == MonsterRarity.Unique;
+            bool? isUnique = HostGame.IsPoE2 ? MechanicClassifier.ReadStrongboxUniqueStatus(item)
+                : DynamicAccess.TryGetDynamicValue(item, DynamicAccessProfiles.Rarity, out object? rawRarity)
+                    && rawRarity is MonsterRarity rarity && rarity == MonsterRarity.Unique;
             Chest? chest = DynamicAccess.TryGetComponent(item, out Chest? resolvedChest)
                 ? resolvedChest
                 : null;

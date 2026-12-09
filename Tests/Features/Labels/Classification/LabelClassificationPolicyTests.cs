@@ -156,7 +156,7 @@ namespace ClickIt.Tests.Features.Labels.Classification
             var cb1 = MechanicClassifier.IsBasicChestName("chest");
             cb1.Should().BeTrue();
             var cb2 = MechanicClassifier.IsBasicChestName("Golden Chest");
-            cb2.Should().BeTrue();
+            cb2.Should().Be(!HostGame.IsPoE2);
             var cb3 = MechanicClassifier.IsBasicChestName("weapon rack");
             cb3.Should().BeTrue();
             var cb4 = MechanicClassifier.IsBasicChestName("mystery");
@@ -164,7 +164,7 @@ namespace ClickIt.Tests.Features.Labels.Classification
             var cb5 = MechanicClassifier.IsBasicChestName(null);
             cb5.Should().BeFalse();
             var cb6 = MechanicClassifier.IsBasicChestName("aMpHoRa");
-            cb6.Should().BeTrue();
+            cb6.Should().Be(!HostGame.IsPoE2);
             MechanicClassifier.IsBasicChestName("Vase").Should().BeTrue();
             MechanicClassifier.IsBasicChestName("vAsE").Should().BeTrue();
         }

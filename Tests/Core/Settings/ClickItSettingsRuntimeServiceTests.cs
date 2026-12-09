@@ -4,6 +4,40 @@ namespace ClickIt.Tests.Core.Settings
     public class ClickItSettingsRuntimeServiceTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void PrioritySnapshots_RemainValidWhileUiSwapsAndNormalizes()
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureMechanicPrioritiesInitialized(settings);
+            string first = settings.MechanicPriorityOrder[0];
+            string second = settings.MechanicPriorityOrder[1];
+            var panel = new MechanicPriorityTablePanelRenderer(settings);
+            MethodInfo swap = typeof(MechanicPriorityTablePanelRenderer).GetMethod("SwapPriorityRows", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+            Parallel.Invoke(
+                () =>
+                {
+                    for (int i = 0; i < 300; i++)
+                    {
+                        swap.Invoke(panel, [0, 1, first, second]);
+                        swap.Invoke(panel, [0, 1, second, first]);
+                    }
+                },
+                () =>
+                {
+                    for (int i = 0; i < 600; i++)
+                    {
+                        SettingsDefaultsService.EnsureMechanicPrioritiesInitialized(settings);
+                        var snapshot = settings.GetMechanicPrioritySettings();
+                        snapshot.Order.Take(2).Should().BeEquivalentTo(new[] { first, second });
+                        snapshot.Within.Should().ContainKey(first).And.ContainKey(second);
+                    }
+                });
+
+            settings.GetMechanicPriorityOrder().Take(2).Should().Equal(first, second);
+        }
+
+        [TestMethod]
         public void GetMechanicPriorityOrder_RebuildsSnapshotWhenSelectionChanges()
         {
             var settings = new ClickItSettings

@@ -4,6 +4,17 @@ namespace ClickIt.Tests.Core.Settings
     public class UltimatumSettingsTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void UltimatumPriority_KeepsLegacyOrderAndAddsHostModifiers()
+        {
+            var settings = new ClickItSettings { UltimatumModifierPriority = ["Ruin", "Stormcaller Runes"] };
+            IReadOnlyList<string> priority = settings.GetUltimatumModifierPriority();
+            priority.Take(2).Should().Equal("Ruin", "Stormcaller Runes");
+            priority.Contains("Reduced Resistances").Should().Be(HostGame.IsPoE2);
+            UltimatumModifiersConstants.IsModifierAvailable("Ruin").Should().Be(!HostGame.IsPoE2);
+        }
+
+        [TestMethod]
         public void UltimatumPriority_DefaultsToAllKnownModifiers()
         {
             var settings = new ClickItSettings();
@@ -86,6 +97,7 @@ namespace ClickIt.Tests.Core.Settings
             settings.ClickUltimatumChoices.Value = true;
             settings.IsInitialUltimatumClickEnabled().Should().BeFalse();
             settings.IsOtherUltimatumClickEnabled().Should().BeTrue();
+            settings.ClickUltimatumChoices.Value.Should().BeTrue();
         }
 
         [TestMethod]

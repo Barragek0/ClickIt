@@ -3,20 +3,23 @@ namespace ClickIt.UI.Settings.Panels
     internal sealed class StrongboxFilterPanelRenderer(ClickItSettings settings)
     {
         private static readonly Func<ClickItSettings.StrongboxFilterEntry, string> s_getId = static entry => entry.Id;
-        private static readonly Func<ClickItSettings.StrongboxFilterEntry, string> s_getDisplayName = static entry => entry.DisplayName;
+        private static readonly Func<ClickItSettings.StrongboxFilterEntry, string> s_getDisplayName = static entry => entry.GetDisplayName(HostGame.IsPoE2);
         private static readonly Func<ClickItSettings.StrongboxFilterEntry, string, bool> s_matchesSearch = static (entry, filter) => MatchesStrongboxSearch(entry, filter);
-        private static readonly ClickItSettings.StrongboxFilterEntry[] s_poe2Entries =
-            [.. ClickItSettings.StrongboxTableEntries.Where(static entry => MechanicSettingsVisibility.IsStrongboxTypeVisible(entry.Id, isPoE2: true))];
+        internal static readonly ClickItSettings.StrongboxFilterEntry[] VisibleEntries =
+            [.. ClickItSettings.StrongboxTableEntries.Where(static entry => MechanicSettingsVisibility.IsStrongboxTypeVisible(entry.Id, HostGame.IsPoE2))];
 
         private readonly ClickItSettings _settings = settings;
 
         public void DrawPanel()
         {
-            SettingsDefaultsService.EnsureStrongboxFiltersInitialized(_settings);
+            (HashSet<string> click, HashSet<string> dontClick) = GetStrongboxSelectionSnapshot();
 
             SettingsUiRenderHelpers.DrawSearchBar("##StrongboxSearch", "Clear##StrongboxSearchClear", ref _settings.UiState.StrongboxSearchFilter);
             if (SettingsUiRenderHelpers.DrawResetDefaultsButton("Reset Defaults##StrongboxResetDefaults"))
+            {
                 MechanicSettingsVisibility.ResetVisibleStrongboxTypes(_settings);
+                (click, dontClick) = GetStrongboxSelectionSnapshot();
+            }
 
 
             ImGui.Spacing();
@@ -27,18 +30,25 @@ namespace ClickIt.UI.Settings.Panels
                 rightHeader: "Don't Click",
                 leftBackground: new Vector4(0.2f, 0.6f, 0.2f, 0.3f),
                 rightBackground: new Vector4(0.6f, 0.2f, 0.2f, 0.3f),
-                drawLeft: () => DrawStrongboxFilterList("Click##Strongbox", _settings.StrongboxClickIds, moveToClick: false, textColor: SettingsUiPalette.WhitelistTextColor),
-                drawRight: () => DrawStrongboxFilterList("DontClick##Strongbox", _settings.StrongboxDontClickIds, moveToClick: true, textColor: SettingsUiPalette.BlacklistTextColor));
+                drawLeft: () => DrawStrongboxFilterList("Click##Strongbox", click, dontClick, moveToClick: false, textColor: SettingsUiPalette.WhitelistTextColor),
+                drawRight: () => DrawStrongboxFilterList("DontClick##Strongbox", dontClick, click, moveToClick: true, textColor: SettingsUiPalette.BlacklistTextColor));
         }
 
-        private void DrawStrongboxFilterList(string id, HashSet<string> sourceSet, bool moveToClick, Vector4 textColor)
+        private (HashSet<string> Click, HashSet<string> DontClick) GetStrongboxSelectionSnapshot()
         {
-            HashSet<string> targetSet = moveToClick ? _settings.StrongboxClickIds : _settings.StrongboxDontClickIds;
+            lock (_settings.StrongboxFilterSync)
+            {
+                SettingsDefaultsService.EnsureStrongboxFiltersInitialized(_settings);
+                return (new HashSet<string>(_settings.StrongboxClickIds, StringComparer.OrdinalIgnoreCase),
+                    new HashSet<string>(_settings.StrongboxDontClickIds, StringComparer.OrdinalIgnoreCase));
+            }
+        }
+
+        private void DrawStrongboxFilterList(string id, HashSet<string> sourceSet, HashSet<string> targetSet, bool moveToClick, Vector4 textColor)
+        {
             SettingsUiRenderHelpers.DrawSimpleTransferList(
                 id,
-                MechanicSettingsVisibility.IsPoE2
-                    ? s_poe2Entries
-                    : ClickItSettings.StrongboxTableEntries,
+                VisibleEntries,
                 sourceSet,
                 targetSet,
                 _settings.UiState.StrongboxSearchFilter,
@@ -46,14 +56,25 @@ namespace ClickIt.UI.Settings.Panels
                 textColor,
                 s_getId,
                 s_getDisplayName,
-                s_matchesSearch);
+                s_matchesSearch,
+                entryId => MoveStrongbox(entryId, moveToClick));
+        }
+
+        private void MoveStrongbox(string entryId, bool moveToClick)
+        {
+            lock (_settings.StrongboxFilterSync)
+            {
+                HashSet<string> source = moveToClick ? _settings.StrongboxDontClickIds : _settings.StrongboxClickIds;
+                HashSet<string> target = moveToClick ? _settings.StrongboxClickIds : _settings.StrongboxDontClickIds;
+                SettingsUiRenderHelpers.MoveTransferListEntry(source, target, entryId);
+            }
         }
 
         private static bool MatchesStrongboxSearch(ClickItSettings.StrongboxFilterEntry entry, string filter)
         {
             return SettingsUiRenderHelpers.MatchesSearch(
                 filter,
-                entry.MetadataIdentifiers.Prepend(entry.DisplayName));
+                entry.GetMetadataIdentifiers(HostGame.IsPoE2).Prepend(entry.GetDisplayName(HostGame.IsPoE2)));
         }
     }
 }

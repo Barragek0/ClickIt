@@ -64,10 +64,13 @@ namespace ClickIt.UI.Settings.Panels
 
         private List<VisibleMechanicPriorityRow> GetVisibleMechanicPriorityRows()
         {
+            string[] order;
+            lock (_settings.MechanicPrioritySync)
+                order = [.. _settings.MechanicPriorityOrder];
             List<VisibleMechanicPriorityRow> rows = [];
-            for (int orderIndex = 0; orderIndex < _settings.MechanicPriorityOrder.Count; orderIndex++)
+            for (int orderIndex = 0; orderIndex < order.Length; orderIndex++)
             {
-                string mechanicId = _settings.MechanicPriorityOrder[orderIndex];
+                string mechanicId = order[orderIndex];
                 if (!MechanicSettingsVisibility.IsPriorityVisible(mechanicId, MechanicSettingsVisibility.IsPoE2))
                     continue;
                 if (!TryGetMechanicPriorityEntry(mechanicId, out MechanicPriorityEntry? entry) || entry == null)
@@ -112,7 +115,7 @@ namespace ClickIt.UI.Settings.Panels
             if (SettingsUiRenderHelpers.DrawArrowButton(ImGuiDir.Up, $"MechanicPriorityUp_{mechanicId}_{orderIndex}", enabled: visibleIndex > 0))
             {
                 int targetOrderIndex = visibleRows[visibleIndex - 1].OrderIndex;
-                (_settings.MechanicPriorityOrder[orderIndex], _settings.MechanicPriorityOrder[targetOrderIndex]) = (_settings.MechanicPriorityOrder[targetOrderIndex], _settings.MechanicPriorityOrder[orderIndex]);
+                SwapPriorityRows(orderIndex, targetOrderIndex, mechanicId, visibleRows[visibleIndex - 1].MechanicId);
                 return true;
             }
 
@@ -120,7 +123,7 @@ namespace ClickIt.UI.Settings.Panels
             if (SettingsUiRenderHelpers.DrawArrowButton(ImGuiDir.Down, $"MechanicPriorityDown_{mechanicId}_{orderIndex}", enabled: visibleIndex < visibleRows.Count - 1))
             {
                 int targetOrderIndex = visibleRows[visibleIndex + 1].OrderIndex;
-                (_settings.MechanicPriorityOrder[orderIndex], _settings.MechanicPriorityOrder[targetOrderIndex]) = (_settings.MechanicPriorityOrder[targetOrderIndex], _settings.MechanicPriorityOrder[orderIndex]);
+                SwapPriorityRows(orderIndex, targetOrderIndex, mechanicId, visibleRows[visibleIndex + 1].MechanicId);
                 return true;
             }
 
@@ -138,6 +141,19 @@ namespace ClickIt.UI.Settings.Panels
             return false;
         }
 
+        private void SwapPriorityRows(int first, int second, string firstId, string secondId)
+        {
+            lock (_settings.MechanicPrioritySync)
+            {
+                List<string> order = _settings.MechanicPriorityOrder;
+                if (first < 0 || second < 0 || first >= order.Count || second >= order.Count
+                    || !string.Equals(order[first], firstId, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(order[second], secondId, StringComparison.OrdinalIgnoreCase))
+                    return;
+                (order[first], order[second]) = (order[second], order[first]);
+            }
+        }
+
         private void DrawMechanicPriorityExpandedOptions(string mechanicId)
         {
             if (!string.Equals(_settings.UiState.ExpandedMechanicPriorityRowId, mechanicId, StringComparison.OrdinalIgnoreCase))
@@ -148,13 +164,23 @@ namespace ClickIt.UI.Settings.Panels
             ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg0, ImGui.GetColorU32(new Vector4(0.12f, 0.12f, 0.12f, 0.85f)));
             ImGui.Indent(34f);
 
-            bool ignoreDistance = _settings.MechanicPriorityIgnoreDistanceIds.Contains(mechanicId);
+            bool ignoreDistance;
+            int currentWithin;
+            lock (_settings.MechanicPrioritySync)
+            {
+                ignoreDistance = _settings.MechanicPriorityIgnoreDistanceIds.Contains(mechanicId);
+                currentWithin = _settings.MechanicPriorityIgnoreDistanceWithinById.TryGetValue(mechanicId, out int configuredWithin)
+                    ? configuredWithin : ClickItSettings.MechanicIgnoreDistanceWithinDefault;
+            }
             if (ImGui.Checkbox($"Ignore Distance##IgnoreDistance_{mechanicId}", ref ignoreDistance))
             {
-                if (ignoreDistance)
-                    _settings.MechanicPriorityIgnoreDistanceIds.Add(mechanicId);
-                else
-                    _settings.MechanicPriorityIgnoreDistanceIds.Remove(mechanicId);
+                lock (_settings.MechanicPrioritySync)
+                {
+                    if (ignoreDistance)
+                        _settings.MechanicPriorityIgnoreDistanceIds.Add(mechanicId);
+                    else
+                        _settings.MechanicPriorityIgnoreDistanceIds.Remove(mechanicId);
+                }
             }
 
             SettingsUiRenderHelpers.DrawWrappedText(
@@ -163,13 +189,11 @@ namespace ClickIt.UI.Settings.Panels
 
             if (ignoreDistance)
             {
-                int currentWithin = _settings.MechanicPriorityIgnoreDistanceWithinById.TryGetValue(mechanicId, out int configuredWithin)
-                    ? configuredWithin
-                    : ClickItSettings.MechanicIgnoreDistanceWithinDefault;
                 ImGui.SetNextItemWidth(400f);
                 if (ImGui.SliderInt($"Ignore Distance Within##IgnoreDistanceWithin_{mechanicId}", ref currentWithin, ClickItSettings.MechanicIgnoreDistanceWithinMin, ClickItSettings.MechanicIgnoreDistanceWithinMax))
                 {
-                    _settings.MechanicPriorityIgnoreDistanceWithinById[mechanicId] = currentWithin;
+                    lock (_settings.MechanicPrioritySync)
+                        _settings.MechanicPriorityIgnoreDistanceWithinById[mechanicId] = currentWithin;
                 }
 
                 SettingsUiRenderHelpers.DrawWrappedText(

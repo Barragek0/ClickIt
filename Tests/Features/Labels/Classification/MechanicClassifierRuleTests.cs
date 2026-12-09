@@ -227,6 +227,36 @@ namespace ClickIt.Tests.Features.Labels.Classification
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ShouldClickStrongbox_UsesObservedPoE2LargePathAndStillRejectsLockedChests()
+        {
+            const string path = "Metadata/Chests/StrongBoxes/LargeStrongboxHigh";
+            var entry = ClickItSettings.StrongboxTableEntriesById["large"];
+            var settings = new ClickSettings { StrongboxClickMetadata = entry.GetMetadataIdentifiers(true).ToArray(), StrongboxDontClickMetadata = [] };
+            var chest = new ChestProbe { IsLocked = false };
+            LabelOnGround label = CreateStrongboxLabel(new StrongboxItemProbe { ChestComponent = chest, Rarity = MonsterRarity.White, RenderName = "Large Strongbox" });
+
+            MechanicClassifier.ShouldClickStrongbox(settings, path, label).Should().BeTrue();
+            chest.IsLocked = true;
+            MechanicClassifier.ShouldClickStrongbox(settings, path, label).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ShouldClickStrongbox_UsesObservedResearchPathWithoutRenderName()
+        {
+            const string path = "Metadata/Chests/StrongBoxes/ResearchStrongboxHigh";
+            var entry = ClickItSettings.StrongboxTableEntriesById["researcher"];
+            var settings = new ClickSettings { StrongboxClickMetadata = entry.GetMetadataIdentifiers(true).ToArray(), StrongboxDontClickMetadata = [] };
+            var chest = new ChestProbe { IsLocked = false };
+            LabelOnGround label = CreateStrongboxLabel(new StrongboxItemWithoutRenderNameProbe { ChestComponent = chest, Rarity = MonsterRarity.White });
+
+            MechanicClassifier.ShouldClickStrongbox(settings, path, label).Should().BeTrue();
+            chest.IsLocked = true;
+            MechanicClassifier.ShouldClickStrongbox(settings, path, label).Should().BeFalse();
+        }
+
+        [TestMethod]
         public void ShouldClickStrongbox_ReturnsFalse_WhenClickMetadataIsMissing()
         {
             var settings = new ClickSettings
@@ -381,6 +411,35 @@ namespace ClickIt.Tests.Features.Labels.Classification
             bool result = MechanicClassifier.ShouldClickStrongbox(settings, "Metadata/Chests/StrongBoxes/Arcanist", label);
 
             result.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ShouldClickStrongbox_UnknownRarityHonorsUniqueExclusionOnPoE2()
+        {
+            var settings = new ClickSettings
+            {
+                StrongboxClickMetadata = ["Metadata/Chests/StrongBoxes/Arcanist"],
+                StrongboxDontClickMetadata = ["special:strongbox-unique"]
+            };
+            LabelOnGround label = CreateStrongboxLabel(new StrongboxItemWithoutRarityProbe
+            {
+                ChestComponent = new ChestProbe { IsLocked = false },
+                RenderName = "Arcanist's Strongbox"
+            });
+
+            MechanicClassifier.ShouldClickStrongbox(settings, "Metadata/Chests/StrongBoxes/Arcanist", label)
+                .Should().Be(!HostGame.IsPoE2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void StrongboxRarity_RecognizesIntegerAndUnavailableValues()
+        {
+            MechanicClassifier.ReadStrongboxUniqueStatus(new StrongboxItemWithIntegerRarityProbe { Rarity = (int)MonsterRarity.Unique }).Should().BeTrue();
+            MechanicClassifier.ReadStrongboxUniqueStatus(new StrongboxItemWithIntegerRarityProbe { Rarity = (int)MonsterRarity.Rare }).Should().BeFalse();
+            MechanicClassifier.ReadStrongboxUniqueStatus(new StrongboxItemWithIntegerRarityProbe { Rarity = 999 }).Should().BeNull();
+            MechanicClassifier.ReadStrongboxUniqueStatus(new StrongboxItemWithoutRarityProbe()).Should().BeNull();
         }
 
         [TestMethod]

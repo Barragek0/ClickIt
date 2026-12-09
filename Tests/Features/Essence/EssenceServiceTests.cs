@@ -4,6 +4,21 @@ namespace ClickIt.Tests.Features.Essence
     public class EssenceServiceTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2DontCorruptEssenceProtectsMixedEncounterUnlessCorruptAllIsEnabled()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            var settings = new ClickItSettings();
+            var label = new ElementAdapterStub("Greater Essence of Battle");
+            label.AddChild(new ElementAdapterStub("Perfect Essence of Battle"));
+
+            EssenceService.IsSelectedForCorruption(settings, label).Should().BeFalse();
+            settings.CorruptAllEssences.Value = true;
+            EssenceService.IsSelectedForCorruption(settings, label).Should().BeTrue();
+        }
+
+        [TestMethod]
         [TestCategory("Settings")]
         public void CorruptionSafeguards_AreEnabledByDefault()
         {
@@ -155,7 +170,10 @@ namespace ClickIt.Tests.Features.Essence
         {
             var settings = new ClickItSettings();
 
-            EssenceService.IsSelectedForCorruption(settings, Adapter("Screaming Essence of Misery")).Should().BeTrue();
+            string selected = HostGame.IsPoE2 ? "Greater Essence of Flames" : "Screaming Essence of Misery";
+            settings.EssenceCorruptNames.Add(selected);
+            settings.EssenceDontCorruptNames.Remove(selected);
+            EssenceService.IsSelectedForCorruption(settings, Adapter(selected)).Should().BeTrue();
             EssenceService.IsSelectedForCorruption(settings, Adapter("Essence of Hysteria")).Should().BeFalse();
         }
 

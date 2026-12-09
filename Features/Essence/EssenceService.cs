@@ -13,12 +13,21 @@ namespace ClickIt.Features.Essence
 
         internal static bool HasCorruptionSelection(ClickItSettings settings)
         {
-            if (settings.CorruptAllEssences.Value || (settings.EssenceCorruptNames?.Count ?? 0) > 0)
+            if (settings.CorruptAllEssences.Value)
                 return true;
-
-            // An empty pair means the corruption settings have not been initialized yet.
-            return (settings.EssenceDontCorruptNames?.Count ?? 0) == 0
-                && settings.GetCorruptEssenceNames().Count > 0;
+            lock (settings.EssenceFilterSync)
+            {
+                if (!HostGame.IsPoE2)
+                    return (settings.EssenceCorruptNames?.Count ?? 0) > 0
+                        || ((settings.EssenceDontCorruptNames?.Count ?? 0) == 0 && settings.GetCorruptEssenceNames().Count > 0);
+                if (settings.EssenceCorruptNames != null)
+                    foreach (string name in settings.EssenceCorruptNames)
+                        if (ClickItSettings.PoE2EssenceTableNames.Contains(name, StringComparer.OrdinalIgnoreCase))
+                            return true;
+                return (settings.EssenceCorruptNames?.Count ?? 0) == 0
+                    && (settings.EssenceDontCorruptNames?.Count ?? 0) == 0
+                    && settings.GetCorruptEssenceNames().Count > 0;
+            }
         }
 
         public bool ShouldCorruptEssence(Element? label)
@@ -36,9 +45,36 @@ namespace ClickIt.Features.Essence
             if (settings.CorruptAllEssences.Value)
                 return true;
 
-            IReadOnlyList<string> selectedEssences = settings.GetCorruptEssenceNames();
-            return selectedEssences.Count > 0
-                && LabelElementSearch.ElementContainsAnyStringsCore(label, selectedEssences);
+            (IReadOnlyList<string> selectedEssences, IReadOnlyList<string> protectedEssences) = settings.GetEssenceCorruptionSelections();
+            if (selectedEssences.Count == 0)
+                return false;
+            if (HostGame.IsPoE2)
+            {
+                // A valuable essence in Don't Corrupt protects the whole encounter, not just one line.
+                if (LabelElementSearch.ElementContainsAnyStringsCore(label, protectedEssences, MatchesPoE2Essence))
+                    return false;
+            }
+            return LabelElementSearch.ElementContainsAnyStringsCore(label, selectedEssences,
+                HostGame.IsPoE2 ? MatchesPoE2Essence : null);
+        }
+
+        private static bool MatchesPoE2Essence(string text, string name)
+        {
+            int start = 0;
+            while ((start = text.IndexOf(name, start, StringComparison.OrdinalIgnoreCase)) >= 0)
+            {
+                int end = start + name.Length;
+                bool boundaryBefore = start == 0 || !char.IsLetterOrDigit(text[start - 1]);
+                bool boundaryAfter = end == text.Length || !char.IsLetterOrDigit(text[end]);
+                bool prefixedTier = name.StartsWith("Essence of ", StringComparison.OrdinalIgnoreCase)
+                    && (text.AsSpan(0, start).EndsWith("Lesser ", StringComparison.OrdinalIgnoreCase)
+                        || text.AsSpan(0, start).EndsWith("Greater ", StringComparison.OrdinalIgnoreCase)
+                        || text.AsSpan(0, start).EndsWith("Perfect ", StringComparison.OrdinalIgnoreCase));
+                if (boundaryBefore && boundaryAfter && !prefixedTier)
+                    return true;
+                start++;
+            }
+            return false;
         }
 
         /// <summary>
@@ -57,7 +93,8 @@ namespace ClickIt.Features.Essence
                 return true;
 
             return settings.EssenceCorruptionSkipIfSpecialEssence.Value
-                && LabelElementSearch.ElementContainsAnyStringsCore(label, SpecialEssenceNames);
+                && (LabelElementSearch.ElementContainsAnyStringsCore(label, SpecialEssenceNames)
+                    || (HostGame.IsPoE2 && LabelElementSearch.ElementContainsAnyStringsCore(label, ["Essence of the Abyss", "Essence of the Breach"])));
         }
 
         private bool ShouldCorruptEssence(IElementAdapter? label)

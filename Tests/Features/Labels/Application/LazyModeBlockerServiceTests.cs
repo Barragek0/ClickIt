@@ -84,7 +84,7 @@ namespace ClickIt.Tests.Features.Labels.Application
         }
 
         [TestMethod]
-        public void HasRestrictedItemsOnScreen_ReturnsFalse_WhenLabelsAreNull()
+        public void HasRestrictedItemsOnScreen_HandlesUnavailableLabelsPerHost()
         {
             var settings = new ClickItSettings();
             settings.LazyModeNormalMonsterBlockCount = 0;
@@ -96,7 +96,31 @@ namespace ClickIt.Tests.Features.Labels.Application
 
             bool result = service.HasRestrictedItemsOnScreen(null);
 
-            result.Should().BeFalse();
+            result.Should().Be(HostGame.IsPoE2);
+            service.LastRestrictionReason.Should().Be(HostGame.IsPoE2 ? "Ground labels are unavailable" : null);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UnavailableLabelSnapshot_BlocksAndRecoversOnPoE2_WithoutConfusingEmptyLabels()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            var settings = new ClickItSettings
+            {
+                LazyModeNormalMonsterBlockCount = 0,
+                LazyModeMagicMonsterBlockCount = 0,
+                LazyModeRareMonsterBlockCount = 0,
+                LazyModeUniqueMonsterBlockCount = 0
+            };
+            var model = new LabelReadModelService((GameController)RuntimeHelpers.GetUninitializedObject(typeof(GameController)));
+            IReadOnlyList<LabelOnGround> unavailable = model.UpdateLabelComponent();
+            var service = new LazyModeBlockerService(settings, null, _ => { },
+                isLabelSnapshotUnavailable: model.IsUnavailableSnapshot);
+
+            model.IsUnavailableSnapshot(unavailable).Should().BeTrue();
+            service.HasRestrictedItemsOnScreen(unavailable).Should().BeTrue();
+            service.HasRestrictedItemsOnScreen([]).Should().BeFalse();
             service.LastRestrictionReason.Should().BeNull();
         }
 
@@ -134,7 +158,7 @@ namespace ClickIt.Tests.Features.Labels.Application
         }
 
         [TestMethod]
-        public void TryGetNearbyMonsterBlockReason_ReturnsFalse_WhenRestrictionsEnabledButEntityListUnavailable()
+        public void TryGetNearbyMonsterBlockReason_HandlesUnavailableEntityListPerHost()
         {
             var settings = CreateNearbyMonsterSettings();
             long now = 3_000;
@@ -142,8 +166,23 @@ namespace ClickIt.Tests.Features.Labels.Application
 
             (bool blocked, string? reason) = InvokeResolveNearbyMonsterRestriction(service);
 
-            blocked.Should().BeFalse();
-            reason.Should().BeNull();
+            blocked.Should().Be(HostGame.IsPoE2);
+            reason.Should().Be(HostGame.IsPoE2 ? "Nearby monsters are unavailable" : null);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UnavailableMonsterList_DoesNotRemainBlockedAfterAllThresholdsAreDisabled()
+        {
+            var settings = CreateNearbyMonsterSettings();
+            var service = new LazyModeBlockerService(settings, null, _ => { }, () => 3_000);
+            InvokeResolveNearbyMonsterRestriction(service).Blocked.Should().Be(HostGame.IsPoE2);
+
+            settings.LazyModeNormalMonsterBlockCount = 0;
+            settings.LazyModeMagicMonsterBlockCount = 0;
+            settings.LazyModeRareMonsterBlockCount = 0;
+            settings.LazyModeUniqueMonsterBlockCount = 0;
+            InvokeResolveNearbyMonsterRestriction(service).Blocked.Should().BeFalse();
         }
 
         [TestMethod]
@@ -157,8 +196,8 @@ namespace ClickIt.Tests.Features.Labels.Application
 
             (bool blocked, string? reason) = InvokeResolveNearbyMonsterRestriction(service);
 
-            blocked.Should().BeFalse();
-            reason.Should().BeNull();
+            blocked.Should().Be(HostGame.IsPoE2);
+            reason.Should().Be(HostGame.IsPoE2 ? "Nearby monsters are unavailable" : null);
         }
 
         [TestMethod]
@@ -173,8 +212,8 @@ namespace ClickIt.Tests.Features.Labels.Application
 
             (bool blocked, string? reason) = InvokeResolveNearbyMonsterRestriction(service);
 
-            blocked.Should().BeFalse();
-            reason.Should().BeNull();
+            blocked.Should().Be(HostGame.IsPoE2);
+            reason.Should().Be(HostGame.IsPoE2 ? "Nearby monsters are unavailable" : null);
         }
 
         [TestMethod]

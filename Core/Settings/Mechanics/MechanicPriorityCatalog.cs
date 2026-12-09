@@ -4,6 +4,37 @@ namespace ClickIt.Core.Settings.Mechanics
 
     internal static class MechanicPriorityCatalog
     {
+        private static readonly HashSet<string> PoE1Only = new(StringComparer.OrdinalIgnoreCase)
+        {
+            MechanicIds.Blight, MechanicIds.BlightCyst, MechanicIds.LabyrinthTrials,
+            MechanicIds.Betrayal, MechanicIds.LegionPillars, MechanicIds.Sentinel,
+            MechanicIds.Fates, MechanicIds.Memories, MechanicIds.Harvest,
+            MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumWindow, MechanicIds.UltimatumCursedCurrency,
+            MechanicIds.AlvaTempleDoors,
+            MechanicIds.MirageGoldenDjinnCache, MechanicIds.MirageSilverDjinnCache, MechanicIds.MirageBronzeDjinnCache,
+            MechanicIds.HeistSecureLocker, MechanicIds.HeistSecureRepository, MechanicIds.HeistHazards,
+            MechanicIds.LegionChest, MechanicIds.SynthesisSynthesisedStash,
+            MechanicIds.AllflameCursedTreasure, MechanicIds.AllflameBrinerotPlunder, MechanicIds.AllflameCoralNest,
+            MechanicIds.DelveResonatorStash, MechanicIds.DelveMaps, MechanicIds.DelveSpecialArmour,
+            MechanicIds.DelveSpecialWeapon, MechanicIds.DelveSpecialTrinket, MechanicIds.DelveCurrency,
+            MechanicIds.DelveFallbackJewellery, MechanicIds.DelveFallbackArmour, MechanicIds.DelveFallbackWeapons,
+            MechanicIds.DelveFlareChests, MechanicIds.DelveDynamiteChests, MechanicIds.DelveFossil, MechanicIds.DelveEssence,
+            MechanicIds.AltarsSearingExarch, MechanicIds.AltarsEaterOfWorlds,
+            MechanicIds.LostShipment, MechanicIds.SettlersCrimsonIron, MechanicIds.SettlersCopper,
+            MechanicIds.SettlersPetrifiedWood, MechanicIds.SettlersBismuth,
+            MechanicIds.SettlersHourglass, MechanicIds.SettlersVerisium,
+            MechanicIds.DelveSulphiteVeins, MechanicIds.DelveAzuriteVeins,
+            MechanicIds.DelveAzuriteOnGround, MechanicIds.DelveEncounterInitiators, MechanicIds.DelveCrawler
+        };
+
+        private static readonly HashSet<string> PoE2Only = new(StringComparer.OrdinalIgnoreCase)
+        {
+            MechanicIds.AbyssChests, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches
+        };
+
+        internal static bool IsAvailable(string id, bool isPoE2)
+            => isPoE2 ? !PoE1Only.Contains(id) : !PoE2Only.Contains(id);
+
         public static readonly MechanicPriorityEntry[] Entries =
         [
             new(MechanicIds.AltarsSearingExarch, "Searing Exarch"),

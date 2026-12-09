@@ -81,6 +81,38 @@ namespace ClickIt.Tests.Features.Labels.Inventory
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void TryResolveInventoryLayoutEntries_PartialLayoutIsUnreliableOnPoE2()
+        {
+            object[] slots = [new SlotEntryWithPositionAndSize { PosX = 1, PosY = 2, SizeX = 1, SizeY = 1 }, new object()];
+            var parser = CreateParser(tryGetPrimaryServerInventorySlotItems: _ => (true, slots));
+
+            bool success = parser.TryResolveInventoryLayoutEntries(new object(), 12, 5,
+                out IReadOnlyList<InventoryLayoutEntry> entries, out _, out _, out bool reliable, out int rawCount);
+
+            success.Should().BeTrue();
+            rawCount.Should().Be(2);
+            entries.Should().ContainSingle();
+            reliable.Should().Be(!HostGame.IsPoE2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TryResolveInventoryLayoutEntries_EmptyAndCompleteLayoutsAreReliable()
+        {
+            object[] slots = [new SlotEntryWithPositionAndSize { PosX = 1, PosY = 2, SizeX = 1, SizeY = 1 }];
+            var parser = CreateParser(tryGetPrimaryServerInventorySlotItems: inventory => (true, inventory));
+
+            foreach (object[] collection in new[] { Array.Empty<object>(), slots })
+            {
+                parser.TryResolveInventoryLayoutEntries(collection, 12, 5,
+                    out IReadOnlyList<InventoryLayoutEntry> entries, out _, out _, out bool reliable, out int rawCount).Should().BeTrue();
+                reliable.Should().BeTrue();
+                entries.Should().HaveCount(rawCount);
+            }
+        }
+
+        [TestMethod]
         public void TryResolveInventoryLayoutEntries_ReturnsCachedSnapshot_WithoutTouchingLiveSlotItems()
         {
             InventoryLayoutSnapshot expected = new(

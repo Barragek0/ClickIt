@@ -88,7 +88,7 @@ namespace ClickIt.Tests.Features.Labels.Classification
         public void ShouldClickChest_RecognizesBasicChest_WhenSettingsAllow()
         {
             var res = InvokeChestMechanicFromConfiguredRules(true, false, true, true, true, true, true, true, false, true, true, true, EntityType.Chest, "content/some/chest", "Tribal Chest");
-            res.Should().Be("basic-chests");
+            res.Should().Be(HostGame.IsPoE2 ? null : "basic-chests");
 
             var vase = InvokeChestMechanicFromConfiguredRules(true, false, true, true, true, true, true, true, false, true, true, true, EntityType.Chest, "content/some/vase", "Vase");
             vase.Should().Be("basic-chests");
@@ -456,8 +456,8 @@ namespace ClickIt.Tests.Features.Labels.Classification
             var disabled = MechanicClassifier.GetAreaTransitionMechanicId(true, false, EntityType.AreaTransition, path);
             var enabled = MechanicClassifier.GetAreaTransitionMechanicId(false, true, EntityType.AreaTransition, path);
 
-            disabled.Should().BeNull();
-            enabled.Should().Be("labyrinth-trials");
+            disabled.Should().Be(HostGame.IsPoE2 ? "area-transitions" : null);
+            enabled.Should().Be(HostGame.IsPoE2 ? null : "labyrinth-trials");
         }
 
         [TestMethod]

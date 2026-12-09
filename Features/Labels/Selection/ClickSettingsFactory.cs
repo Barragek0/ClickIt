@@ -15,19 +15,22 @@ namespace ClickIt.Features.Labels.Selection
         internal ClickSettings Create(IReadOnlyList<LabelOnGround>? allLabels)
         {
             bool hasRestricted = _hasLazyModeRestrictedItems(allLabels);
-            bool hotkeyHeld = _isClickHotkeyHeld(_settings.ClickLabelKeyBinding);
+            bool hotkeyHeld = HostGame.IsPoE2 ? Keyboard.IsHotkeyDown(_settings.ClickLabelKey, _isClickHotkeyHeld)
+                : _isClickHotkeyHeld(_settings.ClickLabelKeyBinding);
             bool applyLazyRestrictions = _settings.LazyMode.Value && hasRestricted && !hotkeyHeld;
 
-            bool settlersOreEnabled = !applyLazyRestrictions;
+            bool poe1MechanicsAvailable = !HostGame.IsPoE2;
+            bool settlersOreEnabled = poe1MechanicsAvailable && !applyLazyRestrictions;
             bool leagueChestsEnabled = !applyLazyRestrictions;
-            IReadOnlySet<string> enabledLeagueChestSpecificIds = BuildEnabledLeagueChestSpecificIds(_settings, leagueChestsEnabled, includeDelve: !HostGame.IsPoE2);
-            IReadOnlyList<string> mechanicPriorities = _settings.GetMechanicPriorityOrder();
-            IReadOnlyCollection<string> ignoreDistance = _settings.GetMechanicPriorityIgnoreDistanceIds();
-            IReadOnlyDictionary<string, int> ignoreDistanceWithinByMechanicId = _settings.GetMechanicPriorityIgnoreDistanceWithinById();
+            IReadOnlySet<string> enabledLeagueChestSpecificIds = BuildEnabledLeagueChestSpecificIds(_settings, leagueChestsEnabled, includePoE1Only: !HostGame.IsPoE2);
+            (IReadOnlyList<string> mechanicPriorities, IReadOnlyCollection<string> ignoreDistance,
+                IReadOnlyDictionary<string, int> ignoreDistanceWithinByMechanicId) = _settings.GetMechanicPrioritySettings();
             MechanicPrioritySnapshot mechanicPrioritySnapshot = _mechanicPrioritySnapshotProvider.Refresh(
                 mechanicPriorities,
                 ignoreDistance,
                 ignoreDistanceWithinByMechanicId);
+            (IReadOnlyList<string> itemWhitelist, IReadOnlyList<string> itemBlacklist) = _settings.GetItemTypeMetadataIdentifiers();
+            (IReadOnlyList<string> strongboxClick, IReadOnlyList<string> strongboxDontClick) = _settings.GetStrongboxMetadataIdentifiers();
 
             return new ClickSettings
             {
@@ -36,29 +39,29 @@ namespace ClickIt.Features.Labels.Selection
                 ClickDistanceEnabled = _settings.ClickDistanceEnabled.Value,
                 ClickDistance = _settings.ClickDistance.Value,
                 ClickItems = _settings.ClickItems.Value,
-                ItemTypeWhitelistMetadata = _settings.GetItemTypeWhitelistMetadataIdentifiers(),
-                ItemTypeBlacklistMetadata = _settings.GetItemTypeBlacklistMetadataIdentifiers(),
+                ItemTypeWhitelistMetadata = itemWhitelist,
+                ItemTypeBlacklistMetadata = itemBlacklist,
                 ClickBasicChests = _settings.ClickBasicChests.Value,
                 ClickLeagueChests = leagueChestsEnabled,
                 ClickLeagueChestsOther = leagueChestsEnabled && _settings.ClickLeagueChestsOther.Value,
                 EnabledLeagueChestSpecificIds = enabledLeagueChestSpecificIds,
                 ClickDoors = _settings.ClickDoors.Value,
-                ClickHeistDoors = _settings.ClickHeistDoors.Value,
+                ClickHeistDoors = poe1MechanicsAvailable && _settings.ClickHeistDoors.Value,
                 ClickLevers = _settings.ClickLevers.Value,
                 ClickAreaTransitions = _settings.ClickAreaTransitions.Value,
-                ClickLabyrinthTrials = _settings.ClickLabyrinthTrials.Value,
-                ClickHarvest = _settings.ClickHarvest.Value,
-                HarvestBossSeeds = _settings.HarvestBossSeeds.Value,
+                ClickLabyrinthTrials = poe1MechanicsAvailable && _settings.ClickLabyrinthTrials.Value,
+                ClickHarvest = poe1MechanicsAvailable && _settings.ClickHarvest.Value,
+                HarvestBossSeeds = poe1MechanicsAvailable && _settings.HarvestBossSeeds.Value,
                 ClickSulphite = !HostGame.IsPoE2 && _settings.ClickSulphiteVeins.Value,
                 ClickAzurite = !HostGame.IsPoE2 && _settings.ClickAzuriteVeins.Value,
                 ClickAzuriteOnGround = !HostGame.IsPoE2 && _settings.ClickAzuriteOnGround.Value,
                 ClickDelveSpawners = !HostGame.IsPoE2 && _settings.ClickDelveSpawners.Value,
                 ClickDelveCrawler = !HostGame.IsPoE2 && _settings.ClickDelveCrawler.Value,
                 ClickSimulacrum = _settings.ClickSimulacrum.Value,
-                HighlightEater = _settings.HighlightEaterAltars.Value,
-                HighlightExarch = _settings.HighlightExarchAltars.Value,
-                ClickEater = _settings.ClickEaterAltars.Value,
-                ClickExarch = _settings.ClickExarchAltars.Value,
+                HighlightEater = poe1MechanicsAvailable && _settings.HighlightEaterAltars.Value,
+                HighlightExarch = poe1MechanicsAvailable && _settings.HighlightExarchAltars.Value,
+                ClickEater = poe1MechanicsAvailable && _settings.ClickEaterAltars.Value,
+                ClickExarch = poe1MechanicsAvailable && _settings.ClickExarchAltars.Value,
                 CorruptEssences = EssenceService.HasCorruptionSelection(_settings),
                 ClickEssences = _settings.ClickEssences.Value,
                 ClickCrafting = _settings.ClickCraftingRecipes.Value,
@@ -70,24 +73,24 @@ namespace ClickIt.Features.Labels.Selection
                 ClickSettlersBismuth = settlersOreEnabled && _settings.ClickSettlersBismuth.Value,
                 ClickSettlersVerisium = settlersOreEnabled && _settings.ClickSettlersVerisium.Value,
                 ClickStrongboxes = _settings.ClickStrongboxes.Value,
-                StrongboxClickMetadata = _settings.GetStrongboxClickMetadataIdentifiers(),
-                StrongboxDontClickMetadata = _settings.GetStrongboxDontClickMetadataIdentifiers(),
+                StrongboxClickMetadata = strongboxClick,
+                StrongboxDontClickMetadata = strongboxDontClick,
                 ClickSanctum = _settings.ClickSanctum.Value,
-                ClickBetrayal = _settings.ClickBetrayal.Value,
-                ClickBetrayalCorpseSculpture = _settings.ClickBetrayalCorpseSculpture.Value,
-                ClickBlight = _settings.ClickBlight.Value,
-                ClickBlightPump = _settings.ClickBlightPump.Value,
-                ClickAlvaTempleDoors = _settings.ClickAlvaTempleDoors.Value,
-                ClickLegionPillars = _settings.ClickLegionPillars.Value,
+                ClickBetrayal = poe1MechanicsAvailable && _settings.ClickBetrayal.Value,
+                ClickBetrayalCorpseSculpture = poe1MechanicsAvailable && _settings.ClickBetrayalCorpseSculpture.Value,
+                ClickBlight = poe1MechanicsAvailable && _settings.ClickBlight.Value,
+                ClickBlightPump = poe1MechanicsAvailable && _settings.ClickBlightPump.Value,
+                ClickAlvaTempleDoors = poe1MechanicsAvailable && _settings.ClickAlvaTempleDoors.Value,
+                ClickLegionPillars = poe1MechanicsAvailable && _settings.ClickLegionPillars.Value,
                 ClickBeyond = _settings.ClickBeyond.Value,
-                ClickSentinel = _settings.ClickSentinel.Value,
-                ClickFates = _settings.ClickFates.Value,
-                ClickMemories = _settings.ClickMemories.Value,
+                ClickSentinel = poe1MechanicsAvailable && _settings.ClickSentinel.Value,
+                ClickFates = poe1MechanicsAvailable && _settings.ClickFates.Value,
+                ClickMemories = poe1MechanicsAvailable && _settings.ClickMemories.Value,
                 ClickRitualInitiate = _settings.ClickRitualInitiate.Value,
                 ClickRitualCompleted = _settings.ClickRitualCompleted.Value,
-                ClickInitialUltimatum = _settings.IsInitialUltimatumClickEnabled(),
-                ClickOtherUltimatum = _settings.IsOtherUltimatumClickEnabled(),
-                ClickUltimatumCursedCurrency = _settings.ClickUltimatumCursedCurrency.Value,
+                ClickInitialUltimatum = poe1MechanicsAvailable && _settings.IsInitialUltimatumClickEnabled(),
+                ClickOtherUltimatum = poe1MechanicsAvailable && _settings.IsOtherUltimatumClickEnabled(),
+                ClickUltimatumCursedCurrency = poe1MechanicsAvailable && _settings.ClickUltimatumCursedCurrency.Value,
                 MechanicPriorityIndexMap = mechanicPrioritySnapshot.PriorityIndexMap,
                 IgnoreDistanceMechanicIds = mechanicPrioritySnapshot.IgnoreDistanceSet,
                 IgnoreDistanceWithinByMechanicId = mechanicPrioritySnapshot.IgnoreDistanceWithinByMechanicId,
@@ -110,17 +113,20 @@ namespace ClickIt.Features.Labels.Selection
             MechanicIds.DelveSpecialArmour, MechanicIds.DelveSpecialWeapon, MechanicIds.DelveSpecialTrinket,
             MechanicIds.DelveCurrency, MechanicIds.DelveFallbackJewellery, MechanicIds.DelveFallbackArmour,
             MechanicIds.DelveFallbackWeapons, MechanicIds.DelveFlareChests, MechanicIds.DelveDynamiteChests,
-            MechanicIds.DelveFossil, MechanicIds.DelveEssence
+            MechanicIds.DelveFossil, MechanicIds.DelveEssence, MechanicIds.AbyssChests,
+            MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches
         ];
 
-        internal static IReadOnlySet<string> BuildEnabledLeagueChestSpecificIds(ClickItSettings settings, bool leagueChestsEnabled, bool includeDelve = true)
+        internal static IReadOnlySet<string> BuildEnabledLeagueChestSpecificIds(ClickItSettings settings, bool leagueChestsEnabled, bool includePoE1Only = true)
         {
             if (!leagueChestsEnabled)
                 return s_emptyEnabledLeagueChestIds;
 
             long flags = PackLeagueChestFlags(settings);
-            if (!includeDelve)
-                flags &= (1L << 13) - 1; // Bits 13-25 are Delve-specific chest IDs.
+            if (!includePoE1Only)
+                for (int i = 0; i < s_leagueChestIdsByBit.Length; i++)
+                    if (!MechanicPriorityCatalog.IsAvailable(s_leagueChestIdsByBit[i], isPoE2: true))
+                        flags &= ~(1L << i);
             LeagueChestSnapshot? snapshot = Volatile.Read(ref s_cachedLeagueChestSnapshot);
             if (snapshot != null && flags == snapshot.Flags)
                 return snapshot.Ids;
@@ -163,6 +169,10 @@ namespace ClickIt.Features.Labels.Selection
             if (settings.ClickDelveDynamiteChests.Value) flags |= 1L << 23;
             if (settings.ClickDelveFossil.Value) flags |= 1L << 24;
             if (settings.ClickDelveEssence.Value) flags |= 1L << 25;
+            if (settings.ClickAbyssChests.Value) flags |= 1L << 26;
+            if (settings.ClickBreachHands.Value) flags |= 1L << 27;
+            if (settings.ClickExpeditionChests.Value) flags |= 1L << 28;
+            if (settings.ClickSekhemasCaches.Value) flags |= 1L << 29;
             return flags;
         }
 

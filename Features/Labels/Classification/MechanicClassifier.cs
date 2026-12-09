@@ -122,7 +122,7 @@ namespace ClickIt.Features.Labels.Classification
             if (!isAreaTransition)
                 return null;
 
-            if (IsLabyrinthTrialTransitionPath(path))
+            if (!HostGame.IsPoE2 && IsLabyrinthTrialTransitionPath(path))
                 return clickLabyrinthTrials ? MechanicIds.LabyrinthTrials : null;
 
             return clickAreaTransitions ? MechanicIds.AreaTransitions : null;
@@ -182,8 +182,16 @@ namespace ClickIt.Features.Labels.Classification
             if (type != EntityType.Chest)
                 return null;
 
-            if (!string.IsNullOrEmpty(path) && path.Contains("strongbox", StringComparison.OrdinalIgnoreCase))
+            if (IsStrongboxIdentity(path, renderName))
                 return null;
+
+            if (HostGame.IsPoE2 && TryResolvePoE2LeagueChest(renderName, out string? poe2ChestId))
+                return clickLeagueChests && IsLeagueChestSpecificRuleEnabled(enabledSpecificLeagueChestIds, poe2ChestId)
+                    ? poe2ChestId : null;
+
+            if (HostGame.IsPoE2 && IsBreachGraspingCoffersPath(path))
+                return clickLeagueChests && IsLeagueChestSpecificRuleEnabled(enabledSpecificLeagueChestIds, MechanicIds.BreachGraspingCoffers)
+                    ? MechanicIds.BreachGraspingCoffers : null;
 
             bool isBasic = IsBasicChestName(renderName);
             if (clickBasicChests && isBasic)
@@ -195,7 +203,7 @@ namespace ClickIt.Features.Labels.Classification
             if (TryResolveConfiguredLeagueChestMechanicId(renderName, path, enabledSpecificLeagueChestIds, brinerotPlunderOpened, out string? configuredMechanicId))
                 return configuredMechanicId;
 
-            if (clickLeagueChestsOther)
+            if (clickLeagueChestsOther && (!HostGame.IsPoE2 || !string.IsNullOrWhiteSpace(renderName)))
                 return MechanicIds.LeagueChests;
 
             return null;
@@ -217,9 +225,80 @@ namespace ClickIt.Features.Labels.Classification
             return MechanicRuleCatalog.IsSettlersOrePath(path);
         }
 
+        private static readonly HashSet<string> PoE2BasicChestNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Chest", "Large Chest", "Trunk", "Submerged Chest", "Rusted Chest", "Tangled Chest",
+            "War Chest", "Woodman's Locker", "Buried Cache", "Hunter's Cache", "Armour Rack", "Weapon Rack",
+            "Basket", "Vase", "Vases", "Urn", "Coffin", "Sarcophagus", "Barrel", "Barrels", "Crate",
+            "Pot", "Ceramic Pot", "Dye Pots", "Canister", "Bottle", "Case", "Cauldron", "Locker",
+            "Muddy Bones", "Corpse", "Cadaver", "Cadavers", "Carcass", "Rotten Log", "Tomb",
+            "Storage Bench", "Abandoned Stash", "Stacked Rocks", "Loose Rubble", "Scarecrow", "Tackle Box",
+            "Egg", "Nest", "Pod"
+        };
+
+        private static readonly Dictionary<string, string> PoE2LeagueChestNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Abyssal Trove"] = MechanicIds.AbyssChests,
+            ["Large Abyssal Trove"] = MechanicIds.AbyssChests,
+            ["Abyssal Coffer"] = MechanicIds.AbyssChests,
+            ["Large Abyssal Coffer"] = MechanicIds.AbyssChests,
+            ["Abyssal Arsenal"] = MechanicIds.AbyssChests,
+            ["Large Abyssal Arsenal"] = MechanicIds.AbyssChests,
+            ["Abyssal Armoury"] = MechanicIds.AbyssChests,
+            ["Large Abyssal Armoury"] = MechanicIds.AbyssChests,
+            ["Abyssal Cache"] = MechanicIds.AbyssChests,
+            ["Large Abyssal Cache"] = MechanicIds.AbyssChests,
+            ["Clasped Hand"] = MechanicIds.BreachHands,
+            ["Breachlord's Clasped Hand"] = MechanicIds.BreachHands,
+            ["Xesht-Ula's Clasped Hand"] = MechanicIds.BreachHands,
+            ["Grasping Coffers"] = MechanicIds.BreachGraspingCoffers,
+            ["Excavated Chest"] = MechanicIds.ExpeditionChests,
+            ["Arohongui's Hoard"] = MechanicIds.ExpeditionChests,
+            ["Verisium Geode"] = MechanicIds.ExpeditionChests
+        };
+
+        private static readonly HashSet<string> SekhemasCacheTypes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Cache", "Mysterious Cache", "Warrior's Cache", "Ranger's Cache", "Mage's Cache", "Body Armour Cache",
+            "Helmet Cache", "Gloves Cache", "Boots Cache", "Shield Cache", "Belt Cache", "Ring Cache",
+            "Amulet Cache", "Arcanist's Cache", "Hoarder's Cache", "Royal Cache", "Small Relic Cache",
+            "Medium Relic Cache", "Large Relic Cache", "Cartographer's Cache", "Time-Lost Cache", "Spectrum Cache", "Grand Spectrum Cache"
+        };
+
+        private static bool TryResolvePoE2LeagueChest(string? name, out string? id)
+        {
+            id = null;
+            if (name == null)
+                return false;
+            if (PoE2LeagueChestNames.TryGetValue(name, out id))
+                return true;
+
+            ReadOnlySpan<char> candidate = name.AsSpan().Trim();
+            if (candidate.StartsWith("Superior ", StringComparison.OrdinalIgnoreCase))
+                candidate = candidate["Superior ".Length..];
+            else if (candidate.StartsWith("Prime ", StringComparison.OrdinalIgnoreCase))
+                candidate = candidate["Prime ".Length..];
+            if (candidate.StartsWith("Bronze ", StringComparison.OrdinalIgnoreCase)
+                || candidate.StartsWith("Silver ", StringComparison.OrdinalIgnoreCase))
+                candidate = candidate["Bronze ".Length..];
+            else if (candidate.StartsWith("Golden ", StringComparison.OrdinalIgnoreCase))
+                candidate = candidate["Golden ".Length..];
+            else if (candidate.StartsWith("Gold ", StringComparison.OrdinalIgnoreCase))
+                candidate = candidate["Gold ".Length..];
+            else
+                return false;
+
+            if (!SekhemasCacheTypes.Contains(candidate.ToString()))
+                return false;
+            id = MechanicIds.SekhemasCaches;
+            return true;
+        }
+
         internal static bool IsBasicChestName(string? name)
         {
             name ??= string.Empty;
+            if (HostGame.IsPoE2)
+                return PoE2BasicChestNames.Contains(name);
             return name.Equals("chest", StringComparison.OrdinalIgnoreCase)
                 || name.Equals("tribal chest", StringComparison.OrdinalIgnoreCase)
                 || name.Equals("golden chest", StringComparison.OrdinalIgnoreCase)
@@ -530,8 +609,12 @@ namespace ClickIt.Features.Labels.Classification
 
         internal static bool ShouldClickStrongbox(ClickSettings settings, string path, LabelOnGround label)
         {
-            if (string.IsNullOrEmpty(path) || !path.Contains("strongbox", StringComparison.OrdinalIgnoreCase)
-                || !TryGetLabelItem(label, out object? item) || item == null)
+            if (!TryGetLabelItem(label, out object? item) || item == null)
+                return false;
+            string renderName = DynamicAccess.TryReadString(item, DynamicAccessProfiles.RenderName, out string resolvedRenderName)
+                ? resolvedRenderName
+                : string.Empty;
+            if (!IsStrongboxIdentity(path, renderName))
                 return false;
 
             // Only reject on a confirmed locked read; an unreadable flag must not hide an openable strongbox.
@@ -543,7 +626,10 @@ namespace ClickIt.Features.Labels.Classification
             if (clickMetadata.Count == 0)
                 return false;
 
-            if (IsUniqueStrongbox(item))
+            bool? uniqueStatus = HostGame.IsPoE2 ? ReadStrongboxUniqueStatus(item) : IsUniqueStrongbox(item);
+            if (HostGame.IsPoE2 && uniqueStatus == null && ContainsStrongboxUniqueIdentifier(dontClickMetadata))
+                return false;
+            if (uniqueStatus == true)
             {
                 if (ContainsStrongboxUniqueIdentifier(dontClickMetadata))
                     return false;
@@ -551,9 +637,6 @@ namespace ClickIt.Features.Labels.Classification
                 return ContainsStrongboxUniqueIdentifier(clickMetadata);
             }
 
-            string renderName = DynamicAccess.TryReadString(item, DynamicAccessProfiles.RenderName, out string resolvedRenderName)
-                ? resolvedRenderName
-                : string.Empty;
             bool dontClickMatch = MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, renderName, dontClickMetadata);
             if (dontClickMatch)
                 return false;
@@ -704,9 +787,36 @@ namespace ClickIt.Features.Labels.Classification
 
         // Locked strongboxes (the overlay's red frame) are excluded from the clickable scope in non-lazy mode; lazy mode has its own strongbox restrictions.
         internal static bool IsLockedStrongbox(object item, bool? delveEncounterActive = null)
-            => DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string path)
-                && path.Contains("strongbox", StringComparison.OrdinalIgnoreCase)
-                && IsStrongboxBlocked(item, delveEncounterActive);
+            => IsStrongbox(item) && IsStrongboxBlocked(item, delveEncounterActive);
+
+        internal static bool IsStrongbox(object? item)
+        {
+            if (!DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string path))
+                return false;
+            if (path.Contains("strongbox", StringComparison.OrdinalIgnoreCase))
+                return true;
+            string name = HostGame.IsPoE2 && DynamicAccess.TryReadString(item, DynamicAccessProfiles.RenderName, out string renderName)
+                ? renderName : string.Empty;
+            return IsStrongboxIdentity(path, name);
+        }
+
+        internal static bool IsStrongboxIdentity(string? path, string? renderName)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return false;
+            if (path.Contains("strongbox", StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (!HostGame.IsPoE2 || string.IsNullOrWhiteSpace(renderName)
+                || !(path.StartsWith("Chests/", StringComparison.OrdinalIgnoreCase)
+                    || path.Contains("/Chests/", StringComparison.OrdinalIgnoreCase)))
+                return false;
+            if (ClickItSettings.PoE2UniqueStrongboxNames.Contains(renderName))
+                return true;
+            foreach (ClickItSettings.StrongboxFilterEntry entry in ClickItSettings.StrongboxTableEntries)
+                if (entry.PoE2Name != null && string.Equals(entry.PoE2Name, renderName, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            return false;
+        }
 
         internal static bool IsStrongboxBlocked(object item, bool? delveEncounterActive)
             => delveEncounterActive == null
@@ -737,6 +847,24 @@ namespace ClickIt.Features.Labels.Classification
                 MonsterRarity rarity => rarity == MonsterRarity.Unique,
                 int rarityValue => rarityValue == (int)MonsterRarity.Unique,
                 _ => false,
+            };
+        }
+
+        internal static bool? ReadStrongboxUniqueStatus(object? item)
+        {
+            if (!DynamicAccess.TryGetDynamicValue(item, DynamicAccessProfiles.Rarity, out object? raw))
+                return null;
+            int value = raw switch
+            {
+                MonsterRarity rarity => (int)rarity,
+                int number => number,
+                _ => -1,
+            };
+            return value switch
+            {
+                (int)MonsterRarity.White or (int)MonsterRarity.Magic or (int)MonsterRarity.Rare => false,
+                (int)MonsterRarity.Unique => true,
+                _ => null,
             };
         }
     }
@@ -787,6 +915,9 @@ namespace ClickIt.Features.Labels.Classification
 
         private static bool MatchesSpecialRule(string specialRule, string metadataPath, string itemName, Entity? item, string labelText)
         {
+            const string strongboxNamePrefix = "strongbox-name:";
+            if (specialRule.StartsWith(strongboxNamePrefix, StringComparison.OrdinalIgnoreCase))
+                return itemName.Equals(specialRule[strongboxNamePrefix.Length..], StringComparison.OrdinalIgnoreCase);
             if (specialRule.Equals("unique-items", StringComparison.OrdinalIgnoreCase))
                 return item != null && IsUniqueItem(item);
             if (specialRule.Equals("heist-quest-contract", StringComparison.OrdinalIgnoreCase))
@@ -799,6 +930,13 @@ namespace ClickIt.Features.Labels.Classification
                 return IsRegularJewelsMetadataPath(metadataPath);
             if (specialRule.Equals("mysterious-wombgift-label", StringComparison.OrdinalIgnoreCase))
                 return string.Equals(labelText.Trim(), "Mysterious Wombgift", StringComparison.OrdinalIgnoreCase);
+            if (specialRule.Equals("poe2-vault-key", StringComparison.OrdinalIgnoreCase))
+                return metadataPath.Contains("VaultKey", StringComparison.OrdinalIgnoreCase)
+                    && !metadataPath.Contains("/QuestItems/", StringComparison.OrdinalIgnoreCase);
+            if (specialRule.Equals("poe2-general-currency", StringComparison.OrdinalIgnoreCase))
+                return ItemCategoryCatalog.IsPoE2GeneralCurrency(metadataPath);
+            if (specialRule.Equals("poe2-expedition-logbook", StringComparison.OrdinalIgnoreCase))
+                return metadataPath.EndsWith("/Items/Expedition/Expedition2Logbook", StringComparison.OrdinalIgnoreCase);
 
             return false;
         }

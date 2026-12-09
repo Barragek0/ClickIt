@@ -14,6 +14,10 @@ namespace ClickIt.Features.Mechanics
         public const string HeistSecureRepository = "heist-secure-repository";
         public const string HeistHazards = "heist-hazards";
         public const string BreachGraspingCoffers = "breach-grasping-coffers";
+        public const string AbyssChests = "abyss-chests";
+        public const string BreachHands = "breach-hands";
+        public const string ExpeditionChests = "expedition-chests";
+        public const string SekhemasCaches = "sekhemas-caches";
         public const string DelveResonatorStash = "delve-resonator-stash";
         public const string DelveFossil = "delve-fossil";
         public const string DelveEssence = "delve-essence";

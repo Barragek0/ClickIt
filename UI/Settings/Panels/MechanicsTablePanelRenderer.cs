@@ -159,12 +159,10 @@ namespace ClickIt.UI.Settings.Panels
         private IReadOnlyList<MechanicToggleTableEntry> GetVisibleEntries()
         {
             IReadOnlyList<MechanicToggleTableEntry> entries = _settings.GetMechanicTableEntries();
-            if (!MechanicSettingsVisibility.IsPoE2)
-                return entries;
             if (!ReferenceEquals(entries, _cachedEntries))
             {
                 _cachedEntries = entries;
-                _visibleEntries = entries.Where(static entry => MechanicSettingsVisibility.IsVisible(entry, isPoE2: true)).ToArray();
+                _visibleEntries = entries.Where(static entry => MechanicSettingsVisibility.IsVisible(entry, MechanicSettingsVisibility.IsPoE2)).ToArray();
             }
             return _visibleEntries!;
         }
@@ -536,8 +534,7 @@ namespace ClickIt.UI.Settings.Panels
 
         private static bool HasMechanicEntrySubmenu(string entryId)
             => string.Equals(entryId, MechanicIds.Items, StringComparison.OrdinalIgnoreCase)
-                || (string.Equals(entryId, MechanicIds.Essences, StringComparison.OrdinalIgnoreCase)
-                    && MechanicSettingsVisibility.HasEssenceCorruptionSettings(MechanicSettingsVisibility.IsPoE2))
+                || string.Equals(entryId, MechanicIds.Essences, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(entryId, MechanicIds.Betrayal, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(entryId, MechanicIds.Fates, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(entryId, MechanicIds.Strongboxes, StringComparison.OrdinalIgnoreCase)

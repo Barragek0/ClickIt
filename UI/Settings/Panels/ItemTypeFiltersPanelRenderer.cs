@@ -6,14 +6,28 @@ namespace ClickIt.UI.Settings.Panels
 
         public void DrawPanel()
         {
-            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(_settings);
+            HashSet<string> whitelist;
+            HashSet<string> blacklist;
+            lock (_settings.ItemFilterSync)
+            {
+                SettingsDefaultsService.EnsureItemTypeFiltersInitialized(_settings);
+                whitelist = new HashSet<string>(_settings.ItemTypeWhitelistIds, StringComparer.OrdinalIgnoreCase);
+                blacklist = new HashSet<string>(_settings.ItemTypeBlacklistIds, StringComparer.OrdinalIgnoreCase);
+            }
 
             SettingsUiRenderHelpers.DrawInstructionText("Table rows with [v] next to them can be clicked to open subtype filter options.");
             ImGui.Spacing();
 
             SettingsUiRenderHelpers.DrawSearchBar("##ItemTypeSearch", "Clear##ItemTypeClear", ref _settings.UiState.ItemTypeSearchFilter);
             if (SettingsUiRenderHelpers.DrawResetDefaultsButton("Reset Defaults##ItemTypeDefaults"))
+            {
                 MechanicSettingsVisibility.ResetVisibleItemCategories(_settings);
+                lock (_settings.ItemFilterSync)
+                {
+                    whitelist = new HashSet<string>(_settings.ItemTypeWhitelistIds, StringComparer.OrdinalIgnoreCase);
+                    blacklist = new HashSet<string>(_settings.ItemTypeBlacklistIds, StringComparer.OrdinalIgnoreCase);
+                }
+            }
 
 
             ImGui.Spacing();
@@ -24,11 +38,11 @@ namespace ClickIt.UI.Settings.Panels
                 rightHeader: "Don't Click",
                 leftBackground: new Vector4(0.2f, 0.6f, 0.2f, 0.3f),
                 rightBackground: new Vector4(0.6f, 0.2f, 0.2f, 0.3f),
-                drawLeft: () => DrawItemTypeList("Click##ItemType", _settings.ItemTypeWhitelistIds, moveToWhitelist: false, textColor: SettingsUiPalette.WhitelistTextColor),
-                drawRight: () => DrawItemTypeList("Don't Click##ItemType", _settings.ItemTypeBlacklistIds, moveToWhitelist: true, textColor: SettingsUiPalette.BlacklistTextColor));
+                drawLeft: () => DrawItemTypeList("Click##ItemType", whitelist, blacklist, moveToWhitelist: false, textColor: SettingsUiPalette.WhitelistTextColor),
+                drawRight: () => DrawItemTypeList("Don't Click##ItemType", blacklist, whitelist, moveToWhitelist: true, textColor: SettingsUiPalette.BlacklistTextColor));
         }
 
-        private void DrawItemTypeList(string id, HashSet<string> sourceSet, bool moveToWhitelist, Vector4 textColor)
+        private void DrawItemTypeList(string id, HashSet<string> sourceSet, HashSet<string> targetSet, bool moveToWhitelist, Vector4 textColor)
         {
             ImGui.PushID(id);
 
@@ -44,6 +58,8 @@ namespace ClickIt.UI.Settings.Panels
                 if (rowState.ArrowClicked)
                 {
                     MoveItemTypeCategory(category.Id, moveToWhitelist);
+                    sourceSet.Remove(category.Id);
+                    targetSet.Add(category.Id);
                     _settings.UiState.ExpandedItemTypeRowKey = string.Empty;
                     break;
                 }
@@ -85,16 +101,17 @@ namespace ClickIt.UI.Settings.Panels
         {
             bool hasSubtypeMenu = ClickItSettings.TryGetSubtypeDefinitions(category.Id, out _);
             string submenuIndicator = hasSubtypeMenu ? " [v]" : string.Empty;
-            return $"{category.DisplayName}{submenuIndicator}##{id}_{category.Id}";
+            return $"{category.GetDisplayName(MechanicSettingsVisibility.IsPoE2)}{submenuIndicator}##{id}_{category.Id}";
         }
 
         private static void DrawItemTypeExamplesIfHovered(ItemCategoryDefinition category, bool rowHovered)
         {
-            if (!rowHovered || category.ExampleItems.Count == 0)
+            IReadOnlyList<string> exampleItems = category.GetExampleItems(MechanicSettingsVisibility.IsPoE2);
+            if (!rowHovered || exampleItems.Count == 0)
                 return;
 
 
-            string examples = string.Join(", ", category.ExampleItems);
+            string examples = string.Join(", ", exampleItems);
             SettingsUiRenderHelpers.DrawWrappedText($"Examples: {examples}", new Vector4(0.65f, 0.65f, 0.65f, 1f), 1f);
         }
 
@@ -104,14 +121,14 @@ namespace ClickIt.UI.Settings.Panels
                 return;
 
 
-            HashSet<string> selectedSubtypeIds = GetOrCreateSubtypeSelection(isSourceWhitelist, category.Id);
+            HashSet<string> selectedSubtypeIds = GetSubtypeSelectionSnapshot(isSourceWhitelist, category.Id);
 
             ImGui.Indent();
             SettingsUiRenderHelpers.DrawWrappedText(
                 "Subtype filter: select subtypes to narrow this category. Example: choosing only Helmets means Body Armours/Gloves/Boots/Shields will be treated as being in the opposite list.",
                 new Vector4(0.75f, 0.75f, 0.75f, 1f));
 
-            bool hasActiveSelection = selectedSubtypeIds.Count > 0;
+            bool hasActiveSelection = subtypeDefinitions.Any(subtype => selectedSubtypeIds.Contains(subtype.Id));
             foreach (ClickItSettings.ItemSubtypeDefinition subtype in subtypeDefinitions)
                 DrawSubtypeCheckboxRow(listId, category.Id, isSourceWhitelist, hasActiveSelection, selectedSubtypeIds, subtype);
 
@@ -119,7 +136,7 @@ namespace ClickIt.UI.Settings.Panels
             ImGui.Unindent();
         }
 
-        private static void DrawSubtypeCheckboxRow(
+        private void DrawSubtypeCheckboxRow(
             string listId,
             string categoryId,
             bool isSourceWhitelist,
@@ -134,31 +151,40 @@ namespace ClickIt.UI.Settings.Panels
             Vector4 subtypeTextColor = subtypeIsWhitelistSide ? SettingsUiPalette.WhitelistTextColor : SettingsUiPalette.BlacklistTextColor;
 
             if (SettingsUiRenderHelpers.DrawCheckbox($"{subtype.DisplayName}##Subtype_{listId}_{categoryId}_{subtype.Id}", ref isSelected, subtypeTextColor))
+            {
+                lock (_settings.ItemFilterSync)
+                {
+                    Dictionary<string, HashSet<string>> selections = isSourceWhitelist ? _settings.ItemTypeWhitelistSubtypeIds : _settings.ItemTypeBlacklistSubtypeIds;
+                    if (!selections.TryGetValue(categoryId, out HashSet<string>? current))
+                        selections[categoryId] = current = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    if (isSelected)
+                        current.Add(subtype.Id);
+                    else
+                        current.Remove(subtype.Id);
+                }
                 if (isSelected)
                     selectedSubtypeIds.Add(subtype.Id);
-
                 else
                     selectedSubtypeIds.Remove(subtype.Id);
-
+            }
 
 
             if (ImGui.IsItemHovered())
             {
-                string metadataPreview = string.Join("\n", subtype.MetadataIdentifiers);
+                string metadataPreview = string.Join("\n", subtype.GetMetadataIdentifiers(MechanicSettingsVisibility.IsPoE2));
                 ImGui.SetTooltip(metadataPreview);
             }
         }
 
-        private HashSet<string> GetOrCreateSubtypeSelection(bool isWhitelist, string categoryId)
+        private HashSet<string> GetSubtypeSelectionSnapshot(bool isWhitelist, string categoryId)
         {
-            Dictionary<string, HashSet<string>> source = isWhitelist ? _settings.ItemTypeWhitelistSubtypeIds : _settings.ItemTypeBlacklistSubtypeIds;
-            if (!source.TryGetValue(categoryId, out HashSet<string>? subtypeSelection))
+            lock (_settings.ItemFilterSync)
             {
-                subtypeSelection = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                source[categoryId] = subtypeSelection;
+                Dictionary<string, HashSet<string>> source = isWhitelist ? _settings.ItemTypeWhitelistSubtypeIds : _settings.ItemTypeBlacklistSubtypeIds;
+                if (!source.TryGetValue(categoryId, out HashSet<string>? subtypeSelection))
+                    source[categoryId] = subtypeSelection = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                return new HashSet<string>(subtypeSelection, StringComparer.OrdinalIgnoreCase);
             }
-
-            return subtypeSelection;
         }
 
         private bool IsExpandedRow(string listId, string categoryId)
@@ -173,21 +199,24 @@ namespace ClickIt.UI.Settings.Panels
 
         private void MoveItemTypeCategory(string categoryId, bool moveToWhitelist)
         {
-            HashSet<string> sourceSet = moveToWhitelist ? _settings.ItemTypeBlacklistIds : _settings.ItemTypeWhitelistIds;
-            HashSet<string> targetSet = moveToWhitelist ? _settings.ItemTypeWhitelistIds : _settings.ItemTypeBlacklistIds;
-            Dictionary<string, HashSet<string>> sourceSubtypeDict = moveToWhitelist ? _settings.ItemTypeBlacklistSubtypeIds : _settings.ItemTypeWhitelistSubtypeIds;
-            Dictionary<string, HashSet<string>> targetSubtypeDict = moveToWhitelist ? _settings.ItemTypeWhitelistSubtypeIds : _settings.ItemTypeBlacklistSubtypeIds;
-
-            sourceSet.Remove(categoryId);
-            targetSet.Add(categoryId);
-
-            if (sourceSubtypeDict.TryGetValue(categoryId, out HashSet<string>? subtypeSelection))
+            lock (_settings.ItemFilterSync)
             {
-                sourceSubtypeDict.Remove(categoryId);
-                targetSubtypeDict[categoryId] = new HashSet<string>(subtypeSelection, StringComparer.OrdinalIgnoreCase);
+                HashSet<string> sourceSet = moveToWhitelist ? _settings.ItemTypeBlacklistIds : _settings.ItemTypeWhitelistIds;
+                HashSet<string> targetSet = moveToWhitelist ? _settings.ItemTypeWhitelistIds : _settings.ItemTypeBlacklistIds;
+                Dictionary<string, HashSet<string>> sourceSubtypeDict = moveToWhitelist ? _settings.ItemTypeBlacklistSubtypeIds : _settings.ItemTypeWhitelistSubtypeIds;
+                Dictionary<string, HashSet<string>> targetSubtypeDict = moveToWhitelist ? _settings.ItemTypeWhitelistSubtypeIds : _settings.ItemTypeBlacklistSubtypeIds;
+
+                sourceSet.Remove(categoryId);
+                targetSet.Add(categoryId);
+
+                if (sourceSubtypeDict.TryGetValue(categoryId, out HashSet<string>? subtypeSelection))
+                {
+                    sourceSubtypeDict.Remove(categoryId);
+                    targetSubtypeDict[categoryId] = new HashSet<string>(subtypeSelection, StringComparer.OrdinalIgnoreCase);
+                }
+                else
+                    targetSubtypeDict.Remove(categoryId);
             }
-            else
-                targetSubtypeDict.Remove(categoryId);
 
         }
 
@@ -195,7 +224,8 @@ namespace ClickIt.UI.Settings.Panels
         {
             return SettingsUiRenderHelpers.MatchesSearch(
                 filter,
-                category.MetadataIdentifiers.Prepend(category.DisplayName).Append(category.Id));
+                category.GetMetadataIdentifiers(MechanicSettingsVisibility.IsPoE2)
+                    .Prepend(category.GetDisplayName(MechanicSettingsVisibility.IsPoE2)).Append(category.Id));
         }
     }
 }

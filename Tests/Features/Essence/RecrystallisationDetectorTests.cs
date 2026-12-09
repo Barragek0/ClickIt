@@ -15,12 +15,18 @@ public sealed class RecrystallisationDetectorTests
 
     [TestMethod]
     [TestCategory("Regression")]
-    public void IsActive_DetectsPassive11021AndCachesBriefly()
+    public void IsActive_UsesPoE1PassiveOnlyAndCachesBriefly()
     {
         long now = 1000;
         RecrystallisationDetector detector = new(() => now);
         IngameData active = new() { ServerData = new() { AtlasPassiveSkillIds = [11021] } };
         IngameData inactive = new() { ServerData = new() { AtlasPassiveSkillIds = [9882] } };
+
+        if (HostGame.IsPoE2)
+        {
+            detector.IsActive(active).Should().BeFalse("a PoE1 passive ID does not establish a PoE2 second-corruption rule");
+            return;
+        }
 
         detector.IsActive(active).Should().BeTrue();
         now += 50;

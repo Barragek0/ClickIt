@@ -58,7 +58,8 @@ namespace ClickIt.Features.Labels
             => field ??= new LazyModeBlockerService(
                 _settings,
                 _gameController,
-                reason => _errorHandler.LogMessage(true, true, reason, 5));
+                reason => _errorHandler.LogMessage(true, true, reason, 5),
+                isLabelSnapshotUnavailable: _isLabelSnapshotUnavailable);
 
         private void EnsureInventoryDomainServices()
         {

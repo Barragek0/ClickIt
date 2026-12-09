@@ -4,10 +4,53 @@ namespace ClickIt.Tests.Features.Essence
     public class EssenceCorruptionTableTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void CorruptionSelectionPair_RemainsCoherentWhileEssencesMove()
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureEssenceCorruptionFiltersInitialized(settings);
+            var panel = new EssenceCorruptionPanelRenderer(settings);
+            MethodInfo move = typeof(EssenceCorruptionPanelRenderer).GetMethod("MoveEssence", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            string name = ClickItSettings.GetEssenceTableNames(HostGame.IsPoE2)[0];
+            move.Invoke(panel, [name, true]);
+
+            Parallel.Invoke(
+                () =>
+                {
+                    for (int i = 0; i < 300; i++)
+                    {
+                        if (i % 10 == 0)
+                            SettingsDefaultsService.ResetEssenceCorruptionDefaults(settings);
+                        move.Invoke(panel, [name, false]);
+                        move.Invoke(panel, [name, true]);
+                    }
+                },
+                () =>
+                {
+                    for (int i = 0; i < 600; i++)
+                    {
+                        var pair = settings.GetEssenceCorruptionSelections();
+                        (pair.Corrupt.Contains(name) ^ pair.DontCorrupt.Contains(name)).Should().BeTrue();
+                        _ = EssenceService.HasCorruptionSelection(settings);
+                    }
+                });
+
+            settings.EssenceCorruptNames.Should().Contain(name);
+            settings.EssenceDontCorruptNames.Should().NotContain(name);
+        }
+
+        [TestMethod]
         public void Defaults_ContainOnlyScreamingShriekingAndDeafeningEssences()
         {
             var settings = new ClickItSettings();
 
+            if (HostGame.IsPoE2)
+            {
+                settings.EssenceCorruptNames.Should().BeEquivalentTo(ClickItSettings.PoE2DefaultCorruptEssences);
+                settings.EssenceDontCorruptNames.Should().NotIntersectWith(settings.EssenceCorruptNames);
+                settings.EssenceCorruptNames.Concat(settings.EssenceDontCorruptNames).Should().BeEquivalentTo(ClickItSettings.PoE2EssenceTableNames);
+                return;
+            }
             settings.EssenceCorruptNames.Should().OnlyContain(x => x.StartsWith("Screaming Essence of ", StringComparison.OrdinalIgnoreCase)
                 || x.StartsWith("Shrieking Essence of ", StringComparison.OrdinalIgnoreCase)
                 || x.StartsWith("Deafening Essence of ", StringComparison.OrdinalIgnoreCase));
@@ -20,6 +63,13 @@ namespace ClickIt.Tests.Features.Essence
         public void Defaults_CorruptMeds_AndDontCorruptEverythingElse()
         {
             var settings = new ClickItSettings();
+
+            if (HostGame.IsPoE2)
+            {
+                settings.GetCorruptEssenceNames().Should().Contain("Greater Essence of Battle").And.Contain("Perfect Essence of Insulation");
+                settings.EssenceDontCorruptNames.Should().Contain("Perfect Essence of Battle").And.Contain("Greater Essence of Abrasion");
+                return;
+            }
 
             var corrupt = settings.GetCorruptEssenceNames();
             corrupt.Should().Contain("Screaming Essence of Misery");
@@ -50,7 +100,7 @@ namespace ClickIt.Tests.Features.Essence
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
-            allConfigured.Should().HaveCount(60);
+            allConfigured.Should().HaveCount(HostGame.IsPoE2 ? 63 : 60);
         }
 
         [TestMethod]
@@ -58,8 +108,10 @@ namespace ClickIt.Tests.Features.Essence
         {
             var settings = new ClickItSettings();
 
-            const string movedToDontCorrupt = "Screaming Essence of Misery";
-            const string movedToCorrupt = "Screaming Essence of Greed";
+            string movedToDontCorrupt = HostGame.IsPoE2 ? "Greater Essence of Flames" : "Screaming Essence of Misery";
+            string movedToCorrupt = HostGame.IsPoE2 ? "Perfect Essence of Enhancement" : "Screaming Essence of Greed";
+            settings.EssenceCorruptNames.Add(movedToDontCorrupt);
+            settings.EssenceDontCorruptNames.Remove(movedToDontCorrupt);
 
             settings.EssenceCorruptNames.Remove(movedToDontCorrupt);
             settings.EssenceDontCorruptNames.Add(movedToDontCorrupt);

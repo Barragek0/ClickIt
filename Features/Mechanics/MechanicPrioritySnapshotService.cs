@@ -64,11 +64,16 @@ namespace ClickIt.Features.Mechanics
         private static Dictionary<string, int> BuildPriorityIndexMap(IReadOnlyList<string> priorities)
         {
             Dictionary<string, int> map = new(StringComparer.OrdinalIgnoreCase);
+            int visibleIndex = 0;
             for (int i = 0; i < priorities.Count; i++)
             {
                 string id = priorities[i] ?? string.Empty;
                 if (id.Length > 0)
-                    map.TryAdd(id, i);
+                {
+                    map.TryAdd(id, HostGame.IsPoE2 ? visibleIndex : i);
+                    if (!HostGame.IsPoE2 || MechanicPriorityCatalog.IsAvailable(id, isPoE2: true))
+                        visibleIndex++;
+                }
             }
 
             AddGroupAliasesToIndexMap(map);
@@ -87,6 +92,10 @@ namespace ClickIt.Features.Mechanics
             (MechanicIds.LeagueChests, MechanicIds.BlightCyst),
             (MechanicIds.LeagueChests, MechanicIds.LegionChest),
             (MechanicIds.LeagueChests, MechanicIds.BreachGraspingCoffers),
+            (MechanicIds.LeagueChests, MechanicIds.BreachHands),
+            (MechanicIds.LeagueChests, MechanicIds.AbyssChests),
+            (MechanicIds.LeagueChests, MechanicIds.ExpeditionChests),
+            (MechanicIds.LeagueChests, MechanicIds.SekhemasCaches),
             (MechanicIds.LeagueChests, MechanicIds.DelveResonatorStash),
             (MechanicIds.LeagueChests, MechanicIds.DelveFossil),
             (MechanicIds.LeagueChests, MechanicIds.DelveEssence),

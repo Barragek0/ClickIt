@@ -4,7 +4,8 @@ namespace ClickIt
     {
         internal void ResetUltimatumModifierPriorityDefaults()
         {
-            UltimatumModifierPriority = [.. UltimatumModifiersConstants.AllModifierNames];
+            lock (UltimatumPrioritySync)
+                UltimatumModifierPriority = [.. UltimatumModifiersConstants.AllModifierNames];
         }
 
         internal void ResetUltimatumTakeRewardModifierDefaults()
@@ -15,36 +16,39 @@ namespace ClickIt
 
         internal void EnsureUltimatumModifiersInitialized()
         {
-            UltimatumModifierPriority ??= [];
-
-            if (UltimatumModifierPriority.Count == 0)
+            lock (UltimatumPrioritySync)
             {
-                UltimatumModifierPriority = [.. UltimatumModifiersConstants.AllModifierNames];
-                return;
-            }
+                UltimatumModifierPriority ??= [];
 
-            HashSet<string> valid = new(UltimatumModifiersConstants.AllModifierNames, StringComparer.OrdinalIgnoreCase);
-            HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+                if (UltimatumModifierPriority.Count == 0)
+                {
+                    UltimatumModifierPriority = [.. UltimatumModifiersConstants.AllModifierNames];
+                    return;
+                }
 
-            List<string> sanitized = new(UltimatumModifierPriority.Count);
-            foreach (string modifier in UltimatumModifierPriority)
-            {
-                if (string.IsNullOrWhiteSpace(modifier))
-                    continue;
-                if (!valid.Contains(modifier))
-                    continue;
-                if (!seen.Add(modifier))
-                    continue;
+                HashSet<string> valid = new(UltimatumModifiersConstants.AllModifierNames, StringComparer.OrdinalIgnoreCase);
+                HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
 
-                sanitized.Add(modifier);
-            }
+                List<string> sanitized = new(UltimatumModifierPriority.Count);
+                foreach (string modifier in UltimatumModifierPriority)
+                {
+                    if (string.IsNullOrWhiteSpace(modifier))
+                        continue;
+                    if (!valid.Contains(modifier))
+                        continue;
+                    if (!seen.Add(modifier))
+                        continue;
 
-            foreach (string modifier in UltimatumModifiersConstants.AllModifierNames)
-                if (seen.Add(modifier))
                     sanitized.Add(modifier);
+                }
+
+                foreach (string modifier in UltimatumModifiersConstants.AllModifierNames)
+                    if (seen.Add(modifier))
+                        sanitized.Add(modifier);
 
 
-            UltimatumModifierPriority = sanitized;
+                UltimatumModifierPriority = sanitized;
+            }
         }
 
         internal void EnsureUltimatumTakeRewardModifiersInitialized()

@@ -2,6 +2,15 @@ namespace ClickIt
 {
     public partial class ClickItSettings
     {
+        internal object MechanicPrioritySync { get; } = new();
+
+        internal (IReadOnlyList<string> Order, IReadOnlyCollection<string> IgnoreDistance, IReadOnlyDictionary<string, int> Within)
+            GetMechanicPrioritySettings()
+        {
+            lock (MechanicPrioritySync)
+                return (GetMechanicPriorityOrder(), GetMechanicPriorityIgnoreDistanceIds(), GetMechanicPriorityIgnoreDistanceWithinById());
+        }
+
         public bool IsLazyModeDisableHotkeyToggleModeEnabled()
             => ClickItSettingsRuntimeService.IsLazyModeDisableHotkeyToggleModeEnabled(this);
 

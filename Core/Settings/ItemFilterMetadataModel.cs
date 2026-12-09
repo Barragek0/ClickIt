@@ -2,53 +2,64 @@ namespace ClickIt
 {
     public partial class ClickItSettings
     {
+        internal object ItemFilterSync { get; } = new();
+        internal object StrongboxFilterSync { get; } = new();
+        internal object EssenceFilterSync { get; } = new();
+
         public IReadOnlyList<string> GetCorruptEssenceNames()
+            => GetEssenceCorruptionSelections().Corrupt;
+
+        internal (IReadOnlyList<string> Corrupt, IReadOnlyList<string> DontCorrupt) GetEssenceCorruptionSelections()
         {
-            SettingsDefaultsService.EnsureEssenceCorruptionFiltersInitialized(this);
-
-            HashSet<string> uniqueNames = new(StringComparer.OrdinalIgnoreCase);
-            foreach (string essenceName in EssenceCorruptNames)
+            lock (EssenceFilterSync)
             {
-                if (!string.IsNullOrWhiteSpace(essenceName))
-                {
-                    uniqueNames.Add(essenceName);
-                }
+                SettingsDefaultsService.EnsureEssenceCorruptionFiltersInitialized(this);
+                HashSet<string> allowed = new(GetEssenceTableNames(HostGame.IsPoE2), StringComparer.OrdinalIgnoreCase);
+                return ([.. EssenceCorruptNames.Where(name => !string.IsNullOrWhiteSpace(name)
+                        && allowed.Contains(name)).Distinct(StringComparer.OrdinalIgnoreCase)],
+                    [.. EssenceDontCorruptNames.Where(name => !string.IsNullOrWhiteSpace(name)
+                        && allowed.Contains(name)).Distinct(StringComparer.OrdinalIgnoreCase)]);
             }
-
-            return [.. uniqueNames];
         }
 
         public IReadOnlyList<string> GetStrongboxClickMetadataIdentifiers()
-        {
-            SettingsDefaultsService.EnsureStrongboxFiltersInitialized(this);
-            RefreshStrongboxMetadataSnapshotsIfNeeded();
-            return TransientState.RuntimeCache.StrongboxClickMetadataSnapshot;
-        }
+            => GetStrongboxMetadataIdentifiers().Click;
 
         public IReadOnlyList<string> GetStrongboxDontClickMetadataIdentifiers()
+            => GetStrongboxMetadataIdentifiers().DontClick;
+
+        internal (IReadOnlyList<string> Click, IReadOnlyList<string> DontClick) GetStrongboxMetadataIdentifiers()
         {
-            SettingsDefaultsService.EnsureStrongboxFiltersInitialized(this);
-            RefreshStrongboxMetadataSnapshotsIfNeeded();
-            return TransientState.RuntimeCache.StrongboxDontClickMetadataSnapshot;
+            lock (StrongboxFilterSync)
+            {
+                SettingsDefaultsService.EnsureStrongboxFiltersInitialized(this);
+                RefreshStrongboxMetadataSnapshotsIfNeeded();
+                return (TransientState.RuntimeCache.StrongboxClickMetadataSnapshot,
+                    TransientState.RuntimeCache.StrongboxDontClickMetadataSnapshot);
+            }
         }
 
         public IReadOnlyList<string> GetItemTypeWhitelistMetadataIdentifiers()
-        {
-            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(this);
-            RefreshItemTypeMetadataSnapshotsIfNeeded();
-            return TransientState.RuntimeCache.ItemTypeWhitelistMetadataSnapshot;
-        }
+            => GetItemTypeMetadataIdentifiers().Whitelist;
 
         public IReadOnlyList<string> GetItemTypeBlacklistMetadataIdentifiers()
+            => GetItemTypeMetadataIdentifiers().Blacklist;
+
+        internal (IReadOnlyList<string> Whitelist, IReadOnlyList<string> Blacklist) GetItemTypeMetadataIdentifiers()
         {
-            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(this);
-            RefreshItemTypeMetadataSnapshotsIfNeeded();
-            return TransientState.RuntimeCache.ItemTypeBlacklistMetadataSnapshot;
+            lock (ItemFilterSync)
+            {
+                SettingsDefaultsService.EnsureItemTypeFiltersInitialized(this);
+                RefreshItemTypeMetadataSnapshotsIfNeeded();
+                return (TransientState.RuntimeCache.ItemTypeWhitelistMetadataSnapshot,
+                    TransientState.RuntimeCache.ItemTypeBlacklistMetadataSnapshot);
+            }
         }
 
         internal static bool TryGetSubtypeDefinitions(string categoryId, out ItemSubtypeDefinition[] definitions)
         {
-            return ItemSubtypeCatalog.TryGetValue(categoryId, out definitions!);
+            return (HostGame.IsPoE2 ? PoE2ItemSubtypes : PoE1ItemSubtypes).TryGetValue(categoryId, out definitions!)
+                && definitions.Length > 0;
         }
 
         private void RefreshStrongboxMetadataSnapshotsIfNeeded()
@@ -97,10 +108,10 @@ namespace ClickIt
             foreach (string id in strongboxIds)
             {
                 StrongboxFilterEntry? entry = SettingsDefaultsService.TryGetStrongboxFilterById(id);
-                if (entry?.MetadataIdentifiers == null)
+                if (entry == null || (HostGame.IsPoE2 && !entry.IsAvailable(isPoE2: true)))
                     continue;
 
-                foreach (string metadataIdentifier in entry.MetadataIdentifiers)
+                foreach (string metadataIdentifier in entry.GetMetadataIdentifiers(HostGame.IsPoE2))
                 {
                     if (!string.IsNullOrWhiteSpace(metadataIdentifier))
                     {
@@ -207,7 +218,7 @@ namespace ClickIt
 
         private IEnumerable<string> GetEffectiveMetadataIdentifiers(string categoryId, bool isWhitelist, bool includeOppositeSubtypeSelections)
         {
-            if (!ItemCategoryCatalog.TryGet(categoryId, out ItemCategoryDefinition? category))
+            if (!ItemCategoryCatalog.TryGet(categoryId, out ItemCategoryDefinition? category) || !category.IsAvailable(HostGame.IsPoE2))
             {
                 return [];
             }
@@ -219,18 +230,19 @@ namespace ClickIt
                     return [];
                 }
 
-                return category.MetadataIdentifiers;
+                return category.GetMetadataIdentifiers(HostGame.IsPoE2);
             }
 
             Dictionary<string, HashSet<string>> subtypeConfig = isWhitelist ? ItemTypeWhitelistSubtypeIds : ItemTypeBlacklistSubtypeIds;
-            if (!subtypeConfig.TryGetValue(categoryId, out HashSet<string>? selectedSubtypeIds) || selectedSubtypeIds.Count == 0)
+            if (!subtypeConfig.TryGetValue(categoryId, out HashSet<string>? selectedSubtypeIds)
+                || !subtypeDefinitions.Any(subtype => selectedSubtypeIds.Contains(subtype.Id)))
             {
                 if (includeOppositeSubtypeSelections)
                 {
                     return [];
                 }
 
-                return category.MetadataIdentifiers;
+                return category.GetMetadataIdentifiers(HostGame.IsPoE2);
             }
 
             HashSet<string> metadataIdentifiers = new(StringComparer.OrdinalIgnoreCase);
@@ -244,7 +256,7 @@ namespace ClickIt
                 if (!includeSubtype)
                     continue;
 
-                IReadOnlyList<string> subtypeMetadataIdentifiers = subtypeDefinition.MetadataIdentifiers;
+                IReadOnlyList<string> subtypeMetadataIdentifiers = subtypeDefinition.GetMetadataIdentifiers(HostGame.IsPoE2);
                 for (int j = 0; j < subtypeMetadataIdentifiers.Count; j++)
                 {
                     string metadataIdentifier = subtypeMetadataIdentifiers[j];
