@@ -27,7 +27,8 @@ if ($PoE1Sha256 -eq $PoE2Sha256) {
 
 foreach ($inputFile in $inputs) {
     $path = (Resolve-Path -LiteralPath $inputFile.Path).Path
-    if ([IO.Path]::GetFileName($path) -cne 'ClickIt.dll' -or
+    $artifactName = "ClickIt-$($inputFile.Host).dll"
+    if ([IO.Path]::GetFileName($path) -cne $artifactName -or
         [Reflection.AssemblyName]::GetAssemblyName($path).Name -cne 'ClickIt') {
         throw "Invalid ClickIt assembly for $($inputFile.Host)."
     }
@@ -48,7 +49,7 @@ foreach ($inputFile in $inputs) {
     $archivePath = Join-Path $destination "ClickIt-$($inputFile.Host).zip"
     $archive = [IO.Compression.ZipFile]::Open($archivePath, [IO.Compression.ZipArchiveMode]::Create)
     try {
-        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $inputFile.Path, 'ClickIt.dll')
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $inputFile.Path, "ClickIt-$($inputFile.Host).dll")
     }
     finally {
         $archive.Dispose()
@@ -56,7 +57,7 @@ foreach ($inputFile in $inputs) {
 
     $archive = [IO.Compression.ZipFile]::OpenRead($archivePath)
     try {
-        if ($archive.Entries.Count -ne 1 -or $archive.Entries[0].FullName -cne 'ClickIt.dll') {
+        if ($archive.Entries.Count -ne 1 -or $archive.Entries[0].FullName -cne "ClickIt-$($inputFile.Host).dll") {
             throw "Invalid archive contents: $archivePath"
         }
         $stream = $archive.Entries[0].Open()
@@ -75,5 +76,5 @@ foreach ($inputFile in $inputs) {
     finally {
         $archive.Dispose()
     }
-    Write-Output "$archivePath : verified ClickIt.dll SHA256 $($inputFile.Hash)"
+    Write-Output "$archivePath : verified ClickIt-$($inputFile.Host).dll SHA256 $($inputFile.Hash)"
 }

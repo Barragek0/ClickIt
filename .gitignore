@@ -148,9 +148,8 @@ Scripts/*
 .github/plans/*
 .github/*
 
-# Allow checking in explicit third-party runtime libs used by the tests
+# Keep local host libraries out of version control.
 !ThirdParty/
-!ThirdParty/*.dll
 ThirdParty/Decompiled/
 
 # Extensions

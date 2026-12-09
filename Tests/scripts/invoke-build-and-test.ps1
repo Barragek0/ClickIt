@@ -226,7 +226,8 @@ if (-not (Test-Path -LiteralPath $resolvedPluginOutputPath)) {
 # 1. Copy to a temp name (new file, no lock)
 # 2. Wait until the temp file is accessible (antivirus scanning window)
 # 3. Atomic rename via MoveFileEx replaces the directory entry
-$tmpName = Join-Path $resolvedPluginOutputPath 'ClickIt.dll.new'
+$artifactName = "ClickIt-$($context.Host).dll"
+$tmpName = Join-Path $resolvedPluginOutputPath "$artifactName.new"
 Copy-Item -LiteralPath $builtDllPath -Destination $tmpName -Force
 
 # Wait until the temp file is fully released (avoids antivirus scanning race).
@@ -245,6 +246,14 @@ do {
     }
 } while ($elapsed -lt $maxWaitMs)
 
-Move-Item -LiteralPath $tmpName -Destination (Join-Path $resolvedPluginOutputPath 'ClickIt.dll') -Force
+Move-Item -LiteralPath $tmpName -Destination (Join-Path $resolvedPluginOutputPath $artifactName) -Force
+$legacyPath = Join-Path $resolvedPluginOutputPath 'ClickIt.dll'
+if (Test-Path -LiteralPath $legacyPath -PathType Leaf) {
+    if ([Reflection.AssemblyName]::GetAssemblyName($legacyPath).Name -ne 'ClickIt') {
+        throw "Unexpected legacy assembly at $legacyPath; refusing to move it."
+    }
+    $legacyBackup = Join-Path $resolvedPluginOutputPath ("ClickIt.dll.previous." + [Guid]::NewGuid().ToString('N'))
+    Move-Item -LiteralPath $legacyPath -Destination $legacyBackup
+}
 Write-Output "Copied $builtDllPath to $resolvedPluginOutputPath (atomic replace)"
 Write-Output "$($context.Host) DLL SHA256: $((Get-FileHash -LiteralPath $builtDllPath -Algorithm SHA256).Hash)"

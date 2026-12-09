@@ -87,8 +87,11 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(ClickItHost)' == 'PoE1'">
-    <!-- Reference the third-party ExileCore DLLs provided at repo root ThirdParty/ -->
-    <Reference Include="ExileCore">
+    <Reference Include="ExileCore" Condition="'$(exapiPackage)' != ''">
+      <HintPath>$(exapiPackage)\ExileCore.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="ExileCore" Condition="'$(exapiPackage)' == ''">
       <HintPath>..\ThirdParty\ExileCore.dll</HintPath>
       <Private>true</Private>
     </Reference>
@@ -108,7 +111,11 @@
       <HintPath>..\..\..\PoeHelper\PoE1\HexaGen.Runtime.dll</HintPath>
       <Private>true</Private>
     </Reference>
-    <Reference Include="ProcessMemoryUtilities">
+    <Reference Include="ProcessMemoryUtilities" Condition="'$(exapiPackage)' != ''">
+      <HintPath>$(exapiPackage)\ProcessMemoryUtilities.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="ProcessMemoryUtilities" Condition="'$(exapiPackage)' == ''">
       <HintPath>..\ThirdParty\ProcessMemoryUtilities.dll</HintPath>
       <Private>true</Private>
     </Reference>

@@ -19,8 +19,10 @@ try {
         New-Item -ItemType Directory -Path $folder -Force | Out-Null
         $path = Join-Path $folder 'ClickIt.dll'
         Add-Type -TypeDefinition "public sealed class InertPackageFixture$hostName { }" -OutputAssembly $path
-        $paths[$hostName] = $path
-        $hashes[$hostName] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+        $artifact = Join-Path $folder "ClickIt-$hostName.dll"
+        Copy-Item -LiteralPath $path -Destination $artifact
+        $paths[$hostName] = $artifact
+        $hashes[$hostName] = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash
     }
 
     $packager = Join-Path $PSScriptRoot 'new-release-archives.ps1'
@@ -45,7 +47,8 @@ try {
     }
 
     Assert-Rejected $paths.PoE1 $paths.PoE1 $hashes.PoE1 'must be different DLLs'
-    Assert-Rejected $paths.PoE2 $paths.PoE1 $hashes.PoE2 'Artifact hash mismatch'
+    Assert-Rejected $paths.PoE2 $paths.PoE1 $hashes.PoE2 'Invalid ClickIt assembly'
+    Assert-Rejected $paths.PoE1 $paths.PoE2 ('0' * 64) 'Artifact hash mismatch'
     Write-Output 'Inert release archive contract checks passed. No production artifacts qualified.'
 }
 finally {
