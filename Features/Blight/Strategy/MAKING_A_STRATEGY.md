@@ -6,7 +6,8 @@ planner (`BlightPlanner`) owns all the actual decision-making, so a strategy
 can never corrupt safety logic.
 
 A strategy is a class that implements `IBlightTowerStrategy`.  Strategies live
-in `Features/Blight/Strategy/`.
+in `Features/Blight/Strategy/`; the interface and builder are in
+`Features/Blight/IBlightTowerStrategy.cs`. Blight is currently PoE1-only.
 
 ---
 
@@ -125,6 +126,7 @@ Without any upgrade flags, coverage towers follow the `UpgradeToMax` policy
 | --- | --- |
 | `TowersPerBranch(int count)` | How many coverage towers of this type each branch receives (default 1).  Extra slots are redundancy towers near the branch. |
 | `MaxBuildCount(int count)` | Hard cap on how many towers of this type may exist (existing + newly built).  `0` = unlimited.  A capped rule stops contributing once the cap is reached. |
+| `BuildUntilTowersAreEmpowered(params BlightTowerType[] types)` | For an Empowering rule, target the listed tower types for support. |
 
 ---
 
@@ -210,7 +212,13 @@ selected.
    `Features/Blight/Strategy/BlightTowerStrategy.cs`.
 2. Add the instance and its cases in
    `Features/Blight/Strategy/BlightStrategyResolver.cs`
-   (`Resolve`, `GetName`, `GetDescription`, `StrategyNames`).
+   (`Strategies`, `StrategyNames`, `Resolve`, and `GetDescription`). Preserve
+   existing enum values because settings store them. `GetComboIndex` maps
+   persisted values to the displayed list.
+
+`GroupStepsByProximity` and `UsesPhasedLockdown` are optional interface
+properties. The current lockdown strategies use phased planning, which adapts
+to portal immunities; review those implementations before changing its rules.
 
 ---
 

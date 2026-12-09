@@ -13,12 +13,12 @@ Path of Exile automation plugin for the [ExileCore / ExileAPI](https://www.owned
 
 ## Quick Start
 
-1. Install ExileAPI (see link above).
+1. Install the ExileAPI host for your game.
 2. Download the [latest ClickIt release](https://github.com/Barragek0/ClickIt/releases/latest).
-3. Copy `ClickIt.dll` into `ExileAPI/Plugins/Compiled/ClickIt`.
+3. Copy `ClickIt-PoE1.dll` for PoE1 or `ClickIt-PoE2.dll` for PoE2 into that host's `Plugins/Compiled/ClickIt` folder.
 4. Launch the game and hold `F1` (default) to enable clicking.
 
-ClickIt searches the full game window and clicks only visible points outside blocked UI regions. Off-screen targets are considered only by bounded pathfinding. Recommended first settings: **Click Frequency Target** ~`80` and **Lazy Mode** off until the basics look right.
+ClickIt searches the full game window and clicks only visible points outside blocked UI regions. Off-screen targets are considered only by bounded pathfinding. Recommended first settings: **Click Frequency Target** ~`80` and **Lazy Mode** off until the basics look right. The PoE2 port is still being qualified; supported mechanics and in-game behavior can differ from PoE1. Each host saves its own settings.
 
 ## How It Works
 
@@ -42,9 +42,21 @@ ClickIt reads the game state, collects the labels and interactions available aro
 
 ### Building and testing
 
-On Windows, install the .NET 10 SDK and restore NuGet packages. The checked-in runtime references under `ThirdParty/` let a fresh checkout build without a separate ExileAPI installation. Generated decompiled sources are not required.
+On Windows, install the .NET 10 SDK and restore NuGet packages. Building and testing each game requires reference DLLs from that game's ExileAPI installation. The encrypted CI bundles cannot be used locally without the repository secret. Generated decompiled sources are not required.
 
-For VS Code, copy the tracked `.vscode/tasks.sample.json` into the workspace task configuration and run **Build and Test**. It performs a non-incremental build, runs the full suite through the memory-guarded runner, verifies whitespace formatting, and stages the plugin DLL under the ignored `artifacts/Plugins/Compiled/ClickIt/` directory. To build against and deploy to a local ExileAPI installation, set `-ExapiPackagePath` to its assembly directory and `-PluginOutputPath` to its `Plugins/Compiled/ClickIt` directory.
+For PoE1, use the directory containing `ExileCore.dll`, `GameOffsets.dll`, `ProcessMemoryUtilities.dll`, `Hexa.NET.ImGui.dll` and `HexaGen.Runtime.dll` from your ExileAPI installation. Set the `exapiPackage` environment variable to its absolute path or pass `-ExapiPackagePath` to the scripts. Alternatively, copy `ExileCore.dll`, `GameOffsets.dll` and `ProcessMemoryUtilities.dll` to `ThirdParty/`; the fallback build resolves the ImGui dependency separately. Do not commit the copied DLLs.
+
+For PoE2, use the directory containing the DLLs in your ExileAPI2 installation, or copy these files from that directory into a separate local reference folder:
+
+- `ExileCore2.dll`, `GameOffsets2.dll` and `ProcessMemoryUtilities.dll`
+- `Hexa.NET.ImGui.dll` and `HexaGen.Runtime.dll`
+- `MoreLinq.dll` and `Serilog.dll` for the full test suite
+
+Keep the files from the same installation together. Point the build scripts to that directory using `-ExileCore2PackagePath`, or set the `exilecore2Package` environment variable to its absolute path. The scripts do not require copying the files into this repository. Without a valid folder, the PoE2 build and tests fail with an incomplete-reference error. Do not commit the plaintext host DLLs.
+
+The two `ThirdParty/*-references.enc` files are intended for version control. GitHub Actions unlocks them with the separate `CLICKIT_POE2_REFERENCE_KEY` repository secret; the secret and plaintext DLLs must not be committed. Reference updates require a new encrypted bundle that matches the configured key. CI jobs that require this secret are skipped for pull requests from forks.
+
+For VS Code, copy `.vscode/tasks.sample.json` to `.vscode/tasks.json`, set `exapiPackage` and `exilecore2Package` in your environment or in the respective tasks' `options.env`, and run **Build and Test**. The task builds and runs the guarded suites for both games, checks whitespace formatting, and stages their DLLs under `artifacts/Plugins/Compiled/ClickIt/` and `artifacts/Plugins/Compiled/ClickIt-PoE2/`. `-PluginOutputPath` controls the staged output directory.
 
 The same workflow is available from PowerShell at the repository root:
 
@@ -53,7 +65,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-build-a
   -SolutionPath ClickIt.sln `
   -TestProjectPath Tests/ClickIt.Tests.csproj `
   -Configuration Debug `
+  -ExapiPackagePath 'C:\path\to\ExileAPI' `
   -PluginOutputPath artifacts/Plugins/Compiled/ClickIt `
+  -BuildTool dotnet `
+  -NoIncrementalBuild
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-build-and-test.ps1 `
+  -ClickItHost PoE2 `
+  -ExileCore2PackagePath 'C:\path\to\ExileAPI2' `
+  -Configuration Debug `
   -BuildTool dotnet `
   -NoIncrementalBuild
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

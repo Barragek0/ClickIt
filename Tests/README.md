@@ -29,15 +29,15 @@ The test project should stay separate from the main project as much as possible.
 
 ## Running Tests Locally
 
-Run unit and integration tests in Debug through the guarded script from the repository root. The command uses the checked-in ExileCore references and does not require a machine-specific ExileAPI path:
+Run the PoE1 tests in Debug through the guarded script from the repository root, replacing the example path with your ExileAPI installation:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-dotnet-test-with-memory-guard.ps1 -ProjectPath Tests/ClickIt.Tests.csproj -Configuration Debug
+powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-dotnet-test-with-memory-guard.ps1 -ProjectPath Tests/ClickIt.Tests.csproj -Configuration Debug -ExapiPackagePath 'C:\path\to\ExileAPI'
 ```
 
 The normal `Test`, `Build and Test`, coverage, and CI entry points start a hidden sidecar monitor from `Tests/Scripts/memory-guard.ps1`. That sidecar watches combined `testhost*` memory, writes a temporary trip file if the threshold is exceeded, and the caller prints a memory-guard failure after `dotnet test` completes. Set `CLICKIT_TEST_MEMORY_THRESHOLD_MB` if you need to override the default `2048` MB threshold locally.
 
-The **Build and Test** task in `.vscode/tasks.sample.json` builds and runs guarded tests for both hosts, stages each DLL in its own compiled-artifact folder, and verifies formatting. PoE2 requires a valid ExileAPI2 reference folder through `exilecore2Package` or the configured development fallback. A local task may additionally install the PoE2 DLL into that host's compiled-plugin folder.
+The **Build and Test** task in `.vscode/tasks.sample.json` builds and runs guarded tests for both hosts, stages each DLL in its own compiled-artifact folder, and verifies formatting. A fresh checkout needs local references for both hosts. Set `exapiPackage` to the PoE1 installation containing `ExileCore.dll`, `GameOffsets.dll`, `ProcessMemoryUtilities.dll`, `Hexa.NET.ImGui.dll` and `HexaGen.Runtime.dll`. Set `exilecore2Package` to the PoE2 installation containing `ExileCore2.dll`, `GameOffsets2.dll`, `ProcessMemoryUtilities.dll`, `Hexa.NET.ImGui.dll`, `HexaGen.Runtime.dll`, `MoreLinq.dll` and `Serilog.dll`. Separate folders containing copies also work. See the root README for the PoE1 fallback and command-line examples. The encrypted CI bundles do not provide plaintext references to a normal checkout. A local task may additionally install the PoE2 DLL into that host's compiled-plugin folder.
 
 The build, guarded-test, and coverage scripts share `-ClickItHost PoE1|PoE2`, defaulting to PoE1. Use `-ExapiPackagePath` for an explicitly installed PoE1 reference folder and `-ExileCore2PackagePath` for PoE2. Both select the full product and the applicable regression graph. Do not supply both package paths or override host properties through extra test arguments. A passing build or test suite does not establish live host behavior.
 
@@ -59,7 +59,7 @@ The script runs XPlat coverage, generates a ReportGenerator XML summary, and wri
 
 `uncovered-lines.csv` is the repo-local replacement for the transient VS Code Problems list produced by the Code Coverage extension. It is generated directly from `Tests/TestResults/lcov.info` and records one row per uncovered line with the same owner and message shape the Problems pane uses.
 
-The script accepts `-Configuration`, `-ResultsDir`, and `-TopN`, plus the shared host selector and package options. Both nested test runs use the same selected reference context and guarded runner. The default PoE1 fallback references still require no installed host path. Coverage runs the complete suite serially to avoid shared-state races in fixtures; the collectors and exclusion filters are unchanged. The current coverage run must produce its own LCOV file rather than borrowing an older report.
+The script accepts `-Configuration`, `-ResultsDir`, and `-TopN`, plus the shared host selector and package options. Both nested test runs use the same selected reference context and guarded runner. The PoE1 fallback requires the local copies described in the root README if no installation path is supplied. Coverage runs the complete suite serially to avoid shared-state races in fixtures; the collectors and exclusion filters are unchanged. The current coverage run must produce its own LCOV file rather than borrowing an older report.
 
 Run it with the declared parameters, for example:
 
@@ -79,7 +79,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./Tests/Scripts/generate-cov
 
 ## ExileCore Notes
 
-- Use `Tests/Platforms/PoE1/TestUtils/ExileCoreOpaqueFactory.cs` when you need an ExileCore object only as an opaque reference token in a test.
+- Use `Tests/Shared/TestUtils/ExileCoreOpaqueFactory.cs` when you need an ExileCore object only as an opaque reference token in a test.
 - Before assuming an ExileCore property is safe on an uninitialized object, inspect the type with `Tests/Shared/TestUtils/ExileCoreMetadataInspector.cs` and check the opaque-usage notes.
 - Treat `LabelOnGround`, `Entity`, and `GameController` as unsafe by default when a test branch dereferences runtime-backed members such as `Label`, `ItemOnGround`, `DistancePlayer`, `Path`, `EntityListWrapper`, or nested UI state.
 - Prefer testing through delegates, ports, and existing runtime contracts before trying to fabricate deep ExileCore graphs.
@@ -89,12 +89,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./Tests/Scripts/generate-cov
 
 CI is currently defined in `.github/workflows/ci.yml`.
 
-That workflow currently:
-- restores the test project
-- validates coverage exclusion config sync
-- builds the CI stubs
-- runs tests with coverage
-- generates coverage reports
-- uploads `Tests/TestResults/` as an artifact
+The workflow unlocks the reference bundles using the repository Actions secret. It runs the PoE1 coverage job and a separate dual-host build and test job that uploads both named DLLs. Secret-dependent jobs are skipped for pull requests from forks. See the workflow for its full steps and the root README for local reference setup.
 
 Keep tests readable and small. A few sharp behavior tests are better than a pile of brittle seam tests.
