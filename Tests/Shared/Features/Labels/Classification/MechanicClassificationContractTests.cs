@@ -7,6 +7,23 @@ namespace ClickIt.Tests.Features.Labels.Classification
             (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
 
         [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("Metadata/Terrain/DELIRIUMTOWN/objects/RoundStarter", MechanicIds.Simulacrum)]
+        [DataRow("Metadata/Monsters/BeyondDemons/BeyondInitiator", MechanicIds.Beyond)]
+        public void UnsupportedHostMechanics_AreNotSelectedFromSavedSettings(string path, string mechanicId)
+        {
+            var settings = new ClickItSettings();
+            settings.ClickSimulacrum.Value = true;
+            settings.ClickBeyond.Value = true;
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+
+            string? selected = InteractionMechanicRuleCatalog.TryResolve(
+                factory.Create(null), path, DummyLabel, null, CreateInventoryInteractionPolicy());
+
+            selected.Should().Be(HostGame.IsPoE2 ? null : mechanicId);
+        }
+
+        [DataTestMethod]
         [TestCategory("Settings")]
         [DataRow("Metadata/Terrain/Leagues/Harvest/Objects/HarvestEncounterTree", "ClickHarvest", MechanicIds.Harvest)]
         [DataRow("Metadata/Terrain/DelveMineral/Node", "ClickSulphite", MechanicIds.DelveSulphiteVeins)]
