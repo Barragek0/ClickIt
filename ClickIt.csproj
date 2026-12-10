@@ -29,6 +29,10 @@
     <ClickItHost Condition="'$(ClickItHost)' == '' and '$(HasPoE1Package)' == 'true'">PoE1</ClickItHost>
     <ClickItHost Condition="'$(ClickItHost)' == '' and '$(exilecore2Package)' != ''">PoE2</ClickItHost>
     <ClickItHost Condition="'$(ClickItHost)' == ''">PoE1</ClickItHost>
+    <exapiPackage Condition="'$(ClickItHost)' == 'PoE1' and '$(exapiPackage)' == '' and Exists('$(MSBuildProjectDirectory)\ThirdParty\PoE1\ExileCore.dll')">$(MSBuildProjectDirectory)\ThirdParty\PoE1</exapiPackage>
+    <exapiPackage Condition="'$(ClickItHost)' == 'PoE1' and '$(exapiPackage)' == '' and Exists('$(MSBuildProjectDirectory)\ThirdParty\ExileCore.dll') and Exists('$(MSBuildProjectDirectory)\ThirdParty\Hexa.NET.ImGui.dll') and Exists('$(MSBuildProjectDirectory)\ThirdParty\HexaGen.Runtime.dll')">$(MSBuildProjectDirectory)\ThirdParty</exapiPackage>
+    <PoE2DevelopmentReferencePath Condition="'$(PoE2DevelopmentReferencePath)' == '' and Exists('$(MSBuildProjectDirectory)\ThirdParty\PoE2\ExileCore2.dll')">$(MSBuildProjectDirectory)\ThirdParty\PoE2</PoE2DevelopmentReferencePath>
+    <PoE2DevelopmentReferencePath Condition="'$(PoE2DevelopmentReferencePath)' == '' and Exists('$(MSBuildProjectDirectory)\ThirdParty\ExileCore2.dll')">$(MSBuildProjectDirectory)\ThirdParty</PoE2DevelopmentReferencePath>
     <PoE2DevelopmentReferencePath Condition="'$(PoE2DevelopmentReferencePath)' == ''">$(MSBuildProjectDirectory)\..\..\PoeHelper\PoE2</PoE2DevelopmentReferencePath>
     <ClickItPoE2ReferencePath Condition="'$(ClickItHost)' == 'PoE2' and '$(exilecore2Package)' != ''">$(exilecore2Package)</ClickItPoE2ReferencePath>
     <ClickItPoE2ReferencePath Condition="'$(ClickItHost)' == 'PoE2' and '$(exilecore2Package)' == ''">$(PoE2DevelopmentReferencePath)</ClickItPoE2ReferencePath>

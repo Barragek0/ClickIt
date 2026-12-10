@@ -147,6 +147,10 @@ Scripts/*
 # Planning and review artifacts
 .github/plans/*
 .github/*
+!.github/workflows/
+.github/workflows/*
+!.github/workflows/ci.yml
+!.github/workflows/release.yml
 
 # Keep local host libraries out of version control.
 !ThirdParty/

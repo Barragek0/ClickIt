@@ -4,8 +4,8 @@
     {
       "label": "Build and Test",
       "dependsOn": [
-        "Build and Test: Build and run tests",
-        "Build and Test: Build and run PoE2 tests",
+        "Build and Test: PoE1",
+        "Build and Test: PoE2",
         "Build and Test: Verify formatting"
       ],
       "dependsOrder": "sequence",
@@ -16,7 +16,7 @@
       }
     },
     {
-      "label": "Build and Test: Build and run tests",
+      "label": "Build and Test: PoE1",
       "type": "process",
       "command": "powershell",
       "args": [
@@ -50,7 +50,7 @@
       "problemMatcher": []
     },
     {
-      "label": "Build and Test: Build and run PoE2 tests",
+      "label": "Build and Test: PoE2",
       "type": "process",
       "command": "powershell",
       "args": [

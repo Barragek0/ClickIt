@@ -1,0 +1,101 @@
+name: Publish release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: New release tag, for example v3.31.0
+        required: true
+        type: string
+      target:
+        description: Branch or commit to release
+        required: true
+        type: string
+      title:
+        description: Release title
+        required: true
+        type: string
+      notes:
+        description: Release notes in GitHub Markdown
+        required: true
+        type: string
+      release_type:
+        description: Release type
+        required: true
+        type: choice
+        options:
+          - latest
+          - prerelease
+
+permissions:
+  contents: write
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build-test-release:
+    runs-on: windows-latest
+    steps:
+      - name: Validate release inputs
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
+        run: |
+          if ($env:RELEASE_VERSION -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?$') { throw 'Enter a version tag such as v3.31.0.' }
+          if ($env:RELEASE_TYPE -notin @('latest', 'prerelease')) { throw 'Select latest or prerelease.' }
+
+      - name: Checkout selected target
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target }}
+          fetch-depth: 0
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Unlock host references
+        shell: pwsh
+        env:
+          CLICKIT_POE2_REFERENCE_KEY: ${{ secrets.CLICKIT_POE2_REFERENCE_KEY }}
+        run: |
+          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe1-references.enc' -OutputPath 'ThirdParty'
+          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe2-references.enc' -OutputPath 'artifacts/poe2-reference-unlocked'
+
+      - name: Build and test PoE1 and PoE2
+        shell: pwsh
+        run: |
+          $env:UseHexaImGuiNuGet = 'true'
+          & ./Tests/Scripts/invoke-build-and-test.ps1 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:UseHexaImGuiNuGet = ''
+          $poe2References = (Resolve-Path 'artifacts/poe2-reference-unlocked').Path
+          & ./Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE2 -ExileCore2PackagePath $poe2References -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish release with both DLLs
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_TITLE: ${{ inputs.title }}
+          RELEASE_NOTES: ${{ inputs.notes }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
+        run: |
+          $poe1 = 'artifacts/Plugins/Compiled/ClickIt/ClickIt-PoE1.dll'
+          $poe2 = 'artifacts/Plugins/Compiled/ClickIt-PoE2/ClickIt-PoE2.dll'
+          foreach ($dll in @($poe1, $poe2)) { if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) { throw "Missing build output: $dll" } }
+          $sha = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $sha -notmatch '^[0-9a-f]{40}$') { throw 'Could not resolve target commit.' }
+          $existingTag = git rev-parse --verify --quiet "refs/tags/$($env:RELEASE_VERSION)^{commit}"
+          if ($LASTEXITCODE -eq 0 -and $existingTag.Trim() -ne $sha) { throw 'The existing release tag points to a different commit.' }
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 1) { throw 'Unable to check the release tag.' }
+          $notesPath = Join-Path $env:RUNNER_TEMP 'clickit-release-notes.md'
+          [IO.File]::WriteAllText($notesPath, $env:RELEASE_NOTES, [Text.UTF8Encoding]::new($false))
+          $releaseArgs = @('release', 'create', $env:RELEASE_VERSION, $poe1, $poe2, '--target', $sha, '--title', $env:RELEASE_TITLE, '--notes-file', $notesPath, '--generate-notes')
+          if ($env:RELEASE_TYPE -eq 'prerelease') { $releaseArgs += @('--prerelease', '--latest=false') } else { $releaseArgs += '--latest' }
+          & gh @releaseArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

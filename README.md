@@ -42,48 +42,34 @@ ClickIt reads the game state, collects the labels and interactions available aro
 
 ### Building and testing
 
-On Windows, install the .NET 10 SDK and restore NuGet packages. Building and testing each game requires reference DLLs from that game's ExileAPI installation. The encrypted CI bundles cannot be used locally without the repository secret. Generated decompiled sources are not required.
+On Windows, install the .NET 10 SDK and make NuGet available. Copy the following DLLs from the ExileAPI installation for each game you want to build. You do not need the other game's files for a single-host build.
 
-For PoE1, use the directory containing `ExileCore.dll`, `GameOffsets.dll`, `ProcessMemoryUtilities.dll`, `Hexa.NET.ImGui.dll` and `HexaGen.Runtime.dll` from your ExileAPI installation. Set the `exapiPackage` environment variable to its absolute path or pass `-ExapiPackagePath` to the scripts. Alternatively, copy `ExileCore.dll`, `GameOffsets.dll` and `ProcessMemoryUtilities.dll` to `ThirdParty/`; the fallback build resolves the ImGui dependency separately. Do not commit the copied DLLs.
+- `ThirdParty/PoE1/`: `ExileCore.dll`, `GameOffsets.dll`, `ProcessMemoryUtilities.dll`, `Hexa.NET.ImGui.dll`, `HexaGen.Runtime.dll`.
+- `ThirdParty/PoE2/`: `ExileCore2.dll`, `GameOffsets2.dll`, `ProcessMemoryUtilities.dll`, `Hexa.NET.ImGui.dll`, `HexaGen.Runtime.dll`, `MoreLinq.dll`, `Serilog.dll`.
 
-For PoE2, use the directory containing the DLLs in your ExileAPI2 installation, or copy these files from that directory into a separate local reference folder:
+Create the folders if necessary. Files from one host must come from the same installation. A flat `ThirdParty/` folder also works if the shared DLL filenames are compatible with both hosts; use separate folders if their versions differ. The plaintext DLLs are ignored by Git. The encrypted `*-references.enc` bundles are for CI and do not provide local references without the repository secret.
 
-- `ExileCore2.dll`, `GameOffsets2.dll` and `ProcessMemoryUtilities.dll`
-- `Hexa.NET.ImGui.dll` and `HexaGen.Runtime.dll`
-- `MoreLinq.dll` and `Serilog.dll` for the full test suite
+In VS Code, copy `.vscode/tasks.sample.json` to `.vscode/tasks.json`, then run **Build and Test: PoE1**, **Build and Test: PoE2**, or **Build and Test** for both and whitespace verification. The combined task needs both reference sets. Each host's output is staged in `artifacts/Plugins/Compiled/ClickIt/` or `artifacts/Plugins/Compiled/ClickIt-PoE2/`.
 
-Keep the files from the same installation together. Point the build scripts to that directory using `-ExileCore2PackagePath`, or set the `exilecore2Package` environment variable to its absolute path. The scripts do not require copying the files into this repository. Without a valid folder, the PoE2 build and tests fail with an incomplete-reference error. Do not commit the plaintext host DLLs.
-
-The two `ThirdParty/*-references.enc` files are intended for version control. GitHub Actions unlocks them with the separate `CLICKIT_POE2_REFERENCE_KEY` repository secret; the secret and plaintext DLLs must not be committed. Reference updates require a new encrypted bundle that matches the configured key. CI jobs that require this secret are skipped for pull requests from forks.
-
-For VS Code, copy `.vscode/tasks.sample.json` to `.vscode/tasks.json`, set `exapiPackage` and `exilecore2Package` in your environment or in the respective tasks' `options.env`, and run **Build and Test**. The task builds and runs the guarded suites for both games, checks whitespace formatting, and stages their DLLs under `artifacts/Plugins/Compiled/ClickIt/` and `artifacts/Plugins/Compiled/ClickIt-PoE2/`. `-PluginOutputPath` controls the staged output directory.
-
-The same workflow is available from PowerShell at the repository root:
+From any editor, use PowerShell in the repository root. Each command builds the selected host and runs its shared and host-specific tests through the memory guard:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-build-and-test.ps1 `
-  -SolutionPath ClickIt.sln `
-  -TestProjectPath Tests/ClickIt.Tests.csproj `
-  -Configuration Debug `
-  -ExapiPackagePath 'C:\path\to\ExileAPI' `
-  -PluginOutputPath artifacts/Plugins/Compiled/ClickIt `
-  -BuildTool dotnet `
-  -NoIncrementalBuild
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# PoE1 only
+powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE1 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
 
-powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-build-and-test.ps1 `
-  -ClickItHost PoE2 `
-  -ExileCore2PackagePath 'C:\path\to\ExileAPI2' `
-  -Configuration Debug `
-  -BuildTool dotnet `
-  -NoIncrementalBuild
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-dotnet format ClickIt.sln whitespace --verify-no-changes --verbosity quiet
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# PoE2 only
+powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE2 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
 ```
 
-The test memory guard defaults to 2048 MB and can be changed with `CLICKIT_TEST_MEMORY_THRESHOLD_MB`. Do not invoke `dotnet test` directly; use the guarded runner, the VS Code task, or the command above.
+Run both commands to build and test both games; check that each exits successfully. To verify formatting, run `dotnet format ClickIt.sln whitespace --verify-no-changes --verbosity quiet`. The scripts also accept `-ExapiPackagePath` or `-ExileCore2PackagePath` for references outside the repository. Explicit host paths take precedence over `ThirdParty`. Generated decompiled sources are not needed.
+
+The memory guard defaults to 2048 MB and can be configured with `CLICKIT_TEST_MEMORY_THRESHOLD_MB`. Use the guarded scripts rather than invoking `dotnet test` directly. Builds and tests do not prove live-game behavior.
+
+### Releases and PluginUpdater
+
+The [manual release workflow](.github/workflows/release.yml) accepts a target, tag, title, GitHub Markdown notes and latest/prerelease choice. It builds and tests both hosts before publishing the two DLLs, and appends GitHub-generated release notes. GitHub supplies source archives automatically. The workflow and host compatibility still require the final hosted and in-game verification.
+
+PluginUpdater installs source from `https://github.com/Barragek0/ClickIt` and tracks a Git branch; it does not select a release DLL by name. During port development the explicit branch URL is `https://github.com/Barragek0/ClickIt/tree/poe2-port`. The intended final URL is the repository default branch after the port is merged. Existing source installs must track the branch containing the port; independently installed compiled copies may need removal to avoid duplicate loading. Production update and reload behavior remains to be verified in both hosts.
 
 ### Testing & coverage
 
