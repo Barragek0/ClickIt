@@ -45,15 +45,9 @@ namespace ClickIt.Features.Essence
             if (settings.CorruptAllEssences.Value)
                 return true;
 
-            (IReadOnlyList<string> selectedEssences, IReadOnlyList<string> protectedEssences) = settings.GetEssenceCorruptionSelections();
+            IReadOnlyList<string> selectedEssences = settings.GetCorruptEssenceNames();
             if (selectedEssences.Count == 0)
                 return false;
-            if (HostGame.IsPoE2)
-            {
-                // A valuable essence in Don't Corrupt protects the whole encounter, not just one line.
-                if (LabelElementSearch.ElementContainsAnyStringsCore(label, protectedEssences, MatchesPoE2Essence))
-                    return false;
-            }
             return LabelElementSearch.ElementContainsAnyStringsCore(label, selectedEssences,
                 HostGame.IsPoE2 ? MatchesPoE2Essence : null);
         }

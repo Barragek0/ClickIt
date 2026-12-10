@@ -4,13 +4,13 @@ namespace ClickIt.Tests.Features.Essence
     {
         [TestMethod]
         [TestCategory("Regression")]
-        public void PoE2DontCorruptEssenceProtectsMixedEncounterUnlessCorruptAllIsEnabled()
+        public void PoE2SelectedEssenceSelectsMixedEncounter()
         {
             var settings = new ClickItSettings();
             var label = new ElementAdapterStub("Greater Essence of Battle");
             label.AddChild(new ElementAdapterStub("Perfect Essence of Battle"));
 
-            EssenceService.IsSelectedForCorruption(settings, label).Should().BeFalse();
+            EssenceService.IsSelectedForCorruption(settings, label).Should().BeTrue();
             settings.CorruptAllEssences.Value = true;
             EssenceService.IsSelectedForCorruption(settings, label).Should().BeTrue();
         }

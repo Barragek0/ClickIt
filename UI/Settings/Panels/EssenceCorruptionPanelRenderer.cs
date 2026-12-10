@@ -12,9 +12,6 @@ namespace ClickIt.UI.Settings.Panels
         {
             (HashSet<string> corrupt, HashSet<string> dontCorrupt) = GetEssenceSelectionSnapshot();
 
-            if (HostGame.IsPoE2)
-                SettingsUiRenderHelpers.DrawInstructionText("Don't Corrupt protects the whole encounter. Corrupt ALL overrides the table.");
-
             SettingsUiRenderHelpers.DrawSearchBar("##EssenceSearch", "Clear##EssenceSearchClear", ref _settings.UiState.EssenceSearchFilter);
             if (SettingsUiRenderHelpers.DrawResetDefaultsButton("Reset Defaults##EssenceResetDefaults"))
             {
