@@ -74,10 +74,11 @@ namespace ClickIt.Features.Click.State
                 int count = labels.Count;
                 for (int i = 0; i < count; i++)
                 {
-                    long address = TryResolveEntityAddress(labels[i]);
-                    if (address == 0)
-                        return false;
-                    addresses.Add(address);
+                    long address;
+                    try { address = TryResolveEntityAddress(labels[i]); }
+                    catch { continue; }
+                    if (address != 0)
+                        addresses.Add(address);
                 }
                 return labels.Count == count;
             }

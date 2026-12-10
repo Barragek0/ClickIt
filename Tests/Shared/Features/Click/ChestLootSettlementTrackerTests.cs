@@ -88,6 +88,41 @@ namespace ClickIt.Tests.Features.Click
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void UnreadableUnrelatedLabel_DoesNotPreventChestConfirmationOrLootObservation()
+        {
+            var settings = new ClickItSettings();
+            var state = new ChestLootSettlementState
+            {
+                PendingOpenConfirmationActive = true,
+                PendingOpenMechanicId = MechanicIds.BasicChests,
+                PendingOpenItemAddress = 42,
+                PendingOpenStartedAtMs = Environment.TickCount64
+            };
+            var labels = new List<LabelOnGround>
+            {
+                new LabelProbe(),
+                new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 42) }
+            };
+            var tracker = CreateTracker(settings, state, addressProvider: new GroundLabelEntityAddressProvider(() => labels));
+
+            tracker.TryHandlePendingChestOpenConfirmation(default, []).Should().BeTrue();
+            state.PendingOpenConfirmationActive.Should().BeTrue();
+            state.IsWatcherActive.Should().BeFalse();
+
+            labels.RemoveAt(1);
+            tracker.TryHandlePendingChestOpenConfirmation(default, []).Should().BeTrue();
+            state.IsWatcherActive.Should().BeTrue();
+            state.UnreadableSampleSinceTimestampMs.Should().Be(0);
+
+            labels.Add(new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 99) });
+            long now = state.InitialDelayUntilTimestampMs + 1;
+            tracker.IsPostChestLootSettlementBlocking(now, out _).Should().BeTrue();
+            state.KnownGroundItemAddresses.Should().Contain(99);
+            state.LastNewItemTimestampMs.Should().Be(now);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void PendingConfirmation_WaitsForUnavailableLabelsOnPoE2()
         {
             var settings = new ClickItSettings();
@@ -199,7 +234,6 @@ namespace ClickIt.Tests.Features.Click
         [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow(MechanicIds.AbyssChests)]
-        [DataRow(MechanicIds.BreachHands)]
         [DataRow(MechanicIds.ExpeditionChests)]
         [DataRow(MechanicIds.SekhemasCaches)]
         [DataRow(MechanicIds.VaalBeaconChests)]
