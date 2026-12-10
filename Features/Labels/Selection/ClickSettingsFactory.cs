@@ -77,7 +77,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickStrongboxes = _settings.ClickStrongboxes.Value,
                 StrongboxClickMetadata = strongboxClick,
                 StrongboxDontClickMetadata = strongboxDontClick,
-                ClickSanctum = _settings.ClickSanctum.Value,
+                ClickSanctum = poe1MechanicsAvailable && _settings.ClickSanctum.Value,
                 ClickBetrayal = poe1MechanicsAvailable && _settings.ClickBetrayal.Value,
                 ClickBetrayalCorpseSculpture = poe1MechanicsAvailable && _settings.ClickBetrayalCorpseSculpture.Value,
                 ClickBlight = poe1MechanicsAvailable && _settings.ClickBlight.Value,

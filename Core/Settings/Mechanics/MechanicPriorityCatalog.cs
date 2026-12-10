@@ -7,7 +7,7 @@ namespace ClickIt.Core.Settings.Mechanics
         private static readonly HashSet<string> PoE1Only = new(StringComparer.OrdinalIgnoreCase)
         {
             MechanicIds.Blight, MechanicIds.BlightCyst, MechanicIds.LabyrinthTrials,
-            MechanicIds.Simulacrum, MechanicIds.Beyond,
+            MechanicIds.Simulacrum, MechanicIds.Beyond, MechanicIds.Sanctum,
             MechanicIds.Betrayal, MechanicIds.LegionPillars, MechanicIds.Sentinel,
             MechanicIds.Fates, MechanicIds.Memories, MechanicIds.Harvest,
             MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumWindow, MechanicIds.UltimatumCursedCurrency,

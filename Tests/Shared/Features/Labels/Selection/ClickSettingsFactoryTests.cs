@@ -11,6 +11,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             settings.ClickHeistDoors.Value = true;
             settings.ClickLabyrinthTrials.Value = true;
             settings.ClickHarvest.Value = true;
+            settings.ClickSanctum.Value = true;
             settings.ClickFates.Value = true;
             settings.ClickBetrayal.Value = true;
             settings.ClickBlightPump.Value = true;
@@ -26,6 +27,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             result.ClickHeistDoors.Should().Be(!HostGame.IsPoE2);
             result.ClickLabyrinthTrials.Should().Be(!HostGame.IsPoE2);
             result.ClickHarvest.Should().Be(!HostGame.IsPoE2);
+            result.ClickSanctum.Should().Be(!HostGame.IsPoE2);
             result.ClickFates.Should().Be(!HostGame.IsPoE2);
             result.ClickBetrayal.Should().Be(!HostGame.IsPoE2);
             result.ClickBlightPump.Should().Be(!HostGame.IsPoE2);
@@ -37,6 +39,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             settings.ClickHeistDoors.Value.Should().BeTrue();
             settings.ClickLabyrinthTrials.Value.Should().BeTrue();
             settings.ClickHarvest.Value.Should().BeTrue();
+            settings.ClickSanctum.Value.Should().BeTrue();
             settings.ClickFates.Value.Should().BeTrue();
             settings.ClickUltimatumCursedCurrency.Value.Should().BeTrue();
             settings.ClickInitialUltimatum.Value.Should().BeTrue();

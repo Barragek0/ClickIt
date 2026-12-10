@@ -97,6 +97,7 @@ namespace ClickIt.Tests.UI
         [TestCategory("Settings")]
         [DataRow(MechanicIds.Simulacrum)]
         [DataRow(MechanicIds.Beyond)]
+        [DataRow(MechanicIds.Sanctum)]
         [DataRow(MechanicIds.Betrayal)]
         [DataRow(MechanicIds.Harvest)]
         [DataRow(MechanicIds.LegionPillars)]
