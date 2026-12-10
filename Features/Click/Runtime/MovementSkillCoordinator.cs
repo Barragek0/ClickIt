@@ -110,7 +110,7 @@ namespace ClickIt.Features.Click.Runtime
 
             if (!DispatchInput(() => Keyboard.KeyPressSkillBinding(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs), canContinueMovement))
                 return false;
-            long castCompletedAt = HostGame.IsPoE2 ? _getTimestampMs() : now;
+            long castCompletedAt = _getTimestampMs();
             _dependencies.RuntimeState.LastMovementSkillUseTimestampMs = castCompletedAt;
             int postCastClickBlockMs = ResolveMovementSkillPostCastClickBlockMsForCast(binding.InternalName);
             _dependencies.RuntimeState.MovementSkillPostCastClickBlockUntilTimestampMs = postCastClickBlockMs > 0 ? castCompletedAt + postCastClickBlockMs : 0;
@@ -174,10 +174,10 @@ namespace ClickIt.Features.Click.Runtime
             {
                 if (_dependencies.IsAutomaticInputActive?.Invoke() == false)
                     return;
-                if (HostGame.IsPoE2 && (!_dependencies.Settings.Enable.Value
+                if (!_dependencies.Settings.Enable.Value
                     || _dependencies.Settings.UseMovementSkillsForOffscreenPathfinding.Value != true
                     || _dependencies.CanDispatchMovementInput?.Invoke() != true
-                    || canContinueMovement?.Invoke() == false))
+                    || canContinueMovement?.Invoke() == false)
                     return;
                 input();
                 performed = true;

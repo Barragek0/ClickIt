@@ -42,11 +42,6 @@ namespace ClickIt.Features.Click.Runtime
 
         internal void ObserveSimulacrumRound(long now)
         {
-            if (!HostGame.IsPoE2)
-            {
-                ObserveSimulacrumRoundCore(now);
-                return;
-            }
             if (!_simulacrumLock.TryEnter())
                 return;
             try { ObserveSimulacrumRoundCore(now); }
@@ -72,7 +67,7 @@ namespace ClickIt.Features.Click.Runtime
             if (!enabled || now < _simulacrumNextPoll)
                 return;
 
-            if (HostGame.IsPoE2 && !_simulacrumHasBaseline)
+            if (!_simulacrumHasBaseline)
             {
                 if (_dependencies.HasSeenSimulacrumStarter?.Invoke() != true
                     && FindSimulacrumStarterAddress(_dependencies.GetSimulacrumLabels?.Invoke()) == 0)
@@ -100,8 +95,7 @@ namespace ClickIt.Features.Click.Runtime
             if (foundNew || wasUnreadable)
             {
                 ClickItSettings settings = _dependencies.Settings;
-                _simulacrumQuietUntil = now + (HostGame.IsPoE2 ? settings.SimulacrumQuietWindowMs.Value
-                    : Math.Max(settings.SimulacrumInitialDelayMs.Value, settings.SimulacrumQuietWindowMs.Value));
+                _simulacrumQuietUntil = now + settings.SimulacrumQuietWindowMs.Value;
             }
         }
 
@@ -121,8 +115,6 @@ namespace ClickIt.Features.Click.Runtime
 
         internal bool CanApproachSimulacrum(long now, out string reason, bool refreshDrops = false)
         {
-            if (!HostGame.IsPoE2)
-                return CanApproachSimulacrumCore(now, out reason, refreshDrops);
             if (!_simulacrumLock.TryEnter())
             {
                 reason = "Waiting for the Simulacrum drop observation";
@@ -161,8 +153,7 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
             }
             long lastEntityDrop = _dependencies.GetLastSimulacrumDropAt?.Invoke() ?? 0;
-            int waitMs = HostGame.IsPoE2 ? settings.SimulacrumQuietWindowMs.Value
-                : Math.Max(settings.SimulacrumInitialDelayMs.Value, settings.SimulacrumQuietWindowMs.Value);
+            int waitMs = settings.SimulacrumQuietWindowMs.Value;
             if (now < _simulacrumQuietUntil || (lastEntityDrop > 0 && now - lastEntityDrop < waitMs))
             {
                 reason = "Waiting for the Simulacrum drop quiet window";
@@ -201,7 +192,7 @@ namespace ClickIt.Features.Click.Runtime
                 mechanicId,
                 settings.PauseAfterOpeningBasicChests?.Value == true))
             {
-                if (HostGame.IsPoE2 && settings.PauseAfterOpeningBasicChests?.Value != true)
+                if (settings.PauseAfterOpeningBasicChests?.Value != true)
                 {
                     ClearPendingChestOpenConfirmation();
                     ClearPostChestLootSettlementWatch();
@@ -226,15 +217,10 @@ namespace ClickIt.Features.Click.Runtime
             state.QuietWindowMs = timing.QuietWindowMs;
             state.SourceGridValid = hadSourceGrid;
             state.SourceGrid = sourceGrid;
-            if (HostGame.IsPoE2)
-            {
-                if (_dependencies.GroundLabelEntityAddresses.TryCollectFresh(out HashSet<long> baseline))
-                    ChestLootSettlementMath.SeedKnownGroundItemAddresses(state.KnownGroundItemAddresses, baseline);
-                else
-                    state.UnreadableSampleSinceTimestampMs = now;
-            }
+            if (_dependencies.GroundLabelEntityAddresses.TryCollectFresh(out HashSet<long> baseline))
+                ChestLootSettlementMath.SeedKnownGroundItemAddresses(state.KnownGroundItemAddresses, baseline);
             else
-                ChestLootSettlementMath.SeedKnownGroundItemAddresses(state.KnownGroundItemAddresses, _dependencies.GroundLabelEntityAddresses.Collect());
+                state.UnreadableSampleSinceTimestampMs = now;
         }
 
         public bool TryHandlePendingChestOpenConfirmation(Vector2 windowTopLeft, IReadOnlyList<LabelOnGround>? allLabels,
@@ -245,34 +231,33 @@ namespace ClickIt.Features.Click.Runtime
             if (!state.PendingOpenConfirmationActive)
                 return false;
 
-            if (HostGame.IsPoE2 && _dependencies.Settings.PauseAfterOpeningBasicChests?.Value != true)
+            if (_dependencies.Settings.PauseAfterOpeningBasicChests?.Value != true)
             {
                 ClearPendingChestOpenConfirmation();
                 ClearPostChestLootSettlementWatch();
                 return false;
             }
 
-            if (HostGame.IsPoE2 && allLabels == null)
+            if (allLabels == null)
                 return WaitForChestConfirmationRecovery(state);
 
             LabelOnGround? pendingChestLabel = ChestLootSettlementMath.FindPendingChestLabel(allLabels, state.PendingOpenItemAddress, state.PendingOpenLabelAddress);
             bool chestLabelVisible = pendingChestLabel != null;
             if (ChestLootSettlementMath.ShouldStartChestLootSettlementAfterClick(state.PendingOpenConfirmationActive, chestLabelVisible))
             {
-                if (HostGame.IsPoE2
-                    && (!_dependencies.GroundLabelEntityAddresses.TryCollectFresh(out HashSet<long> currentAddresses, visibleOnly: true)
+                if (!_dependencies.GroundLabelEntityAddresses.TryCollectFresh(out HashSet<long> currentAddresses, visibleOnly: true)
                         || (state.PendingOpenItemAddress != 0 && currentAddresses.Contains(state.PendingOpenItemAddress))
-                        || (state.PendingOpenItemAddress == 0 && currentAddresses.Count > 0)))
+                        || (state.PendingOpenItemAddress == 0 && currentAddresses.Count > 0))
                     return WaitForChestConfirmationRecovery(state);
                 _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("PostChestOpenDetected", "Chest label disappeared; starting loot settle watch", state.PendingOpenMechanicId);
                 StartPostChestLootSettlementWatch(state.PendingOpenMechanicId);
-                return !HostGame.IsPoE2 || state.IsWatcherActive;
+                return state.IsWatcherActive;
             }
 
             if (!ChestLootSettlementMath.ShouldContinueChestOpenRetries(state.PendingOpenConfirmationActive, chestLabelVisible) || pendingChestLabel == null)
                 return false;
 
-            if (HostGame.IsPoE2 && !_dependencies.LabelInteraction.IsTrackedLabelStillEligible(
+            if (!_dependencies.LabelInteraction.IsTrackedLabelStillEligible(
                     pendingChestLabel, state.PendingOpenOriginalMechanicId, allLabels))
             {
                 ClearPendingChestOpenConfirmation();
@@ -295,7 +280,7 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
             }
 
-            if (HostGame.IsPoE2 && manualRetry != null)
+            if (manualRetry != null)
             {
                 if (manualRetry(pendingChestLabel, state.PendingOpenOriginalMechanicId))
                     return true;
@@ -372,7 +357,7 @@ namespace ClickIt.Features.Click.Runtime
                 && rawLabelAddress is long labelAddress
                     ? labelAddress
                     : 0;
-            if (HostGame.IsPoE2 && state.PendingOpenItemAddress == 0 && state.PendingOpenLabelAddress == 0)
+            if (state.PendingOpenItemAddress == 0 && state.PendingOpenLabelAddress == 0)
             {
                 ClearPendingChestOpenConfirmation();
                 return;
@@ -400,7 +385,7 @@ namespace ClickIt.Features.Click.Runtime
             if (!state.IsWatcherActive)
                 return false;
 
-            if (HostGame.IsPoE2 && _dependencies.Settings.PauseAfterOpeningBasicChests?.Value != true)
+            if (_dependencies.Settings.PauseAfterOpeningBasicChests?.Value != true)
             {
                 ClearPendingChestOpenConfirmation();
                 ClearPostChestLootSettlementWatch();
@@ -416,34 +401,27 @@ namespace ClickIt.Features.Click.Runtime
 
             bool quietWindowElapsed = ChestLootSettlementMath.IsChestLootSettlementQuietPeriodElapsed(
                 now, state.LastNewItemTimestampMs, state.QuietWindowMs, out _);
-            if (now >= state.NextPollTimestampMs || (HostGame.IsPoE2 && quietWindowElapsed))
+            if (now >= state.NextPollTimestampMs || quietWindowElapsed)
             {
-                IReadOnlySet<long> sample;
-                if (HostGame.IsPoE2)
+                if (!_dependencies.GroundLabelEntityAddresses.TryCollectFresh(out HashSet<long> sample))
                 {
-                    if (!_dependencies.GroundLabelEntityAddresses.TryCollectFresh(out HashSet<long> fresh))
+                    if (state.UnreadableSampleSinceTimestampMs == 0)
+                        state.UnreadableSampleSinceTimestampMs = now;
+                    if (now - state.UnreadableSampleSinceTimestampMs >= MaxUnreadableChestSampleMs)
                     {
-                        if (state.UnreadableSampleSinceTimestampMs == 0)
-                            state.UnreadableSampleSinceTimestampMs = now;
-                        if (now - state.UnreadableSampleSinceTimestampMs >= MaxUnreadableChestSampleMs)
-                        {
-                            ClearPostChestLootSettlementWatch();
-                            return false;
-                        }
-                        state.LastNewItemTimestampMs = now;
-                        state.NextPollTimestampMs = now + SystemMath.Max(1, state.PollIntervalMs);
-                        reason = "waiting for a readable chest loot sample";
-                        return true;
+                        ClearPostChestLootSettlementWatch();
+                        return false;
                     }
-                    sample = fresh;
-                    if (state.UnreadableSampleSinceTimestampMs != 0)
-                    {
-                        state.UnreadableSampleSinceTimestampMs = 0;
-                        state.LastNewItemTimestampMs = now;
-                    }
+                    state.LastNewItemTimestampMs = now;
+                    state.NextPollTimestampMs = now + SystemMath.Max(1, state.PollIntervalMs);
+                    reason = "waiting for a readable chest loot sample";
+                    return true;
                 }
-                else
-                    sample = _dependencies.GroundLabelEntityAddresses.Collect();
+                if (state.UnreadableSampleSinceTimestampMs != 0)
+                {
+                    state.UnreadableSampleSinceTimestampMs = 0;
+                    state.LastNewItemTimestampMs = now;
+                }
                 bool hasNewGroundItems = ChestLootSettlementMath.MergeNewGroundItemAddresses(state.KnownGroundItemAddresses, sample);
                 if (hasNewGroundItems)
                 {

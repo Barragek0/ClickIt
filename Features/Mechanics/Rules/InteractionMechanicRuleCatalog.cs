@@ -69,6 +69,9 @@ namespace ClickIt.Features.Mechanics.Rules
             static ctx => ctx.Settings.ClickCrafting
                 && ctx.Path.Contains("CraftingUnlocks", StringComparison.OrdinalIgnoreCase)
                     ? MechanicIds.CraftingRecipes : null,
+            static ctx => ctx.Settings.ClickVaalBeacon
+                && ctx.Path.Contains(MechanicIds.VaalBeaconPath, StringComparison.OrdinalIgnoreCase)
+                    ? MechanicIds.VaalBeacon : null,
             static ctx => ctx.Settings.ClickBreach
                 && ctx.Path.Contains(Constants.Brequel, StringComparison.OrdinalIgnoreCase)
                     ? MechanicIds.BreachNodes : null,

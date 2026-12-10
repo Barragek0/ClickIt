@@ -314,7 +314,7 @@ namespace ClickIt.Features.Click.Selection
                 && !_dependencies.Settings.ClickAzuriteVeins.Value
                 && !_dependencies.Settings.ClickBasicChests.Value
                 && !_dependencies.Settings.ClickLeagueChestsOther.Value
-                && ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(_dependencies.Settings, true, includePoE1Only: !HostGame.IsPoE2).Count == 0)
+                && ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(_dependencies.Settings, true, isPoE2: false).Count == 0)
                 return (null, null);
 
             return ResolveNearestOffscreenEntityTarget(
@@ -333,7 +333,7 @@ namespace ClickIt.Features.Click.Selection
                 ? renderName : string.Empty;
             return MechanicClassifier.GetChestMechanicIdFromConfiguredRules(
                 settings.ClickBasicChests.Value, true, settings.ClickLeagueChestsOther.Value,
-                ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, includePoE1Only: !HostGame.IsPoE2),
+                ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: false),
                 EntityType.Chest, path, name);
         }
         private Entity? ResolveNearestOffscreenShrineTarget(TraversalProbe probe)

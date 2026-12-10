@@ -20,9 +20,7 @@ namespace ClickIt.Features.Click.Selection
             float bestDistanceSq = float.MaxValue;
             ManualCursorVisibleMechanicSelection? selected = null;
 
-            Entity? shrine = HostGame.IsPoE2
-                ? _dependencies.VisibleMechanics.ResolveShrineNearCursor(cursorAbsolute, windowTopLeft)
-                : _dependencies.VisibleMechanics.ResolveNextShrineCandidate();
+            Entity? shrine = _dependencies.VisibleMechanics.ResolveShrineNearCursor(cursorAbsolute, windowTopLeft);
             if (shrine != null && TryProjectEntityScreenPosition(_dependencies.GameController, shrine, out Vector2 shrineClickPos))
             {
                 TrySelectCandidate(

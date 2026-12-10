@@ -111,7 +111,7 @@ namespace ClickIt.Features.Click
             _interactionExecutor = new InteractionExecutor(settings, performanceMonitor, inputHandler.IsClickHotkeyActiveForCurrentInputState, GameWindowRectResolver.Resolve, errorHandler, () => inputHandler.IsInputAvailable, inputHandler.TryDispatchInput);
             _inputHandler.IsPortalScrollWaiting = IsPortalScrollWaiting;
             LockedInteractionDispatcher = new LockedInteractionDispatcher(_interactionExecutor, InputHandler.IsPOEActive, IsPortalScrollWaiting,
-                () => inputHandler.IsInputAvailable && (!HostGame.IsPoE2 || settings.Enable.Value), _isAutomaticInputActive,
+                () => inputHandler.IsInputAvailable && settings.Enable.Value, _isAutomaticInputActive,
                 (controller, allowPaused) => controller != null && (allowPaused
                     ? inputHandler.CanClickForUltimatum(controller, restricted: false, EntityHelpers.IsRitualActive(controller), allowWhenPaused: true)
                     : inputHandler.CanClick(controller, isRitualActive: EntityHelpers.IsRitualActive(controller))),
@@ -145,9 +145,11 @@ namespace ClickIt.Features.Click
                 performanceMonitor.RecordClickInterval, ClickAutomationSupport.DebugLog);
         }
 
+        internal void StopKeyboardMovement() => _offscreenPathing?.StopKeyboardMovement();
+
         internal void CancelOffscreenPathingState()
         {
-            OffscreenPathing.CancelTraversalState();
+            _offscreenPathing?.CancelTraversalState();
         }
 
         internal void CancelPostChestLootSettlementState()
@@ -169,18 +171,14 @@ namespace ClickIt.Features.Click
             SystemDrawingPoint cursor = Mouse.GetCursorPosition();
             Vector2 cursorAbsolute = new(cursor.X, cursor.Y);
 
-            bool settlementBlocking = false;
-            if (HostGame.IsPoE2)
-            {
-                bool RetryHoveredChest(LabelOnGround pending, string? pendingMechanic)
-                    => ManualCursorLabels.TryResolveCandidate(allLabels, cursorAbsolute, windowTopLeft, out LabelOnGround? hovered, out string? currentMechanic)
-                        && ReferenceEquals(pending, hovered)
-                        && string.Equals(pendingMechanic, currentMechanic, StringComparison.OrdinalIgnoreCase)
-                        && ManualCursorLabelInteraction.TryClickCandidate(hovered, currentMechanic, cursorAbsolute, windowTopLeft, allLabels);
-                if (ChestLootSettlement.TryHandlePendingChestOpenConfirmation(windowTopLeft, allLabels, RetryHoveredChest))
-                    return false;
-                settlementBlocking = ChestLootSettlement.IsPostChestLootSettlementBlocking(Environment.TickCount64, out _);
-            }
+            bool RetryHoveredChest(LabelOnGround pending, string? pendingMechanic)
+                => ManualCursorLabels.TryResolveCandidate(allLabels, cursorAbsolute, windowTopLeft, out LabelOnGround? hovered, out string? currentMechanic)
+                    && ReferenceEquals(pending, hovered)
+                    && string.Equals(pendingMechanic, currentMechanic, StringComparison.OrdinalIgnoreCase)
+                    && ManualCursorLabelInteraction.TryClickCandidate(hovered, currentMechanic, cursorAbsolute, windowTopLeft, allLabels);
+            if (ChestLootSettlement.TryHandlePendingChestOpenConfirmation(windowTopLeft, allLabels, RetryHoveredChest))
+                return false;
+            bool settlementBlocking = ChestLootSettlement.IsPostChestLootSettlementBlocking(Environment.TickCount64, out _);
 
             bool AllowCandidate(string? id, Entity? entity)
                 => !settlementBlocking || ChestLootSettlement.ShouldAllowMechanicInteractionDuringPostChestLootSettlement(id, entity, out _);

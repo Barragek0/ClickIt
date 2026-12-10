@@ -91,7 +91,7 @@ namespace ClickIt.UI.Settings.Panels
                 SettingsUiRenderHelpers.DrawToggleNodeControl("Wait for Drops to Settle##Simulacrum", _settings.WaitForSimulacrumDropsToSettle,
                     "Wait for loot from the previous round to finish dropping.\nEligible loot still takes priority.");
                 SettingsUiRenderHelpers.DrawRangeNodeControl("Initial delay (ms)##Simulacrum", _settings.SimulacrumInitialDelayMs, 100, 1500,
-                    HostGame.IsPoE2 ? "Time to wait after first detecting the starter before the initial drop observation." : "Time to wait before polling for drops.");
+                    "Time to wait after first detecting the starter before the initial drop observation.");
                 SettingsUiRenderHelpers.DrawRangeNodeControl("Poll interval (ms)##Simulacrum", _settings.SimulacrumPollIntervalMs, 50, 500, "How often to check for new drops.");
                 SettingsUiRenderHelpers.DrawRangeNodeControl("Quiet window (ms)##Simulacrum", _settings.SimulacrumQuietWindowMs, 100, 2000, "Time without new drops required to start the next round.");
             }

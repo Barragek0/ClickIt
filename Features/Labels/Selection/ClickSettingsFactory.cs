@@ -5,7 +5,8 @@ namespace ClickIt.Features.Labels.Selection
         IMechanicPrioritySnapshotProvider mechanicPrioritySnapshotProvider,
         Func<IReadOnlyList<LabelOnGround>?, bool> hasLazyModeRestrictedItems,
         Func<Keys, bool> isClickHotkeyHeld,
-        GameController? gameController = null)
+        GameController? gameController = null,
+        Func<bool>? isClickHotkeyActive = null)
     {
         private readonly ClickItSettings _settings = settings;
         private readonly IMechanicPrioritySnapshotProvider _mechanicPrioritySnapshotProvider = mechanicPrioritySnapshotProvider;
@@ -15,14 +16,13 @@ namespace ClickIt.Features.Labels.Selection
         internal ClickSettings Create(IReadOnlyList<LabelOnGround>? allLabels)
         {
             bool hasRestricted = _hasLazyModeRestrictedItems(allLabels);
-            bool hotkeyHeld = HostGame.IsPoE2 ? Keyboard.IsHotkeyDown(_settings.ClickLabelKey, _isClickHotkeyHeld)
-                : _isClickHotkeyHeld(_settings.ClickLabelKeyBinding);
+            bool hotkeyHeld = isClickHotkeyActive?.Invoke() ?? Keyboard.IsHotkeyDown(_settings.ClickLabelKey, _isClickHotkeyHeld);
             bool applyLazyRestrictions = _settings.LazyMode.Value && hasRestricted && !hotkeyHeld;
 
             bool poe1MechanicsAvailable = !HostGame.IsPoE2;
             bool settlersOreEnabled = poe1MechanicsAvailable && !applyLazyRestrictions;
             bool leagueChestsEnabled = !applyLazyRestrictions;
-            IReadOnlySet<string> enabledLeagueChestSpecificIds = BuildEnabledLeagueChestSpecificIds(_settings, leagueChestsEnabled, includePoE1Only: !HostGame.IsPoE2);
+            IReadOnlySet<string> enabledLeagueChestSpecificIds = BuildEnabledLeagueChestSpecificIds(_settings, leagueChestsEnabled, isPoE2: HostGame.IsPoE2);
             (IReadOnlyList<string> mechanicPriorities, IReadOnlyCollection<string> ignoreDistance,
                 IReadOnlyDictionary<string, int> ignoreDistanceWithinByMechanicId) = _settings.GetMechanicPrioritySettings();
             MechanicPrioritySnapshot mechanicPrioritySnapshot = _mechanicPrioritySnapshotProvider.Refresh(
@@ -41,9 +41,9 @@ namespace ClickIt.Features.Labels.Selection
                 ClickItems = _settings.ClickItems.Value,
                 ItemTypeWhitelistMetadata = itemWhitelist,
                 ItemTypeBlacklistMetadata = itemBlacklist,
-                ClickBasicChests = _settings.ClickBasicChests.Value,
+                ClickBasicChests = poe1MechanicsAvailable && _settings.ClickBasicChests.Value,
                 ClickLeagueChests = leagueChestsEnabled,
-                ClickLeagueChestsOther = leagueChestsEnabled && _settings.ClickLeagueChestsOther.Value,
+                ClickLeagueChestsOther = poe1MechanicsAvailable && leagueChestsEnabled && _settings.ClickLeagueChestsOther.Value,
                 EnabledLeagueChestSpecificIds = enabledLeagueChestSpecificIds,
                 ClickDoors = _settings.ClickDoors.Value,
                 ClickHeistDoors = poe1MechanicsAvailable && _settings.ClickHeistDoors.Value,
@@ -66,6 +66,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickEssences = _settings.ClickEssences.Value,
                 ClickCrafting = _settings.ClickCraftingRecipes.Value,
                 ClickBreach = _settings.ClickBreachNodes.Value,
+                ClickVaalBeacon = HostGame.IsPoE2 && _settings.ClickVaalBeacon.Value,
                 ClickSettlersOre = settlersOreEnabled && _settings.ClickSettlersOre.Value,
                 ClickSettlersCrimsonIron = settlersOreEnabled && _settings.ClickSettlersCrimsonIron.Value,
                 ClickSettlersCopper = settlersOreEnabled && _settings.ClickSettlersCopper.Value,
@@ -114,19 +115,20 @@ namespace ClickIt.Features.Labels.Selection
             MechanicIds.DelveCurrency, MechanicIds.DelveFallbackJewellery, MechanicIds.DelveFallbackArmour,
             MechanicIds.DelveFallbackWeapons, MechanicIds.DelveFlareChests, MechanicIds.DelveDynamiteChests,
             MechanicIds.DelveFossil, MechanicIds.DelveEssence, MechanicIds.AbyssChests,
-            MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches
+            MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches,
+            MechanicIds.VaalBeaconChests
         ];
+        private static readonly long s_poe1LeagueChestMask = BuildLeagueChestAvailabilityMask(isPoE2: false);
+        private static readonly long s_poe2LeagueChestMask = BuildLeagueChestAvailabilityMask(isPoE2: true);
 
-        internal static IReadOnlySet<string> BuildEnabledLeagueChestSpecificIds(ClickItSettings settings, bool leagueChestsEnabled, bool includePoE1Only = true)
+        internal static IReadOnlySet<string> BuildEnabledLeagueChestSpecificIds(ClickItSettings settings, bool leagueChestsEnabled, bool? isPoE2 = null)
         {
             if (!leagueChestsEnabled)
                 return s_emptyEnabledLeagueChestIds;
 
             long flags = PackLeagueChestFlags(settings);
-            if (!includePoE1Only)
-                for (int i = 0; i < s_leagueChestIdsByBit.Length; i++)
-                    if (!MechanicPriorityCatalog.IsAvailable(s_leagueChestIdsByBit[i], isPoE2: true))
-                        flags &= ~(1L << i);
+            if (isPoE2.HasValue)
+                flags &= isPoE2.Value ? s_poe2LeagueChestMask : s_poe1LeagueChestMask;
             LeagueChestSnapshot? snapshot = Volatile.Read(ref s_cachedLeagueChestSnapshot);
             if (snapshot != null && flags == snapshot.Flags)
                 return snapshot.Ids;
@@ -137,6 +139,15 @@ namespace ClickIt.Features.Labels.Selection
                     enabled.Add(s_leagueChestIdsByBit[i]);
             Volatile.Write(ref s_cachedLeagueChestSnapshot, new LeagueChestSnapshot(flags, enabled));
             return enabled;
+        }
+
+        private static long BuildLeagueChestAvailabilityMask(bool isPoE2)
+        {
+            long mask = 0;
+            for (int i = 0; i < s_leagueChestIdsByBit.Length; i++)
+                if (MechanicPriorityCatalog.IsAvailable(s_leagueChestIdsByBit[i], isPoE2))
+                    mask |= 1L << i;
+            return mask;
         }
 
         // Keep the bit order aligned with s_leagueChestIdsByBit.
@@ -173,6 +184,7 @@ namespace ClickIt.Features.Labels.Selection
             if (settings.ClickBreachHands.Value) flags |= 1L << 27;
             if (settings.ClickExpeditionChests.Value) flags |= 1L << 28;
             if (settings.ClickSekhemasCaches.Value) flags |= 1L << 29;
+            if (settings.ClickVaalBeaconChests.Value) flags |= 1L << 30;
             return flags;
         }
 

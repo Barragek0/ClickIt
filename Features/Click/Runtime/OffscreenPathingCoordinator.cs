@@ -30,6 +30,21 @@ namespace ClickIt.Features.Click.Runtime
         private readonly OffscreenPathingCoordinatorDependencies _dependencies = dependencies;
         private readonly IOffscreenRuntimeSeam _runtimeSeam = dependencies.RuntimeSeam ?? OffscreenRuntimeSeam.Instance;
         private readonly OffscreenTraversalConfirmationGate _traversalConfirmationGate = new();
+        private HeldPathKeys? _heldPathKeys;
+        private volatile int _heldPathAreaRevision;
+
+        private HeldPathKeys HeldPathKeys => _heldPathKeys ??= new(
+            Keyboard.IsHostKeyDown, Keyboard.KeyDown, Keyboard.KeyUp,
+            () => _dependencies.InputHandler?.IsInputAvailable == true
+                && _dependencies.Settings.Enable.Value
+                && _heldPathAreaRevision == EntityEventHub.Instance.AreaRevision
+                && InputHandler.IsPOEActive(_dependencies.GameController)
+                && _dependencies.IsAutomaticInputActive?.Invoke() != false);
+
+        internal long KeyboardMovementRevision => _heldPathKeys?.Revision ?? 0;
+        internal void StopKeyboardMovementIfUnchanged(long revision) => _heldPathKeys?.StopIfUnchanged(revision);
+        internal void StopKeyboardMovement() => _heldPathKeys?.Stop();
+
 
         private const float BlightIconAvoidOffset = 90f;
         private const float BlightWalkDistance = 220f;
@@ -69,7 +84,7 @@ namespace ClickIt.Features.Click.Runtime
                 ? resolvedDist
                 : -1f;
             bool isValid = DynamicAccess.TryReadBool(target, DynamicAccessProfiles.IsValid, out bool rawValid) && rawValid;
-            bool isHidden = DynamicAccess.TryReadBool(target, DynamicAccessProfiles.IsHidden, out bool rawHidden) && rawHidden;
+            bool isHidden = !DynamicAccess.TryReadBool(target, DynamicAccessProfiles.IsHidden, out bool rawHidden) || rawHidden;
 
             _cachedTraversalReads = new CachedTraversalReads(address, path, distance, isValid, isHidden, now);
             return _cachedTraversalReads;
@@ -189,8 +204,7 @@ namespace ClickIt.Features.Click.Runtime
 
             if (!TryResolveTraversalClick(context, builtPath, crawlerRect, out bool resolvedFromPath, out Vector2 targetScreen, out Vector2 walkClick))
             {
-                if (movementMode != PathMovementMode.Keyboard
-                    || (isSimulacrum && _dependencies.CanApproachSimulacrum?.Invoke(true) != true))
+                if (movementMode != PathMovementMode.Keyboard)
                     return false;
                 return TryKeyboardPathMovement(context, builtPath, movementBindings, requiresGeneralWalkSetting);
             }
@@ -214,8 +228,6 @@ namespace ClickIt.Features.Click.Runtime
 
             if (movementMode == PathMovementMode.Keyboard)
             {
-                if (isSimulacrum && _dependencies.CanApproachSimulacrum?.Invoke(true) != true)
-                    return false;
                 return TryKeyboardPathMovement(context, builtPath, movementBindings, requiresGeneralWalkSetting);
             }
 
@@ -237,7 +249,7 @@ namespace ClickIt.Features.Click.Runtime
             RectangleF window = _runtimeSeam.GetWindowRectangle(_dependencies.GameController);
             Func<Element?, bool>? validateSettledHover = protectedLabel == null ? null : _ =>
             {
-                if ((HostGame.IsPoE2 && !IsTraversalStillEnabled(requiresGeneralWalkSetting))
+                if (!IsTraversalStillEnabled(requiresGeneralWalkSetting)
                     || (isSimulacrum && _dependencies.CanApproachSimulacrum?.Invoke(true) != true)
                     || (isCursedCurrency && _dependencies.TraversalTargetResolver?.IsEligibleCursedCurrencyWalkTarget(context.Target) != true)
                     || !LabelGeometry.TryGetLabelRect(protectedLabel, out RectangleF currentRect)
@@ -258,9 +270,7 @@ namespace ClickIt.Features.Click.Runtime
             bool clicked = _dependencies.LabelInteraction.PerformMechanicClick(
                 clickPos + new Vector2(window.X, window.Y), interval: IntervalKind.Walk,
                 validateSettledHover: validateSettledHover, clientClickPosition: clickPos,
-                canDispatchClick: HostGame.IsPoE2
-                    ? () => IsTraversalStillEnabled(requiresGeneralWalkSetting) && existingDispatchCheck?.Invoke() != false
-                    : existingDispatchCheck);
+                canDispatchClick: () => IsTraversalStillEnabled(requiresGeneralWalkSetting) && existingDispatchCheck?.Invoke() != false);
             AddPathfindingStage(clicked
                 ? $"Walk: click executed ({clickPos.X:F0},{clickPos.Y:F0})"
                 : $"Walk: click REJECTED ({clickPos.X:F0},{clickPos.Y:F0})");
@@ -277,11 +287,23 @@ namespace ClickIt.Features.Click.Runtime
                 || !PathKeyboardMovement.TrySelectKeys(_dependencies.PathfindingService.GetLatestScreenPath(), bindings, out MovementShortcut first, out MovementShortcut? second))
                 return false;
 
-            CachedTraversalReads target = ReadTraversalTarget(context.Target);
-            if (!target.IsValid || target.IsHidden)
-                return false;
-            bool moved = PathKeyboardMovement.TryPulse(_dependencies.InputHandler, _dependencies.GameController, first, second,
-                _dependencies.IsAutomaticInputActive, () => IsTraversalStillEnabled(requiresGeneralWalkSetting));
+            bool moved = false;
+            HeldPathKeys heldKeys = HeldPathKeys;
+            long movementRevision = heldKeys.Revision;
+            _dependencies.InputHandler.TryDispatchInput(() =>
+            {
+                if (_dependencies.IsAutomaticInputActive?.Invoke() == false
+                    || !IsTraversalStillEnabled(requiresGeneralWalkSetting)
+                    || !DynamicAccess.TryReadBool(context.Target, DynamicAccessProfiles.IsValid, out bool valid) || !valid
+                    || !DynamicAccess.TryReadBool(context.Target, DynamicAccessProfiles.IsHidden, out bool hidden) || hidden
+                    || (MechanicIds.IsSimulacrumPath(context.TargetPath) && _dependencies.CanApproachSimulacrum?.Invoke(true) != true)
+                    || !_dependencies.InputHandler.CanClick(_dependencies.GameController, isRitualActive: EntityHelpers.IsRitualActive(_dependencies.GameController)))
+                    return;
+                _heldPathAreaRevision = EntityEventHub.Instance.AreaRevision;
+                moved = heldKeys.Update(first, second, movementRevision);
+            });
+            if (!moved)
+                _heldPathKeys?.Stop();
             if (moved)
                 AddPathfindingStage($"Walk: keyboard movement toward {context.TargetPath}");
             return moved;
@@ -791,6 +813,7 @@ namespace ClickIt.Features.Click.Runtime
 
         public void CancelTraversalState()
         {
+            _heldPathKeys?.Stop();
             _unreachableCurrency.Clear();
             _unreachableCurrencyPlayerGrid = null;
             ResetTraversalState(resetConfirmation: true, clearStickyTarget: true, clearLatestPath: true);

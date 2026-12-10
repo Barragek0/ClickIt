@@ -39,7 +39,7 @@ namespace ClickIt.Features.Click.Interaction
 
         public bool Execute(InteractionExecutionRequest request)
         {
-            if ((request.AvoidCursorMove || (!HostGame.IsPoE2 && request.CanDispatchClick != null)) && request.ValidateSettledHover != null)
+            if (request.AvoidCursorMove && request.ValidateSettledHover != null)
                 return false;
 
             if (!_dependencies.EnsureCursorInsideGameWindowForClick(request.OutsideWindowLogMessage))

@@ -185,13 +185,16 @@ namespace ClickIt.Features.Labels.Classification
             if (IsStrongboxIdentity(path, renderName))
                 return null;
 
-            if (HostGame.IsPoE2 && TryResolvePoE2LeagueChest(renderName, out string? poe2ChestId))
-                return clickLeagueChests && IsLeagueChestSpecificRuleEnabled(enabledSpecificLeagueChestIds, poe2ChestId)
-                    ? poe2ChestId : null;
+            if (HostGame.IsPoE2)
+            {
+                if (!clickLeagueChests)
+                    return null;
 
-            if (HostGame.IsPoE2 && IsBreachGraspingCoffersPath(path))
-                return clickLeagueChests && IsLeagueChestSpecificRuleEnabled(enabledSpecificLeagueChestIds, MechanicIds.BreachGraspingCoffers)
-                    ? MechanicIds.BreachGraspingCoffers : null;
+                string? specificId = IsBreachGraspingCoffersPath(path) ? MechanicIds.BreachGraspingCoffers
+                    : path?.Contains("LeagueIncursion/EncounterChest", StringComparison.OrdinalIgnoreCase) == true
+                        ? MechanicIds.VaalBeaconChests : null;
+                return IsLeagueChestSpecificRuleEnabled(enabledSpecificLeagueChestIds, specificId) ? specificId : null;
+            }
 
             bool isBasic = IsBasicChestName(renderName);
             if (clickBasicChests && isBasic)
@@ -225,80 +228,11 @@ namespace ClickIt.Features.Labels.Classification
             return MechanicRuleCatalog.IsSettlersOrePath(path);
         }
 
-        private static readonly HashSet<string> PoE2BasicChestNames = new(StringComparer.OrdinalIgnoreCase)
-        {
-            "Chest", "Large Chest", "Trunk", "Submerged Chest", "Rusted Chest", "Tangled Chest",
-            "War Chest", "Woodman's Locker", "Buried Cache", "Hunter's Cache", "Armour Rack", "Weapon Rack",
-            "Basket", "Vase", "Vases", "Urn", "Coffin", "Sarcophagus", "Barrel", "Barrels", "Crate",
-            "Pot", "Ceramic Pot", "Dye Pots", "Canister", "Bottle", "Case", "Cauldron", "Locker",
-            "Muddy Bones", "Corpse", "Cadaver", "Cadavers", "Carcass", "Rotten Log", "Tomb",
-            "Storage Bench", "Abandoned Stash", "Stacked Rocks", "Loose Rubble", "Scarecrow", "Tackle Box",
-            "Egg", "Nest", "Pod"
-        };
-
-        private static readonly Dictionary<string, string> PoE2LeagueChestNames = new(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Abyssal Trove"] = MechanicIds.AbyssChests,
-            ["Large Abyssal Trove"] = MechanicIds.AbyssChests,
-            ["Abyssal Coffer"] = MechanicIds.AbyssChests,
-            ["Large Abyssal Coffer"] = MechanicIds.AbyssChests,
-            ["Abyssal Arsenal"] = MechanicIds.AbyssChests,
-            ["Large Abyssal Arsenal"] = MechanicIds.AbyssChests,
-            ["Abyssal Armoury"] = MechanicIds.AbyssChests,
-            ["Large Abyssal Armoury"] = MechanicIds.AbyssChests,
-            ["Abyssal Cache"] = MechanicIds.AbyssChests,
-            ["Large Abyssal Cache"] = MechanicIds.AbyssChests,
-            ["Clasped Hand"] = MechanicIds.BreachHands,
-            ["Breachlord's Clasped Hand"] = MechanicIds.BreachHands,
-            ["Xesht-Ula's Clasped Hand"] = MechanicIds.BreachHands,
-            ["Grasping Coffers"] = MechanicIds.BreachGraspingCoffers,
-            ["Excavated Chest"] = MechanicIds.ExpeditionChests,
-            ["Arohongui's Hoard"] = MechanicIds.ExpeditionChests,
-            ["Verisium Geode"] = MechanicIds.ExpeditionChests
-        };
-
-        private static readonly HashSet<string> SekhemasCacheTypes = new(StringComparer.OrdinalIgnoreCase)
-        {
-            "Cache", "Mysterious Cache", "Warrior's Cache", "Ranger's Cache", "Mage's Cache", "Body Armour Cache",
-            "Helmet Cache", "Gloves Cache", "Boots Cache", "Shield Cache", "Belt Cache", "Ring Cache",
-            "Amulet Cache", "Arcanist's Cache", "Hoarder's Cache", "Royal Cache", "Small Relic Cache",
-            "Medium Relic Cache", "Large Relic Cache", "Cartographer's Cache", "Time-Lost Cache", "Spectrum Cache", "Grand Spectrum Cache"
-        };
-
-        private static bool TryResolvePoE2LeagueChest(string? name, out string? id)
-        {
-            id = null;
-            if (name == null)
-                return false;
-            if (PoE2LeagueChestNames.TryGetValue(name, out id))
-                return true;
-
-            ReadOnlySpan<char> candidate = name.AsSpan().Trim();
-            if (candidate.StartsWith("Superior ", StringComparison.OrdinalIgnoreCase))
-                candidate = candidate["Superior ".Length..];
-            else if (candidate.StartsWith("Prime ", StringComparison.OrdinalIgnoreCase))
-                candidate = candidate["Prime ".Length..];
-            if (candidate.StartsWith("Bronze ", StringComparison.OrdinalIgnoreCase)
-                || candidate.StartsWith("Silver ", StringComparison.OrdinalIgnoreCase))
-                candidate = candidate["Bronze ".Length..];
-            else if (candidate.StartsWith("Golden ", StringComparison.OrdinalIgnoreCase))
-                candidate = candidate["Golden ".Length..];
-            else if (candidate.StartsWith("Gold ", StringComparison.OrdinalIgnoreCase))
-                candidate = candidate["Gold ".Length..];
-            else
-                return false;
-
-            if (!SekhemasCacheTypes.Contains(candidate.ToString()))
-                return false;
-            id = MechanicIds.SekhemasCaches;
-            return true;
-        }
-
         internal static bool IsBasicChestName(string? name)
         {
             name ??= string.Empty;
             if (HostGame.IsPoE2)
-                return PoE2BasicChestNames.Contains(name);
+                return false;
             return name.Equals("chest", StringComparison.OrdinalIgnoreCase)
                 || name.Equals("tribal chest", StringComparison.OrdinalIgnoreCase)
                 || name.Equals("golden chest", StringComparison.OrdinalIgnoreCase)
@@ -806,15 +740,6 @@ namespace ClickIt.Features.Labels.Classification
                 return false;
             if (path.Contains("strongbox", StringComparison.OrdinalIgnoreCase))
                 return true;
-            if (!HostGame.IsPoE2 || string.IsNullOrWhiteSpace(renderName)
-                || !(path.StartsWith("Chests/", StringComparison.OrdinalIgnoreCase)
-                    || path.Contains("/Chests/", StringComparison.OrdinalIgnoreCase)))
-                return false;
-            if (ClickItSettings.PoE2UniqueStrongboxNames.Contains(renderName))
-                return true;
-            foreach (ClickItSettings.StrongboxFilterEntry entry in ClickItSettings.StrongboxTableEntries)
-                if (entry.PoE2Name != null && string.Equals(entry.PoE2Name, renderName, StringComparison.OrdinalIgnoreCase))
-                    return true;
             return false;
         }
 
@@ -915,9 +840,6 @@ namespace ClickIt.Features.Labels.Classification
 
         private static bool MatchesSpecialRule(string specialRule, string metadataPath, string itemName, Entity? item, string labelText)
         {
-            const string strongboxNamePrefix = "strongbox-name:";
-            if (specialRule.StartsWith(strongboxNamePrefix, StringComparison.OrdinalIgnoreCase))
-                return itemName.Equals(specialRule[strongboxNamePrefix.Length..], StringComparison.OrdinalIgnoreCase);
             if (specialRule.Equals("unique-items", StringComparison.OrdinalIgnoreCase))
                 return item != null && IsUniqueItem(item);
             if (specialRule.Equals("heist-quest-contract", StringComparison.OrdinalIgnoreCase))
@@ -1030,15 +952,42 @@ namespace ClickIt.Features.Labels.Classification
             IReadOnlyList<string> whitelist = settings.ItemTypeWhitelistMetadata ?? [];
             IReadOnlyList<string> blacklist = settings.ItemTypeBlacklistMetadata ?? [];
 
-            bool whitelistPass = whitelist.Count == 0 || MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, whitelist);
-            if (!whitelistPass)
-                return false;
+            bool isUnique = MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, ["special:unique-items"]);
+            return AllowsItemByCategory(metadata, itemName, item, labelText, whitelist, blacklist, isUnique, HostGame.IsPoE2)
+                && shouldAllowWhenInventoryFull(item, gameController);
+        }
 
-            bool blacklistMatch = blacklist.Count > 0 && MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, blacklist);
-            if (blacklistMatch)
-                return false;
+        internal static bool AllowsItemByCategory(string metadata, string itemName, Entity? item, string labelText,
+            IReadOnlyList<string> whitelist, IReadOnlyList<string> blacklist, bool isUnique, bool isPoE2)
+        {
+            ItemCategoryCatalog.TryGet("quest-items", out ItemCategoryDefinition quest);
+            IReadOnlyList<string> questRules = quest.GetMetadataIdentifiers(isPoE2);
+            bool isQuest = MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, questRules);
+            if (isQuest)
+            {
+                bool questAllowed = questRules.Any(rule => whitelist.Contains(rule, StringComparer.OrdinalIgnoreCase));
+                bool questBlocked = questRules.Any(rule => blacklist.Contains(rule, StringComparer.OrdinalIgnoreCase));
+                if (questAllowed || questBlocked)
+                    return questAllowed && !questBlocked;
+            }
 
-            return shouldAllowWhenInventoryFull(item, gameController);
+            bool uniqueAllowed = whitelist.Contains("special:unique-items", StringComparer.OrdinalIgnoreCase);
+            bool uniqueBlocked = blacklist.Contains("special:unique-items", StringComparer.OrdinalIgnoreCase);
+            if (isUnique && (uniqueAllowed || uniqueBlocked))
+            {
+                string[] equipment = ["armour", "weapons", "amulets", "belts", "rings", "quivers", "flasks", "jewels", "charms"];
+                bool isEquipment = equipment.Any(id => ItemCategoryCatalog.TryGet(id, out ItemCategoryDefinition category)
+                    && category.IsAvailable(isPoE2)
+                    && MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, category.GetMetadataIdentifiers(isPoE2)));
+                if (isEquipment || uniqueAllowed)
+                    return uniqueAllowed;
+                // Other special categories such as waystones can independently allow a unique item.
+                return whitelist.Any(rule => !rule.Equals("special:unique-items", StringComparison.OrdinalIgnoreCase)
+                    && MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, [rule]));
+            }
+
+            return (whitelist.Count == 0 || MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, whitelist))
+                && !MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, blacklist);
         }
 
         internal static string SelectBestWorldItemMetadataPath(string resolvedMetadata, string componentMetadata)

@@ -15,9 +15,7 @@ namespace ClickIt.Core.Runtime
             bool enabled = settings?.DebugMode.Value == true;
             bool foreground = enabled && PluginClickRuntimeStateEvaluator.ResolvePoeForeground(gameController);
             Keys key = settings?.DumpAllHotkey?.Value.Key ?? Keys.None;
-            bool keyDown = foreground && key != Keys.None && (HostGame.IsPoE2
-                ? Keyboard.IsHotkeyDown(settings?.DumpAllHotkey, Keyboard.IsHostKeyDown)
-                : Keyboard.IsHostKeyDown(key));
+            bool keyDown = foreground && key != Keys.None && Keyboard.IsHotkeyDown(settings?.DumpAllHotkey, Keyboard.IsHostKeyDown);
             bool wasDown = runtime.DumpAllHotkeyWasDown;
             bool trigger = ShouldTriggerDumpHotkey(enabled, foreground, keyDown, ref wasDown);
             runtime.DumpAllHotkeyWasDown = wasDown;
@@ -78,7 +76,7 @@ namespace ClickIt.Core.Runtime
                 settings,
                 clickHotkeyActive: false);
 
-            if (!HostGame.IsPoE2 || !shouldRunManualUiHoverCoroutine || settings?.Enable?.Value != true)
+            if (!shouldRunManualUiHoverCoroutine || settings?.Enable?.Value != true)
                 services.ClickAutomationPort?.CancelPostChestLootSettlementState();
 
             UpdateManualUiHoverCoroutineForHotkeyRelease(runtime, shouldRunManualUiHoverCoroutine);

@@ -31,8 +31,6 @@ namespace ClickIt.Shared.Input
         {
             if (hotkey?.Value == null)
                 return false;
-            if (!HostGame.IsPoE2)
-                return keyState(hotkey.Value.Key);
             return IsChordDown(hotkey.Value.Key, hotkey.Value.Win, keyState);
         }
 
@@ -78,7 +76,7 @@ namespace ClickIt.Shared.Input
 
         internal static void KeyPressSkillBinding(Keys binding, int delay)
         {
-            if (HostGame.IsPoE2 && (binding & Keys.Modifiers) != 0)
+            if ((binding & Keys.Modifiers) != 0)
                 KeyPressHotkey(new HotkeyNodeV2(binding), delay);
             else
                 KeyPress(binding, delay);

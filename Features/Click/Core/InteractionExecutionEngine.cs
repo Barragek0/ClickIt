@@ -9,19 +9,27 @@ namespace ClickIt.Features.Click.Core
 
         public ExecutionResult Execute(ClickTickContext context, ClickCandidates candidates, DecisionResult decision)
         {
-            // Ordered decision chain (mechanics → blight → label → walk).
-            if (TryHandleBlightBlocking(context))
-                return StopExecution();
+            long movementRevision = _dependencies.Pathing.OffscreenPathing.KeyboardMovementRevision;
+            try
+            {
+                // Ordered decision chain (mechanics → blight → label → walk).
+                if (TryHandleBlightBlocking(context))
+                    return StopExecution();
 
-            if (TryExecuteMechanicSelections(context, candidates, decision, hiddenFallback: !decision.GroundItemsVisible))
-                return StopExecution();
+                if (TryExecuteMechanicSelections(context, candidates, decision, hiddenFallback: !decision.GroundItemsVisible))
+                    return StopExecution();
 
-            if (TryProgressBlightBuilding(context))
-                return StopExecution();
+                if (TryProgressBlightBuilding(context))
+                    return StopExecution();
 
-            return decision.GroundItemsVisible
-                ? ExecuteVisibleRemainder(context, candidates)
-                : ExecuteHiddenRemainder(context, candidates);
+                return decision.GroundItemsVisible
+                    ? ExecuteVisibleRemainder(context, candidates)
+                    : ExecuteHiddenRemainder(context, candidates);
+            }
+            finally
+            {
+                _dependencies.Pathing.OffscreenPathing.StopKeyboardMovementIfUnchanged(movementRevision);
+            }
         }
 
         private bool TryHandleBlightBlocking(ClickTickContext context)
@@ -629,7 +637,7 @@ namespace ClickIt.Features.Click.Core
                         recordLeverClick: _dependencies.Pathing.PathfindingLabelSuppression.RecordLeverClick);
             }
 
-            return new ExecutionResult(!HostGame.IsPoE2 || clicked);
+            return new ExecutionResult(clicked);
         }
 
         private ExecutionResult HandleVisibleLabelResolveFailure(ClickTickContext context, ClickCandidates candidates, Entity? nextLabelItem)

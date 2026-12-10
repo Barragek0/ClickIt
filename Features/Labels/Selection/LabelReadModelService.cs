@@ -69,7 +69,7 @@ namespace ClickIt.Features.Labels.Selection
                 {
                     breakdown = new LabelScanAllocationBreakdown(readBytes, 0, 0, 0, readBytes);
                     _stableSet.Reset();
-                    return HostGame.IsPoE2 && groundLabels == null ? _unavailableLabels : _emptyLabels;
+                    return groundLabels == null ? _unavailableLabels : _emptyLabels;
                 }
 
                 long listAllocStart = GC.GetAllocatedBytesForCurrentThread();
@@ -116,7 +116,7 @@ namespace ClickIt.Features.Labels.Selection
                 // Same instance while the visible label set is unchanged so downstream caches that key on the list reference only re-run on real label-set changes.
                 return _stableSet.Resolve(validLabels);
             }
-            catch when (HostGame.IsPoE2)
+            catch
             {
                 _stableSet.Reset();
                 return _unavailableLabels;

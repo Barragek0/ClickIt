@@ -18,12 +18,12 @@ namespace ClickIt.Shared.Input
             lock (_lock)
             {
                 bool toggleMode = _settings.IsClickHotkeyToggleModeEnabled();
-                if (HostGame.IsPoE2 && !isForeground)
+                if (!isForeground)
                 {
                     _clickHotkeyWasDown = true;
                     return toggleMode && _clickHotkeyToggled;
                 }
-                bool keyDown = HostGame.IsPoE2 ? Keyboard.IsHotkeyDown(_settings.ClickLabelKey, keyStateProvider) : keyStateProvider(clickHotkey);
+                bool keyDown = Keyboard.IsHotkeyDown(_settings.ClickLabelKey, keyStateProvider);
                 return ResolveToggleHotkeyActive(toggleMode, keyDown, ref _clickHotkeyToggled, ref _clickHotkeyWasDown);
             }
         }
@@ -36,12 +36,12 @@ namespace ClickIt.Shared.Input
                     _lazyModeDisableToggled = false;
 
                 bool toggleMode = _settings.IsLazyModeDisableHotkeyToggleModeEnabled();
-                if (HostGame.IsPoE2 && !isForeground)
+                if (!isForeground)
                 {
                     _lazyModeDisableKeyWasDown = true;
                     return toggleMode && _lazyModeDisableToggled;
                 }
-                bool keyDown = HostGame.IsPoE2 ? Keyboard.IsHotkeyDown(_settings.LazyModeDisableKey, keyStateProvider) : keyStateProvider(_settings.LazyModeDisableKeyBinding);
+                bool keyDown = Keyboard.IsHotkeyDown(_settings.LazyModeDisableKey, keyStateProvider);
                 return ResolveToggleHotkeyActive(toggleMode, keyDown, ref _lazyModeDisableToggled, ref _lazyModeDisableKeyWasDown);
             }
         }

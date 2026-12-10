@@ -68,16 +68,8 @@ namespace ClickIt.Core.Settings.Defaults
                     return;
                 }
 
-                if (HostGame.IsPoE2 && settings.PoE2EssenceDefaultsVersion == 0)
-                {
-                    // The old PoE2 default put all 82 names in Don't Corrupt. Preserve any edited list.
-                    HashSet<string> oldDefaults = new(ClickItSettings.PoE2EssenceAllNames, StringComparer.OrdinalIgnoreCase);
-                    bool unchangedOldDefaults = !settings.EssenceCorruptNames.Overlaps(oldDefaults)
-                        && oldDefaults.IsSubsetOf(settings.EssenceDontCorruptNames);
-                    if (unchangedOldDefaults)
-                        ResetEssenceCorruptionDefaults(settings);
-                    settings.PoE2EssenceDefaultsVersion = 1;
-                }
+                if (HostGame.IsPoE2 && settings.PoE2EssenceDefaultsVersion < 2)
+                    ResetEssenceCorruptionDefaults(settings);
 
                 HashSet<string> allowed = new(ClickItSettings.EssenceAllTableNames, StringComparer.OrdinalIgnoreCase);
                 allowed.UnionWith(ClickItSettings.PoE2EssenceAllNames);
@@ -100,6 +92,7 @@ namespace ClickIt.Core.Settings.Defaults
                     settings.EssenceCorruptNames.UnionWith(ClickItSettings.PoE2DefaultCorruptEssences);
                     visible.ExceptWith(ClickItSettings.PoE2DefaultCorruptEssences);
                     settings.EssenceDontCorruptNames.UnionWith(visible);
+                    settings.PoE2EssenceDefaultsVersion = 2;
                     return;
                 }
                 settings.EssenceCorruptNames = BuildDefaultCorruptEssenceNames();

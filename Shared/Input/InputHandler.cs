@@ -22,13 +22,8 @@ namespace ClickIt.Shared.Input
         public InputHandler(ClickItSettings settings) : this(settings, null) { }
 
         private readonly ClickItSettings _settings = settings;
-        private readonly ToggleItemsController _toggleItemsController = new(settings, (key, delay) =>
-        {
-            if (HostGame.IsPoE2)
-                Keyboard.KeyPressHotkey(settings.ToggleItemsHotkey, delay);
-            else
-                Keyboard.KeyPress(key, delay);
-        });
+        private readonly ToggleItemsController _toggleItemsController = new(settings, (_, delay) =>
+            Keyboard.KeyPressHotkey(settings.ToggleItemsHotkey, delay));
         private readonly InputHotkeyStateService _hotkeyStateService = new(settings);
         private static readonly Func<Keys, bool> NoKeyPressed = static _ => false;
         internal Func<bool>? IsPortalScrollWaiting { get; set; }
@@ -51,7 +46,7 @@ namespace ClickIt.Shared.Input
             bool dispatched = false;
             return TryDispatchInput(() =>
             {
-                if (HostGame.IsPoE2 && ((!allowWhenDisabled && !_settings.Enable.Value) || !CanPerformBackgroundAutomation(gameController)))
+                if ((!allowWhenDisabled && !_settings.Enable.Value) || !CanPerformBackgroundAutomation(gameController))
                     return;
                 input();
                 dispatched = true;
@@ -62,10 +57,8 @@ namespace ClickIt.Shared.Input
         {
             bool toggled = false;
             return TryDispatchInput(() => toggled = _toggleItemsController.TriggerToggleItems(
-                HostGame.IsPoE2
-                    ? () => _settings.Enable.Value && _settings.ToggleItems.Value
-                        && gameController != null && CanPerformBackgroundAutomation(gameController)
-                    : null)) && toggled;
+                () => _settings.Enable.Value && _settings.ToggleItems.Value
+                    && gameController != null && CanPerformBackgroundAutomation(gameController))) && toggled;
         }
 
         public int GetToggleItemsPostClickBlockMs()
@@ -216,7 +209,7 @@ namespace ClickIt.Shared.Input
         }
 
         private Func<Keys, bool> GetKeyStateProvider(bool? isForeground = null)
-            => !HostGame.IsPoE2 || (isForeground ?? IsPOEActive(gameController)) ? Keyboard.IsKeyDown : NoKeyPressed;
+            => (isForeground ?? IsPOEActive(gameController)) ? Keyboard.IsKeyDown : NoKeyPressed;
 
         private string? GetUiBlockingReason(GameController? gameController, bool allowUltimatum = false)
         {

@@ -419,7 +419,7 @@ namespace ClickIt.Features.Click.Application
             bool allowWhenHotkeyInactive = false, Func<bool>? canStillClick = null)
         {
             bool CanContinue() => canStillClick?.Invoke() != false
-                && (!HostGame.IsPoE2 || !allowWhenHotkeyInactive || _dependencies.CanDispatchManualInput?.Invoke() != false);
+                && (!allowWhenHotkeyInactive || _dependencies.CanDispatchManualInput?.Invoke() != false);
             object? root = LabelActionButtons.ReadVisibleLabelRoot(label);
             string path = ResolveLabelItemPath(label, explicitPath: null);
             long searchDeadline = Environment.TickCount64 + 1_000;
@@ -481,7 +481,7 @@ namespace ClickIt.Features.Click.Application
                     string outcome = "input rejected before hover check";
                     bool sent = ExecuteInteraction(point, button, _dependencies.GameController, useHoldClick: false,
                         allowWhenHotkeyInactive: allowWhenHotkeyInactive,
-                        canDispatchClick: HostGame.IsPoE2 ? CanContinue : null,
+                        canDispatchClick: CanContinue,
                         validateSettledHover: hover =>
                         {
                             // The dispatcher already gave hover a frame to settle. Allow a
@@ -549,7 +549,7 @@ namespace ClickIt.Features.Click.Application
                                             outcome = "game is paused";
                                             return false;
                                         }
-                                        if (!DispatchInput(() => Input.SetCursorPos(new NumVector2(resetPoint.X, resetPoint.Y)), HostGame.IsPoE2 ? CanContinue : null))
+                                        if (!DispatchInput(() => Input.SetCursorPos(new NumVector2(resetPoint.X, resetPoint.Y)), CanContinue))
                                             return false;
                                         ClickPipelineTiming.Sleep(40);
                                         SystemDrawingPoint movedCursor = Mouse.GetCursorPosition();
@@ -568,7 +568,7 @@ namespace ClickIt.Features.Click.Application
                                             outcome = "game is paused";
                                             return false;
                                         }
-                                        if (!DispatchInput(() => Input.SetCursorPos(new NumVector2(point.X, point.Y)), HostGame.IsPoE2 ? CanContinue : null))
+                                        if (!DispatchInput(() => Input.SetCursorPos(new NumVector2(point.X, point.Y)), CanContinue))
                                             return false;
                                         ClickPipelineTiming.Sleep(60);
                                         deadline = Environment.TickCount64 + 120;
@@ -667,9 +667,8 @@ namespace ClickIt.Features.Click.Application
                 _dependencies.GameController,
                 useHoldClick: false,
                 forceUiHoverVerification: forceUiHoverVerification,
-                canDispatchClick: HostGame.IsPoE2
-                    ? CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
-                        CreateLabelHoverIdentityCheck(label, expectedElement, forceUiHoverVerification)) : null);
+                canDispatchClick: CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
+                    CreateLabelHoverIdentityCheck(label, expectedElement, forceUiHoverVerification)));
         }
 
         internal bool PerformMechanicClick(Vector2 clickPos, IntervalKind interval = IntervalKind.Click, Func<Element?, bool>? validateSettledHover = null, Vector2? clientClickPosition = null, Func<bool>? canDispatchClick = null)
@@ -708,8 +707,10 @@ namespace ClickIt.Features.Click.Application
                 forceUiHoverVerification: forceHoverVerification,
                 allowWhenHotkeyInactive: allowWhenHotkeyInactive,
                 clientClickPosition: clientClickPosition,
-                canDispatchClick: CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
-                    HostGame.IsPoE2 ? CreateLabelHoverIdentityCheck(label, expectedElement, forceHoverVerification) : null));
+                canDispatchClick: CombineDispatchChecks(
+                    allowWhenHotkeyInactive ? () => _dependencies.CanDispatchManualInput?.Invoke() != false : null,
+                    CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
+                        CreateLabelHoverIdentityCheck(label, expectedElement, forceHoverVerification))));
         }
 
         private Func<bool> CreateLabelHoverIdentityCheck(LabelOnGround? label, Element? expectedElement, bool forceVerification)
@@ -751,7 +752,7 @@ namespace ClickIt.Features.Click.Application
         private Func<bool>? CreateLabelDispatchCheck(LabelOnGround? label, string? mechanicId, IReadOnlyList<LabelOnGround>? allLabels)
         {
             Func<bool>? specialCheck = CreateSpecialLabelDispatchCheck(label, mechanicId, allLabels);
-            if (HostGame.IsPoE2 && label != null)
+            if (label != null)
                 specialCheck = CombineDispatchChecks(() =>
                     DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item)
                     && DynamicAccess.TryReadBool(item, DynamicAccessProfiles.IsValid, out bool valid) && valid,
@@ -892,7 +893,7 @@ namespace ClickIt.Features.Click.Application
 
             string detail = mechanicId == null ? path : $"{path} ({mechanicId})";
 
-            // The ElementTree capture walks the whole chest tree (hundreds of nodes, memory reads, string snapshots) — rate-limit it so rapid chest clicks/reclicks don't hammer the GC.
+            // The ElementTree capture walks the whole chest tree (hundreds of nodes, memory reads, string snapshots) - rate-limit it so rapid chest clicks/reclicks don't hammer the GC.
             long now = Environment.TickCount64;
             if (now - _lastBlightChestDebugCaptureTimestampMs < BlightChestDebugCaptureIntervalMs)
                 return;

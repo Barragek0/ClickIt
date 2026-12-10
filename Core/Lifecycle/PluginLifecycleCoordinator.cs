@@ -35,6 +35,8 @@ namespace ClickIt.Core.Lifecycle
             ArgumentNullException.ThrowIfNull(runtimeSettings);
 
             owner.State.Runtime.IsShuttingDown = true;
+            if (HostGame.IsPoE2)
+                owner.State.Services.ClickAutomationPort?.CancelOffscreenPathingState();
             owner.LifecycleButtonBindings.Unsubscribe();
 
             StopTrackedCoroutines(owner.State);

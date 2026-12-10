@@ -16,6 +16,7 @@ namespace ClickIt.UI.Settings
                 return MechanicPriorityCatalog.IsAvailable(entry.Id, isPoE2: false);
 
             return IsPriorityVisible(entry.Id, isPoE2)
+                && !(entry.GroupId == "league-chests" && entry.Id == MechanicIds.LeagueChests)
                 && (entry.GroupId == null || !PoE1OnlyGroups.Contains(entry.GroupId));
         }
 

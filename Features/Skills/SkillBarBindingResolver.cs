@@ -235,7 +235,7 @@ namespace ClickIt.Features.Skills
 
             string normalized = keyText.Trim().ToUpperInvariant();
             Keys modifiers = Keys.None;
-            if (HostGame.IsPoE2 && normalized.Contains('+'))
+            if (normalized.Contains('+'))
             {
                 string[] parts = normalized.Split('+', StringSplitOptions.TrimEntries);
                 if (parts.Length < 2 || parts.Any(static part => part.Length == 0))
@@ -255,10 +255,6 @@ namespace ClickIt.Features.Skills
                 }
                 normalized = parts[^1];
             }
-            string[] modifierSplit = normalized.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (modifierSplit.Length > 0)
-                normalized = modifierSplit[^1];
-
             normalized = normalized.Replace(" ", string.Empty);
 
             if (normalized is "LMB" or "RMB" or "MMB" or "MOUSE4" or "MOUSE5")
@@ -286,10 +282,10 @@ namespace ClickIt.Features.Skills
                 return true;
             }
 
-            if (!Enum.TryParse(normalized, ignoreCase: true, out key) || (HostGame.IsPoE2 && key == Keys.None))
+            if (!Enum.TryParse(normalized, ignoreCase: true, out key) || key == Keys.None)
                 return false;
             key |= modifiers;
-            if (HostGame.IsPoE2 && (key & Keys.KeyCode) == Keys.None)
+            if ((key & Keys.KeyCode) == Keys.None)
             {
                 key = Keys.None;
                 return false;

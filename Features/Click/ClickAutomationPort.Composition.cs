@@ -57,7 +57,8 @@ namespace ClickIt.Features.Click
             ClickAutomationSupport.IsClickableInEitherSpace,
             ClickAutomationSupport.DebugLog,
             (clickPos, clickElement, allowWhenPaused, allowWhenHotkeyInactive) => LockedInteractionDispatcher.PerformClick(clickPos, clickElement, _gameController, allowWhenPaused: allowWhenPaused, allowWhenHotkeyInactive: allowWhenHotkeyInactive,
-                canDispatchClick: () => allowWhenPaused ? _settings.IsOtherUltimatumClickEnabled() : _settings.IsInitialUltimatumClickEnabled()),
+                canDispatchClick: () => (allowWhenPaused ? _settings.IsOtherUltimatumClickEnabled() : _settings.IsInitialUltimatumClickEnabled())
+                    && (!allowWhenHotkeyInactive || allowWhenPaused || CanDispatchManualInput())),
             _performanceMonitor.RecordClickInterval,
             ClickAutomationSupport.ShouldCaptureUltimatumDebug,
             ClickAutomationSupport.PublishUltimatumEvent,
@@ -132,7 +133,8 @@ namespace ClickIt.Features.Click
             ShouldApproachAltar: AltarAutomation.ShouldApproachAltar,
             IsBlightLabelRegionClickable: region => IsBlightMenuRegionClickable?.Invoke(region) == true));
 
-        private OffscreenPathingCoordinator OffscreenPathing => field ??= new(new OffscreenPathingCoordinatorDependencies(
+        private OffscreenPathingCoordinator? _offscreenPathing;
+        private OffscreenPathingCoordinator OffscreenPathing => _offscreenPathing ??= new(new OffscreenPathingCoordinatorDependencies(
             _settings,
             _gameController,
             _pathfindingService,

@@ -117,8 +117,7 @@ namespace ClickIt.Core.Runtime
             if (inputHandler != null)
                 return inputHandler.IsLazyModeDisableActiveForCurrentInputState();
 
-            return HostGame.IsPoE2 ? Keyboard.IsHotkeyDown(settings.LazyModeDisableKey, Keyboard.IsHostKeyDown)
-                : Keyboard.IsHostKeyDown(settings.LazyModeDisableKeyBinding);
+            return Keyboard.IsHotkeyDown(settings.LazyModeDisableKey, Keyboard.IsHostKeyDown);
         }
 
         internal static bool ResolveUseLazyModeTiming(

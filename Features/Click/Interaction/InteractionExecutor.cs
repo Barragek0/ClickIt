@@ -82,17 +82,14 @@ namespace ClickIt.Features.Click.Interaction
                 return false;
             }
 
-            Func<bool>? dispatchCheck = HostGame.IsPoE2 && validateSettledHover == null && expectedElement != null
+            Func<bool>? dispatchCheck = validateSettledHover == null && expectedElement != null
                 ? () => canDispatchClick?.Invoke() != false && IsExpectedHoverCurrent(expectedElement, gameController, forceUiHoverVerification)
                 : canDispatchClick;
             Action click = _settings?.LeftHanded?.Value == true ? Mouse.RightClick : Mouse.LeftClick;
             if (!DispatchInput(click, dispatchCheck))
             {
-                if (HostGame.IsPoE2)
-                {
-                    RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
-                    swTotal.Stop();
-                }
+                RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
+                swTotal.Stop();
                 return false;
             }
 
@@ -148,7 +145,7 @@ namespace ClickIt.Features.Click.Interaction
                 if (GameInputSafety.ShouldBlockInput(gameController, _settings) || canDispatchClick?.Invoke() == false)
                     return false;
 
-                Func<bool>? dispatchCheck = HostGame.IsPoE2 && expectedElement != null
+                Func<bool>? dispatchCheck = expectedElement != null
                     ? () => canDispatchClick?.Invoke() != false && IsExpectedHoverCurrent(expectedElement, gameController, forceUiHoverVerification)
                     : canDispatchClick;
                 bool rightButton = _settings?.LeftHanded?.Value == true;
@@ -158,7 +155,7 @@ namespace ClickIt.Features.Click.Interaction
 
                 try
                 {
-                    while ((HostGame.IsPoE2 ? Keyboard.IsHotkeyDown(_settings.ClickLabelKey, Keyboard.IsKeyDown) : Keyboard.IsKeyDown(clickKey)) && !GameInputSafety.ShouldBlockInput(gameController, _settings)
+                    while (Keyboard.IsHotkeyDown(_settings.ClickLabelKey, Keyboard.IsKeyDown) && !GameInputSafety.ShouldBlockInput(gameController, _settings)
                         && dispatchCheck?.Invoke() != false)
                         ClickPipelineTiming.Sleep(10);
                 }
@@ -420,7 +417,7 @@ namespace ClickIt.Features.Click.Interaction
 
         private bool DispatchInput(Action input, Func<bool>? canDispatchClick = null)
         {
-            if (HostGame.IsPoE2 && canDispatchClick != null)
+            if (canDispatchClick != null)
             {
                 bool sent = false;
                 bool entered = DispatchInput(() =>
@@ -445,8 +442,8 @@ namespace ClickIt.Features.Click.Interaction
             bool moved = false;
             return DispatchInput(() =>
             {
-                if (HostGame.IsPoE2 && ((!allowWhenDisabled && !_settings.Enable.Value)
-                    || !InputHandler.IsPOEActive(gameController) || IsPausedInputBlocked(gameController, allowWhenPaused)))
+                if ((!allowWhenDisabled && !_settings.Enable.Value)
+                    || !InputHandler.IsPOEActive(gameController) || IsPausedInputBlocked(gameController, allowWhenPaused))
                     return;
                 Input.SetCursorPos(new NumVector2(position.X, position.Y));
                 moved = true;

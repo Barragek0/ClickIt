@@ -279,6 +279,8 @@ namespace ClickIt.Core.Runtime
             bool manualUiHoverMode = ResolveManualUiHoverMode(hotkeyActive);
             if (manualUiHoverMode)
             {
+                if (HostGame.IsPoE2)
+                    clickPort.StopKeyboardMovement();
                 if (GameInputSafety.IsPaused(_gameController)
                     && _state.Services.InputHandler?.CanClickWithoutInputStateForPausedUiInteractions(_gameController) == true
                     && clickPort.TryHandlePausedUiInteractions())
@@ -316,11 +318,13 @@ namespace ClickIt.Core.Runtime
                 targetTime);
             if (gateDecision.IsBlocked)
             {
+                if (HostGame.IsPoE2 && !gateDecision.CanClick)
+                    clickPort.StopKeyboardMovement();
                 if (gateDecision.FailureReason == "Ultimatum panel is open.")
                 {
                     clickPort.CancelOffscreenPathingState();
                     bool paused = GameInputSafety.IsPaused(_gameController);
-                    bool CanInteractWithUltimatum() => (!HostGame.IsPoE2 || _settings.Enable.Value)
+                    bool CanInteractWithUltimatum() => _settings.Enable.Value
                         && _state.Services.InputHandler?.CanClickForUltimatum(
                         _gameController, runtimeState.HasLazyModeRestrictedItems, runtimeState.IsRitualActive, paused) == true;
                     if (gateDecision.ReadyByTime && CanInteractWithUltimatum())

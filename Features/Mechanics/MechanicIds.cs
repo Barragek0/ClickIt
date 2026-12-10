@@ -18,6 +18,9 @@ namespace ClickIt.Features.Mechanics
         public const string BreachHands = "breach-hands";
         public const string ExpeditionChests = "expedition-chests";
         public const string SekhemasCaches = "sekhemas-caches";
+        public const string VaalBeaconChests = "vaal-beacon-chests";
+        public const string VaalBeacon = "vaal-beacon";
+        public const string VaalBeaconPath = "LeagueIncursionNew/IncursionPedestalEncounter";
         public const string DelveResonatorStash = "delve-resonator-stash";
         public const string DelveFossil = "delve-fossil";
         public const string DelveEssence = "delve-essence";

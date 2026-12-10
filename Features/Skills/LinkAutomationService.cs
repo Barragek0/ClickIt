@@ -157,7 +157,7 @@ internal sealed class LinkAutomationService(
         PublishDebugSnapshot(debug);
 
         // The projection reads Entity.PosNum in world space and returns game-client coordinates. Validate that point before converting it to desktop coordinates.
-        if (Keyboard.IsKeyDown(HostGame.IsPoE2 ? binding.BoundKey & Keys.KeyCode : binding.BoundKey)
+        if (Keyboard.IsKeyDown(binding.BoundKey & Keys.KeyCode)
             || !EntityScreenProjection.TryProjectEntityScreen(_gameController, target, out Vector2 targetClientPosition))
         {
             PublishDebugSnapshot(debug with { Status = "Target projection unavailable or skill key held", PositionCheck = "Projection/key check failed" });

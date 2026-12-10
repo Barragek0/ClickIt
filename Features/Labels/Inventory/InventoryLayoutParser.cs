@@ -112,9 +112,7 @@ namespace ClickIt.Features.Labels.Inventory
                     entries = slotEntries;
                     source = "PlayerInventories[0].InventorySlotItems";
                     rawEntryCount = slotRawCount;
-                    isReliable = HostGame.IsPoE2
-                        ? slotEntries.Count == slotRawCount
-                        : slotRawCount == 0 || slotEntries.Count > 0;
+                    isReliable = slotEntries.Count == slotRawCount;
                     debugDetails = $"raw:{slotRawCount} parsed:{slotEntries.Count}";
                     _dependencies.LayoutCache.Set(primaryInventory, now, inventoryWidth, inventoryHeight, new InventoryLayoutSnapshot(entries, source, debugDetails, isReliable, rawEntryCount));
                     return true;

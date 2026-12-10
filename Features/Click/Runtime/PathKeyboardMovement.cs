@@ -95,40 +95,102 @@ namespace ClickIt.Features.Click.Runtime
             return true;
         }
 
-        internal static bool TryPulse(InputHandler input, GameController controller, MovementShortcut first, MovementShortcut? second, Func<bool>? isAutomaticInputActive = null, Func<bool>? canContinueMovement = null)
+    }
+
+    // Owns only keys injected by pathfinding; the watchdog releases them even when host ticks stop.
+    internal sealed class HeldPathKeys(Func<Keys, bool> isDown, Action<Keys> keyDown, Action<Keys> keyUp, Func<bool> mayContinue)
+    {
+        private readonly object _gate = new();
+        private readonly List<Keys> _held = [];
+        private System.Threading.Timer? _watchdog;
+        private long _lastUpdate;
+        private long _revision;
+        private const int WatchdogIntervalMs = 50;
+        private const int StalePathMs = 1500;
+
+        internal long Revision { get { lock (_gate) return _revision; } }
+
+        internal bool Update(MovementShortcut first, MovementShortcut? second, long? expectedRevision = null)
         {
-            bool sent = false;
-            input.TryDispatchInput(() =>
+            lock (_gate)
             {
-                if (isAutomaticInputActive?.Invoke() == false
-                    || canContinueMovement?.Invoke() == false
-                    || !input.CanClick(controller, isRitualActive: EntityHelpers.IsRitualActive(controller))
-                    || Keyboard.IsHostKeyDown(first.Key)
-                    || (second.HasValue && Keyboard.IsHostKeyDown(second.Value.Key)))
-                    return;
-                bool modifierPressed = first.Modifier != Keys.None && !Keyboard.IsHostKeyDown(first.Modifier);
-                bool firstPressed = false, secondPressed = false;
+                if (expectedRevision.HasValue && expectedRevision.Value != _revision)
+                    return false;
+                List<Keys> desired = [];
+                if (first.Modifier != Keys.None)
+                    desired.Add(first.Modifier);
+                desired.Add(first.Key);
+                if (second.HasValue && !desired.Contains(second.Value.Key))
+                    desired.Add(second.Value.Key);
+
+                foreach (Keys key in desired)
+                    if (!_held.Contains(key) && key != first.Modifier && isDown(key))
+                    {
+                        ReleaseCore();
+                        return false;
+                    }
+
+                for (int i = _held.Count - 1; i >= 0; i--)
+                    if (!desired.Contains(_held[i]))
+                    {
+                        keyUp(_held[i]);
+                        _held.RemoveAt(i);
+                    }
                 try
                 {
-                    if (modifierPressed) Keyboard.KeyDown(first.Modifier);
-                    Keyboard.KeyDown(first.Key);
-                    firstPressed = true;
-                    if (second.HasValue)
+                    foreach (Keys key in desired)
                     {
-                        Keyboard.KeyDown(second.Value.Key);
-                        secondPressed = true;
+                        if (_held.Contains(key) || (key == first.Modifier && isDown(key)))
+                            continue;
+                        _held.Add(key);
+                        keyDown(key);
                     }
-                    Thread.Sleep(35);
-                    sent = true;
                 }
-                finally
+                catch
                 {
-                    if (secondPressed) Keyboard.KeyUp(second!.Value.Key);
-                    if (firstPressed) Keyboard.KeyUp(first.Key);
-                    if (modifierPressed) Keyboard.KeyUp(first.Modifier);
+                    ReleaseCore();
+                    throw;
                 }
-            });
-            return sent;
+                _lastUpdate = Environment.TickCount64;
+                _revision++;
+                _watchdog ??= new System.Threading.Timer(CheckSafety, null, Timeout.Infinite, Timeout.Infinite);
+                _watchdog.Change(WatchdogIntervalMs, WatchdogIntervalMs);
+                return true;
+            }
+        }
+
+        internal void StopIfUnchanged(long revision)
+        {
+            lock (_gate)
+                if (_revision == revision)
+                    ReleaseCore();
+        }
+
+        internal void Stop()
+        {
+            lock (_gate)
+                ReleaseCore();
+        }
+
+        private void CheckSafety(object? state)
+        {
+            lock (_gate)
+            {
+                bool safe;
+                try { safe = mayContinue(); }
+                catch { safe = false; }
+                if (!safe || Environment.TickCount64 - _lastUpdate >= StalePathMs)
+                    ReleaseCore();
+            }
+        }
+
+        private void ReleaseCore()
+        {
+            _revision++;
+            for (int i = _held.Count - 1; i >= 0; i--)
+                keyUp(_held[i]);
+            _held.Clear();
+            _watchdog?.Change(Timeout.Infinite, Timeout.Infinite);
         }
     }
 }

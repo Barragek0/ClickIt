@@ -122,74 +122,61 @@ namespace ClickIt
         internal static readonly string[] PoE2EssenceTableNames =
             [.. PoE2EssenceAllNames.Where(static name => !name.StartsWith("Lesser ", StringComparison.OrdinalIgnoreCase))];
 
-        // A conservative, editable snapshot: low-value Greaters and the cheapest Perfect from the
-        // Forbidden Rites market. Prices, encounter contents and corruption outcomes can change.
+        // Editable Forbidden Rites snapshot: favour inexpensive essences and protect valuable ones.
+        // Prices and corruption outcomes vary, especially when an encounter has several essences.
         internal static readonly string[] PoE2DefaultCorruptEssences =
         [
             "Greater Essence of Battle", "Greater Essence of the Body", "Greater Essence of the Mind",
             "Greater Essence of Flames", "Greater Essence of Ice", "Greater Essence of Electricity",
-            "Greater Essence of Sorcery", "Perfect Essence of Insulation"
+            "Greater Essence of Sorcery", "Perfect Essence of Alacrity", "Perfect Essence of Grounding",
+            "Perfect Essence of Ice", "Perfect Essence of Insulation", "Perfect Essence of the Mind"
         ];
 
         internal static string[] GetEssenceTableNames(bool isPoE2)
             => isPoE2 ? PoE2EssenceTableNames : EssenceAllTableNames;
 
         internal sealed record StrongboxFilterEntry(string Id, string DisplayName, string[] MetadataIdentifiers,
-            ItemCategoryCatalog.Game Availability = ItemCategoryCatalog.Game.Both, string? PoE2Name = null,
-            string? PoE2DisplayName = null, string[]? PoE2MetadataIdentifiers = null, string? PoE2InferredPathStem = null)
+            ItemCategoryCatalog.Game Availability = ItemCategoryCatalog.Game.Both,
+            string? PoE2DisplayName = null, string[]? PoE2MetadataIdentifiers = null)
         {
-            internal bool IsAvailable(bool isPoE2) => ItemCategoryCatalog.IsAvailable(Availability, isPoE2);
+            internal bool IsAvailable(bool isPoE2) => ItemCategoryCatalog.IsAvailable(Availability, isPoE2)
+                && (!isPoE2 || PoE2MetadataIdentifiers is { Length: > 0 });
             internal IEnumerable<string> GetMetadataIdentifiers(bool isPoE2)
             {
-                if (!isPoE2 || PoE2Name == null)
-                    return MetadataIdentifiers;
-
-                // Only the explicitly listed paths are observed. The three exact-segment
-                // candidates extrapolate the two observed PoE2 names and are not confirmed.
-                string[] inferred = PoE2InferredPathStem == null ? [] :
-                    ["StrongBoxes/" + PoE2InferredPathStem + "Strongbox",
-                     "StrongBoxes/" + PoE2InferredPathStem + "StrongboxLow",
-                     "StrongBoxes/" + PoE2InferredPathStem + "StrongboxHigh"];
-                return [.. PoE2MetadataIdentifiers ?? [], .. inferred, "special:strongbox-name:" + PoE2Name];
+                return isPoE2 ? PoE2MetadataIdentifiers ?? [] : MetadataIdentifiers;
             }
             internal string GetDisplayName(bool isPoE2) => isPoE2 ? PoE2DisplayName ?? DisplayName : DisplayName;
         }
 
         internal static readonly StrongboxFilterEntry[] StrongboxTableEntries =
         [
-            new("regular", "Regular Strongbox (mixed loot)", ["StrongBoxes/Strongbox", "StrongBoxes/StrongboxHardMode"], PoE2Name: "Strongbox", PoE2InferredPathStem: ""),
+            new("regular", "Regular Strongbox (mixed loot)", ["StrongBoxes/Strongbox", "StrongBoxes/StrongboxHardMode"]),
             new("arcanist", "Arcanist Strongbox (currency)", ["StrongBoxes/Arcanist", "StrongBoxes/ArcanistHardMode", "StrongBoxes/ArcanistProphecy"], ItemCategoryCatalog.Game.PoE1),
-            new("armourer", "Armourer Strongbox (armour)", ["StrongBoxes/Armory", "StrongBoxes/ArmoryHardMode"], PoE2Name: "Armourer's Strongbox", PoE2InferredPathStem: "Armourer"),
+            new("armourer", "Armourer Strongbox (armour)", ["StrongBoxes/Armory", "StrongBoxes/ArmoryHardMode"]),
             new("artisan", "Artisan Strongbox (quality currency)", ["StrongBoxes/Artisan", "StrongBoxes/ArtisanHardMode"], ItemCategoryCatalog.Game.PoE1),
-            new("blacksmith", "Blacksmith Strongbox (weapons)", ["StrongBoxes/Arsenal", "StrongBoxes/ArsenalHardMode"], PoE2Name: "Blacksmith's Strongbox", PoE2InferredPathStem: "Blacksmith"),
-            new("cartographer", "Cartographer Strongbox (maps)", ["StrongBoxes/Cartographer", "StrongBoxes/CartographerLowMaps", "StrongBoxes/CartographerMidMaps", "StrongBoxes/CartographerHighMaps", "StrongBoxes/CartographerEndMaps", "StrongBoxes/CartographerSafehouse", "StrongBoxes/CartographerHardMode", "StrongBoxes/CartographerLowMapsHardMode", "StrongBoxes/CartographerMidMapsHardMode", "StrongBoxes/CartographerHighMapsHardMode", "StrongBoxes/CartographerEndMapsHardMode"], PoE2Name: "Cartographer's Strongbox", PoE2DisplayName: "Cartographer Strongbox (waystones and tablets)", PoE2InferredPathStem: "Cartographer"),
+            new("blacksmith", "Blacksmith Strongbox (weapons)", ["StrongBoxes/Arsenal", "StrongBoxes/ArsenalHardMode"]),
+            new("cartographer", "Cartographer Strongbox (maps)", ["StrongBoxes/Cartographer", "StrongBoxes/CartographerLowMaps", "StrongBoxes/CartographerMidMaps", "StrongBoxes/CartographerHighMaps", "StrongBoxes/CartographerEndMaps", "StrongBoxes/CartographerSafehouse", "StrongBoxes/CartographerHardMode", "StrongBoxes/CartographerLowMapsHardMode", "StrongBoxes/CartographerMidMapsHardMode", "StrongBoxes/CartographerHighMapsHardMode", "StrongBoxes/CartographerEndMapsHardMode"], PoE2DisplayName: "Cartographer Strongbox (waystones and tablets)"),
             new("diviner", "Diviner Strongbox (divination cards)", ["StrongBoxes/StrongboxDivination", "StrongBoxes/StrongboxDivinationShaper"], ItemCategoryCatalog.Game.PoE1),
             new("gemcutter", "Gemcutter Strongbox (gems)", ["StrongBoxes/Gemcutter", "StrongBoxes/GemcutterHardMode", "StrongBoxes/GemcutterGrandmaster"], ItemCategoryCatalog.Game.PoE1),
-            new("jeweller", "Jeweller Strongbox (jewellery)", ["StrongBoxes/Jeweller", "StrongBoxes/JewellerHardMode"], PoE2Name: "Jeweller's Strongbox", PoE2InferredPathStem: "Jeweller"),
-            new("large", "Large Strongbox (+ quantity)", ["StrongBoxes/Large", "StrongBoxes/LargeHardMode", "StrongBoxes/LargeGrandmaster"], PoE2Name: "Large Strongbox", PoE2MetadataIdentifiers: ["StrongBoxes/LargeStrongboxHigh"], PoE2InferredPathStem: "Large"),
-            new("ornate", "Ornate Strongbox (+ rarity)", ["StrongBoxes/Ornate", "StrongBoxes/OrnateHardMode", "StrongBoxes/OrnateGrandmaster"], PoE2Name: "Ornate Strongbox", PoE2InferredPathStem: "Ornate"),
+            new("jeweller", "Jeweller Strongbox (jewellery)", ["StrongBoxes/Jeweller", "StrongBoxes/JewellerHardMode"]),
+            new("large", "Large Strongbox (+ quantity)", ["StrongBoxes/Large", "StrongBoxes/LargeHardMode", "StrongBoxes/LargeGrandmaster"], PoE2MetadataIdentifiers: ["StrongBoxes/LargeStrongboxHigh"]),
+            new("ornate", "Ornate Strongbox (+ rarity)", ["StrongBoxes/Ornate", "StrongBoxes/OrnateHardMode", "StrongBoxes/OrnateGrandmaster"]),
             new("operative", "Operative Strongbox (scarabs)", ["StrongBoxes/StrongboxScarab", "StrongBoxes/StrongboxScarabHardMode"], ItemCategoryCatalog.Game.PoE1),
             new("opalescent", "Opalescent Strongbox (jewels)", ["StrongBox/StrongboxJewels", "StrongBoxes/StrongboxJewels", "StrongBoxes/StrongboxJewelsHardMode"], ItemCategoryCatalog.Game.PoE1),
             new("unique-strongbox", "Unique Strongboxes (varies)", ["special:strongbox-unique"]),
             new("vaal-vessel", "Vaal Vessel (corrupted items)", ["StrongBoxes/VaalTempleChest", "StrongBoxes/VaalEmpoweredChest", "StrongBoxes/VaultsOfAtziriUniqueChest"], ItemCategoryCatalog.Game.PoE1),
-            new("arcane", "Arcane Strongbox (caster weapons and foci)", [], ItemCategoryCatalog.Game.PoE2, "Arcane Strongbox", PoE2InferredPathStem: "Arcane"),
-            new("researcher", "Researcher's Strongbox (currency)", [], ItemCategoryCatalog.Game.PoE2, "Researcher's Strongbox", PoE2MetadataIdentifiers: ["StrongBoxes/ResearchStrongboxHigh"], PoE2InferredPathStem: "Research"),
-            new("solidified-corruption", "Solidified Corruption", [], ItemCategoryCatalog.Game.PoE2, "Solidified Corruption", PoE2InferredPathStem: "SolidifiedCorruption"),
-            new("abyssal-trove", "Abyssal Trove Strongbox (mixed loot)", [], ItemCategoryCatalog.Game.PoE2, "Abyssal Trove Strongbox", PoE2InferredPathStem: "AbyssalTrove"),
-            new("abyssal-coffer", "Abyssal Coffer Strongbox (currency)", [], ItemCategoryCatalog.Game.PoE2, "Abyssal Coffer Strongbox", PoE2InferredPathStem: "AbyssalCoffer"),
-            new("abyssal-arsenal", "Abyssal Arsenal Strongbox (weapons)", [], ItemCategoryCatalog.Game.PoE2, "Abyssal Arsenal Strongbox", PoE2InferredPathStem: "AbyssalArsenal"),
-            new("abyssal-armoury", "Abyssal Armoury Strongbox (armour)", [], ItemCategoryCatalog.Game.PoE2, "Abyssal Armoury Strongbox", PoE2InferredPathStem: "AbyssalArmoury"),
-            new("abyssal-cache", "Abyssal Cache Strongbox (jewellery and jewels)", [], ItemCategoryCatalog.Game.PoE2, "Abyssal Cache Strongbox", PoE2InferredPathStem: "AbyssalCache")
+            new("arcane", "Arcane Strongbox (caster weapons and foci)", [], ItemCategoryCatalog.Game.PoE2),
+            new("researcher", "Researcher's Strongbox (currency)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["StrongBoxes/ResearchStrongboxHigh"]),
+            new("solidified-corruption", "Solidified Corruption", [], ItemCategoryCatalog.Game.PoE2),
+            new("abyssal-trove", "Abyssal Trove Strongbox (mixed loot)", [], ItemCategoryCatalog.Game.PoE2),
+            new("abyssal-coffer", "Abyssal Coffer Strongbox (currency)", [], ItemCategoryCatalog.Game.PoE2),
+            new("abyssal-arsenal", "Abyssal Arsenal Strongbox (weapons)", [], ItemCategoryCatalog.Game.PoE2),
+            new("abyssal-armoury", "Abyssal Armoury Strongbox (armour)", [], ItemCategoryCatalog.Game.PoE2),
+            new("abyssal-cache", "Abyssal Cache Strongbox (jewellery and jewels)", [], ItemCategoryCatalog.Game.PoE2)
         ];
 
         internal static readonly Dictionary<string, StrongboxFilterEntry> StrongboxTableEntriesById =
             BuildIdLookup(StrongboxTableEntries, static x => x.Id);
-
-        internal static readonly HashSet<string> PoE2UniqueStrongboxNames = new(StringComparer.OrdinalIgnoreCase)
-        {
-            "Ixchel's Torment", "Ogham's Legacy", "Ventor's Contraption", "The Rain Festival Beetle",
-            "For Utopia", "Legacy of the Order"
-        };
 
         internal static readonly string[] StrongboxDefaultClickIds =
         [

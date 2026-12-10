@@ -7,6 +7,7 @@ namespace ClickIt.Core.Settings.Mechanics
         private static readonly HashSet<string> PoE1Only = new(StringComparer.OrdinalIgnoreCase)
         {
             MechanicIds.Blight, MechanicIds.BlightCyst, MechanicIds.LabyrinthTrials,
+            MechanicIds.Simulacrum, MechanicIds.Beyond,
             MechanicIds.Betrayal, MechanicIds.LegionPillars, MechanicIds.Sentinel,
             MechanicIds.Fates, MechanicIds.Memories, MechanicIds.Harvest,
             MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumWindow, MechanicIds.UltimatumCursedCurrency,
@@ -29,11 +30,18 @@ namespace ClickIt.Core.Settings.Mechanics
 
         private static readonly HashSet<string> PoE2Only = new(StringComparer.OrdinalIgnoreCase)
         {
-            MechanicIds.AbyssChests, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches
+            MechanicIds.AbyssChests, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches,
+            MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon
+        };
+
+        private static readonly HashSet<string> PoE2WithoutMetadata = new(StringComparer.OrdinalIgnoreCase)
+        {
+            MechanicIds.BasicChests, MechanicIds.AbyssChests, MechanicIds.BreachHands,
+            MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches
         };
 
         internal static bool IsAvailable(string id, bool isPoE2)
-            => isPoE2 ? !PoE1Only.Contains(id) : !PoE2Only.Contains(id);
+            => isPoE2 ? !PoE1Only.Contains(id) && !PoE2WithoutMetadata.Contains(id) : !PoE2Only.Contains(id);
 
         public static readonly MechanicPriorityEntry[] Entries =
         [
@@ -59,6 +67,7 @@ namespace ClickIt.Core.Settings.Mechanics
             new(MechanicIds.Betrayal, "Betrayal"),
             new(MechanicIds.Blight, "Blight"),
             new(MechanicIds.BreachNodes, "Breach Nodes"),
+            new(MechanicIds.VaalBeacon, "Vaal Beacon"),
             new(MechanicIds.LegionPillars, "Legion Pillars"),
             new(MechanicIds.Beyond, "Beyond"),
             new(MechanicIds.Sentinel, "Sentinel"),
@@ -107,6 +116,7 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.Sanctum,
             MechanicIds.Blight,
             MechanicIds.BreachNodes,
+            MechanicIds.VaalBeacon,
             MechanicIds.LegionPillars,
             MechanicIds.Beyond,
             MechanicIds.Sentinel,
