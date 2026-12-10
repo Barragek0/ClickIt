@@ -27,6 +27,10 @@ The test project should stay separate from the main project as much as possible.
 - Keep test namespaces aligned with the runtime owner instead of flattening them into broad buckets.
 - Put support fixtures in `Tests/Shared/TestUtils/` unless they are tightly coupled to one feature.
 
+## Test layout
+
+Place tests that apply to both hosts in `Tests/Shared`, PoE1-only tests in `Tests/PoE1`, and PoE2-only tests in `Tests/PoE2`. Each host compiles and runs the shared tests together with its own host-specific tests; the other host's folder is excluded. Shared tests run once for each host because they exercise separate builds and host references.
+
 ## Running Tests Locally
 
 Run the PoE1 tests in Debug through the guarded script from the repository root, replacing the example path with your ExileAPI installation:
@@ -37,11 +41,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-dotnet-
 
 The normal `Test`, `Build and Test`, coverage, and CI entry points start a hidden sidecar monitor from `Tests/Scripts/memory-guard.ps1`. That sidecar watches combined `testhost*` memory, writes a temporary trip file if the threshold is exceeded, and the caller prints a memory-guard failure after `dotnet test` completes. Set `CLICKIT_TEST_MEMORY_THRESHOLD_MB` if you need to override the default `2048` MB threshold locally.
 
-The **Build and Test** task in `.vscode/tasks.sample.json` builds and runs guarded tests for both hosts, stages each DLL in its own compiled-artifact folder, and verifies formatting. A fresh checkout needs local references for both hosts. Set `exapiPackage` to the PoE1 installation containing `ExileCore.dll`, `GameOffsets.dll`, `ProcessMemoryUtilities.dll`, `Hexa.NET.ImGui.dll` and `HexaGen.Runtime.dll`. Set `exilecore2Package` to the PoE2 installation containing `ExileCore2.dll`, `GameOffsets2.dll`, `ProcessMemoryUtilities.dll`, `Hexa.NET.ImGui.dll`, `HexaGen.Runtime.dll`, `MoreLinq.dll` and `Serilog.dll`. Separate folders containing copies also work. See the root README for the PoE1 fallback and command-line examples. The encrypted CI bundles do not provide plaintext references to a normal checkout. A local task may additionally install the PoE2 DLL into that host's compiled-plugin folder.
-
+The **Build and Test** task in `.vscode/tasks.sample.json` builds and runs guarded tests for both hosts and verifies formatting. Copy the required DLLs into `ThirdParty/PoE1/` and `ThirdParty/PoE2/` as listed in the root README. Run **Build and Test: PoE1** or **Build and Test: PoE2** when only one host's references are available. Host-specific subfolders or a compatible flat `ThirdParty/` folder are selected automatically. Explicit package paths still take precedence. The encrypted CI bundles do not provide plaintext references to a normal checkout.
 The build, guarded-test, and coverage scripts share `-ClickItHost PoE1|PoE2`, defaulting to PoE1. Use `-ExapiPackagePath` for an explicitly installed PoE1 reference folder and `-ExileCore2PackagePath` for PoE2. Both select the full product and the applicable regression graph. Do not supply both package paths or override host properties through extra test arguments. A passing build or test suite does not establish live host behavior.
 
-The host contract checks remain isolated probes, not separate products. Shared behavioral and settings-isolation fixtures live in Tests/Platforms/Contract; host-specific fixtures and native aliases live under Tests/Platforms/PoE1 and Tests/Platforms/PoE2. The PoE2 test graph excludes PoE1-only fixtures and exercises the actual PoE2 product scheduler. PoE1 outputs use `artifacts/Plugins/Compiled/ClickIt` and `Tests/TestResults`; PoE2 uses separate `artifacts/Plugins/Compiled/ClickIt-PoE2` and `Tests/TestResults-PoE2` directories. To customize a guarded test's results directory, use `-ResultsDirectory`; to customize build staging, use `-PluginOutputPath`.
+The host contract checks remain isolated probes, not separate products. Shared behavioral and settings-isolation fixtures live in Tests/Shared/Contract; host-specific fixtures and native aliases live under Tests/PoE1 and Tests/PoE2. The PoE2 test graph excludes PoE1-only fixtures and exercises the actual PoE2 product scheduler. PoE1 outputs use `artifacts/Plugins/Compiled/ClickIt` and `Tests/TestResults`; PoE2 uses separate `artifacts/Plugins/Compiled/ClickIt-PoE2` and `Tests/TestResults-PoE2` directories. To customize a guarded test's results directory, use `-ResultsDirectory`; to customize build staging, use `-PluginOutputPath`.
 
 ## Coverage
 

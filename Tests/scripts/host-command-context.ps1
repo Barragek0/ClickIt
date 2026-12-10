@@ -49,8 +49,27 @@ function Resolve-ClickItCommandContext {
 
     $poe1Package = Resolve-ClickItFullPath $ExapiPackagePath $RepoRoot
     $poe2Package = Resolve-ClickItFullPath $ExileCore2PackagePath $RepoRoot
+    if ($ClickItHost -eq 'PoE1' -and -not $poe1Package) {
+        $localPoE1 = Join-Path $RepoRoot 'ThirdParty/PoE1'
+        $flatReferences = Join-Path $RepoRoot 'ThirdParty'
+        if (Test-Path -LiteralPath (Join-Path $localPoE1 'ExileCore.dll') -PathType Leaf) {
+            $poe1Package = $localPoE1
+        } elseif ((Test-Path -LiteralPath (Join-Path $flatReferences 'ExileCore.dll') -PathType Leaf) -and
+                  (Test-Path -LiteralPath (Join-Path $flatReferences 'Hexa.NET.ImGui.dll') -PathType Leaf) -and
+                  (Test-Path -LiteralPath (Join-Path $flatReferences 'HexaGen.Runtime.dll') -PathType Leaf)) {
+            $poe1Package = $flatReferences
+        }
+    }
     if ($ClickItHost -eq 'PoE2' -and -not $poe2Package) {
-        $poe2Package = Resolve-ClickItFullPath '..\..\PoeHelper\PoE2' $RepoRoot
+        $localPoE2 = Join-Path $RepoRoot 'ThirdParty/PoE2'
+        $flatReferences = Join-Path $RepoRoot 'ThirdParty'
+        if (Test-Path -LiteralPath (Join-Path $localPoE2 'ExileCore2.dll') -PathType Leaf) {
+            $poe2Package = $localPoE2
+        } elseif (Test-Path -LiteralPath (Join-Path $flatReferences 'ExileCore2.dll') -PathType Leaf) {
+            $poe2Package = $flatReferences
+        } else {
+            $poe2Package = Resolve-ClickItFullPath '..\..\PoeHelper\PoE2' $RepoRoot
+        }
     }
     $package = if ($ClickItHost -eq 'PoE1') { $poe1Package } else { $poe2Package }
     if ($package) {

@@ -1,0 +1,587 @@
+namespace ClickIt.Tests.UI
+{
+    [TestClass]
+    public class MechanicsTableVisibilityTests
+    {
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void ResetVisibleMechanics_LeavesHiddenSettingsUnchanged()
+        {
+            var settings = new ClickItSettings();
+            IReadOnlyList<MechanicToggleTableEntry> entries = settings.GetMechanicTableEntries();
+            MechanicToggleTableEntry hidden = entries.Single(entry => entry.Id == MechanicIds.Blight);
+            MechanicToggleTableEntry visible = entries.Single(entry => entry.Id == MechanicIds.Items);
+            hidden.Node.Value = !hidden.DefaultEnabled;
+            visible.Node.Value = !visible.DefaultEnabled;
+            var renderer = new MechanicsTablePanelRenderer(settings, null!);
+
+            typeof(MechanicsTablePanelRenderer).GetMethod("ResetMechanicsTableDefaults", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(renderer, null);
+
+            hidden.Node.Value.Should().Be(!hidden.DefaultEnabled);
+            visible.Node.Value.Should().Be(visible.DefaultEnabled);
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void ResetVisiblePriorities_PreservesHiddenOrderAndOptions()
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureMechanicPrioritiesInitialized(settings);
+            settings.MechanicPriorityIgnoreDistanceIds.Add(MechanicIds.Blight);
+            settings.MechanicPriorityIgnoreDistanceWithinById[MechanicIds.Blight] = 137;
+            settings.MechanicPriorityIgnoreDistanceIds.Add(MechanicIds.Items);
+            settings.MechanicPriorityIgnoreDistanceWithinById[MechanicIds.Items] = 137;
+            settings.MechanicPriorityOrder.Reverse();
+            int hiddenIndex = settings.MechanicPriorityOrder.IndexOf(MechanicIds.Blight);
+
+            MechanicSettingsVisibility.ResetVisiblePriorities(settings);
+
+            settings.MechanicPriorityOrder[hiddenIndex].Should().Be(MechanicIds.Blight);
+            settings.MechanicPriorityIgnoreDistanceIds.Should().Contain(MechanicIds.Blight).And.NotContain(MechanicIds.Items);
+            settings.MechanicPriorityIgnoreDistanceWithinById[MechanicIds.Blight].Should().Be(137);
+            settings.MechanicPriorityIgnoreDistanceWithinById[MechanicIds.Items].Should().Be(ClickItSettings.MechanicIgnoreDistanceWithinDefault);
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void ResetVisibleItemsAndStrongboxes_PreservesHiddenSelections()
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            SettingsDefaultsService.EnsureStrongboxFiltersInitialized(settings);
+            settings.ItemTypeWhitelistIds.Remove("divination-cards");
+            settings.ItemTypeBlacklistIds.Add("divination-cards");
+            settings.ItemTypeWhitelistIds.Remove("currency");
+            settings.ItemTypeBlacklistIds.Add("currency");
+            settings.StrongboxClickIds.Remove("diviner");
+            settings.StrongboxDontClickIds.Add("diviner");
+            settings.StrongboxClickIds.Remove("regular");
+            settings.StrongboxDontClickIds.Add("regular");
+
+            MechanicSettingsVisibility.ResetVisibleItemCategories(settings);
+            MechanicSettingsVisibility.ResetVisibleStrongboxTypes(settings);
+
+            settings.ItemTypeBlacklistIds.Should().Contain("divination-cards").And.NotContain("currency");
+            settings.ItemTypeWhitelistIds.Should().Contain("currency").And.NotContain("divination-cards");
+            settings.StrongboxDontClickIds.Should().Contain("diviner").And.Contain("regular");
+            settings.StrongboxClickIds.Should().NotContain("regular").And.NotContain("diviner");
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("Metadata/Items/SoulCores/RuneFire")]
+        [DataRow("Metadata/Items/SoulCores/RuneSpecial25")]
+        [DataRow("Metadata/Items/SoulCores/RuneColdGreater")]
+        [DataRow("Metadata/Items/SoulCores/EmergentVigour")]
+        [DataRow("Metadata/Items/SoulCores/CarvedCunning")]
+        [DataRow("Metadata/Items/SoulCores/AugmentAnoint")]
+        [DataRow("Metadata/Items/Maps/MapKeyTier14")]
+        [DataRow("Metadata/Items/TowerAugment/RitualAugment")]
+        [DataRow("Metadata/Items/MapFragments/CurrencyWildwoodFragment")]
+        [DataRow("Metadata/Items/Currency/AbyssalBenchTicketWeaponHigh")]
+        [DataRow("Metadata/Items/Expedition/Expedition2Logbook")]
+        [DataRow("Metadata/Items/Expedition/Expedition2LogbookSpecial")]
+        [DataRow("Metadata/Items/Currency/CurrencyCorrupt")]
+        [DataRow("Metadata/Items/Brequel/FruitCurrency")]
+        [DataRow("Metadata/Items/Ultimatum/UltimatumKeyNew")]
+        [DataRow("Metadata/Items/Sanctum/SanctumKey")]
+        public void CapturedAndPublishedPoE2Items_MatchTheirDefaultClickFilters(string path)
+        {
+            var settings = new ClickItSettings();
+            IReadOnlyList<string> click = settings.GetItemTypeWhitelistMetadataIdentifiers();
+            IReadOnlyList<string> dontClick = settings.GetItemTypeBlacklistMetadataIdentifiers();
+
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, click).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, dontClick).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void NewCategories_InheritExistingParentSelectionsWithoutRemovingSavedIds()
+        {
+            var settings = new ClickItSettings();
+            settings.ItemTypeWhitelistIds = ["flasks"];
+            settings.ItemTypeBlacklistIds = ["maps", "currency"];
+
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+
+            settings.ItemTypeBlacklistIds.Should().Contain(["maps", "waystones", "currency", "essences", "catalysts", "liquid-emotions"]);
+            settings.ItemTypeWhitelistIds.Should().Contain(["flasks", "charms"]);
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void SeparateCurrencyAndCharmCategories_DoNotOverrideOneAnother()
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            settings.ItemTypeWhitelistIds.Remove("currency");
+            settings.ItemTypeBlacklistIds.Add("currency");
+            settings.ItemTypeBlacklistIds.Remove("charms");
+            settings.ItemTypeWhitelistIds.Add("charms");
+
+            IReadOnlyList<string> click = settings.GetItemTypeWhitelistMetadataIdentifiers();
+            IReadOnlyList<string> dontClick = settings.GetItemTypeBlacklistMetadataIdentifiers();
+            foreach (string path in new[] { "Metadata/Items/Currency/CurrencyEssenceLife", "Metadata/Items/Currency/CurrencyJewelleryQualityLife", "Metadata/Items/Flasks/FourCharm1" })
+            {
+                MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, click).Should().BeTrue(path);
+                MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, dontClick).Should().BeFalse(path);
+            }
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Items/Currency/CurrencyModValues", string.Empty, dontClick).Should().BeTrue();
+
+            var policy = new WorldItemMetadataPolicy();
+            var clickSettings = new ClickSettings { ItemTypeWhitelistMetadata = click, ItemTypeBlacklistMetadata = dontClick };
+            policy.ShouldAllowWorldItemByMetadata(clickSettings, "Metadata/Items/Currency/CurrencyJewelleryQualityLife", null!, null, null, static (_, _) => true).Should().BeTrue();
+            policy.ShouldAllowWorldItemByMetadata(clickSettings, "Metadata/Items/Currency/CurrencyModValues", null!, null, null, static (_, _) => true).Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [DataRow("Metadata/Items/Currency/CurrencyPerfectEssenceDefences")]
+        [DataRow("Metadata/Items/Currency/CurrencyPerfectEssenceLife")]
+        [DataRow("Metadata/Items/Currency/CurrencyGreaterEssenceDefences")]
+        [DataRow("Metadata/Items/Currency/CurrencyEssenceDefences")]
+        [DataRow("Metadata/Items/Currency/CurrencyLesserEssenceDefences")]
+        [TestCategory("Regression")]
+        public void EssenceFilter_OverridesGeneralCurrencyInBothDirections(string essencePath)
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            settings.ItemTypeWhitelistIds.Add("currency");
+            settings.ItemTypeBlacklistIds.Remove("currency");
+            settings.ItemTypeWhitelistIds.Remove("essences");
+            settings.ItemTypeBlacklistIds.Add("essences");
+            var policy = new WorldItemMetadataPolicy();
+            var clickSettings = new ClickSettings
+            {
+                ItemTypeWhitelistMetadata = settings.GetItemTypeWhitelistMetadataIdentifiers(),
+                ItemTypeBlacklistMetadata = settings.GetItemTypeBlacklistMetadataIdentifiers()
+            };
+
+            policy.ShouldAllowWorldItemByMetadata(clickSettings, essencePath, null!, null, null, static (_, _) => true).Should().BeFalse();
+            policy.ShouldAllowWorldItemByMetadata(clickSettings, "Metadata/Items/Currency/CurrencyModValues", null!, null, null, static (_, _) => true).Should().BeTrue();
+
+            settings.ItemTypeWhitelistIds.Remove("currency");
+            settings.ItemTypeBlacklistIds.Add("currency");
+            settings.ItemTypeBlacklistIds.Remove("essences");
+            settings.ItemTypeWhitelistIds.Add("essences");
+            clickSettings.ItemTypeWhitelistMetadata = settings.GetItemTypeWhitelistMetadataIdentifiers();
+            clickSettings.ItemTypeBlacklistMetadata = settings.GetItemTypeBlacklistMetadataIdentifiers();
+
+            policy.ShouldAllowWorldItemByMetadata(clickSettings, essencePath, null!, null, null, static (_, _) => true).Should().BeTrue();
+            policy.ShouldAllowWorldItemByMetadata(clickSettings, "Metadata/Items/Currency/CurrencyModValues", null!, null, null, static (_, _) => true).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ExpeditionSagasAndLogbooks_FollowTheirOwnCategories()
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            settings.ItemTypeWhitelistIds.Remove("omens");
+            settings.ItemTypeBlacklistIds.Add("omens");
+            settings.ItemTypeBlacklistIds.Remove("expedition-logbooks");
+            settings.ItemTypeWhitelistIds.Add("expedition-logbooks");
+            var clickSettings = new ClickSettings
+            {
+                ItemTypeWhitelistMetadata = settings.GetItemTypeWhitelistMetadataIdentifiers(),
+                ItemTypeBlacklistMetadata = settings.GetItemTypeBlacklistMetadataIdentifiers()
+            };
+            var policy = new WorldItemMetadataPolicy();
+
+            policy.ShouldAllowWorldItemByMetadata(clickSettings, "Metadata/Items/Expedition/Expedition2Logbook", null!, null, null, static (_, _) => true).Should().BeTrue();
+            policy.ShouldAllowWorldItemByMetadata(clickSettings, "Metadata/Items/Expedition/Expedition2LogbookSpecial", null!, null, null, static (_, _) => true).Should().BeFalse();
+            policy.ShouldAllowWorldItemByMetadata(clickSettings, "Metadata/Items/Expedition/Expedition2LogbookMedved", null!, null, null, static (_, _) => true).Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [DataRow("regular", "Strongbox")]
+        [DataRow("armourer", "Armourer's Strongbox")]
+        [DataRow("arcane", "Arcane Strongbox")]
+        [DataRow("abyssal-trove", "Abyssal Trove Strongbox")]
+        [TestCategory("Regression")]
+        public void PoE2Strongboxes_WithoutObservedMetadataAreUnavailable(string id, string name)
+        {
+            var settings = new ClickItSettings { StrongboxClickIds = [id] };
+            MechanicSettingsVisibility.IsStrongboxTypeVisible(id, true).Should().BeFalse();
+            settings.GetStrongboxClickMetadataIdentifiers().Should().BeEmpty();
+            MechanicClassifier.IsStrongboxIdentity("Metadata/Chests/Unknown", name).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void PoE2Strongboxes_RequireMetadataInsteadOfName()
+        {
+            MechanicClassifier.IsStrongboxIdentity("", "Large Strongbox").Should().BeFalse();
+            MechanicClassifier.IsStrongboxIdentity("Metadata/Chests/Unknown", "Large Abyssal Trove").Should().BeFalse();
+            MechanicClassifier.IsStrongboxIdentity("Metadata/Chests/Unknown", "Unrelated Strongbox Name").Should().BeFalse();
+            MechanicClassifier.IsStrongboxIdentity("Metadata/Items/Unknown", "Large Strongbox").Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void PoE2StrongboxTable_ContainsDocumentedTypesAndExcludesPoE1OnlyEntries()
+        {
+            string[] visible = ClickItSettings.StrongboxTableEntries
+                .Where(entry => MechanicSettingsVisibility.IsStrongboxTypeVisible(entry.Id, true))
+                .Select(entry => entry.Id).ToArray();
+            visible.Should().BeEquivalentTo(["large", "researcher"]);
+            ClickItSettings.StrongboxTableEntries.Where(entry => !entry.IsAvailable(true))
+                .Should().OnlyContain(entry => !visible.Contains(entry.Id));
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("Chests/StrongBoxes/LargeStrongboxHigh")]
+        [DataRow("Metadata/Chests/StrongBoxes/LargeStrongboxHigh")]
+        public void LargeStrongbox_UsesItsObservedPoE2MetadataWithoutMatchingRegular(string path)
+        {
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"], StrongboxDontClickIds = ["regular"] };
+            IReadOnlyList<string> click = settings.GetStrongboxClickMetadataIdentifiers();
+            IReadOnlyList<string> dontClick = settings.GetStrongboxDontClickMetadataIdentifiers();
+
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, click).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, dontClick).Should().BeFalse();
+            StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, click, dontClick, false).Should().BeTrue();
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("StrongBoxes/ResearchStrongboxHigh")]
+        [DataRow("Metadata/Chests/StrongBoxes/ResearchStrongboxHigh")]
+        public void ResearcherStrongbox_UsesObservedPathEvenWhenRenderNameIsUnavailable(string path)
+        {
+            var settings = new ClickItSettings { StrongboxClickIds = ["researcher"], StrongboxDontClickIds = ["regular"] };
+            IReadOnlyList<string> click = settings.GetStrongboxClickMetadataIdentifiers();
+            IReadOnlyList<string> dontClick = settings.GetStrongboxDontClickMetadataIdentifiers();
+
+            MechanicClassifier.IsStrongboxIdentity(path, string.Empty).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, click).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, dontClick).Should().BeFalse();
+            StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, click, dontClick, false).Should().BeTrue();
+            StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, dontClick, click, false).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2Strongboxes_InferredPathsDoNotMatch()
+        {
+            var settings = new ClickItSettings { StrongboxClickIds = ["large", "researcher"] };
+            var click = settings.GetStrongboxClickMetadataIdentifiers();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Chests/StrongBoxes/LargeStrongboxLow", "Large Strongbox", click).Should().BeFalse();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Chests/StrongBoxes/ResearchStrongbox", "Researcher's Strongbox", click).Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [DataRow("Abyssal Trove")]
+        [DataRow("Clasped Hand")]
+        [DataRow("Excavated Chest")]
+        [DataRow("Vaal Chest")]
+        [DataRow("Bronze Cache")]
+        [TestCategory("Regression")]
+        public void PoE2LeagueChests_NameWithoutMetadataDoesNotMatch(string name)
+        {
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, "Metadata/Chests/Unknown", name).Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2ChestRules_RespectSpecificPathsAndDoNotGuessMissingNames()
+        {
+            const string breachPath = "Metadata/Chests/Breach/BreachBoxChest02";
+            var enabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { MechanicIds.BreachGraspingCoffers };
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, enabled, EntityType.Chest, breachPath, "Chest")
+                .Should().Be(MechanicIds.BreachGraspingCoffers);
+            enabled.Clear();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, enabled, EntityType.Chest, breachPath, "Chest")
+                .Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, enabled, EntityType.Chest, "Metadata/Chests/Unknown", "")
+                .Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void VaalBeaconChest_RequiresItsMetadataAndBothLeagueChestToggles()
+        {
+            const string path = "Metadata/Terrain/LeagueIncursion/EncounterChest";
+            var enabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { MechanicIds.VaalBeaconChests };
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest,
+                "Metadata/Terrain/LeagueIncursionNew/IncursionPedestalEncounter", "").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, path, "")
+                .Should().Be(MechanicIds.VaalBeaconChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, enabled, EntityType.Chest, path, "")
+                .Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Other", "Vaal Beacon Chest")
+                .Should().BeNull();
+            enabled.Clear();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, path, "")
+                .Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void PoE2ChestSettings_WithoutMetadataAreHiddenAndExcludedFromSnapshot()
+        {
+            var settings = new ClickItSettings();
+            var ids = new[] { MechanicIds.AbyssChests, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches };
+            var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            enabled.Should().NotContain(MechanicIds.HeistSecureLocker)
+                .And.NotContain(MechanicIds.MirageGoldenDjinnCache)
+                .And.NotContain(MechanicIds.BlightCyst)
+                .And.NotContain(MechanicIds.LegionChest)
+                .And.NotContain(MechanicIds.SynthesisSynthesisedStash)
+                .And.NotContain(MechanicIds.AllflameCursedTreasure)
+                .And.NotContain(MechanicIds.DelveCurrency);
+            foreach (string id in ids)
+            {
+                var entry = settings.GetMechanicTableEntries().Single(x => x.Id == id);
+                MechanicSettingsVisibility.IsVisible(entry, true).Should().BeFalse();
+                MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+                enabled.Should().NotContain(id);
+            }
+            var beacon = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.VaalBeacon);
+            MechanicSettingsVisibility.IsVisible(beacon, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(beacon, false).Should().BeFalse();
+            MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.VaalBeacon, true).Should().BeTrue();
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/LeagueIncursionNew/IncursionPedestalEncounter").Should().BeTrue();
+            var vaalBeacon = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.VaalBeaconChests);
+            vaalBeacon.Subgroup.Should().Be("Vaal");
+            settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.SekhemasCaches).Subgroup.Should().Be("Sekhemas");
+            MechanicSettingsVisibility.IsVisible(vaalBeacon, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(vaalBeacon, false).Should().BeFalse();
+            enabled.Should().Contain(MechanicIds.VaalBeaconChests);
+            settings.ClickVaalBeaconChests.Value = false;
+            ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true).Should().NotContain(MechanicIds.VaalBeaconChests);
+            settings.ClickAbyssChests.Value = false;
+            ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true).Should().NotContain(MechanicIds.AbyssChests);
+        }
+
+        [DataTestMethod]
+        [DataRow("Large Chest")]
+        [DataRow("Submerged Chest")]
+        [DataRow("Tangled Chest")]
+        [DataRow("Basket")]
+        [TestCategory("Regression")]
+        public void PoE2OrdinaryContainers_WithoutMetadataAreNotSelected(string name)
+            => MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, false, false, null, EntityType.Chest, "", name).Should().BeNull();
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("Metadata/Items/QuestItems/SoulCores/RuneBlankQuest", "runes")]
+        [DataRow("Metadata/Items/QuestItems/Sanctum/SanctumKeyQuest", "sanctum-research")]
+        [DataRow("Metadata/Items/QuestItems/UltimatumKeyQuest", "inscribed-ultimatums")]
+        [DataRow("Metadata/Items/QuestItems/Gallows/Incursion/AtziriBossVaultKey", "vault-keys")]
+        [DataRow("Metadata/Items/Currency/CastawayExplosive", "currency")]
+        public void QuestItems_DoNotInheritOtherItemCategories(string path, string otherCategory)
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            settings.ItemTypeWhitelistIds.Add(otherCategory);
+            settings.ItemTypeBlacklistIds.Remove(otherCategory);
+            settings.ItemTypeWhitelistIds.Remove("quest-items");
+            settings.ItemTypeBlacklistIds.Add("quest-items");
+            var clickSettings = new ClickSettings
+            {
+                ItemTypeWhitelistMetadata = settings.GetItemTypeWhitelistMetadataIdentifiers(),
+                ItemTypeBlacklistMetadata = settings.GetItemTypeBlacklistMetadataIdentifiers()
+            };
+            var policy = new WorldItemMetadataPolicy();
+            policy.ShouldAllowWorldItemByMetadata(clickSettings, path, null!, null, null, static (_, _) => true).Should().BeFalse();
+
+            settings.ItemTypeWhitelistIds.Remove(otherCategory);
+            settings.ItemTypeBlacklistIds.Add(otherCategory);
+            settings.ItemTypeBlacklistIds.Remove("quest-items");
+            settings.ItemTypeWhitelistIds.Add("quest-items");
+            clickSettings.ItemTypeWhitelistMetadata = settings.GetItemTypeWhitelistMetadataIdentifiers();
+            clickSettings.ItemTypeBlacklistMetadata = settings.GetItemTypeBlacklistMetadataIdentifiers();
+            policy.ShouldAllowWorldItemByMetadata(clickSettings, path, null!, null, null, static (_, _) => true).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2EssenceSelection_SeparatesTiersAndRetainsSavedPoE1Names()
+        {
+            var settings = new ClickItSettings();
+            settings.EssenceDontCorruptNames.UnionWith(settings.EssenceCorruptNames);
+            settings.EssenceCorruptNames.Clear();
+            settings.EssenceCorruptNames.Add("Essence of Flames");
+            settings.EssenceDontCorruptNames.Remove("Essence of Flames");
+            settings.EssenceCorruptNames.Add("Screaming Essence of Misery");
+
+            EssenceService.IsSelectedForCorruption(settings, new ElementAdapterStub("Essence of Flames")).Should().BeTrue();
+            EssenceService.IsSelectedForCorruption(settings, new ElementAdapterStub("Greater Essence of Flames")).Should().BeFalse();
+            EssenceService.IsSelectedForCorruption(settings, new ElementAdapterStub("Lesser Essence of Flames")).Should().BeFalse();
+            EssenceService.IsSelectedForCorruption(settings, new ElementAdapterStub("Perfect Essence of Flames")).Should().BeFalse();
+            settings.EssenceCorruptNames.Should().Contain("Screaming Essence of Misery");
+            settings.GetCorruptEssenceNames().Should().NotContain("Screaming Essence of Misery");
+            EssenceService.IsBlockedBySafeguard(settings, new ElementAdapterStub("Essence of the Abyss")).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void ResetPoE2Essences_PreservesHiddenPoE1Selections()
+        {
+            var settings = new ClickItSettings();
+            settings.EssenceCorruptNames.Add("Screaming Essence of Misery");
+            settings.EssenceCorruptNames.Add("Greater Essence of Flames");
+            settings.EssenceDontCorruptNames.Remove("Greater Essence of Flames");
+            SettingsDefaultsService.ResetEssenceCorruptionDefaults(settings);
+            settings.EssenceCorruptNames.Should().Contain("Screaming Essence of Misery").And.Contain("Greater Essence of Flames");
+            settings.EssenceDontCorruptNames.Should().NotContain("Greater Essence of Flames");
+            EssenceService.HasCorruptionSelection(settings).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void EssenceDefaults_MigrateOnceAndKeepSubsequentChanges()
+        {
+            var oldSettings = new ClickItSettings
+            {
+                PoE2EssenceDefaultsVersion = 1,
+                EssenceCorruptNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Greater Essence of Ruin" },
+                EssenceDontCorruptNames = new HashSet<string>(ClickItSettings.PoE2EssenceAllNames, StringComparer.OrdinalIgnoreCase)
+            };
+            var migrated = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(oldSettings))!;
+            migrated.EssenceCorruptNames.Should().BeEquivalentTo(ClickItSettings.PoE2DefaultCorruptEssences);
+            migrated.EssenceDontCorruptNames.Should().Contain("Perfect Essence of Battle").And.Contain("Lesser Essence of Battle");
+            migrated.PoE2EssenceDefaultsVersion.Should().Be(2);
+            migrated.EssenceDontCorruptNames.UnionWith(migrated.EssenceCorruptNames);
+            migrated.EssenceCorruptNames.Clear();
+            var deliberatelyDisabled = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(migrated))!;
+            deliberatelyDisabled.EssenceCorruptNames.Should().BeEmpty();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void LesserEssences_RemainLootButAreNotCorruptionChoices()
+        {
+            ClickItSettings.PoE2EssenceTableNames.Should().NotContain(name => name.StartsWith("Lesser ", StringComparison.OrdinalIgnoreCase));
+            var settings = new ClickItSettings();
+            IReadOnlyList<string> click = settings.GetItemTypeWhitelistMetadataIdentifiers();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Items/Currency/CurrencyLesserEssenceLife", string.Empty, click).Should().BeTrue();
+            var root = new ElementAdapterStub("Essence encounter");
+            root.AddChild(new ElementAdapterStub("Greater Essence of Battle"));
+            root.AddChild(new ElementAdapterStub("Lesser Essence of Battle"));
+            EssenceService.IsSelectedForCorruption(settings, root).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void AbyssChestsAndStrongboxes_WithoutMetadataAreNotSelected()
+        {
+            var enabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { MechanicIds.AbyssChests };
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, enabled, EntityType.Chest,
+                "Metadata/Chests/Abyss/Example", "Abyssal Trove").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, enabled, EntityType.Chest,
+                "Metadata/Chests/StrongBoxes/Example", "Abyssal Trove Strongbox").Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ProtectedEssences_VetoCorruptionOfMixedEncounter()
+        {
+            var settings = new ClickItSettings();
+            var root = new ElementAdapterStub("Essence encounter");
+            root.AddChild(new ElementAdapterStub("Greater Essence of Battle"));
+            root.AddChild(new ElementAdapterStub("Perfect Essence of Battle"));
+            EssenceService.IsSelectedForCorruption(settings, root).Should().BeFalse();
+            settings.CorruptAllEssences.Value = true;
+            EssenceService.IsSelectedForCorruption(settings, root).Should().BeTrue();
+        }
+
+        [DataTestMethod]
+        [DataRow("Metadata/Items/Currency/CurrencyVerisiumMetal1")]
+        [DataRow("Metadata/Items/Currency/CurrencyVerisiumAlloy1")]
+        [DataRow("Metadata/Items/Currency/CurrencyArcaneFluxFire")]
+        [DataRow("Metadata/Items/Currency/CurrencyRerollRemnant")]
+        [TestCategory("Regression")]
+        public void ExpeditionMaterials_RespectTheirFilterIndependentlyOfCurrency(string path)
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            settings.ItemTypeWhitelistIds.Add("currency");
+            settings.ItemTypeBlacklistIds.Remove("currency");
+            settings.ItemTypeWhitelistIds.Remove("expedition-materials");
+            settings.ItemTypeBlacklistIds.Add("expedition-materials");
+            var clickSettings = new ClickSettings
+            {
+                ItemTypeWhitelistMetadata = settings.GetItemTypeWhitelistMetadataIdentifiers(),
+                ItemTypeBlacklistMetadata = settings.GetItemTypeBlacklistMetadataIdentifiers()
+            };
+            new WorldItemMetadataPolicy().ShouldAllowWorldItemByMetadata(clickSettings, path, null!, null, null, static (_, _) => true).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void PoE2Subtypes_UseGameSpecificPathsWithoutDiscardingHiddenChoices()
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            settings.ItemTypeWhitelistSubtypeIds["wombgifts"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ancient-wombgift" };
+            settings.ItemTypeBlacklistSubtypeIds["flasks"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "life" };
+
+            ClickItSettings.TryGetSubtypeDefinitions("wombgifts", out var wombgifts).Should().BeTrue();
+            wombgifts.Select(x => x.Id).Should().Contain("ornate-wombgift").And.NotContain("ancient-wombgift");
+            IReadOnlyList<string> click = settings.GetItemTypeWhitelistMetadataIdentifiers();
+            IReadOnlyList<string> dontClick = settings.GetItemTypeBlacklistMetadataIdentifiers();
+
+            settings.ItemTypeWhitelistSubtypeIds["wombgifts"].Should().Contain("ancient-wombgift");
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Items/Brequel/FruitAmulet", string.Empty, click).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Items/Flasks/FourFlaskLife1", string.Empty, dontClick).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Items/Flasks/FourFlaskMana1", string.Empty, click).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void PoE2SubtypeVisibility_ExcludesUnavailableTypesWithoutDiscardingSavedChoices()
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            settings.ItemTypeBlacklistSubtypeIds["weapons"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "one-hand-axes", "one-hand-maces" };
+            settings.ItemTypeBlacklistSubtypeIds["jewels"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "abyss-jewels", "regular-jewels" };
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            ClickItSettings.TryGetSubtypeDefinitions("weapons", out var weapons).Should().BeTrue();
+            weapons.Select(type => type.Id).Should().Contain("talisman-weapons").And.NotContain("one-hand-axes").And.NotContain("flails");
+            ClickItSettings.TryGetSubtypeDefinitions("jewels", out var jewels).Should().BeTrue();
+            jewels.Select(type => type.Id).Should().NotContain("abyss-jewels").And.NotContain("cluster-jewels");
+            settings.ItemTypeBlacklistSubtypeIds["weapons"].Should().Contain("one-hand-axes");
+            settings.ItemTypeBlacklistSubtypeIds["jewels"].Should().Contain("abyss-jewels");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TalismanWeaponSubtype_SeparatesDruidWeaponsFromIdolsAndOtherWeapons()
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            ClickItSettings.TryGetSubtypeDefinitions("weapons", out var weaponTypes).Should().BeTrue();
+            settings.ItemTypeBlacklistSubtypeIds["weapons"] = new HashSet<string>(
+                weaponTypes.Where(type => type.Id != "talisman-weapons").Select(type => type.Id), StringComparer.OrdinalIgnoreCase);
+            var click = settings.GetItemTypeWhitelistMetadataIdentifiers();
+            var dontClick = settings.GetItemTypeBlacklistMetadataIdentifiers();
+            const string talisman = "Metadata/Items/Weapons/TwoHandWeapons/Talismans/Talisman1";
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(talisman, string.Empty, click).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(talisman, string.Empty, dontClick).Should().BeFalse();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Items/Weapons/TwoHandWeapons/Staves/FourQuarterstaff1", string.Empty, dontClick).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Items/SoulCores/Talisman1", string.Empty, click).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void PoE2SubtypeSelections_SeparateWombgiftsAndQuarterstaves()
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            settings.ItemTypeWhitelistSubtypeIds["wombgifts"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ornate-wombgift" };
+            settings.ItemTypeBlacklistSubtypeIds["weapons"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "staves" };
+
+            IReadOnlyList<string> click = settings.GetItemTypeWhitelistMetadataIdentifiers();
+            IReadOnlyList<string> dontClick = settings.GetItemTypeBlacklistMetadataIdentifiers();
+
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Items/Brequel/FruitAmulet", string.Empty, click).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Items/Brequel/FruitCurrency", string.Empty, dontClick).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Items/Weapons/TwoHandWeapons/Staves/FourStaff5", string.Empty, dontClick).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Items/Weapons/TwoHandWeapons/Staves/FourQuarterstaff1", string.Empty, click).Should().BeTrue();
+        }
+    }
+}

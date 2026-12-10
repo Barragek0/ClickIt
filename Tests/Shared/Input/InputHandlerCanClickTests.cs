@@ -23,8 +23,8 @@ namespace ClickIt.Tests.Shared.Input
 
             bool result = handler.TryDispatchBackgroundInput(controller, () => sent = true);
 
-            result.Should().Be(!HostGame.IsPoE2);
-            sent.Should().Be(!HostGame.IsPoE2);
+            result.Should().BeFalse();
+            sent.Should().BeFalse();
         }
 
         [TestMethod]

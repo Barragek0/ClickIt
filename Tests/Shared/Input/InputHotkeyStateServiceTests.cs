@@ -5,7 +5,7 @@ namespace ClickIt.Tests.Shared.Input
     {
         [TestMethod]
         [TestCategory("Regression")]
-        public void ToggleKeys_DoNotGeneratePressOnPoE2FocusReturn()
+        public void ToggleKeys_DoNotGeneratePressOnFocusReturn()
         {
             var settings = new ClickItSettings
             {
@@ -25,10 +25,8 @@ namespace ClickIt.Tests.Shared.Input
             service.IsClickHotkeyActive(KeyDown, false).Should().BeTrue();
             service.IsLazyModeDisableActive(KeyDown, false).Should().BeTrue();
             pressed = true;
-            service.IsClickHotkeyActive(KeyDown).Should().Be(HostGame.IsPoE2);
-            service.IsLazyModeDisableActive(KeyDown).Should().Be(HostGame.IsPoE2);
-            if (!HostGame.IsPoE2)
-                return;
+            service.IsClickHotkeyActive(KeyDown).Should().BeTrue();
+            service.IsLazyModeDisableActive(KeyDown).Should().BeTrue();
             pressed = false;
             service.IsClickHotkeyActive(KeyDown).Should().BeTrue();
             service.IsLazyModeDisableActive(KeyDown).Should().BeTrue();
@@ -58,25 +56,25 @@ namespace ClickIt.Tests.Shared.Input
 
         [TestMethod]
         [TestCategory("Regression")]
-        public void ClickHotkey_UsesModifierChordOnPoE2()
+        public void ClickHotkey_UsesModifierChord()
         {
             var settings = new ClickItSettings { ClickLabelKey = new HotkeyNodeV2(Keys.F5 | Keys.Control) };
             var service = new InputHotkeyStateService(settings);
             var down = new HashSet<Keys> { Keys.F5 };
             service.IsClickHotkeyActive(down.Contains).Should().BeFalse();
             down.Add(Keys.ControlKey);
-            service.IsClickHotkeyActive(down.Contains).Should().Be(HostGame.IsPoE2);
+            service.IsClickHotkeyActive(down.Contains).Should().BeTrue();
             down.Remove(Keys.ControlKey);
             service.IsClickHotkeyActive(down.Contains).Should().BeFalse();
         }
 
         [TestMethod]
         [TestCategory("Regression")]
-        public void HostHotkey_IncludesSeparateWindowsModifierOnPoE2()
+        public void HostHotkey_IncludesSeparateWindowsModifier()
         {
             var hotkey = new HotkeyNodeV2(new HotkeyNodeV2.HotkeyNodeValue(Keys.F5, win: true));
             var down = new HashSet<Keys> { Keys.F5 };
-            Keyboard.IsHotkeyDown(hotkey, down.Contains).Should().Be(!HostGame.IsPoE2);
+            Keyboard.IsHotkeyDown(hotkey, down.Contains).Should().BeFalse();
             down.Add(Keys.LWin);
             Keyboard.IsHotkeyDown(hotkey, down.Contains).Should().BeTrue();
         }

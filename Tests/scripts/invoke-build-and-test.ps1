@@ -17,7 +17,7 @@ param(
     [string] $SolutionPath = 'ClickIt.sln',
     [string] $ProductProjectPath = 'ClickIt.csproj',
     [string] $TestProjectPath = 'Tests/ClickIt.Tests.csproj',
-    [string] $TestHarnessProjectPath = 'Tests/Platforms/PoE1/Harness/GameOffsetsShim/GameOffsetsShim.csproj',
+    [string] $TestHarnessProjectPath = 'Tests/PoE1/Harness/GameOffsetsShim/GameOffsetsShim.csproj',
     [string] $Configuration = 'Debug',
     [string] $ExapiPackagePath = '',
     [string] $PluginOutputPath = '',

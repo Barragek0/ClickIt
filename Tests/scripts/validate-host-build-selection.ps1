@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string] $PoE1HostPath = '',
     [string] $PoE2HostPath = ''
@@ -98,32 +98,32 @@ try {
                   'Shared/Diagnostics/DeferredTextQueue.cs', 'Shared/Diagnostics/RenderSection.cs')
             }
             else {
-                @('Tests/Platforms/Contract/PresentationContractTests.cs',
-                  'Tests/Platforms/Contract/PluginTaskSchedulerContractTests.cs', 'Tests/Platforms/Contract/SettingsIsolationContractTests.cs',
-                  'Tests/Harness/ClickItHostHarness.cs', 'Tests/Shared/TestUtils/EntityProbeFactory.cs',
+                @('Tests/Shared/Contract/PresentationContractTests.cs',
+                  'Tests/Shared/Contract/PluginTaskSchedulerContractTests.cs', 'Tests/Shared/Contract/SettingsIsolationContractTests.cs',
+                  'Tests/Shared/Harness/ClickItHostHarness.cs', 'Tests/Shared/TestUtils/EntityProbeFactory.cs',
                   'Tests/Shared/TestUtils/ExileCoreOpaqueFactory.cs', 'Tests/Shared/TestUtils/ExileCoreVisibleObjectBuilder.cs')
             }
             if ($project -eq 'Tests/ClickIt.Tests.csproj' -and $graph.Properties.ClickItHost -eq 'PoE1') {
-                $sharedOwners += @('Tests/Platforms/PoE1/PoE1TestGlobalUsings.cs',
-                    'Tests/Platforms/PoE1/PoE1HostTestGlobalUsings.cs',
-                    'Tests/Platforms/PoE1/Core/ClickItOwnerTests.cs',
-                    'Tests/Platforms/PoE1/Core/Lifecycle/ClickItOnCloseTests.cs',
-                    'Tests/Platforms/PoE1/Core/Lifecycle/PluginLifecycleCoordinatorTests.cs',
-                    'Tests/Platforms/PoE1/Core/Runtime/PluginCoroutineRegistryTests.cs',
-                    'Tests/Platforms/PoE1/Core/Runtime/PluginInputHostTests.cs',
-                    'Tests/Platforms/PoE1/Shared/Game/ExileCorePerformanceApplierTests.cs',
-                    'Tests/Platforms/PoE1/TestUtils/CoroutineTestHarness.cs')
+                $sharedOwners += @('Tests/PoE1/PoE1TestGlobalUsings.cs',
+                    'Tests/PoE1/PoE1HostTestGlobalUsings.cs',
+                    'Tests/PoE1/Core/ClickItOwnerTests.cs',
+                    'Tests/PoE1/Core/Lifecycle/ClickItOnCloseTests.cs',
+                    'Tests/PoE1/Core/Lifecycle/PluginLifecycleCoordinatorTests.cs',
+                    'Tests/PoE1/Core/Runtime/PluginCoroutineRegistryTests.cs',
+                    'Tests/PoE1/Core/Runtime/PluginInputHostTests.cs',
+                    'Tests/PoE1/Shared/Game/ExileCorePerformanceApplierTests.cs',
+                    'Tests/PoE1/TestUtils/CoroutineTestHarness.cs')
                 if (@($paths | Where-Object { $_ -match '[\\/]Harness[\\/]GameOffsetsShim[\\/]' }).Count -ne 0) {
                     throw 'The independent PoE1 shim must not be compiled into the test assembly.'
                 }
             }
             if ($project -eq 'Tests/ClickIt.Tests.csproj' -and $graph.Properties.ClickItHost -eq 'PoE2') {
-                $sharedOwners += @('Tests/Platforms/PoE2/PoE2TestGlobalUsings.cs', 'Tests/Platforms/PoE2/Core/ClickItLifecycleTests.cs')
+                $sharedOwners += @('Tests/PoE2/PoE2TestGlobalUsings.cs', 'Tests/PoE2/Core/ClickItLifecycleTests.cs')
             }
-            if ($graph.Properties.ClickItHost -eq 'PoE2' -and @($paths | Where-Object { $_ -match '[\\/]Tests[\\/]Platforms[\\/]PoE1[\\/]' }).Count -ne 0) {
+            if ($graph.Properties.ClickItHost -eq 'PoE2' -and @($paths | Where-Object { $_ -match '[\\/]Tests[\\/]PoE1[\\/]' }).Count -ne 0) {
                 throw 'PoE1-specific fixtures must not enter the unqualified PoE2 graph.'
             }
-            if ($graph.Properties.ClickItHost -eq 'PoE1' -and @($paths | Where-Object { $_ -match '[\\/]Tests[\\/]Platforms[\\/]PoE2[\\/]' }).Count -ne 0) {
+            if ($graph.Properties.ClickItHost -eq 'PoE1' -and @($paths | Where-Object { $_ -match '[\\/]Tests[\\/]PoE2[\\/]' }).Count -ne 0) {
                 throw 'PoE2-specific fixtures must not enter the PoE1 graph.'
             }
             foreach ($owner in $sharedOwners) {
@@ -141,9 +141,7 @@ try {
             if ($project -eq 'Tests/ClickIt.Tests.csproj') {
                 $expected += 'Contracts/IOrdinaryPresentation.cs'
                 if ($graph.Properties.ClickItHost -eq 'PoE1') {
-                    $expected += @('Contracts/IPluginTaskScheduler.cs', 'Contracts/OrdinaryPluginTaskScheduler.cs', 'Contracts/NestedPluginTask.cs',
-                        'PoE2/PoE2PluginTaskScheduler.cs', 'PoE2/PoE2WaitTime.cs', 'PoE2/PoE2Coroutine.cs',
-                        'PoE2/PoE2CoroutineRunner.cs', 'PoE2/PoE2CoroutineRuntime.cs')
+                    $expected += @('Contracts/IPluginTaskScheduler.cs', 'Contracts/OrdinaryPluginTaskScheduler.cs', 'Contracts/NestedPluginTask.cs')
                 }
                 else {
                     $expected += @('PoE2/PoE2OrdinaryGlobalUsings.cs', 'PoE2/PoE2HostGlobalUsings.cs',
@@ -185,7 +183,15 @@ try {
                 $poe2Serilog.Count -ne 1 -or $poe2Serilog[0].Version -ne '4.3.0') {
                 throw 'Serilog package selection does not match the intended host assembly identity.'
             }
-            $expectedFallback = [IO.Path]::GetFullPath((Join-Path $root '..\..\PoeHelper\PoE2'))
+            $poe2Subfolder = Join-Path $root 'ThirdParty/PoE2'
+            $flatFolder = Join-Path $root 'ThirdParty'
+            $expectedFallback = if (Test-Path -LiteralPath (Join-Path $poe2Subfolder 'ExileCore2.dll')) {
+                $poe2Subfolder
+            } elseif (Test-Path -LiteralPath (Join-Path $flatFolder 'ExileCore2.dll')) {
+                $flatFolder
+            } else {
+                [IO.Path]::GetFullPath((Join-Path $root '..\..\PoeHelper\PoE2'))
+            }
             if ([IO.Path]::GetFullPath($poe2.Properties.ClickItPoE2ReferencePath) -ne $expectedFallback) {
                 throw "Unexpected PoE2 development fallback for $project."
             }
@@ -202,7 +208,7 @@ try {
             if ($poe1Shim.Count -ne 1 -or $poe2Shim.Count -ne 0) {
                 throw 'The PoE1 fixture shim must be isolated from the PoE2 test graph.'
             }
-            if ($poe1Shim[0].FullPath -ne (Join-Path $root.Path 'Tests/Platforms/PoE1/Harness/GameOffsetsShim/GameOffsetsShim.csproj')) {
+            if ($poe1Shim[0].FullPath -ne (Join-Path $root.Path 'Tests/PoE1/Harness/GameOffsetsShim/GameOffsetsShim.csproj')) {
                 throw 'The PoE1 fixture shim must be selected from its new platform owner.'
             }
             Assert-Rejected $project 'ClickItHost must be PoE1 or PoE2' @('/p:ClickItHost=Invalid')
