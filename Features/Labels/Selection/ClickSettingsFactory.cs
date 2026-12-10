@@ -46,6 +46,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickLeagueChestsOther = poe1MechanicsAvailable && leagueChestsEnabled && _settings.ClickLeagueChestsOther.Value,
                 EnabledLeagueChestSpecificIds = enabledLeagueChestSpecificIds,
                 ClickDoors = _settings.ClickDoors.Value,
+                ClickAbyssDoors = HostGame.IsPoE2 && _settings.ClickAbyssDoors.Value,
                 ClickHeistDoors = poe1MechanicsAvailable && _settings.ClickHeistDoors.Value,
                 ClickLevers = _settings.ClickLevers.Value,
                 ClickAreaTransitions = _settings.ClickAreaTransitions.Value,
@@ -116,7 +117,8 @@ namespace ClickIt.Features.Labels.Selection
             MechanicIds.DelveFallbackWeapons, MechanicIds.DelveFlareChests, MechanicIds.DelveDynamiteChests,
             MechanicIds.DelveFossil, MechanicIds.DelveEssence, MechanicIds.AbyssChests,
             MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches,
-            MechanicIds.VaalBeaconChests
+            MechanicIds.VaalBeaconChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssFinalDepthsChests,
+            MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests
         ];
         private static readonly long s_poe1LeagueChestMask = BuildLeagueChestAvailabilityMask(isPoE2: false);
         private static readonly long s_poe2LeagueChestMask = BuildLeagueChestAvailabilityMask(isPoE2: true);
@@ -181,10 +183,20 @@ namespace ClickIt.Features.Labels.Selection
             if (settings.ClickDelveFossil.Value) flags |= 1L << 24;
             if (settings.ClickDelveEssence.Value) flags |= 1L << 25;
             if (settings.ClickAbyssChests.Value) flags |= 1L << 26;
-            if (settings.ClickBreachHands.Value) flags |= 1L << 27;
             if (settings.ClickExpeditionChests.Value) flags |= 1L << 28;
             if (settings.ClickSekhemasCaches.Value) flags |= 1L << 29;
             if (settings.ClickVaalBeaconChests.Value) flags |= 1L << 30;
+            if (settings.ClickAbyssWeaponChests.Value) flags |= 1L << 31;
+            if (settings.ClickAbyssGenericChests.Value) flags |= 1L << 32;
+            if (settings.ClickAbyssArmourChests.Value) flags |= 1L << 33;
+            if (settings.ClickAbyssCurrencyChests.Value) flags |= 1L << 34;
+            if (settings.ClickAbyssJewelleryChests.Value) flags |= 1L << 35;
+            if (settings.ClickAbyssFinalDepthsChests.Value) flags |= 1L << 36;
+            if (settings.ClickExpeditionBetterCurrencyChests.Value) flags |= 1L << 37;
+            if (settings.ClickExpeditionCurrencyChests.Value) flags |= 1L << 38;
+            if (settings.ClickExpeditionUniqueChests.Value) flags |= 1L << 39;
+            if (settings.ClickExpeditionGenericChests.Value) flags |= 1L << 40;
+            if (settings.ClickExpeditionOtherChests.Value) flags |= 1L << 41;
             return flags;
         }
 

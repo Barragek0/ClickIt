@@ -11,7 +11,7 @@ namespace ClickIt.Tests.Core.Settings
             SettingsDefaultsService.EnsureStrongboxFiltersInitialized(settings);
             var panel = new StrongboxFilterPanelRenderer(settings);
             MethodInfo move = typeof(StrongboxFilterPanelRenderer).GetMethod("MoveStrongbox", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            string large = HostGame.IsPoE2 ? "StrongBoxes/LargeStrongboxHigh" : "StrongBoxes/Large";
+            string large = HostGame.IsPoE2 ? "all:StrongBoxes|Large|Strongbox" : "all:StrongBoxes|Large";
 
             Parallel.Invoke(
                 () =>
@@ -81,9 +81,9 @@ namespace ClickIt.Tests.Core.Settings
             IReadOnlyList<string> click = settings.GetStrongboxClickMetadataIdentifiers();
             IReadOnlyList<string> dontClick = settings.GetStrongboxDontClickMetadataIdentifiers();
 
-            click.Contains("StrongBoxes/Arcanist").Should().Be(!HostGame.IsPoE2);
-            dontClick.Contains("StrongBoxes/Artisan").Should().Be(!HostGame.IsPoE2);
-            click.Should().Contain(HostGame.IsPoE2 ? "StrongBoxes/LargeStrongboxHigh" : "StrongBoxes/Large");
+            click.Contains("all:StrongBoxes|Arcanist").Should().Be(!HostGame.IsPoE2);
+            dontClick.Contains("all:StrongBoxes|Artisan").Should().Be(!HostGame.IsPoE2);
+            click.Should().Contain(HostGame.IsPoE2 ? "all:StrongBoxes|Large|Strongbox" : "all:StrongBoxes|Large");
             settings.StrongboxClickIds.Should().Contain("arcanist");
             settings.StrongboxDontClickIds.Should().Contain("artisan");
         }

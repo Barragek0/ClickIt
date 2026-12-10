@@ -190,7 +190,19 @@ namespace ClickIt.Features.Labels.Classification
                 if (!clickLeagueChests)
                     return null;
 
-                string? specificId = IsBreachGraspingCoffersPath(path) ? MechanicIds.BreachGraspingCoffers
+                string? specificId = path?.Contains("Expedition", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Currency2", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ExpeditionBetterCurrencyChests
+                    : path?.Contains("Expedition", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Currency1", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ExpeditionCurrencyChests
+                    : path?.Contains("Expedition", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Unique", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ExpeditionUniqueChests
+                    : path?.Contains("Expedition", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Generic", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ExpeditionGenericChests
+                    : path?.Contains("Expedition", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("LeagueFaction", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ExpeditionOtherChests
+                    : path?.Contains("Abyss", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Depths", StringComparison.OrdinalIgnoreCase) && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Final", StringComparison.OrdinalIgnoreCase) ? MechanicIds.AbyssFinalDepthsChests
+                    : path?.Contains("Abyss", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Weapon", StringComparison.OrdinalIgnoreCase) ? MechanicIds.AbyssWeaponChests
+                    : path?.Contains("Abyss", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Armour", StringComparison.OrdinalIgnoreCase) ? MechanicIds.AbyssArmourChests
+                    : path?.Contains("Abyss", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Currency", StringComparison.OrdinalIgnoreCase) ? MechanicIds.AbyssCurrencyChests
+                    : path?.Contains("Abyss", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Jewellery", StringComparison.OrdinalIgnoreCase) ? MechanicIds.AbyssJewelleryChests
+                    : path?.Contains("Abyss", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Generic", StringComparison.OrdinalIgnoreCase) ? MechanicIds.AbyssGenericChests
+                    : path?.Contains("Abyss/AbyssDepthsChest", StringComparison.OrdinalIgnoreCase) == true ? MechanicIds.AbyssChests
+                    : IsBreachGraspingCoffersPath(path) ? MechanicIds.BreachGraspingCoffers
                     : path?.Contains("LeagueIncursion/EncounterChest", StringComparison.OrdinalIgnoreCase) == true
                         ? MechanicIds.VaalBeaconChests : null;
                 return IsLeagueChestSpecificRuleEnabled(enabledSpecificLeagueChestIds, specificId) ? specificId : null;
@@ -286,6 +298,9 @@ namespace ClickIt.Features.Labels.Classification
                 brinerotPlunderOpened);
             if (!string.IsNullOrWhiteSpace(chest))
                 return chest;
+
+            if (HostGame.IsPoE2 && IsAbyssDoorPath(path))
+                return settings.ClickAbyssDoors ? MechanicIds.AbyssDoors : null;
 
             string? named = GetNamedInteractableMechanicId(
                 settings.ClickDoors,
@@ -447,6 +462,10 @@ namespace ClickIt.Features.Labels.Classification
             return name.Equals($"{tier} djinn's cache", StringComparison.OrdinalIgnoreCase)
                 || name.Equals($"{tier} djinns cache", StringComparison.OrdinalIgnoreCase);
         }
+
+        internal static bool IsAbyssDoorPath(string? path)
+            => path?.Contains("/Abyss/", StringComparison.OrdinalIgnoreCase) == true
+                && path.Contains("Door", StringComparison.OrdinalIgnoreCase);
 
         private static string? GetNamedInteractableMechanicId(
             bool clickDoors,
@@ -738,6 +757,8 @@ namespace ClickIt.Features.Labels.Classification
         {
             if (string.IsNullOrWhiteSpace(path))
                 return false;
+            if (HostGame.IsPoE2 && path.Contains("StrongBoxes/", StringComparison.OrdinalIgnoreCase))
+                return true;
             if (path.Contains("strongbox", StringComparison.OrdinalIgnoreCase))
                 return true;
             return false;
@@ -840,6 +861,18 @@ namespace ClickIt.Features.Labels.Classification
 
         private static bool MatchesSpecialRule(string specialRule, string metadataPath, string itemName, Entity? item, string labelText)
         {
+            if (specialRule.Equals("regular-strongbox", StringComparison.OrdinalIgnoreCase))
+            {
+                int separator = metadataPath.LastIndexOf('/');
+                if (separator < 0 || !metadataPath[..separator].EndsWith("/StrongBoxes", StringComparison.OrdinalIgnoreCase)
+                    && !metadataPath[..separator].Equals("StrongBoxes", StringComparison.OrdinalIgnoreCase))
+                    return false;
+                string name = metadataPath[(separator + 1)..];
+                return name.Equals("Strongbox", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("StrongboxLow", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("StrongboxHigh", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("StrongboxHardMode", StringComparison.OrdinalIgnoreCase);
+            }
             if (specialRule.Equals("unique-items", StringComparison.OrdinalIgnoreCase))
                 return item != null && IsUniqueItem(item);
             if (specialRule.Equals("heist-quest-contract", StringComparison.OrdinalIgnoreCase))

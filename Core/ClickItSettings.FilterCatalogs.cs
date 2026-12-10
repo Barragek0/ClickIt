@@ -142,37 +142,35 @@ namespace ClickIt
             internal bool IsAvailable(bool isPoE2) => ItemCategoryCatalog.IsAvailable(Availability, isPoE2)
                 && (!isPoE2 || PoE2MetadataIdentifiers is { Length: > 0 });
             internal IEnumerable<string> GetMetadataIdentifiers(bool isPoE2)
-            {
-                return isPoE2 ? PoE2MetadataIdentifiers ?? [] : MetadataIdentifiers;
-            }
+                => isPoE2 ? PoE2MetadataIdentifiers ?? [] : MetadataIdentifiers;
             internal string GetDisplayName(bool isPoE2) => isPoE2 ? PoE2DisplayName ?? DisplayName : DisplayName;
         }
 
         internal static readonly StrongboxFilterEntry[] StrongboxTableEntries =
         [
-            new("regular", "Regular Strongbox (mixed loot)", ["StrongBoxes/Strongbox", "StrongBoxes/StrongboxHardMode"]),
-            new("arcanist", "Arcanist Strongbox (currency)", ["StrongBoxes/Arcanist", "StrongBoxes/ArcanistHardMode", "StrongBoxes/ArcanistProphecy"], ItemCategoryCatalog.Game.PoE1),
-            new("armourer", "Armourer Strongbox (armour)", ["StrongBoxes/Armory", "StrongBoxes/ArmoryHardMode"]),
-            new("artisan", "Artisan Strongbox (quality currency)", ["StrongBoxes/Artisan", "StrongBoxes/ArtisanHardMode"], ItemCategoryCatalog.Game.PoE1),
-            new("blacksmith", "Blacksmith Strongbox (weapons)", ["StrongBoxes/Arsenal", "StrongBoxes/ArsenalHardMode"]),
-            new("cartographer", "Cartographer Strongbox (maps)", ["StrongBoxes/Cartographer", "StrongBoxes/CartographerLowMaps", "StrongBoxes/CartographerMidMaps", "StrongBoxes/CartographerHighMaps", "StrongBoxes/CartographerEndMaps", "StrongBoxes/CartographerSafehouse", "StrongBoxes/CartographerHardMode", "StrongBoxes/CartographerLowMapsHardMode", "StrongBoxes/CartographerMidMapsHardMode", "StrongBoxes/CartographerHighMapsHardMode", "StrongBoxes/CartographerEndMapsHardMode"], PoE2DisplayName: "Cartographer Strongbox (waystones and tablets)"),
-            new("diviner", "Diviner Strongbox (divination cards)", ["StrongBoxes/StrongboxDivination", "StrongBoxes/StrongboxDivinationShaper"], ItemCategoryCatalog.Game.PoE1),
-            new("gemcutter", "Gemcutter Strongbox (gems)", ["StrongBoxes/Gemcutter", "StrongBoxes/GemcutterHardMode", "StrongBoxes/GemcutterGrandmaster"], ItemCategoryCatalog.Game.PoE1),
-            new("jeweller", "Jeweller Strongbox (jewellery)", ["StrongBoxes/Jeweller", "StrongBoxes/JewellerHardMode"]),
-            new("large", "Large Strongbox (+ quantity)", ["StrongBoxes/Large", "StrongBoxes/LargeHardMode", "StrongBoxes/LargeGrandmaster"], PoE2MetadataIdentifiers: ["StrongBoxes/LargeStrongboxHigh"]),
-            new("ornate", "Ornate Strongbox (+ rarity)", ["StrongBoxes/Ornate", "StrongBoxes/OrnateHardMode", "StrongBoxes/OrnateGrandmaster"]),
-            new("operative", "Operative Strongbox (scarabs)", ["StrongBoxes/StrongboxScarab", "StrongBoxes/StrongboxScarabHardMode"], ItemCategoryCatalog.Game.PoE1),
-            new("opalescent", "Opalescent Strongbox (jewels)", ["StrongBox/StrongboxJewels", "StrongBoxes/StrongboxJewels", "StrongBoxes/StrongboxJewelsHardMode"], ItemCategoryCatalog.Game.PoE1),
-            new("unique-strongbox", "Unique Strongboxes (varies)", ["special:strongbox-unique"]),
-            new("vaal-vessel", "Vaal Vessel (corrupted items)", ["StrongBoxes/VaalTempleChest", "StrongBoxes/VaalEmpoweredChest", "StrongBoxes/VaultsOfAtziriUniqueChest"], ItemCategoryCatalog.Game.PoE1),
-            new("arcane", "Arcane Strongbox (caster weapons and foci)", [], ItemCategoryCatalog.Game.PoE2),
-            new("researcher", "Researcher's Strongbox (currency)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["StrongBoxes/ResearchStrongboxHigh"]),
-            new("solidified-corruption", "Solidified Corruption", [], ItemCategoryCatalog.Game.PoE2),
-            new("abyssal-trove", "Abyssal Trove Strongbox (mixed loot)", [], ItemCategoryCatalog.Game.PoE2),
-            new("abyssal-coffer", "Abyssal Coffer Strongbox (currency)", [], ItemCategoryCatalog.Game.PoE2),
-            new("abyssal-arsenal", "Abyssal Arsenal Strongbox (weapons)", [], ItemCategoryCatalog.Game.PoE2),
-            new("abyssal-armoury", "Abyssal Armoury Strongbox (armour)", [], ItemCategoryCatalog.Game.PoE2),
-            new("abyssal-cache", "Abyssal Cache Strongbox (jewellery and jewels)", [], ItemCategoryCatalog.Game.PoE2)
+            new("regular", "Regular Strongbox (mixed loot)", ["special:regular-strongbox"], PoE2MetadataIdentifiers: ["special:regular-strongbox"]),
+            new("arcanist", "Arcanist Strongbox (currency)", ["all:StrongBoxes|Arcanist"], ItemCategoryCatalog.Game.PoE1),
+            new("armourer", "Armourer Strongbox (armour)", ["all:StrongBoxes|Armory"], PoE2MetadataIdentifiers: ["all:StrongBoxes|Armourer|Strongbox"]),
+            new("artisan", "Artisan Strongbox (quality currency)", ["all:StrongBoxes|Artisan"], ItemCategoryCatalog.Game.PoE1),
+            new("blacksmith", "Blacksmith Strongbox (weapons)", ["all:StrongBoxes|Arsenal"], PoE2MetadataIdentifiers: ["all:StrongBoxes|Martial|Strongbox"]),
+            new("cartographer", "Cartographer Strongbox (maps)", ["all:StrongBoxes|Cartographer"], PoE2DisplayName: "Cartographer Strongbox (waystones and tablets)", PoE2MetadataIdentifiers: ["all:StrongBoxes|Cartographer|Strongbox"]),
+            new("diviner", "Diviner Strongbox (divination cards)", ["all:StrongBoxes|Divination"], ItemCategoryCatalog.Game.PoE1),
+            new("gemcutter", "Gemcutter Strongbox (gems)", ["all:StrongBoxes|Gemcutter"], ItemCategoryCatalog.Game.PoE1),
+            new("jeweller", "Jeweller Strongbox (jewellery)", ["all:StrongBoxes|Jeweller"], PoE2MetadataIdentifiers: ["all:StrongBoxes|Jeweller|Strongbox"]),
+            new("large", "Large Strongbox (+ quantity)", ["all:StrongBoxes|Large"], PoE2MetadataIdentifiers: ["all:StrongBoxes|Large|Strongbox"]),
+            new("ornate", "Ornate Strongbox (+ rarity)", ["all:StrongBoxes|Ornate"], PoE2MetadataIdentifiers: ["all:StrongBoxes|Ornate|Strongbox"]),
+            new("operative", "Operative Strongbox (scarabs)", ["all:StrongBoxes|Scarab"], ItemCategoryCatalog.Game.PoE1),
+            new("opalescent", "Opalescent Strongbox (jewels)", ["all:StrongBox|Jewels"], ItemCategoryCatalog.Game.PoE1),
+            new("unique-strongbox", "Unique Strongboxes (varies)", ["special:strongbox-unique"], PoE2MetadataIdentifiers: ["special:strongbox-unique"]),
+            new("vaal-vessel", "Vaal Vessel (corrupted items)", ["all:StrongBoxes|Vaal"], ItemCategoryCatalog.Game.PoE1),
+            new("arcane", "Arcane Strongbox (caster weapons and foci)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Arcane|Strongbox"]),
+            new("researcher", "Researcher's Strongbox (currency)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Research|Strongbox"]),
+            new("solidified-corruption", "Solidified Corruption", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Solidified|Corruption"]),
+            new("abyssal-trove", "Abyssal Trove Strongbox (mixed loot)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Trove"]),
+            new("abyssal-coffer", "Abyssal Coffer Strongbox (currency)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Coffer"]),
+            new("abyssal-arsenal", "Abyssal Arsenal Strongbox (weapons)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Arsenal"]),
+            new("abyssal-armoury", "Abyssal Armoury Strongbox (armour)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Armoury"]),
+            new("abyssal-cache", "Abyssal Cache Strongbox (jewellery and jewels)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Cache"])
         ];
 
         internal static readonly Dictionary<string, StrongboxFilterEntry> StrongboxTableEntriesById =

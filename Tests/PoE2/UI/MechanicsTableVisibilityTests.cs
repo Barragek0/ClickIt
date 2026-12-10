@@ -64,8 +64,8 @@ namespace ClickIt.Tests.UI
 
             settings.ItemTypeBlacklistIds.Should().Contain("divination-cards").And.NotContain("currency");
             settings.ItemTypeWhitelistIds.Should().Contain("currency").And.NotContain("divination-cards");
-            settings.StrongboxDontClickIds.Should().Contain("diviner").And.Contain("regular");
-            settings.StrongboxClickIds.Should().NotContain("regular").And.NotContain("diviner");
+            settings.StrongboxDontClickIds.Should().Contain("diviner").And.NotContain("regular");
+            settings.StrongboxClickIds.Should().Contain("regular").And.NotContain("diviner");
         }
 
         [DataTestMethod]
@@ -195,10 +195,7 @@ namespace ClickIt.Tests.UI
         }
 
         [DataTestMethod]
-        [DataRow("regular", "Strongbox")]
-        [DataRow("armourer", "Armourer's Strongbox")]
-        [DataRow("arcane", "Arcane Strongbox")]
-        [DataRow("abyssal-trove", "Abyssal Trove Strongbox")]
+        [DataRow("arcanist", "Arcanist Strongbox")]
         [TestCategory("Regression")]
         public void PoE2Strongboxes_WithoutObservedMetadataAreUnavailable(string id, string name)
         {
@@ -225,9 +222,22 @@ namespace ClickIt.Tests.UI
             string[] visible = ClickItSettings.StrongboxTableEntries
                 .Where(entry => MechanicSettingsVisibility.IsStrongboxTypeVisible(entry.Id, true))
                 .Select(entry => entry.Id).ToArray();
-            visible.Should().BeEquivalentTo(["large", "researcher"]);
+            visible.Should().BeEquivalentTo(["regular", "armourer", "blacksmith", "cartographer", "jeweller", "large", "ornate", "unique-strongbox", "arcane", "researcher", "solidified-corruption", "abyssal-trove", "abyssal-coffer", "abyssal-arsenal", "abyssal-armoury", "abyssal-cache"]);
             ClickItSettings.StrongboxTableEntries.Where(entry => !entry.IsAvailable(true))
                 .Should().OnlyContain(entry => !visible.Contains(entry.Id));
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("StrongBoxes/ArmourerStrongboxHigh")]
+        [DataRow("Metadata/Chests/StrongBoxes/ArmourerStrongboxHigh")]
+        public void ArmourerStrongbox_UsesObservedPoE2Metadata(string path)
+        {
+            var settings = new ClickItSettings { StrongboxClickIds = ["armourer"] };
+            IReadOnlyList<string> click = settings.GetStrongboxClickMetadataIdentifiers();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, click).Should().BeTrue();
+            StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, click, [], false).Should().BeTrue();
+            StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, [], click, false).Should().BeFalse();
         }
 
         [DataTestMethod]
@@ -264,12 +274,28 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
-        public void PoE2Strongboxes_InferredPathsDoNotMatch()
+        public void PoE2Strongboxes_MatchTierSuffixes()
         {
             var settings = new ClickItSettings { StrongboxClickIds = ["large", "researcher"] };
             var click = settings.GetStrongboxClickMetadataIdentifiers();
-            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Chests/StrongBoxes/LargeStrongboxLow", "Large Strongbox", click).Should().BeFalse();
-            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Chests/StrongBoxes/ResearchStrongbox", "Researcher's Strongbox", click).Should().BeFalse();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Chests/StrongBoxes/LargeStrongboxLow", "Large Strongbox", click).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Chests/StrongBoxes/ResearchStrongbox", "Researcher's Strongbox", click).Should().BeTrue();
+        }
+
+        [DataTestMethod]
+        [DataRow("StrongBoxes/OrnateStrongbox")]
+        [DataRow("Metadata/Chests/StrongBoxes/OrnateStrongboxLow")]
+        [DataRow("Metadata/Chests/StrongBoxes/OrnateStrongboxHigh")]
+        [TestCategory("Regression")]
+        public void OrnateStrongbox_MatchesPrefixForClickAndOverlay(string path)
+        {
+            var settings = new ClickItSettings { StrongboxClickIds = ["ornate"], StrongboxDontClickIds = ["armourer"] };
+            var click = settings.GetStrongboxClickMetadataIdentifiers();
+            var dontClick = settings.GetStrongboxDontClickMetadataIdentifiers();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, click).Should().BeTrue();
+            StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, click, dontClick, false).Should().BeTrue();
+            StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, dontClick, click, false).Should().BeFalse();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Chests/OtherStrongBoxes/OrnateStrongboxHigh", string.Empty, click).Should().BeFalse();
         }
 
         [DataTestMethod]
@@ -320,10 +346,193 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Settings")]
+        public void AbyssDoorSetting_IsPoE2OnlyAndMatchesBothMetadataParts()
+        {
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbyssDoors);
+            entry.GroupId.Should().Be("doors");
+            entry.Node.Value.Should().BeFalse();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            MechanicClassifier.IsAbyssDoorPath("Metadata/Terrain/Abyss/Objects/Door01").Should().BeTrue();
+            MechanicClassifier.IsAbyssDoorPath("Metadata/Terrain/Abyss/Objects/Chest").Should().BeFalse();
+            MechanicClassifier.IsAbyssDoorPath("Metadata/Terrain/Other/Door01").Should().BeFalse();
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Abyss/Objects/Door01").Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void AbyssWeaponChest_UsesItsOwnToggleAndAllMetadataParts()
+        {
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbyssWeaponChests);
+            entry.DisplayName.Should().Be("Weapon Chest");
+            entry.Subgroup.Should().Be("Abyss");
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            settings.ClickAbyssWeaponChests.Value = true;
+            var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Abyss/WeaponChest", "Chest").Should().Be(MechanicIds.AbyssWeaponChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Abyss/Chest", "Chest").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Other/WeaponChest", "Chest").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Abyss/Weapon", "Chest").Should().BeNull();
+            settings.ClickAbyssWeaponChests.Value = false;
+            enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Abyss/WeaponChest", "Chest").Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void ExpeditionChestTypes_UseIndependentSettingsAndMetadata()
+        {
+            var settings = new ClickItSettings();
+            var entries = settings.GetMechanicTableEntries().Where(x => x.Subgroup == "Expedition" && MechanicSettingsVisibility.IsVisible(x, true)).ToArray();
+            entries.Select(x => x.DisplayName).Should().Equal("Better Currency", "Currency", "Unique", "Generic", "Other");
+            entries.Should().OnlyContain(x => x.Node.Value);
+            foreach (var entry in entries)
+                entry.Node.Value = false;
+            string[] paths = ["Metadata/Chests/Expedition/ChestCurrency2", "Metadata/Chests/Expedition/ChestCurrency1", "Metadata/Chests/Expedition/ChestUnique", "Metadata/Chests/Expedition/ChestGeneric", "Metadata/Chests/Expedition/LeagueFactionChest"];
+            for (int i = 0; i < entries.Length; i++)
+            {
+                entries[i].Node.Value = true;
+                var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+                MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, paths[i], "").Should().Be(entries[i].Id);
+                entries[i].Node.Value = false;
+                enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+                MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, paths[i], "").Should().BeNull();
+            }
+            settings.ClickExpeditionOtherChests.Value = true;
+            var otherOnly = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, otherOnly, EntityType.Chest, "Metadata/Expedition/LeagueFaction/ChestCurrency1", "").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, otherOnly, EntityType.Chest, "Metadata/Expedition/LeagueFaction/Object", "").Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void AbyssFinalDepthsChest_UsesItsOwnToggleBeforeNormalDepths()
+        {
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbyssFinalDepthsChests);
+            entry.DisplayName.Should().Be("Final Depths Chests");
+            entry.Subgroup.Should().Be("Abyss");
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            settings.ClickAbyssChests.Value = true;
+            var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            const string path = "Metadata/Chests/Abyss/AbyssDepthsChestFinal";
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, path, "Chest").Should().Be(MechanicIds.AbyssFinalDepthsChests);
+            settings.ClickAbyssFinalDepthsChests.Value = false;
+            enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, path, "Chest").Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void AbyssJewelleryChest_UsesItsOwnToggleAndAllMetadataParts()
+        {
+            var settings = new ClickItSettings();
+            var entries = settings.GetMechanicTableEntries().Where(x => x.Subgroup == "Abyss" && x.GroupId == "league-chests").ToArray();
+            var entry = entries.Single(x => x.Id == MechanicIds.AbyssJewelleryChests);
+            entry.DisplayName.Should().Be("Jewellery Chest");
+            entries.Select(x => x.Id).ToArray().Should().ContainInOrder(MechanicIds.AbyssWeaponChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssChests);
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Abyss/JewelleryChest", "Chest").Should().Be(MechanicIds.AbyssJewelleryChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Abyss/Jewellery", "Chest").Should().BeNull();
+            settings.ClickAbyssJewelleryChests.Value = false;
+            enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Abyss/JewelleryChest", "Chest").Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void AbyssCurrencyChest_UsesItsOwnToggleAndAllMetadataParts()
+        {
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbyssCurrencyChests);
+            entry.DisplayName.Should().Be("Currency Chest");
+            entry.Subgroup.Should().Be("Abyss");
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Abyss/CurrencyChest", "Chest").Should().Be(MechanicIds.AbyssCurrencyChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Abyss/Currency", "Chest").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Other/CurrencyChest", "Chest").Should().BeNull();
+            settings.ClickAbyssCurrencyChests.Value = false;
+            enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Abyss/CurrencyChest", "Chest").Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void AbyssArmourChest_UsesItsOwnToggleAndAllMetadataParts()
+        {
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbyssArmourChests);
+            entry.DisplayName.Should().Be("Armour Chest");
+            entry.Subgroup.Should().Be("Abyss");
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Abyss/ArmourChest", "Chest").Should().Be(MechanicIds.AbyssArmourChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Abyss/Armour", "Chest").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Other/ArmourChest", "Chest").Should().BeNull();
+            settings.ClickAbyssArmourChests.Value = false;
+            enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Abyss/ArmourChest", "Chest").Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void AbyssGenericChest_UsesItsOwnToggleAndAllMetadataParts()
+        {
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbyssGenericChests);
+            entry.DisplayName.Should().Be("Generic Chest");
+            entry.Subgroup.Should().Be("Abyss");
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Abyss/GenericChest", "Chest").Should().Be(MechanicIds.AbyssGenericChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Abyss/Generic", "Chest").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Other/GenericChest", "Chest").Should().BeNull();
+            settings.ClickAbyssGenericChests.Value = false;
+            enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Abyss/GenericChest", "Chest").Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void AbyssDepthsChest_IsVisibleDisabledByDefaultAndMatchesMetadata()
+        {
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbyssChests);
+            entry.DisplayName.Should().Be("Normal Depths Chests");
+            entry.Subgroup.Should().Be("Abyss");
+            entry.Node.Value.Should().BeFalse();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            enabled.Should().NotContain(MechanicIds.AbyssChests);
+            settings.ClickAbyssChests.Value = true;
+            enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Abyss/AbyssDepthsChest", "Chest").Should().Be(MechanicIds.AbyssChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, enabled, EntityType.Chest, "Metadata/Chests/Abyss/AbyssDepthsChest", "Chest").Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
         public void PoE2ChestSettings_WithoutMetadataAreHiddenAndExcludedFromSnapshot()
         {
             var settings = new ClickItSettings();
-            var ids = new[] { MechanicIds.AbyssChests, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches };
+            var ids = new[] { MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches };
             var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
             enabled.Should().NotContain(MechanicIds.HeistSecureLocker)
                 .And.NotContain(MechanicIds.MirageGoldenDjinnCache)
@@ -478,13 +687,13 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
-        public void ProtectedEssences_VetoCorruptionOfMixedEncounter()
+        public void SelectedEssence_AllowsCorruptionOfMixedEncounter()
         {
             var settings = new ClickItSettings();
             var root = new ElementAdapterStub("Essence encounter");
             root.AddChild(new ElementAdapterStub("Greater Essence of Battle"));
             root.AddChild(new ElementAdapterStub("Perfect Essence of Battle"));
-            EssenceService.IsSelectedForCorruption(settings, root).Should().BeFalse();
+            EssenceService.IsSelectedForCorruption(settings, root).Should().BeTrue();
             settings.CorruptAllEssences.Value = true;
             EssenceService.IsSelectedForCorruption(settings, root).Should().BeTrue();
         }

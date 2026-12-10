@@ -14,7 +14,7 @@ namespace ClickIt.Tests.UI
 
             entries.Should().BeEquivalentTo(settings.GetMechanicTableEntries()
                 .Where(entry => MechanicSettingsVisibility.IsVisible(entry, HostGame.IsPoE2)));
-            entries.Any(entry => entry.Id == MechanicIds.AbyssChests).Should().BeFalse();
+            entries.Any(entry => entry.Id == MechanicIds.AbyssChests).Should().Be(HostGame.IsPoE2);
             settings.GetMechanicTableEntries().Should().Contain(entry => entry.Id == MechanicIds.AbyssChests);
         }
 
@@ -84,7 +84,7 @@ namespace ClickIt.Tests.UI
         public void PoE1_RetainsAllRows_AndPoE2HidesUnavailablePriorityRows()
         {
             var settings = new ClickItSettings();
-            var poe2OnlyIds = new[] { MechanicIds.AbyssChests, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon };
+            var poe2OnlyIds = new[] { MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.SekhemasCaches, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon };
             settings.GetMechanicTableEntries().Should().OnlyContain(entry =>
                 MechanicSettingsVisibility.IsVisible(entry, isPoE2: false) == !poe2OnlyIds.Contains(entry.Id));
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.Blight, isPoE2: true).Should().BeFalse();
@@ -170,8 +170,8 @@ namespace ClickIt.Tests.UI
         [TestCategory("Settings")]
         [DataRow("diviner", false)]
         [DataRow("operative", false)]
-        [DataRow("regular", false)]
-        [DataRow("cartographer", false)]
+        [DataRow("regular", true)]
+        [DataRow("cartographer", true)]
         [DataRow("large", true)]
         public void StrongboxTypes_RespectGameAvailability(string id, bool visibleInPoE2)
         {

@@ -30,13 +30,14 @@ namespace ClickIt.Core.Settings.Mechanics
 
         private static readonly HashSet<string> PoE2Only = new(StringComparer.OrdinalIgnoreCase)
         {
-            MechanicIds.AbyssChests, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches,
+            MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests,
+            MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches,
             MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon
         };
 
         private static readonly HashSet<string> PoE2WithoutMetadata = new(StringComparer.OrdinalIgnoreCase)
         {
-            MechanicIds.BasicChests, MechanicIds.AbyssChests, MechanicIds.BreachHands,
+            MechanicIds.BasicChests, MechanicIds.BreachHands,
             MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches
         };
 

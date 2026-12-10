@@ -15,8 +15,19 @@ namespace ClickIt.Features.Mechanics
         public const string HeistHazards = "heist-hazards";
         public const string BreachGraspingCoffers = "breach-grasping-coffers";
         public const string AbyssChests = "abyss-chests";
+        public const string AbyssFinalDepthsChests = "abyss-final-depths-chests";
+        public const string AbyssWeaponChests = "abyss-weapon-chests";
+        public const string AbyssGenericChests = "abyss-generic-chests";
+        public const string AbyssArmourChests = "abyss-armour-chests";
+        public const string AbyssCurrencyChests = "abyss-currency-chests";
+        public const string AbyssJewelleryChests = "abyss-jewellery-chests";
         public const string BreachHands = "breach-hands";
         public const string ExpeditionChests = "expedition-chests";
+        public const string ExpeditionBetterCurrencyChests = "expedition-better-currency-chests";
+        public const string ExpeditionCurrencyChests = "expedition-currency-chests";
+        public const string ExpeditionUniqueChests = "expedition-unique-chests";
+        public const string ExpeditionGenericChests = "expedition-generic-chests";
+        public const string ExpeditionOtherChests = "expedition-other-chests";
         public const string SekhemasCaches = "sekhemas-caches";
         public const string VaalBeaconChests = "vaal-beacon-chests";
         public const string VaalBeacon = "vaal-beacon";
@@ -41,6 +52,7 @@ namespace ClickIt.Features.Mechanics
         public const string AllflameBrinerotPlunder = "allflame-brinerot-plunder";
         public const string AllflameCoralNest = "allflame-coral-nest";
         public const string Doors = "doors";
+        public const string AbyssDoors = "abyss-doors";
         public const string HeistDoors = "heist-doors";
         public const string Levers = "levers";
         public const string AreaTransitions = "area-transitions";

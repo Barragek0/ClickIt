@@ -20,7 +20,7 @@ namespace ClickIt.Tests.Features.Strongboxes
         public void PoE1Catalog_RecognizesDocumentedStrongboxVariants(string id, string path)
         {
             var entry = ClickItSettings.StrongboxTableEntriesById[id];
-            MetadataIdentifierMatcher.ContainsAny(path, string.Empty, entry.MetadataIdentifiers).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, entry.MetadataIdentifiers).Should().BeTrue();
         }
 
         [TestMethod]
@@ -189,7 +189,7 @@ namespace ClickIt.Tests.Features.Strongboxes
             updatedClickMetadata.Should().Contain(metadata => metadata.Contains(HostGame.IsPoE2 ? "Research" : "Ornate", StringComparison.OrdinalIgnoreCase));
             updatedClickMetadata.Should().NotContain(metadata => metadata.Contains("Large", StringComparison.OrdinalIgnoreCase));
             updatedDontClickMetadata.Should().Contain(metadata => metadata.Contains("Large", StringComparison.OrdinalIgnoreCase));
-            updatedDontClickMetadata.Should().NotContain(metadata => metadata.Contains("Ornate", StringComparison.OrdinalIgnoreCase));
+            updatedDontClickMetadata.Should().NotContain(metadata => metadata.Contains(HostGame.IsPoE2 ? "Research" : "Ornate", StringComparison.OrdinalIgnoreCase));
         }
 
         [TestMethod]

@@ -41,6 +41,26 @@ namespace ClickIt.Shared.Game
             if (identifier.Length == 0)
                 return false;
 
+            if (identifier.StartsWith("all:", StringComparison.OrdinalIgnoreCase))
+            {
+                ReadOnlySpan<char> remaining = identifier.AsSpan(4);
+                int count = 0;
+                while (!remaining.IsEmpty)
+                {
+                    int separator = remaining.IndexOf('|');
+                    ReadOnlySpan<char> term = (separator < 0 ? remaining : remaining[..separator]).Trim();
+                    if (term.IsEmpty || (term.Equals("StrongBoxes", StringComparison.OrdinalIgnoreCase)
+                        ? !ContainsWithPathBoundaries(metadataPath, "StrongBoxes")
+                        : !metadataPath.AsSpan().Contains(term, StringComparison.OrdinalIgnoreCase)))
+                        return false;
+                    count++;
+                    if (separator < 0)
+                        return count > 1;
+                    remaining = remaining[(separator + 1)..];
+                }
+                return false;
+            }
+
             if (identifier.StartsWith("name:", StringComparison.OrdinalIgnoreCase))
             {
                 ReadOnlySpan<char> nameFragment = identifier.AsSpan("name:".Length..).Trim();

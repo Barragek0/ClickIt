@@ -95,6 +95,7 @@ namespace ClickIt.Shared.Game
                 || path.Contains(Constants.DelveEncounter)
                 || path.Contains(Constants.AzuriteEncounterController)
                   || path.Contains("Harvest/Objects/HarvestEncounterTree", StringComparison.OrdinalIgnoreCase)
+                || (HostGame.IsPoE2 && MechanicClassifier.IsAbyssDoorPath(path))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.VaalBeaconPath, StringComparison.OrdinalIgnoreCase))
                 || path.Contains(MechanicIds.BeyondInitiatorPath, StringComparison.OrdinalIgnoreCase)
                 || path.Contains(MechanicIds.SentinelEncounterPath, StringComparison.OrdinalIgnoreCase)
