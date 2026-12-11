@@ -107,6 +107,8 @@ namespace ClickIt.Features.Mechanics
             (MechanicIds.LeagueChests, MechanicIds.ExpeditionOtherChests),
             (MechanicIds.LeagueChests, MechanicIds.SekhemasCaches),
             (MechanicIds.LeagueChests, MechanicIds.ConquerorsChests),
+            (MechanicIds.LeagueChests, MechanicIds.ConquerorsSmallChests),
+            (MechanicIds.LeagueChests, MechanicIds.ConquerorsTreasuryChests),
             (MechanicIds.LeagueChests, MechanicIds.ConquerorsSpoilsChests),
             (MechanicIds.LeagueChests, MechanicIds.VaalBeaconChests),
             (MechanicIds.LeagueChests, MechanicIds.DelveResonatorStash),

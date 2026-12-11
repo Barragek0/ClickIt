@@ -49,6 +49,8 @@ namespace ClickIt.Features.Labels
         public bool ClickCrafting { get; set; }
         public bool ClickBreach { get; set; }
         public bool ClickVaalBeacon { get; set; }
+        public bool ClickConquerorsCorpse { get; set; }
+        public bool ClickConquerorsWarProvisions { get; set; }
         public bool ClickSettlersOre { get; set; }
         public bool ClickSettlersCrimsonIron { get; set; }
         public bool ClickSettlersCopper { get; set; }

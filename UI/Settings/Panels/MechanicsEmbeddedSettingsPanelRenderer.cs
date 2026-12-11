@@ -63,6 +63,17 @@ namespace ClickIt.UI.Settings.Panels
                     _essenceCorruptionPanelRenderer.DrawPanel();
 
             }
+            else if (string.Equals(entryId, MechanicIds.Conquerors, StringComparison.OrdinalIgnoreCase))
+            {
+                SettingsUiRenderHelpers.DrawToggleNodeControl("Search Corpse##ConquerorsCorpse",
+                    _settings.ClickConquerorsCorpse,
+                    "Search Conquerors corpses independently of the Conquerors row column.",
+                    GetSettingTextColor(_settings.ClickConquerorsCorpse.Value));
+                SettingsUiRenderHelpers.DrawToggleNodeControl("War Provisions##ConquerorsWarProvisions",
+                    _settings.ClickConquerorsWarProvisions,
+                    "Click War Provisions independently of the Conquerors row column.",
+                    GetSettingTextColor(_settings.ClickConquerorsWarProvisions.Value));
+            }
             else if (string.Equals(entryId, MechanicIds.Betrayal, StringComparison.OrdinalIgnoreCase))
                 SettingsUiRenderHelpers.DrawToggleNodeControl("Corpse Sculpture##BetrayalCorpseSculpture",
                     _settings.ClickBetrayalCorpseSculpture,

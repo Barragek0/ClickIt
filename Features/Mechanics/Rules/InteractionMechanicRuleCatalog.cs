@@ -69,6 +69,12 @@ namespace ClickIt.Features.Mechanics.Rules
             static ctx => ctx.Settings.ClickCrafting
                 && ctx.Path.Contains("CraftingUnlocks", StringComparison.OrdinalIgnoreCase)
                     ? MechanicIds.CraftingRecipes : null,
+            static ctx => ctx.Settings.ClickConquerorsWarProvisions
+                && ctx.Path.Contains(MechanicIds.ConquerorsWarProvisionsPath, StringComparison.OrdinalIgnoreCase)
+                    ? MechanicIds.Conquerors : null,
+            static ctx => ctx.Settings.ClickConquerorsCorpse
+                && ctx.Path.Contains(MechanicIds.ConquerorsCorpsePath, StringComparison.OrdinalIgnoreCase)
+                    ? MechanicIds.Conquerors : null,
             static ctx => ctx.Settings.ClickVaalBeacon
                 && ctx.Path.Contains(MechanicIds.VaalBeaconPath, StringComparison.OrdinalIgnoreCase)
                     ? MechanicIds.VaalBeacon : null,

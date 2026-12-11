@@ -23,6 +23,67 @@ namespace ClickIt.Tests.Features.Labels.Classification
             selected.Should().Be(HostGame.IsPoE2 ? null : mechanicId);
         }
 
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ConquerorsCorpse_UsesSubmenuSettingOnPoE2RegardlessOfParentRow()
+        {
+            const string path = "Metadata/Terrain/Conquerors/ItemContainers/DeadBody";
+            var settings = new ClickItSettings();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var policy = CreateInventoryInteractionPolicy();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.Conquerors);
+            entry.Node.Value.Should().BeTrue();
+            entry.DefaultEnabled.Should().BeTrue();
+            settings.ClickConquerorsCorpse.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().Be(HostGame.IsPoE2);
+            foreach (bool parentEnabled in new[] { false, true })
+            {
+                settings.ClickConquerors.Value = parentEnabled;
+                foreach (bool corpseEnabled in new[] { false, true })
+                {
+                    settings.ClickConquerorsCorpse.Value = corpseEnabled;
+                    ClickSettings snapshot = factory.Create(null);
+                    snapshot.ClickConquerorsCorpse.Should().Be(HostGame.IsPoE2 && corpseEnabled);
+                    InteractionMechanicRuleCatalog.TryResolve(snapshot, path.ToLowerInvariant(), DummyLabel, null, policy)
+                        .Should().Be(HostGame.IsPoE2 && corpseEnabled ? MechanicIds.Conquerors : null);
+                    InteractionMechanicRuleCatalog.TryResolve(snapshot, "Metadata/Conquerors/ItemContainers/Other", DummyLabel, null, policy)
+                        .Should().BeNull();
+                }
+            }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ConquerorsWarProvisions_UsesIndependentSettingOnPoE2RegardlessOfParentRow()
+        {
+            const string path = "Metadata/Terrain/Conquerors/ItemContainers/PickOne";
+            const string corpsePath = "Metadata/Terrain/Conquerors/ItemContainers/DeadBody";
+            var settings = new ClickItSettings();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var policy = CreateInventoryInteractionPolicy();
+            settings.ClickConquerorsWarProvisions.Value.Should().BeTrue();
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().Be(HostGame.IsPoE2);
+            foreach (bool parentEnabled in new[] { false, true })
+            {
+                settings.ClickConquerors.Value = parentEnabled;
+                foreach (bool provisionsEnabled in new[] { false, true })
+                {
+                    settings.ClickConquerorsWarProvisions.Value = provisionsEnabled;
+                    settings.ClickConquerorsCorpse.Value = !provisionsEnabled;
+                    ClickSettings snapshot = factory.Create(null);
+                    snapshot.ClickConquerorsWarProvisions.Should().Be(HostGame.IsPoE2 && provisionsEnabled);
+                    InteractionMechanicRuleCatalog.TryResolve(snapshot, path.ToLowerInvariant(), DummyLabel, null, policy)
+                        .Should().Be(HostGame.IsPoE2 && provisionsEnabled ? MechanicIds.Conquerors : null);
+                    InteractionMechanicRuleCatalog.TryResolve(snapshot, corpsePath, DummyLabel, null, policy)
+                        .Should().Be(HostGame.IsPoE2 && !provisionsEnabled ? MechanicIds.Conquerors : null);
+                    InteractionMechanicRuleCatalog.TryResolve(snapshot, "Metadata/Conquerors/ItemContainers/Other", DummyLabel, null, policy)
+                        .Should().BeNull();
+                }
+            }
+        }
+
         [DataTestMethod]
         [TestCategory("Settings")]
         [DataRow("Metadata/Terrain/Leagues/Harvest/Objects/HarvestEncounterTree", "ClickHarvest", MechanicIds.Harvest)]

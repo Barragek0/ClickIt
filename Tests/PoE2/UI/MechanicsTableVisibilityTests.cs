@@ -373,6 +373,71 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void ConquerorsSmallChest_UsesIndependentSettingAndRequiresAllMetadataFragments()
+        {
+            const string path = "Metadata/Chests/Conquerors/Small";
+            const string suppliesPath = "Metadata/Chests/Conquerors/Supplies";
+            const string warPath = "Metadata/Chests/Conquerors/Spoils";
+            var settings = new ClickItSettings();
+            var entries = settings.GetMechanicTableEntries().Where(x => x.Subgroup == "Conquerors").ToArray();
+            entries.Select(x => x.DisplayName).Should().Equal("Supplies", "Small Chest", "Treasury Chests", "War Chests");
+            var entry = entries.Single(x => x.Id == MechanicIds.ConquerorsSmallChests);
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, path.ToLowerInvariant(), "")
+                .Should().Be(MechanicIds.ConquerorsSmallChests);
+            foreach (string incomplete in new[] { "Metadata/Conquerors/Small", "Metadata/Chests/Other/Small", "Metadata/Chests/Conquerors/Other" })
+                MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, incomplete, "").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, enabled, EntityType.Chest, path, "").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Monster, path, "").Should().BeNull();
+            settings.ClickConquerorsSmallChests.Value = false;
+            enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, path, "").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, suppliesPath, "").Should().Be(MechanicIds.ConquerorsChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, warPath, "").Should().Be(MechanicIds.ConquerorsSpoilsChests);
+            settings.ClickConquerorsSmallChests.Value = true;
+            settings.ClickConquerorsChests.Value = false;
+            settings.ClickConquerorsSpoilsChests.Value = false;
+            enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, path, "").Should().Be(MechanicIds.ConquerorsSmallChests);
+            ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: false).Should().NotContain(MechanicIds.ConquerorsSmallChests);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ConquerorsTreasuryChests_UseIndependentSettingAndRequireAllMetadataFragments()
+        {
+            const string path = "Metadata/Chests/Conquerors/Missions";
+            const string suppliesPath = "Metadata/Chests/Conquerors/Supplies";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.ConquerorsTreasuryChests);
+            entry.DisplayName.Should().Be("Treasury Chests");
+            entry.Subgroup.Should().Be("Conquerors");
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, path.ToLowerInvariant(), "")
+                .Should().Be(MechanicIds.ConquerorsTreasuryChests);
+            foreach (string incomplete in new[] { "Metadata/Conquerors/Missions", "Metadata/Chests/Other/Missions", "Metadata/Chests/Conquerors/Other" })
+                MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, incomplete, "").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, enabled, EntityType.Chest, path, "").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Monster, path, "").Should().BeNull();
+            settings.ClickConquerorsTreasuryChests.Value = false;
+            enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, path, "").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, suppliesPath, "").Should().Be(MechanicIds.ConquerorsChests);
+            settings.ClickConquerorsTreasuryChests.Value = true;
+            settings.ClickConquerorsChests.Value = false;
+            enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, path, "").Should().Be(MechanicIds.ConquerorsTreasuryChests);
+            ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: false).Should().NotContain(MechanicIds.ConquerorsTreasuryChests);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ConquerorsWarChests_UseIndependentSettingAndRequireAllMetadataFragments()
         {
             const string path = "Metadata/Chests/Conquerors/Spoils";

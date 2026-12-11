@@ -32,7 +32,7 @@ namespace ClickIt.Core.Settings.Mechanics
         {
             MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests,
             MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches,
-            MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon
+            MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon, MechanicIds.Conquerors
         };
 
         private static readonly HashSet<string> PoE2WithoutMetadata = new(StringComparer.OrdinalIgnoreCase)
@@ -69,6 +69,7 @@ namespace ClickIt.Core.Settings.Mechanics
             new(MechanicIds.Blight, "Blight"),
             new(MechanicIds.BreachNodes, "Breach Nodes"),
             new(MechanicIds.VaalBeacon, "Vaal Beacon"),
+            new(MechanicIds.Conquerors, "Conquerors"),
             new(MechanicIds.LegionPillars, "Legion Pillars"),
             new(MechanicIds.Beyond, "Beyond"),
             new(MechanicIds.Sentinel, "Sentinel"),
@@ -118,6 +119,7 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.Blight,
             MechanicIds.BreachNodes,
             MechanicIds.VaalBeacon,
+            MechanicIds.Conquerors,
             MechanicIds.LegionPillars,
             MechanicIds.Beyond,
             MechanicIds.Sentinel,

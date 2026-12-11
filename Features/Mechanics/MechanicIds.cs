@@ -30,8 +30,13 @@ namespace ClickIt.Features.Mechanics
         public const string ExpeditionOtherChests = "expedition-other-chests";
         public const string SekhemasCaches = "sekhemas-caches";
         public const string ConquerorsChests = "conquerors-chests";
+        public const string ConquerorsSmallChests = "conquerors-small-chests";
+        public const string ConquerorsTreasuryChests = "conquerors-treasury-chests";
         public const string ConquerorsSpoilsChests = "conquerors-spoils-chests";
         public const string VaalBeaconChests = "vaal-beacon-chests";
+        public const string Conquerors = "conquerors";
+        public const string ConquerorsCorpsePath = "Conquerors/ItemContainers/DeadBody";
+        public const string ConquerorsWarProvisionsPath = "Conquerors/ItemContainers/PickOne";
         public const string VaalBeacon = "vaal-beacon";
         public const string VaalBeaconPath = "LeagueIncursionNew/IncursionPedestalEncounter";
         public const string DelveResonatorStash = "delve-resonator-stash";

@@ -68,6 +68,8 @@ namespace ClickIt.Features.Labels.Selection
                 ClickCrafting = _settings.ClickCraftingRecipes.Value,
                 ClickBreach = _settings.ClickBreachNodes.Value,
                 ClickVaalBeacon = HostGame.IsPoE2 && _settings.ClickVaalBeacon.Value,
+                ClickConquerorsCorpse = HostGame.IsPoE2 && _settings.ClickConquerorsCorpse.Value,
+                ClickConquerorsWarProvisions = HostGame.IsPoE2 && _settings.ClickConquerorsWarProvisions.Value,
                 ClickSettlersOre = settlersOreEnabled && _settings.ClickSettlersOre.Value,
                 ClickSettlersCrimsonIron = settlersOreEnabled && _settings.ClickSettlersCrimsonIron.Value,
                 ClickSettlersCopper = settlersOreEnabled && _settings.ClickSettlersCopper.Value,
@@ -118,7 +120,7 @@ namespace ClickIt.Features.Labels.Selection
             MechanicIds.DelveFossil, MechanicIds.DelveEssence, MechanicIds.AbyssChests,
             MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches,
             MechanicIds.VaalBeaconChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssFinalDepthsChests,
-            MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSpoilsChests
+            MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests
         ];
         private static readonly long s_poe1LeagueChestMask = BuildLeagueChestAvailabilityMask(isPoE2: false);
         private static readonly long s_poe2LeagueChestMask = BuildLeagueChestAvailabilityMask(isPoE2: true);
@@ -199,6 +201,8 @@ namespace ClickIt.Features.Labels.Selection
             if (settings.ClickExpeditionOtherChests.Value) flags |= 1L << 41;
             if (settings.ClickConquerorsChests.Value) flags |= 1L << 42;
             if (settings.ClickConquerorsSpoilsChests.Value) flags |= 1L << 43;
+            if (settings.ClickConquerorsSmallChests.Value) flags |= 1L << 44;
+            if (settings.ClickConquerorsTreasuryChests.Value) flags |= 1L << 45;
             return flags;
         }
 
