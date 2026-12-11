@@ -121,7 +121,9 @@ namespace ClickIt.UI.Settings.Panels
 
         private void DrawAlertSoundSection()
         {
-            if (!ImGui.TreeNode("Alert Sound"))
+            bool alertSoundOpen = ImGui.TreeNode("Alert Sound");
+            SettingsUiRenderHelpers.DrawInlineTooltip("Configured altar alerts are active for a faction when either its clicking or overlay setting is enabled. Alerts do not trigger for a faction when both settings are disabled.");
+            if (!alertSoundOpen)
                 return;
 
             SettingsUiRenderHelpers.DrawToggleNodeControl("Auto-download Default Alert Sound", _settings.AutoDownloadAlertSound, "When enabled the plugin will attempt to download a default 'alert.wav' from the project's GitHub repository into your plugin config folder if the file is missing.");
