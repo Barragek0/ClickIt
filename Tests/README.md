@@ -49,11 +49,11 @@ The **Build and Test** task in `.vscode/tasks.sample.json` builds and runs guard
 
 The build, guarded-test, and coverage scripts share `-ClickItHost PoE1|PoE2`, defaulting to PoE1. Use `-ExapiPackagePath` for an explicitly installed PoE1 reference folder and `-ExileCore2PackagePath` for PoE2. Both select the full product and the applicable regression graph. Do not supply both package paths or override host properties through extra test arguments. A passing build or test suite does not establish live host behavior.
 
-The host contract checks remain isolated probes, not separate products. Shared behavioral and settings-isolation fixtures live in Tests/Shared/Contract; host-specific fixtures and native aliases live under Tests/PoE1 and Tests/PoE2. The PoE2 test graph excludes PoE1-only fixtures and exercises the actual PoE2 product scheduler. PoE1 outputs use `artifacts/Plugins/Compiled/ClickIt` and `Tests/TestResults`; PoE2 uses separate `artifacts/Plugins/Compiled/ClickIt-PoE2` and `Tests/TestResults-PoE2` directories. To customize a guarded test's results directory, use `-ResultsDirectory`; to customize build staging, use `-PluginOutputPath`.
+The host contract checks remain isolated probes, not separate products. Shared behavioral and settings-isolation fixtures live in Tests/Shared/Contract; host-specific fixtures and native aliases live under Tests/PoE1 and Tests/PoE2. The PoE2 test graph excludes PoE1-only fixtures and exercises the actual PoE2 product scheduler. Both DLLs are staged in `artifacts/Plugins/Compiled/ClickIt`; test results remain separate in `Tests/TestResults` and `Tests/TestResults-PoE2`. To customize a guarded test's results directory, use `-ResultsDirectory`; to customize build staging, use `-PluginOutputPath`.
 
 ## Coverage
 
-The sample VS Code **Review Coverage** task invokes the coverage script with its supported configuration parameter. The script runs both XPlat and LCOV collection through the memory-guarded runner, restores the pinned ReportGenerator local tool, and generates its reports. A fresh checkout needs NuGet access for package and tool restore.
+The sample VS Code **Review Coverage** task invokes the coverage script with its supported configuration parameter. The script collects all coverage formats in one memory-guarded test run, restores the pinned ReportGenerator local tool, and generates its reports. A fresh checkout needs NuGet access for package and tool restore.
 
 - Script: `Tests/Scripts/generate-coverage.ps1`
 
@@ -67,7 +67,7 @@ The script runs XPlat coverage, generates a ReportGenerator XML summary, and wri
 
 `uncovered-lines.csv` is the repo-local replacement for the transient VS Code Problems list produced by the Code Coverage extension. It is generated directly from `Tests/TestResults/lcov.info` and records one row per uncovered line with the same owner and message shape the Problems pane uses.
 
-The script accepts `-Configuration`, `-ResultsDir`, and `-TopN`, plus the shared host selector and package options. Both nested test runs use the same selected reference context and guarded runner. The PoE1 fallback requires the local copies described in the root README if no installation path is supplied. Coverage runs the complete suite serially to avoid shared-state races in fixtures; the collectors and exclusion filters are unchanged. The current coverage run must produce its own LCOV file rather than borrowing an older report.
+The script accepts `-Configuration`, `-ResultsDir`, and `-TopN`, plus the shared host selector and package options. One guarded test run uses the selected reference context and produces Cobertura, OpenCover and LCOV reports. Each host requires the local reference copies described in the root README if no installation path is supplied. Coverage runs the complete suite serially to avoid shared-state races in fixtures and instruments the ClickIt product. The current coverage run must produce its own LCOV file rather than borrowing an older report.
 
 Run it with the declared parameters, for example:
 

@@ -116,10 +116,6 @@ $xplatArgs = @('--collect:XPlat Code Coverage', '--settings', $runSettings, '/p:
 & (Join-Path $PSScriptRoot 'invoke-dotnet-test-with-memory-guard.ps1') @guardedTest -ResultsDirectory $xplatResultsDir -AdditionalArgs $xplatArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$lcovBuildArgs = @('/p:CollectCoverage=true', '/p:CoverletOutputFormat=lcov', "/p:CoverletOutput=$canonicalLcovPath", '/p:BuildProjectReferences=false', '--no-build')
-& (Join-Path $PSScriptRoot 'invoke-dotnet-test-with-memory-guard.ps1') @guardedTest -ResultsDirectory $resultsPath -AdditionalArgs $lcovBuildArgs
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
 $coverageFiles = Get-ChildItem -LiteralPath $xplatResultsDir -Recurse -Filter "coverage.cobertura.xml" -ErrorAction SilentlyContinue
 if (-not $coverageFiles) { Write-Error "No coverage.cobertura.xml files found in $xplatResultsDir"; exit 1 }
 
@@ -127,9 +123,11 @@ $coverageFiles = $coverageFiles | Sort-Object LastWriteTime -Descending
 $chosen = $coverageFiles | Select-Object -First 1
 if (-not $chosen) { Write-Error "No cobertura coverage file found to parse"; exit 1 }
 
-if (-not (Test-Path -LiteralPath $canonicalLcovPath -PathType Leaf)) {
-    throw "The current test run did not generate $canonicalLcovPath; do not reuse an older LCOV file."
+$lcovAttachment = Join-Path $chosen.DirectoryName 'coverage.info'
+if (-not (Test-Path -LiteralPath $lcovAttachment -PathType Leaf)) {
+    throw "The current test run did not generate $lcovAttachment; do not reuse an older LCOV file."
 }
+Copy-Item -LiteralPath $lcovAttachment -Destination $canonicalLcovPath -Force
 
 $canonicalCoveragePath = Join-Path $resultsPath 'coverage.cobertura.xml'
 if ($chosen.FullName -ne (Resolve-Path $canonicalCoveragePath -ErrorAction SilentlyContinue | ForEach-Object { $_.Path })) {

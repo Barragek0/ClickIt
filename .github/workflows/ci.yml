@@ -1,5 +1,8 @@
 name: ClickIt CI
 
+permissions:
+  contents: read
+
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -11,8 +14,19 @@ on:
 
 jobs:
   build-and-test:
+    name: Build and Test (${{ matrix.host }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: PoE1
+            results: Tests/TestResults
+            dll: artifacts/Plugins/Compiled/ClickIt/ClickIt-PoE1.dll
+          - host: PoE2
+            results: Tests/TestResults-PoE2
+            dll: artifacts/Plugins/Compiled/ClickIt/ClickIt-PoE2.dll
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,114 +36,52 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Unlock PoE1 build references
+      - name: Unlock host references
         shell: pwsh
         env:
           CLICKIT_POE2_REFERENCE_KEY: ${{ secrets.CLICKIT_POE2_REFERENCE_KEY }}
         run: |
-          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe1-references.enc' -OutputPath 'ThirdParty/PoE1'
           ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe2-references.enc' -OutputPath 'ThirdParty/PoE2'
-          Copy-Item -LiteralPath 'ThirdParty/PoE2/Hexa.NET.ImGui.dll', 'ThirdParty/PoE2/HexaGen.Runtime.dll' -Destination 'ThirdParty/PoE1'
+          if ('${{ matrix.host }}' -eq 'PoE1') {
+            ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe1-references.enc' -OutputPath 'ThirdParty/PoE1'
+            Copy-Item -LiteralPath 'ThirdParty/PoE2/Hexa.NET.ImGui.dll', 'ThirdParty/PoE2/HexaGen.Runtime.dll' -Destination 'ThirdParty/PoE1'
+          }
 
-      - name: Restore test project dependencies
-        run: dotnet restore Tests\ClickIt.Tests.csproj -m:1 -nr:false
-
-      - name: Validate coverage exclusion config sync
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File Tests\Scripts\validate-coverage-config.ps1
-
-      - name: Validate host build selection (not PoE2 qualification)
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File Tests\Scripts\validate-host-build-selection.ps1
-
-      - name: Validate release archive contract with inert fixtures
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File Tests\Scripts\validate-release-archive-contract.ps1
-
-      - name: Restore and build CI stubs
-        run: |
-          dotnet restore .github\ci-stubs\ClickItStub.csproj
-          dotnet build .github\ci-stubs\ClickItStub.csproj --configuration Debug --no-restore -o .github\ci-stubs\out
-        shell: pwsh
-
-      - name: Copy ClickIt stub into test output folder
-        run: |
-          New-Item -ItemType Directory -Force -Path (Join-Path $PWD 'Tests\bin\Debug') | Out-Null
-          New-Item -ItemType Directory -Force -Path (Join-Path $PWD 'Tests\bin\Debug\net48') | Out-Null
-          Copy-Item -Path .github\ci-stubs\out\ClickIt.dll -Destination (Join-Path $PWD 'Tests\bin\Debug\ClickIt.dll') -Force
-          Copy-Item -Path .github\ci-stubs\out\ClickIt.dll -Destination (Join-Path $PWD 'Tests\bin\Debug\net48\ClickIt.dll') -Force
-        shell: pwsh
-
-      - name: Build test project
-        run: |
-          dotnet build Tests\ClickIt.Tests.csproj -c Debug /p:Platform=AnyCPU /p:IncludeIntegrationTests=false -m:1 -nr:false
-
-      - name: Test with coverage
+      - name: Validate shared build configuration
+        if: matrix.host == 'PoE1'
         shell: pwsh
         run: |
-          # Ensure the output directory exists
-          New-Item -ItemType Directory -Force -Path (Join-Path $PWD 'Tests\TestResults') | Out-Null
-
-          # Use XPlat collector here — this reliably produces a cobertura xml under Tests/TestResults/<guid>/coverage.cobertura.xml
-          & ./Tests/Scripts/invoke-dotnet-test-with-memory-guard.ps1 -ProjectPath 'Tests/ClickIt.Tests.csproj' -Configuration 'Debug' -AdditionalArgs @('--collect:XPlat Code Coverage', '/p:CollectCoverage=false', '/p:IncludeIntegrationTests=false')
+          powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/validate-coverage-config.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/validate-host-build-selection.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/validate-release-archive-contract.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          # Also generate an lcov report via coverlet so reportgenerator has a canonical lcov file
-          # (place it in Tests/TestResults/lcov.info relative to repo root)
-          & ./Tests/Scripts/invoke-dotnet-test-with-memory-guard.ps1 -ProjectPath 'Tests/ClickIt.Tests.csproj' -Configuration 'Debug' -AdditionalArgs @('/p:CollectCoverage=true', '/p:CoverletOutputFormat=lcov', '/p:CoverletOutput=TestResults/lcov.info', '/p:BuildProjectReferences=false', '/p:IncludeIntegrationTests=false', '--no-build')
+      - name: Build and test with coverage
+        shell: pwsh
+        run: |
+          & ./Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost '${{ matrix.host }}' -Configuration Debug -BuildTool dotnet -NoIncrementalBuild -CollectCoverage
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          # Diagnostic listing so CI logs show files that were produced
-          Get-ChildItem -Path (Join-Path $PWD 'Tests\TestResults') -Recurse -File | ForEach-Object { Write-Host $_.FullName }
+      - name: Upload plugin DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClickIt-${{ matrix.host }}
+          path: ${{ matrix.dll }}
+          if-no-files-found: error
 
       - name: Generate coverage report
         uses: danielpalme/ReportGenerator-GitHub-Action@5.5.0
         with:
-          # Try lcov first (if produced) and fall back to any cobertura results produced by the XPlat collector
-          reports: Tests/TestResults/lcov.info;Tests/TestResults/**/coverage.cobertura.xml
-          targetdir: Tests/TestResults/cov
+          reports: ${{ matrix.results }}/*/coverage.cobertura.xml
+          targetdir: ${{ matrix.results }}/cov
           reporttypes: HtmlSummary;XmlSummary
 
       - name: Upload test and coverage artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-and-coverage-results
-          path: Tests/TestResults/
+          name: test-and-coverage-results-${{ matrix.host }}
+          path: ${{ matrix.results }}/
           retention-days: 30
-
-  build-distribution:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: windows-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Unlock both host reference sets
-        shell: pwsh
-        env:
-          CLICKIT_POE2_REFERENCE_KEY: ${{ secrets.CLICKIT_POE2_REFERENCE_KEY }}
-        run: |
-          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe1-references.enc' -OutputPath 'ThirdParty/PoE1'
-          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe2-references.enc' -OutputPath 'ThirdParty/PoE2'
-          Copy-Item -LiteralPath 'ThirdParty/PoE2/Hexa.NET.ImGui.dll', 'ThirdParty/PoE2/HexaGen.Runtime.dll' -Destination 'ThirdParty/PoE1'
-
-      - name: Build and test both hosts
-        shell: pwsh
-        run: |
-          & ./Tests/Scripts/invoke-build-and-test.ps1 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & ./Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE2 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          New-Item -ItemType Directory -Force -Path 'artifacts/distribution' | Out-Null
-          Copy-Item -LiteralPath 'artifacts/Plugins/Compiled/ClickIt/ClickIt-PoE1.dll' -Destination 'artifacts/distribution/ClickIt-PoE1.dll'
-          Copy-Item -LiteralPath 'artifacts/Plugins/Compiled/ClickIt-PoE2/ClickIt-PoE2.dll' -Destination 'artifacts/distribution/ClickIt-PoE2.dll'
-
-      - name: Upload both host DLLs
-        uses: actions/upload-artifact@v4
-        with:
-          name: ClickIt-PoE1-and-PoE2
-          path: artifacts/distribution/*.dll
-          if-no-files-found: error

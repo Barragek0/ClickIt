@@ -276,11 +276,10 @@ try {
         throw 'Command routing does not match the selected host.'
     }
     if ($command1.PluginOutputPath -ne (Join-Path $root 'artifacts/Plugins/Compiled/ClickIt') -or
-        $command2.PluginOutputPath -ne (Join-Path $root 'artifacts/Plugins/Compiled/ClickIt-PoE2') -or
+        $command2.PluginOutputPath -ne (Join-Path $root 'artifacts/Plugins/Compiled/ClickIt') -or
         $command1.ResultsPath -ne (Join-Path $root 'Tests/TestResults') -or
         $command2.ResultsPath -ne (Join-Path $root 'Tests/TestResults-PoE2') -or
-        $command1.OtherResultsPath -ne $command2.ResultsPath -or
-        $command2.OtherPluginOutputPath -ne $command1.PluginOutputPath) {
+        $command1.OtherResultsPath -ne $command2.ResultsPath) {
         throw 'Command result and artifact paths are not isolated.'
     }
     Assert-ClickItDistinctOutputPath $command1.ResultsPath $command1.OtherResultsPath
@@ -319,7 +318,6 @@ try {
     }
     Assert-CommandRejected 'invoke-dotnet-test-with-memory-guard.ps1' 'overrides host routing' @('-AdditionalArgs', '/p:ClickItHost=PoE2', '-ResultsDirectory', $sentinel)
     Assert-CommandRejected 'invoke-dotnet-test-with-memory-guard.ps1' 'overrides host routing' @('-AdditionalArgs', '/p:ClickItProductScope=Ordinary', '-ResultsDirectory', $sentinel)
-    Assert-CommandRejected 'invoke-build-and-test.ps1' 'overlaps the other host' @('-PluginOutputPath', $command2.PluginOutputPath)
     Assert-CommandRejected 'invoke-dotnet-test-with-memory-guard.ps1' 'overlaps the other host' @('-ResultsDirectory', $command2.ResultsPath)
     Assert-CommandRejected 'generate-coverage.ps1' 'overlaps the other host' @('-ResultsDir', $command2.ResultsPath)
     if (Test-Path -LiteralPath $sentinel) {

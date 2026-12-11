@@ -84,7 +84,7 @@ jobs:
           RELEASE_TYPE: ${{ inputs.release_type }}
         run: |
           $poe1 = 'artifacts/Plugins/Compiled/ClickIt/ClickIt-PoE1.dll'
-          $poe2 = 'artifacts/Plugins/Compiled/ClickIt-PoE2/ClickIt-PoE2.dll'
+          $poe2 = 'artifacts/Plugins/Compiled/ClickIt/ClickIt-PoE2.dll'
           foreach ($dll in @($poe1, $poe2)) { if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) { throw "Missing build output: $dll" } }
           $sha = (git rev-parse HEAD).Trim()
           if ($LASTEXITCODE -ne 0 -or $sha -notmatch '^[0-9a-f]{40}$') { throw 'Could not resolve target commit.' }

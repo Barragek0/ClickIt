@@ -80,9 +80,8 @@ function Resolve-ClickItCommandContext {
         ExapiPackagePath = $poe1Package
         ExileCore2PackagePath = $poe2Package
         MSBuildArgs = $properties
-        PluginOutputPath = Resolve-ClickItFullPath "artifacts/Plugins/Compiled/ClickIt$suffix" $RepoRoot
+        PluginOutputPath = Resolve-ClickItFullPath "artifacts/Plugins/Compiled/ClickIt" $RepoRoot
         ResultsPath = Resolve-ClickItFullPath "Tests/TestResults$suffix" $RepoRoot
-        OtherPluginOutputPath = Resolve-ClickItFullPath "artifacts/Plugins/Compiled/ClickIt$otherSuffix" $RepoRoot
         OtherResultsPath = Resolve-ClickItFullPath "Tests/TestResults$otherSuffix" $RepoRoot
     }
 }

@@ -75,7 +75,7 @@ ClickIt reads the game state, collects the labels and interactions available aro
 
 Each command builds the plugin and runs the shared and selected game's tests. Check that it exits successfully. To check formatting, run `dotnet format ClickIt.sln whitespace --verify-no-changes --verbosity quiet`.
 
-The DLLs are staged in `artifacts/Plugins/Compiled/ClickIt/` for PoE1 and `artifacts/Plugins/Compiled/ClickIt-PoE2/` for PoE2. To use an installation directly instead of copying references, pass `-ExapiPackagePath` for PoE1 or `-ExileCore2PackagePath` for PoE2. A compatible flat `ThirdParty/` folder also works, but use separate folders if shared DLL versions differ. When ExileAPI builds the plugin from source, its `exapiPackage` (PoE1) or `exilecore2Package` (PoE2) takes priority over local references.
+The DLLs are staged in `artifacts/Plugins/Compiled/ClickIt/` for both games. To use an installation directly instead of copying references, pass `-ExapiPackagePath` for PoE1 or `-ExileCore2PackagePath` for PoE2. A compatible flat `ThirdParty/` folder also works, but use separate folders if shared DLL versions differ. When ExileAPI builds the plugin from source, its `exapiPackage` (PoE1) or `exilecore2Package` (PoE2) takes priority over local references.
 
 Tests run through a memory guard, which defaults to 2048 MB and can be configured with `CLICKIT_TEST_MEMORY_THRESHOLD_MB`. Use the guarded scripts rather than invoking `dotnet test` directly. Builds and tests do not prove live-game behavior.
 
@@ -83,6 +83,7 @@ Tests run through a memory guard, which defaults to 2048 MB and can be configure
 
 - The sample **Review Coverage** task runs `Tests/Scripts/generate-coverage.ps1`; it restores the pinned ReportGenerator local tool and writes output under `Tests/TestResults/`.
 - `Tests/README.md` documents the repo's testing conventions.
+- GitHub CI runs separate PoE1 and PoE2 jobs and uploads each successful build DLL, test results and coverage reports as Actions artifacts.
 
 ### Contributing
 

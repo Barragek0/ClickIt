@@ -4,12 +4,12 @@
     <DataCollectors>
       <DataCollector friendlyName="XPlat Code Coverage">
         <Configuration>
-          <Format>cobertura,opencover</Format>
+          <Format>cobertura,opencover,lcov</Format>
           <ResultsDirectory>TestResults</ResultsDirectory>
+          <Include>[ClickIt]*</Include>
           <Exclude>[*.Tests]*,[*]*.Program,[ExileCore]*,[Hexa.NET.ImGui]*,[HexaGen.Runtime]*,[Newtonsoft.Json]*,[System.*]*,[Microsoft.*]*</Exclude>
           <ExcludeByAttribute>GeneratedCodeAttribute,CompilerGeneratedAttribute</ExcludeByAttribute>
           <ExcludeByFile>**/obj/**/*.*,**/bin/**/*.*</ExcludeByFile>
-          <IncludeDirectory>../</IncludeDirectory>
         </Configuration>
       </DataCollector>
     </DataCollectors>

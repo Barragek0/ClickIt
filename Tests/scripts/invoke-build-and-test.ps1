@@ -24,6 +24,7 @@ param(
     [switch] $IncludeIntegrationTests,
     [switch] $SkipThirdPartyDecompile,
     [switch] $NoIncrementalBuild,
+    [switch] $CollectCoverage,
     [string] $ClickItHost = 'PoE1',
     [string] $ExileCore2PackagePath = ''
 )
@@ -127,7 +128,7 @@ $resolvedSolutionPath = Resolve-FullPath $SolutionPath
 $resolvedProductProjectPath = Resolve-FullPath $ProductProjectPath
 $resolvedTestProjectPath = Resolve-FullPath $TestProjectPath
 $resolvedTestHarnessProjectPath = Resolve-FullPath $TestHarnessProjectPath
-$resolvedPluginOutputPath = Resolve-ClickItOutputDirectory $PluginOutputPath $context.PluginOutputPath $context.OtherPluginOutputPath $repoRoot
+$resolvedPluginOutputPath = Resolve-ClickItOutputDirectory $PluginOutputPath $context.PluginOutputPath $context.OtherResultsPath $repoRoot
 $resolvedDecompileScriptPath = Resolve-FullPath $DecompileScriptPath
 if ($BuildTool -notin @('dotnet', 'msbuild-auto')) {
     throw "Unsupported BuildTool '$BuildTool'."
@@ -183,6 +184,10 @@ if ($null -ne $decompileJob) {
 }
 
 $testArgs = @('--no-build', '--no-restore')
+
+if ($CollectCoverage) {
+    $testArgs += @('--collect:XPlat Code Coverage', '--settings', (Join-Path $repoRoot 'runsettings.xml'), '/p:CollectCoverage=false', '--logger', 'trx')
+}
 
 if ($IncludeIntegrationTests) {
     $testArgs += '-p:IncludeIntegrationTests=true'
