@@ -55,23 +55,28 @@ namespace ClickIt.Features.Pathfinding
             {
                 if (areaRevision == _areaRevision)
                     return;
-                _terrainCache.Walkable = null;
-                _terrainCache.DataOwner = null;
-                _terrainCache.DataOwnerAddress = 0;
-                _terrainCache.GridWidth = 0;
-                _terrainCache.GridHeight = 0;
-                _terrainCache.NextValidationRow = 0;
-                _terrainCache.UsingUnconfirmedOwner = false;
-                _terrainCache.OwnerChange = default;
-                _gridSearch.ReleaseStorage();
-                _lastNoRouteTerrainRefreshMs = 0;
-                RuntimeState.ClearTerrain();
+                ReleaseTerrainAndPathUnderLock();
                 Volatile.Write(ref _areaRevision, areaRevision);
             }
         }
 
-        internal bool ClearPathIfStale(int staleTimeoutMs)
-            => RuntimeState.ClearPathIfStale(staleTimeoutMs);
+        private void ReleaseTerrainAndPathUnderLock()
+        {
+            _terrainCache.Walkable = null;
+            _terrainCache.DataOwner = null;
+            _terrainCache.DataOwnerAddress = 0;
+            _terrainCache.GridWidth = 0;
+            _terrainCache.GridHeight = 0;
+            _terrainCache.NextValidationRow = 0;
+            _terrainCache.UsingUnconfirmedOwner = false;
+            _terrainCache.OwnerChange = default;
+            _gridSearch.ReleaseStorage();
+            _lastNoRouteTerrainRefreshMs = 0;
+            RuntimeState.ClearTerrain();
+        }
+
+        internal (IReadOnlyList<GridPoint> GridPath, IReadOnlyList<Vector2> ScreenPath) GetPathForOverlay(int lineTimeoutMs)
+            => RuntimeState.GetPathForOverlay(lineTimeoutMs);
 
         private void MarkPathBuildAttempt()
             => RuntimeState.MarkPathBuildAttempt();
@@ -120,7 +125,19 @@ namespace ClickIt.Features.Pathfinding
             try
             {
                 lock (_gridSearchLock)
-                    return TryBuildPathToTargetCore(gameController, target, maxExpandedNodes);
+                {
+                    try
+                    {
+                        return TryBuildPathToTargetCore(gameController, target, maxExpandedNodes);
+                    }
+                    catch (Exception ex)
+                    {
+                        // A failed build may have interrupted a terrain update; do not retain that state.
+                        ReleaseTerrainAndPathUnderLock();
+                        RuntimeState.Fail($"Path build failed: {ex.Message}");
+                        throw;
+                    }
+                }
             }
             finally
             {

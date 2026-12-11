@@ -98,6 +98,9 @@ namespace ClickIt.Tests.Features.Pathfinding
         {
             var service = new PathfindingService();
             Entity target = ExileCoreOpaqueFactory.CreateOpaqueEntity();
+            service.RuntimeState.SetLatestPathState(
+                [new PathfindingService.GridPoint(0, 0), new PathfindingService.GridPoint(1, 0)],
+                [new Vector2(10, 10), new Vector2(20, 10)], "PreviousPath");
 
             bool result = service.TryBuildPathToTarget(gameController: null, target, maxExpandedNodes: 500);
 
@@ -509,7 +512,7 @@ namespace ClickIt.Tests.Features.Pathfinding
         }
 
         [TestMethod]
-        public void ClearPathIfStale_ClearsStoredPath_WhenTimeoutExceeded()
+        public void GetPathForOverlay_HidesExpiredLineWithoutClearingStoredPath()
         {
             var service = new PathfindingService();
 
@@ -519,18 +522,28 @@ namespace ClickIt.Tests.Features.Pathfinding
                 new PathfindingService.GridPoint(0, 0),
                 new PathfindingService.GridPoint(1, 0)
             },
-                screenPath: null,
+                screenPath: [new Vector2(10, 20), new Vector2(20, 20)],
                 targetPath: "Metadata/SomeTarget",
                 lastPathBuildAttemptTickMs: Environment.TickCount64 - 5000);
 
-            bool cleared = service.ClearPathIfStale(1000);
+            var (gridPath, screenPath) = service.GetPathForOverlay(1000);
 
-            cleared.Should().BeTrue();
-            service.GetLatestGridPath().Count.Should().Be(0);
+            gridPath.Should().BeEmpty();
+            screenPath.Should().BeEmpty();
+            service.GetLatestGridPath().Should().HaveCount(2);
+            service.GetLatestScreenPath().Should().HaveCount(2);
+            service.GetDebugSnapshot().LastTargetPath.Should().Be("Metadata/SomeTarget");
+
+            service.RuntimeState.MarkPathBuildAttempt();
+            service.RuntimeState.SetSuccessfulPathBuildSnapshot(new PathfindingService.GridPoint(3, 1),
+                3, 1, "Metadata/NewTarget", [new PathfindingService.GridPoint(1, 0), new PathfindingService.GridPoint(2, 0)],
+                [new Vector2(20, 20), new Vector2(30, 20)]);
+            service.GetPathForOverlay(1000).GridPath.Should().Equal(service.GetLatestGridPath());
+            service.GetDebugSnapshot().LastTargetPath.Should().Be("Metadata/NewTarget");
         }
 
         [TestMethod]
-        public void ClearPathIfStale_DoesNotClearStoredPath_WhenStillRecent()
+        public void GetPathForOverlay_ReturnsRecentPath()
         {
             var service = new PathfindingService();
 
@@ -540,14 +553,14 @@ namespace ClickIt.Tests.Features.Pathfinding
                 new PathfindingService.GridPoint(0, 0),
                 new PathfindingService.GridPoint(1, 0)
             },
-                screenPath: null,
+                screenPath: [new Vector2(10, 20), new Vector2(20, 20)],
                 targetPath: "Metadata/SomeTarget",
                 lastPathBuildAttemptTickMs: Environment.TickCount64);
 
-            bool cleared = service.ClearPathIfStale(1000);
+            var (gridPath, screenPath) = service.GetPathForOverlay(1000);
 
-            cleared.Should().BeFalse();
-            service.GetLatestGridPath().Count.Should().Be(2);
+            gridPath.Should().BeSameAs(service.GetLatestGridPath());
+            screenPath.Should().BeSameAs(service.GetLatestScreenPath());
         }
 
         [TestMethod]

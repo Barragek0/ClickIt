@@ -13,6 +13,10 @@
             cache.Walkable = [[true, false]];
             cache.GridWidth = 2;
             cache.GridHeight = 1;
+            service.RuntimeState.SetTerrainSnapshot(new PathfindingService.GridPoint(2, 1));
+            service.RuntimeState.SetLatestPathState(
+                [new PathfindingService.GridPoint(0, 0), new PathfindingService.GridPoint(1, 0)],
+                [new Vector2(10, 10), new Vector2(20, 10)], "PreviousArea");
 
             service.ReleasePreviousArea(EntityEventHub.Instance.AreaRevision + 1);
 
@@ -20,12 +24,44 @@
             cache.GridWidth.Should().Be(0);
             cache.GridHeight.Should().Be(0);
             service.GetLatestGridPath().Should().BeEmpty();
+            service.GetLatestScreenPath().Should().BeEmpty();
+            service.GetDebugSnapshot().TerrainLoaded.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UnexpectedPathBuildFailure_ReleasesCachedTerrainAndPath()
+        {
+            var settings = new ClickItSettings();
+            settings.DebugMode.Value = true;
+            settings.LogMessages.Value = true;
+            var errors = new ErrorHandler(settings, static (_, _) => { },
+                static (_, _) => throw new InvalidOperationException("Unexpected callback failure"));
+            var service = new PathfindingService(errors);
+            var cache = (PathfindingTerrainCache)typeof(PathfindingService)
+                .GetField("_terrainCache", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(service)!;
+            cache.Walkable = [[true, true]];
+            cache.GridWidth = 2;
+            cache.GridHeight = 1;
+            service.RuntimeState.SetTerrainSnapshot(new PathfindingService.GridPoint(2, 1));
+            service.RuntimeState.SetLatestPathState(
+                [new PathfindingService.GridPoint(0, 0), new PathfindingService.GridPoint(1, 0)],
+                [new Vector2(10, 10), new Vector2(20, 10)], "PreviousPath");
+
+            Action build = () => service.TryBuildPathToTarget(null, null, 500);
+            build.Should().Throw<InvalidOperationException>().WithMessage("Unexpected callback failure");
+
+            cache.Walkable.Should().BeNull();
+            service.GetLatestGridPath().Should().BeEmpty();
+            service.GetLatestScreenPath().Should().BeEmpty();
+            service.GetDebugSnapshot().TerrainLoaded.Should().BeFalse();
         }
 
         [TestMethod]
         [TestCategory("Regression")]
         public void TerrainRefresh_DetectsChangesWithinSameOwnerAndDimensions()
         {
+            typeof(IngameData).GetProperty(nameof(IngameData.RawPathfindingData))!.PropertyType.Should().Be(typeof(int[][]));
             PathfindingTerrainCache cache = new();
             IngameData owner = ExileCoreOpaqueFactory.CreateOpaque<IngameData>();
             int[][] raw = [[1, 0], [1, 1]];

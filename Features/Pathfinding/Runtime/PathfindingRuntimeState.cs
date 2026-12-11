@@ -95,24 +95,16 @@ namespace ClickIt.Features.Pathfinding.Runtime
             });
         }
 
-        internal bool ClearPathIfStale(int staleTimeoutMs)
+        internal (IReadOnlyList<PathfindingService.GridPoint> GridPath, IReadOnlyList<Vector2> ScreenPath) GetPathForOverlay(int lineTimeoutMs)
         {
-            int timeoutMs = SystemMath.Max(250, staleTimeoutMs);
-            return UpdateState(() =>
+            int timeoutMs = SystemMath.Max(250, lineTimeoutMs);
+            lock (_stateLock)
             {
-                if (_lastGridPath.Count == 0 && _lastScreenPath.Count == 0)
-                    return false;
-
-
                 long elapsedMs = Environment.TickCount64 - _lastPathBuildAttemptTickMs;
-                if (elapsedMs < timeoutMs)
-                    return false;
-
-
-                ClearPathDataUnsafe(clearFailureReason: true);
-                _lastOffscreenMovementDebug = OffscreenMovementDebugSnapshot.Empty;
-                return true;
-            });
+                return elapsedMs < timeoutMs
+                    ? (_lastGridPath, _lastScreenPath)
+                    : (EmptyGridPath, EmptyScreenPath);
+            }
         }
 
         internal void MarkPathBuildAttempt()

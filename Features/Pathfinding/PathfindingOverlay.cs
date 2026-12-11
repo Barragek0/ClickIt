@@ -47,16 +47,14 @@ namespace ClickIt.Features.Pathfinding
             if (ctx.GameController == null)
                 return;
 
-            _pathfindingService.ClearPathIfStale(ctx.Settings.OffscreenPathfindingLineTimeoutMs.Value);
-
-            IReadOnlyList<PathfindingService.GridPoint> gridPath = _pathfindingService.GetLatestGridPath();
+            var (gridPath, screenPath) = _pathfindingService.GetPathForOverlay(ctx.Settings.OffscreenPathfindingLineTimeoutMs.Value);
             if (gridPath.Count < 2)
                 return;
 
             if (TryRenderMapPath(ctx, gridPath))
                 return;
 
-            RenderFallbackScreenPath(ctx.DrawQueue);
+            RenderFallbackScreenPath(ctx.DrawQueue, screenPath);
         }
 
         internal static string ToCompass(Vector2 delta)
@@ -71,9 +69,8 @@ namespace ClickIt.Features.Pathfinding
             return string.IsNullOrEmpty(ns + ew) ? "Center" : ns + ew;
         }
 
-        private void RenderFallbackScreenPath(DeferredDrawQueue queue)
+        private static void RenderFallbackScreenPath(DeferredDrawQueue queue, IReadOnlyList<Vector2> points)
         {
-            IReadOnlyList<Vector2> points = _pathfindingService.GetLatestScreenPath();
             if (points.Count < 2)
                 return;
 
