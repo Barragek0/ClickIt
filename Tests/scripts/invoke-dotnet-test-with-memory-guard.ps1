@@ -64,8 +64,8 @@ try {
             throw "Memory guard exited before its first sample (exit $($monitor.ExitCode)). See $guardErrorPath and $tripPath."
         }
 
-        if ($startup.Elapsed.TotalSeconds -ge 10) {
-            throw "Memory guard did not report readiness within 10 seconds. See $guardErrorPath."
+        if ($startup.Elapsed.TotalSeconds -ge 60) {
+            throw "Memory guard did not report readiness within 60 seconds. See $guardErrorPath."
         }
     }
 
@@ -88,6 +88,10 @@ finally {
         }
         catch {
         }
+    }
+
+    if ((Test-Path -LiteralPath $guardErrorPath) -and (Get-Item -LiteralPath $guardErrorPath).Length -gt 0) {
+        Write-Warning "Memory guard diagnostics: $(Get-Content -LiteralPath $guardErrorPath -Raw)"
     }
 
     Remove-Item -LiteralPath $readyPath -Force -ErrorAction SilentlyContinue
