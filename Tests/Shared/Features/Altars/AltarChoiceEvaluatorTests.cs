@@ -355,14 +355,33 @@ namespace ClickIt.Tests.Features.Altars
         public void EvaluateChoice_LeavesTieManualWhenUpsidesAlsoTieOrOverrideDisabled()
         {
             var settings = CreateWeightOnlySettings();
+            settings.ChooseRandomOptionWhenAltarUpsidesTie.Value = false;
             var evaluator = new AltarChoiceEvaluator(settings);
             var altar = TestBuilders.BuildPrimary();
             AltarWeights weights = TestBuilders.BuildAltarWeights(topDown: [10m], bottomDown: [10m], topUp: [10m], bottomUp: [10m], topWeight: 42, bottomWeight: 42);
             evaluator.EvaluateChoice(altar, weights, ValidRect, ValidRect).Outcome.Should().Be(AltarChoiceOutcome.EqualWeightsManual);
 
             settings.ChooseHigherUpsideWhenAltarWeightsTie.Value = false;
+            settings.ChooseRandomOptionWhenAltarUpsidesTie.Value = true;
+            evaluator.EvaluateChoice(altar, weights, ValidRect, ValidRect).Outcome.Should().Be(AltarChoiceOutcome.EqualWeightsManual);
             weights = TestBuilders.BuildAltarWeights(topDown: [10m], bottomDown: [10m], topUp: [20m], bottomUp: [10m], topWeight: 42, bottomWeight: 42);
             evaluator.EvaluateChoice(altar, weights, ValidRect, ValidRect).Outcome.Should().Be(AltarChoiceOutcome.EqualWeightsManual);
+        }
+
+        [TestMethod]
+        public void EvaluateChoice_RandomTieBreak_IsStableForTheSameAltar()
+        {
+            var settings = CreateWeightOnlySettings();
+            var altar = TestBuilders.BuildPrimary();
+            AltarWeights weights = TestBuilders.BuildAltarWeights(topDown: [10m], bottomDown: [10m], topUp: [10m], bottomUp: [10m], topWeight: 42, bottomWeight: 42);
+
+            settings.ChooseRandomOptionWhenAltarUpsidesTie.Value.Should().BeTrue();
+            AltarChoiceOutcome expected = altar.PreferTopOnEqualUpsides
+                ? AltarChoiceOutcome.EqualWeightRandomTopChosen : AltarChoiceOutcome.EqualWeightRandomBottomChosen;
+            var evaluator = new AltarChoiceEvaluator(settings);
+            evaluator.EvaluateChoice(altar, weights, ValidRect, ValidRect).Outcome.Should().Be(expected);
+            altar.InvalidateCache();
+            new AltarChoiceEvaluator(settings).EvaluateChoice(altar, weights, ValidRect, ValidRect).Outcome.Should().Be(expected);
         }
 
         [TestMethod]

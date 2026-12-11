@@ -12,6 +12,7 @@ namespace ClickIt.Features.Altars
         private readonly BreakdownRecorder? _recordBreakdown = recordBreakdown;
         private List<LabelOnGround>? _lastProcessedLabels;
         private bool _lastScanFoundAltarLabels;
+        private (bool Exarch, bool Eater) _lastIncludedTypes;
 
         internal void ProcessScan(
             TimeCache<List<LabelOnGround>>? cachedLabels,
@@ -31,11 +32,22 @@ namespace ClickIt.Features.Altars
 
             // The read model returns the same list reference while the visible label set is unchanged — skip the per-label element-tree walk and component rebuild (warmed components stay valid; the store prunes invalid ones on the next real label-set change). Re-process if the store was cleared externally so it re-populates even with an unchanged label set.
             if (ReferenceEquals(labelsFromCache, _lastProcessedLabels)
+                && _lastIncludedTypes == (includeExarch, includeEater)
                 && (!_lastScanFoundAltarLabels || _altarStore.GetComponentCount() > 0))
                 return;
 
             _debugInfo.ResetForScan(DateTime.Now);
             _lastProcessedLabels = labelsFromCache;
+            if (_lastIncludedTypes != (includeExarch, includeEater))
+            {
+                _altarStore.RemoveWhere(component => component.AltarType switch
+                {
+                    AltarType.SearingExarch => !includeExarch,
+                    AltarType.EaterOfWorlds => !includeEater,
+                    _ => true
+                });
+                _lastIncludedTypes = (includeExarch, includeEater);
+            }
 
             long labelsStart = Stopwatch.GetTimestamp();
             long labelsAllocStart = GC.GetAllocatedBytesForCurrentThread();

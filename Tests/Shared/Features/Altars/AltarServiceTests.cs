@@ -4,6 +4,25 @@ namespace ClickIt.Tests.Features.Altars
     public class AltarServiceTests
     {
         [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void ProcessAltarScanningLogic_RescansWhenClickEnabledWithOverlayDisabled(bool exarch)
+        {
+            var settings = new ClickItSettings();
+            settings.HighlightExarchAltars.Value = false;
+            settings.HighlightEaterAltars.Value = false;
+            var labels = new List<LabelOnGround> { new() };
+            var service = new AltarService(new ClickIt(), settings, new TimeCache<List<LabelOnGround>>(() => labels, 50));
+            service.ProcessAltarScanningLogic();
+            service.DebugInfo.LastScanExarchLabels = 99;
+
+            (exarch ? settings.ClickExarchAltars : settings.ClickEaterAltars).Value = true;
+            service.ProcessAltarScanningLogic();
+
+            service.DebugInfo.LastScanExarchLabels.Should().Be(HostGame.IsPoE2 ? 99 : 0);
+        }
+
+        [TestMethod]
         public void ProcessAltarScanningLogic_ClearsComponents_WhenNoLabels()
         {
             var clickIt = new ClickIt();

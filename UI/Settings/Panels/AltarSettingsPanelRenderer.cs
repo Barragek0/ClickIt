@@ -27,7 +27,7 @@ namespace ClickIt.UI.Settings.Panels
             SettingsUiRenderHelpers.DrawToggleNodeControl(
                 "Show Searing Exarch Overlay##Exarch",
                 _settings.HighlightExarchAltars,
-                "Highlights the recommended option for you to choose for searing exarch altars, based on a decision tree created from your settings below.");
+                "Highlights the recommended Searing Exarch altar option. This does not affect automatic clicking.");
         }
 
         private void DrawEaterSection()
@@ -35,7 +35,7 @@ namespace ClickIt.UI.Settings.Panels
             SettingsUiRenderHelpers.DrawToggleNodeControl(
                 "Show Eater of Worlds Overlay##Eater",
                 _settings.HighlightEaterAltars,
-                "Highlights the recommended option for you to choose for eater of worlds altars, based on a decision tree created from your settings below.");
+                "Highlights the recommended Eater of Worlds altar option. This does not affect automatic clicking.");
         }
 
         private bool DrawAltarWeightingSection()
@@ -44,7 +44,7 @@ namespace ClickIt.UI.Settings.Panels
                 return false;
 
             ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 1f, 0.35f, 1f));
-            ImGui.TextWrapped("Each modifier's slider value contributes to its option: upsides add value and downsides add risk. The score is upside total divided by downside total, multiplied by 100; the higher score wins. Enabled overrides are checked before scores, in this order: Valuable Upside, Dangerous Downside, Unvaluable Upside, then Minimum Weight. If both options trigger the same override or their final scores tie, no option is chosen automatically.");
+            ImGui.TextWrapped("Each modifier's slider value contributes to its option: upsides add value and downsides add risk. The score is upside total divided by downside total, multiplied by 100; the higher score wins. Enabled overrides are checked before scores, in this order: Valuable Upside, Dangerous Downside, Unvaluable Upside, then Minimum Weight. If both options trigger the same blocking override, choose manually. Equal final scores use the tie-break settings below.");
             ImGui.PopStyleColor();
             ImGui.Spacing();
 
@@ -105,7 +105,16 @@ namespace ClickIt.UI.Settings.Panels
             SettingsUiRenderHelpers.DrawToggleNodeControl(
                 "Choose higher upside when weights tie##AltarTieHigherUpside",
                 _settings.ChooseHigherUpsideWhenAltarWeightsTie,
-                "When both altar options have the same final weight, automatically choose the option with the higher upside weight. If their upside weights also tie, you choose manually.");
+                "When both altar options have the same final weight, automatically choose the option with the higher upside weight.");
+            if (_settings.ChooseHigherUpsideWhenAltarWeightsTie.Value)
+            {
+                ImGui.Indent();
+                SettingsUiRenderHelpers.DrawToggleNodeControl(
+                    "Choose a random option when both upsides tie##AltarRandomTie",
+                    _settings.ChooseRandomOptionWhenAltarUpsidesTie,
+                    "When both final weights and upside weights tie, choose one option at random. If disabled, choose manually.");
+                ImGui.Unindent();
+            }
 
             ImGui.TreePop();
         }

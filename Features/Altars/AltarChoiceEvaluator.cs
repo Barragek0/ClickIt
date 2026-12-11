@@ -24,7 +24,9 @@ namespace ClickIt.Features.Altars
         BottomWeightHigher,
         EqualWeightHigherTopUpsideChosen,
         EqualWeightHigherBottomUpsideChosen,
-        EqualWeightsManual
+        EqualWeightsManual,
+        EqualWeightRandomTopChosen,
+        EqualWeightRandomBottomChosen
     }
 
     internal readonly record struct AltarChoiceEvaluation(
@@ -155,6 +157,17 @@ namespace ClickIt.Features.Altars
                 bool chooseTop = weights.TopUpsideWeight > weights.BottomUpsideWeight;
                 return CreateChoiceEvaluation(
                     chooseTop ? AltarChoiceOutcome.EqualWeightHigherTopUpsideChosen : AltarChoiceOutcome.EqualWeightHigherBottomUpsideChosen,
+                    chooseTop ? altar.TopButton : altar.BottomButton,
+                    chooseTop ? TopButtonName : BottomButtonName,
+                    topWeight: weights.TopWeight,
+                    bottomWeight: weights.BottomWeight);
+            }
+
+            if (_settings.ChooseHigherUpsideWhenAltarWeightsTie.Value && _settings.ChooseRandomOptionWhenAltarUpsidesTie.Value)
+            {
+                bool chooseTop = altar.PreferTopOnEqualUpsides;
+                return CreateChoiceEvaluation(
+                    chooseTop ? AltarChoiceOutcome.EqualWeightRandomTopChosen : AltarChoiceOutcome.EqualWeightRandomBottomChosen,
                     chooseTop ? altar.TopButton : altar.BottomButton,
                     chooseTop ? TopButtonName : BottomButtonName,
                     topWeight: weights.TopWeight,

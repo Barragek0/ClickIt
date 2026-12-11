@@ -11,7 +11,8 @@ namespace ClickIt.Tests.Core.Settings
             [
                 nameof(ClickItSettings.EssenceCorruptionSkipIfDeafening),
                 nameof(ClickItSettings.EssenceCorruptionSkipIfSpecialEssence),
-                nameof(ClickItSettings.ChooseHigherUpsideWhenAltarWeightsTie)
+                nameof(ClickItSettings.ChooseHigherUpsideWhenAltarWeightsTie),
+                nameof(ClickItSettings.ChooseRandomOptionWhenAltarUpsidesTie)
             ];
 
             foreach (string propertyName in embeddedProperties)
@@ -32,6 +33,8 @@ namespace ClickIt.Tests.Core.Settings
 
             settings.ModTiers[tierKey] = 77;
             settings.ModAlerts[alertKey] = true;
+            settings.ChooseRandomOptionWhenAltarUpsidesTie.Value.Should().BeTrue();
+            settings.ChooseRandomOptionWhenAltarUpsidesTie.Value = false;
 
             string json = JsonConvert.SerializeObject(settings);
             var restored = JsonConvert.DeserializeObject<ClickItSettings>(json);
@@ -41,6 +44,7 @@ namespace ClickIt.Tests.Core.Settings
             restored.ModTiers[tierKey].Should().Be(77);
             restored.ModAlerts.Should().ContainKey(alertKey);
             restored.ModAlerts[alertKey].Should().BeTrue();
+            restored.ChooseRandomOptionWhenAltarUpsidesTie.Value.Should().BeFalse();
         }
     }
 }

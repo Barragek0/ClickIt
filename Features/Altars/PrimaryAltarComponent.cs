@@ -13,6 +13,8 @@ namespace ClickIt.Features.Altars
             _cacheTimer.Start();
         }
         public AltarType AltarType { get; set; }
+        // Keep the tie-break stable across repeated evaluations and refreshes of this cached altar.
+        internal bool PreferTopOnEqualUpsides { get; } = Random.Shared.Next(2) == 0;
         public SecondaryAltarComponent TopMods { get; set; }
         public AltarButton TopButton { get; set; }
         public SecondaryAltarComponent BottomMods { get; set; }

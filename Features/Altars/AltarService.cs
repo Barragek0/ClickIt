@@ -63,8 +63,8 @@ namespace ClickIt.Features.Altars
             }
             ScanPipeline.ProcessScan(
                 _cachedLabels,
-                _settings.HighlightExarchAltars,
-                _settings.HighlightEaterAltars);
+                _settings.HighlightExarchAltars.Value || _settings.ClickExarchAltars.Value,
+                _settings.HighlightEaterAltars.Value || _settings.ClickEaterAltars.Value);
         }
 
     }

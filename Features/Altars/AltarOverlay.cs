@@ -43,7 +43,8 @@ namespace ClickIt.Features.Altars
         public ProcessingSection ProcessingSection => ProcessingSection.Altar;
 
         public bool IsEnabled(ClickItSettings settings)
-            => (_altarService?.GetAltarComponentCount() ?? 0) > 0;
+            => (settings.HighlightExarchAltars.Value || settings.HighlightEaterAltars.Value)
+                && (_altarService?.GetAltarComponentCount() ?? 0) > 0;
 
         public void Refresh(OverlayRefreshContext ctx)
         {
@@ -57,7 +58,14 @@ namespace ClickIt.Features.Altars
 
             foreach (PrimaryAltarComponent altar in altarSnapshot)
             {
-                RenderSingleAltar(ctx.DrawQueue, ctx.WindowArea, ctx.GameController, altar);
+                bool showOverlay = altar.AltarType switch
+                {
+                    AltarType.SearingExarch => ctx.Settings.HighlightExarchAltars.Value,
+                    AltarType.EaterOfWorlds => ctx.Settings.HighlightEaterAltars.Value,
+                    _ => false
+                };
+                if (showOverlay)
+                    RenderSingleAltar(ctx.DrawQueue, ctx.WindowArea, ctx.GameController, altar);
             }
         }
 
@@ -270,12 +278,16 @@ namespace ClickIt.Features.Altars
                     drawQueue.EnqueueFrame(bottomModsRect, Color.LawnGreen, 3);
                     break;
                 case AltarChoiceOutcome.EqualWeightHigherTopUpsideChosen:
-                    drawQueue.EnqueueText("Override Triggered: Higher Upside", textPos1, Color.LawnGreen, 30);
+                case AltarChoiceOutcome.EqualWeightRandomTopChosen:
+                    drawQueue.EnqueueText(evaluation.Outcome == AltarChoiceOutcome.EqualWeightRandomTopChosen
+                        ? "Random tie-break" : "Override Triggered: Higher Upside", textPos1, Color.LawnGreen, 30);
                     drawQueue.EnqueueFrame(topModsRect, Color.LawnGreen, 3);
                     drawQueue.EnqueueFrame(bottomModsRect, Color.OrangeRed, 2);
                     break;
                 case AltarChoiceOutcome.EqualWeightHigherBottomUpsideChosen:
-                    drawQueue.EnqueueText("Override Triggered: Higher Upside", textPos1, Color.LawnGreen, 30);
+                case AltarChoiceOutcome.EqualWeightRandomBottomChosen:
+                    drawQueue.EnqueueText(evaluation.Outcome == AltarChoiceOutcome.EqualWeightRandomBottomChosen
+                        ? "Random tie-break" : "Override Triggered: Higher Upside", textPos1, Color.LawnGreen, 30);
                     drawQueue.EnqueueFrame(topModsRect, Color.OrangeRed, 2);
                     drawQueue.EnqueueFrame(bottomModsRect, Color.LawnGreen, 3);
                     break;

@@ -106,6 +106,9 @@ namespace ClickIt.Tests.Features.Altars
             debugInfo.LastScanExarchLabels.Should().Be(99,
                 "an unchanged label set whose last scan found no altars must skip the element walk");
             store.GetComponentsReadOnly().Should().BeEmpty();
+
+            pipeline.ProcessScan(cachedLabels, includeExarch: false, includeEater: true);
+            debugInfo.LastScanExarchLabels.Should().Be(0, "changing included altar types must invalidate the previous scan");
         }
 
         private static AltarComponentFactory CreateFactory()

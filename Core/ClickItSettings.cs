@@ -575,6 +575,8 @@ namespace ClickIt
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         [JsonProperty("ChooseHigherUpsideWhenAltarWeightsTie")]
         public ToggleNode ChooseHigherUpsideWhenAltarWeightsTie { get; set; } = new ToggleNode(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ChooseRandomOptionWhenAltarUpsidesTie { get; set; } = new ToggleNode(true);
 
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public EmptyNode AlertSoundCategory { get; set; } = new EmptyNode();

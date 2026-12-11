@@ -6,6 +6,33 @@ namespace ClickIt.Tests.Features.Altars
         private static readonly RectangleF Window = new(100f, 100f, 1280f, 720f);
 
         [TestMethod]
+        [DataRow(AltarType.SearingExarch, true, false)]
+        [DataRow(AltarType.SearingExarch, false, true)]
+        [DataRow(AltarType.EaterOfWorlds, true, false)]
+        [DataRow(AltarType.EaterOfWorlds, false, true)]
+        public void Draw_UsesFactionOverlayToggleRegardlessOfClickSetting(AltarType type, bool show, bool click)
+        {
+            var settings = new ClickItSettings();
+            settings.HighlightExarchAltars.Value = type != AltarType.SearingExarch || show;
+            settings.HighlightEaterAltars.Value = type != AltarType.EaterOfWorlds || show;
+            settings.ClickExarchAltars.Value = click;
+            settings.ClickEaterAltars.Value = click;
+
+            var queue = new DeferredDrawQueue();
+            var altar = BuildAltar(new AltarProbeElement(new RectangleF(200, 200, 120, 40)),
+                new AltarProbeElement(new RectangleF(200, 260, 120, 40)));
+            altar.AltarType = type;
+            AltarOverlay overlay = CreateOverlay(BuildService(altar));
+
+            overlay.Draw(CreateDrawContext(queue) with { Settings = settings });
+
+            queue.GetPendingFrameSnapshot().Any(item => item.Thickness > 0).Should().Be(show);
+            settings.HighlightExarchAltars.Value = false;
+            settings.HighlightEaterAltars.Value = false;
+            overlay.IsEnabled(settings).Should().BeFalse();
+        }
+
+        [TestMethod]
         [TestCategory("Regression")]
         public void SourceLabelVisibility_RejectsStreamedOutLabelEvenWhenRootIsStillVisible()
         {
@@ -127,7 +154,7 @@ namespace ClickIt.Tests.Features.Altars
 
         private static PrimaryAltarComponent BuildAltar(AltarProbeElement top, AltarProbeElement bottom)
             => new(
-                AltarType.Unknown,
+                AltarType.SearingExarch,
                 new SecondaryAltarComponent(top, [], []),
                 new AltarButton(null),
                 new SecondaryAltarComponent(bottom, [], []),
