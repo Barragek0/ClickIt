@@ -234,13 +234,16 @@ namespace ClickIt.Tests.Features.Area
         {
             RectangleF chat = new(10, 20, 100, 40);
             RectangleF notification = new(30, 40, 50, 20);
-            AreaBlockedRectangleResolver.ResolveBlockedRectangleFromRoot(CreatePathRoot(chat, 10), AreaBlockedRectangleKind.ChatPanel, isPoE2: true)
+            var chatRoot = CreateVisiblePathRoot(chat, 11);
+            var previousChat = EnsurePath(chatRoot, [10]);
+            previousChat.ClientRect = new RectangleF(200, 210, 80, 30);
+            previousChat.IsVisible = true;
+            AreaBlockedRectangleResolver.ResolveBlockedRectangleFromRoot(chatRoot, AreaBlockedRectangleKind.ChatPanel, isPoE2: true)
                 .Should().Be(chat);
-            var chatRoot = CreateVisiblePathRoot(chat, 10);
             AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(chatRoot, AreaBlockedRectangleKind.ChatPanel, out bool missingChat)
                 .Should().Be(chat);
             missingChat.Should().BeFalse();
-            EnsurePath(chatRoot, [10]).IsVisible = false;
+            EnsurePath(chatRoot, [11]).IsVisible = false;
             AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(chatRoot, AreaBlockedRectangleKind.ChatPanel, out missingChat)
                 .Should().Be(RectangleF.Empty);
             missingChat.Should().BeFalse();

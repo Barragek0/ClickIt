@@ -21,7 +21,7 @@ namespace ClickIt.Features.Area
             ("Notifications", "NotificationButtonContainer", [4], true),
         ];
 
-        private static readonly (string Label, string RootProperty, int[] Path, bool RequireVisible) PoE2Chat = ("Chat", "GameUI", [10], false);
+        private static readonly (string Label, string RootProperty, int[] Path, bool RequireVisible) PoE2Chat = ("Chat", "GameUI", [11], false);
 
         internal static RectangleF ResolveBlockedRectangle(GameController gameController, AreaBlockedRectangleKind kind)
         {
