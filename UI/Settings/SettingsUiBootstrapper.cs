@@ -19,9 +19,9 @@ namespace ClickIt.UI.Settings
             StrongboxFilterPanelRenderer strongboxFilterPanelRenderer = new(settings);
             LazyModeNearbyMonsterRulesPanelRenderer lazyModeNearbyMonsterRulesPanelRenderer = new(settings);
             MechanicPriorityTablePanelRenderer mechanicPriorityPanelRenderer = new(settings);
-            AltarSettingsPanelRenderer altarSettingsPanelRenderer = new(settings);
-            UltimatumSettingsPanelRenderer ultimatumSettingsPanelRenderer = new(settings);
-            BlightSettingsPanelRenderer blightSettingsPanelRenderer = new(settings);
+            AltarSettingsPanelRenderer? altarSettingsPanelRenderer = HostGame.IsPoE2 ? null : new(settings);
+            UltimatumSettingsPanelRenderer? ultimatumSettingsPanelRenderer = HostGame.IsPoE2 ? null : new(settings);
+            BlightSettingsPanelRenderer? blightSettingsPanelRenderer = HostGame.IsPoE2 ? null : new(settings);
             MechanicsEmbeddedSettingsPanelRenderer mechanicsEmbeddedSettingsPanelRenderer = new(settings, itemTypeFiltersPanelRenderer, essenceCorruptionPanelRenderer, strongboxFilterPanelRenderer, ultimatumSettingsPanelRenderer, altarSettingsPanelRenderer, blightSettingsPanelRenderer);
             MechanicsTablePanelRenderer mechanicsTablePanelRenderer = new(settings, mechanicsEmbeddedSettingsPanelRenderer);
 
@@ -30,15 +30,15 @@ namespace ClickIt.UI.Settings
                 controlsPanelRenderer.Draw,
                 performancePanelRenderer.Draw,
                 lazyModeNearbyMonsterRulesPanelRenderer.Draw,
-                () => altarSettingsPanelRenderer.DrawAltarsPanel(),
-                altarSettingsPanelRenderer.DrawAltarModWeights,
+                () => altarSettingsPanelRenderer?.DrawAltarsPanel(),
+                () => altarSettingsPanelRenderer?.DrawAltarModWeights(),
                 () => itemTypeFiltersPanelRenderer.DrawPanel(),
                 mechanicPriorityPanelRenderer.Draw,
                 essenceCorruptionPanelRenderer.DrawPanel,
                 strongboxFilterPanelRenderer.DrawPanel,
                 mechanicsTablePanelRenderer.Draw,
-                () => ultimatumSettingsPanelRenderer.DrawModifierTablePanel(),
-                () => ultimatumSettingsPanelRenderer.DrawTakeRewardModifierTablePanel(),
+                () => ultimatumSettingsPanelRenderer?.DrawModifierTablePanel(),
+                () => ultimatumSettingsPanelRenderer?.DrawTakeRewardModifierTablePanel(),
                 SettingsUiRenderHelpers.PushStandardSliderWidth,
                 SettingsUiRenderHelpers.PopStandardSliderWidth,
                 safePanelRenderer.DrawPanel));

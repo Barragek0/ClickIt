@@ -1,12 +1,12 @@
 namespace ClickIt.Core.Bootstrap
 {
     internal readonly record struct RenderingDomainServices(
-        AltarChoiceEvaluator AltarChoiceEvaluator,
+        AltarChoiceEvaluator? AltarChoiceEvaluator,
         ImGuiDebugOverlay ImGuiDebugOverlay,
         UiRegionRectangleOverlay UiRegionRectangleOverlay,
         OverlayRenderHost OverlayRenderHost,
         InventoryFullWarningOverlay InventoryFullWarningOverlay,
-        DelveRevealOverlay DelveRevealOverlay);
+        DelveRevealOverlay? DelveRevealOverlay);
 
     internal static class RenderingDomainAssembler
     {
@@ -28,12 +28,16 @@ namespace ClickIt.Core.Bootstrap
             overlayRenderHost.Register(new StrongboxOverlay(
                 (ReadOnlySpan<long> bytes, ReadOnlySpan<double> ms) => core.PerformanceMonitor.RecordBreakdown(ProcessingSection.Strongbox, bytes, ms)));
 
-            AltarChoiceEvaluator altarChoiceEvaluator = new(settings, logMessage);
-            overlayRenderHost.Register(new AltarOverlay(core.WeightCalculator, altarChoiceEvaluator, core.AltarService, logMessage));
+            AltarChoiceEvaluator? altarChoiceEvaluator = null;
+            if (core.AltarService is { } altarService && core.WeightCalculator is { } weightCalculator)
+            {
+                altarChoiceEvaluator = new(settings, logMessage);
+                overlayRenderHost.Register(new AltarOverlay(weightCalculator, altarChoiceEvaluator, altarService, logMessage));
+            }
             overlayRenderHost.Register(new LazyModeOverlay(core.InputHandler, core.LazyModeBlockerService));
             overlayRenderHost.Register(new MonsterDistancePreviewOverlay());
-            DelveRevealOverlay delveRevealOverlay = new(() => plugin.ConfigDirectory);
-            if (!HostGame.IsPoE2)
+            DelveRevealOverlay? delveRevealOverlay = HostGame.IsPoE2 ? null : new(() => plugin.ConfigDirectory);
+            if (delveRevealOverlay != null)
                 overlayRenderHost.Register(delveRevealOverlay);
             overlayRenderHost.Register(new ClickHotkeyToggleOverlay(core.InputHandler));
             InventoryFullWarningOverlay inventoryFullWarningOverlay = new(
@@ -41,7 +45,8 @@ namespace ClickIt.Core.Bootstrap
                 core.HarvestUpgrade is { } harvestUpgrade ? harvestUpgrade.GetWarning : null);
             overlayRenderHost.Register(inventoryFullWarningOverlay);
             overlayRenderHost.Register(new PathfindingOverlay(core.PathfindingService));
-            overlayRenderHost.Register(new BlightOverlay(core.BlightService));
+            if (core.BlightService is { } blightService)
+                overlayRenderHost.Register(new BlightOverlay(blightService));
             ImGuiDebugOverlay guiDebugOverlay = new(settings, core.PerformanceMonitor, core.BlightService, new PluginDebugTelemetrySource(plugin), core.AreaService);
             overlayRenderHost.Register(new PerformanceInGameOverlay(core.PerformanceMonitor.GetDebugSnapshot, () => AreaService.IsInMap(plugin.GameController), guiDebugOverlay.CopyAllToClipboard));
 

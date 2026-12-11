@@ -55,8 +55,8 @@ namespace ClickIt.Core.Bootstrap
             CoreDomainServices core = CoreDomainAssembler.Assemble(owner, settings, gameController);
             RenderingDomainServices rendering = RenderingDomainAssembler.Assemble(owner, settings, core);
             ClickAutomationPort clickAutomationPort = ClickDomainAssembler.Assemble(owner, settings, gameController, core, rendering.AltarChoiceEvaluator);
-            UltimatumOverlay ultimatumOverlay = RenderingDomainAssembler.CreateUltimatumOverlay(clickAutomationPort);
-            rendering.OverlayRenderHost.Register(ultimatumOverlay);
+            if (!HostGame.IsPoE2)
+                rendering.OverlayRenderHost.Register(RenderingDomainAssembler.CreateUltimatumOverlay(clickAutomationPort));
             rendering.InventoryFullWarningOverlay.EssenceCurrencyWarning = clickAutomationPort.GetEssenceCurrencyWarning;
             SettingsDomainServices settingsDomain = SettingsDomainAssembler.Assemble(owner);
             return new CompositionRootParts(core, rendering, clickAutomationPort, settingsDomain);
@@ -128,7 +128,7 @@ namespace ClickIt.Core.Bootstrap
             PluginServices services,
             ClickAutomationPort clickAutomationPort,
             AlertService alertService,
-            WeightCalculator weightCalculator)
+            WeightCalculator? weightCalculator)
         {
             services.ClickAutomationPort = clickAutomationPort;
             services.ClickAutomationSupport = clickAutomationPort.ClickAutomationSupport;

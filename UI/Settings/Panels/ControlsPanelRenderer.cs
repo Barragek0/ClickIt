@@ -74,6 +74,30 @@ namespace ClickIt.UI.Settings.Panels
             if (!ImGui.TreeNodeEx("Automation##ControlsSkillAutomation", ImGuiTreeNodeFlags.DefaultOpen))
                 return;
 
+            if (!HostGame.IsPoE2)
+                DrawLinkAutomationSettings();
+
+            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.45f, 0.8f, 1.0f, 1.0f));
+            bool portalOpen = ImGui.TreeNodeEx(HostGame.IsPoE2 ? "Portal##ControlsPortalScroll" : "Portal Scroll##ControlsPortalScroll", ImGuiTreeNodeFlags.DefaultOpen);
+            ImGui.PopStyleColor();
+            SettingsUiRenderHelpers.DrawInlineTooltip(HostGame.IsPoE2
+                ? "Press your in-game Portal key to watch for a new portal.\n\nClickIt waits up to four seconds and clicks its visible label.\nOther automatic clicks are paused until the wait ends or you change area."
+                : "Press your in-game Use Portal Scroll key to watch for a new portal.\n\nClickIt waits up to two seconds and clicks its visible label.\nOther automatic clicks are paused until the wait ends or you change area.");
+            if (portalOpen)
+            {
+                SettingsUiRenderHelpers.DrawToggleNodeControl("Enable##ControlsPortalScrollEnabled", _settings.PortalScrollAutomation, HostGame.IsPoE2 ? "Automatically click the new portal after using Portal." : "Automatically click the new portal after using a Portal Scroll.");
+                SettingsUiRenderHelpers.DrawHotkeyNodeControl(_settings.PortalScrollHotkey, HostGame.IsPoE2 ? "Portal Key##ControlsPortalScrollKey" : "Use Portal Scroll Key##ControlsPortalScrollKey", HostGame.IsPoE2 ? "Set this to your in-game Portal keybind." : "Set this to your in-game Use Portal Scroll keybind.");
+                ImGui.TreePop();
+            }
+
+            if (!HostGame.IsPoE2)
+                DrawVaalMoltenShellSettings();
+
+            ImGui.TreePop();
+        }
+
+        private void DrawLinkAutomationSettings()
+        {
             ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.45f, 0.8f, 1.0f, 1.0f));
             bool destructiveLinkOpen = ImGui.TreeNodeEx("Destructive Link##ControlsSkillAutomationDestructiveLink", ImGuiTreeNodeFlags.DefaultOpen);
             ImGui.PopStyleColor();
@@ -109,20 +133,10 @@ namespace ClickIt.UI.Settings.Panels
 
                 ImGui.TreePop();
             }
+        }
 
-            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.45f, 0.8f, 1.0f, 1.0f));
-            bool portalOpen = ImGui.TreeNodeEx(HostGame.IsPoE2 ? "Portal##ControlsPortalScroll" : "Portal Scroll##ControlsPortalScroll", ImGuiTreeNodeFlags.DefaultOpen);
-            ImGui.PopStyleColor();
-            SettingsUiRenderHelpers.DrawInlineTooltip(HostGame.IsPoE2
-                ? "Press your in-game Portal key to watch for a new portal.\n\nClickIt waits up to four seconds and clicks its visible label.\nOther automatic clicks are paused until the wait ends or you change area."
-                : "Press your in-game Use Portal Scroll key to watch for a new portal.\n\nClickIt waits up to two seconds and clicks its visible label.\nOther automatic clicks are paused until the wait ends or you change area.");
-            if (portalOpen)
-            {
-                SettingsUiRenderHelpers.DrawToggleNodeControl("Enable##ControlsPortalScrollEnabled", _settings.PortalScrollAutomation, HostGame.IsPoE2 ? "Automatically click the new portal after using Portal." : "Automatically click the new portal after using a Portal Scroll.");
-                SettingsUiRenderHelpers.DrawHotkeyNodeControl(_settings.PortalScrollHotkey, HostGame.IsPoE2 ? "Portal Key##ControlsPortalScrollKey" : "Use Portal Scroll Key##ControlsPortalScrollKey", HostGame.IsPoE2 ? "Set this to your in-game Portal keybind." : "Set this to your in-game Use Portal Scroll keybind.");
-                ImGui.TreePop();
-            }
-
+        private void DrawVaalMoltenShellSettings()
+        {
             ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1.0f, 0.3f, 0.3f, 1.0f));
             bool vaalMoltenShellOpen = ImGui.TreeNodeEx("Vaal Molten Shell##ControlsVaalMoltenShell", ImGuiTreeNodeFlags.DefaultOpen);
             ImGui.PopStyleColor();
@@ -155,7 +169,6 @@ namespace ClickIt.UI.Settings.Panels
                 }
                 ImGui.TreePop();
             }
-            ImGui.TreePop();
         }
 
         private static void DrawVaalPercent(string label, ToggleNode enabled, RangeNode<int> threshold)

@@ -90,22 +90,11 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(ClickItHost)' == 'PoE1'">
-    <Compile Include="..\Platforms\PoE1\PoE1OrdinaryGlobalUsings.cs" Link="Platforms\PoE1\PoE1OrdinaryGlobalUsings.cs" />
-    <Compile Include="..\Platforms\PoE1\PoE1HostGlobalUsings.cs" Link="Platforms\PoE1\PoE1HostGlobalUsings.cs" />
-    <Compile Include="..\Platforms\Contracts\IPluginTaskScheduler.cs" Link="Platforms\Contract\IPluginTaskScheduler.cs" />
-    <Compile Include="..\Platforms\Contracts\OrdinaryPluginTaskScheduler.cs" Link="Platforms\Contract\OrdinaryPluginTaskScheduler.cs" />
-    <Compile Include="..\Platforms\Contracts\NestedPluginTask.cs" Link="Platforms\Contract\NestedPluginTask.cs" />
+    <Compile Include="..\Core\Globals\GlobalUsings.PoE1.cs" Link="Core\Globals\GlobalUsings.PoE1.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(ClickItHost)' == 'PoE2'">
-    <Compile Include="..\Platforms\PoE2\PoE2OrdinaryGlobalUsings.cs" />
-    <Compile Include="..\Platforms\PoE2\PoE2HostGlobalUsings.cs" />
-    <Compile Include="..\Platforms\PoE2\PoE2TaskGlobalUsings.cs" />
-    <Compile Include="..\Platforms\PoE2\PoE2CoroutineGlobalUsings.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="..\Platforms\Contracts\IOrdinaryPresentation.cs" Link="Platforms\Contract\IOrdinaryPresentation.cs" />
+    <Compile Include="..\Core\Globals\GlobalUsings.PoE2.cs" Link="Core\Globals\GlobalUsings.PoE2.cs" />
   </ItemGroup>
 
   <!-- Configure coverage output and exclusions. -->

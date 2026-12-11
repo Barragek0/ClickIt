@@ -33,7 +33,7 @@ namespace ClickIt.Features.Click.Core
         OffscreenPathingCoordinator OffscreenPathing);
 
     internal readonly record struct ClickMechanicDependencies(
-        AltarAutomationService AltarAutomation,
+        AltarAutomationService? AltarAutomation,
         Func<BlightBuildAction>? TryProgressBlightBuilding,
         Func<Entity?>? GetBlightPathfindTarget,
         Func<bool>? IsBlightEncounterActive);

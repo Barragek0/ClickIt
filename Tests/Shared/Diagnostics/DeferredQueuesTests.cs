@@ -4,25 +4,6 @@
     public class DeferredQueuesTests
     {
         [TestMethod]
-        public void DeferredTextQueue_OrdinaryTextSnapshotPreservesOrderAndClearsWithoutRenderer()
-        {
-            var queue = new DeferredTextQueue();
-            queue.Enqueue("first", new Vector2(1, 2), Color.White, 12, FontAlign.Left);
-            queue.Enqueue("second", new Vector2(3, 4), Color.White, 12, FontAlign.Right);
-            queue.Enqueue("", new Vector2(5, 6), Color.White, 12);
-            queue.Enqueue("invalid", new Vector2(7, 8), Color.White, 0);
-
-            queue.GetPendingCount().Should().Be(2);
-            queue.GetPendingTextSnapshot(-1).Should().Equal("first", "second");
-            queue.GetPendingTextSnapshot(1).Should().Equal("second");
-
-            queue.ClearPending();
-
-            queue.GetPendingCount().Should().Be(0);
-            queue.GetPendingTextSnapshot().Should().BeEmpty();
-        }
-
-        [TestMethod]
         public void DeferredDrawQueue_EnqueueLines_PreservesTheQueueLimitAndPendingCount()
         {
             var queue = new DeferredDrawQueue();

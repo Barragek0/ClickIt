@@ -5,9 +5,9 @@ namespace ClickIt.Features.Click
         ClickItSettings Settings,
         GameController GameController,
         ErrorHandler ErrorHandler,
-        AltarService AltarService,
-        WeightCalculator WeightCalculator,
-        AltarChoiceEvaluator AltarChoiceEvaluator,
+        AltarService? AltarService,
+        WeightCalculator? WeightCalculator,
+        AltarChoiceEvaluator? AltarChoiceEvaluator,
         Func<Vector2, string, bool> PointIsInClickableArea,
         Func<Vector2, string, bool> ForceRefreshPointIsInClickableArea,
         InputHandler InputHandler,
@@ -34,9 +34,9 @@ namespace ClickIt.Features.Click
         private readonly ClickItSettings _settings;
         private readonly GameController _gameController;
         private readonly ErrorHandler _errorHandler;
-        private readonly AltarService _altarService;
-        private readonly WeightCalculator _weightCalculator;
-        private readonly AltarChoiceEvaluator _altarChoiceEvaluator;
+        private readonly AltarService? _altarService;
+        private readonly WeightCalculator? _weightCalculator;
+        private readonly AltarChoiceEvaluator? _altarChoiceEvaluator;
         private readonly InputHandler _inputHandler;
         private readonly ILabelInteractionPort _labelInteractionPort;
         private readonly ILabelSelectionService _labelSelectionService;
@@ -52,7 +52,7 @@ namespace ClickIt.Features.Click
         private readonly ChestLootSettlementState _chestLootSettlementState = new();
         private readonly ClickRuntimeState _runtimeState = new();
         private readonly MechanicPriorityContextProvider _mechanicPriorityContextProvider;
-        private readonly AutoAuguryFatesClickService _autoAuguryFatesClickService;
+        private readonly AutoAuguryFatesClickService? _autoAuguryFatesClickService;
 
         internal Func<BlightBuildAction>? TryProgressBlightBuilding { get; set; }
         internal Func<Entity?>? GetBlightPathfindTarget { get; set; }
@@ -79,9 +79,12 @@ namespace ClickIt.Features.Click
             ClickItSettings settings = _settings = dependencies.Settings ?? throw new ArgumentNullException(nameof(dependencies.Settings));
             _gameController = dependencies.GameController ?? throw new ArgumentNullException(nameof(dependencies.GameController));
             ErrorHandler errorHandler = _errorHandler = dependencies.ErrorHandler ?? throw new ArgumentNullException(nameof(dependencies.ErrorHandler));
-            _altarService = dependencies.AltarService ?? throw new ArgumentNullException(nameof(dependencies.AltarService));
-            _weightCalculator = dependencies.WeightCalculator ?? throw new ArgumentNullException(nameof(dependencies.WeightCalculator));
-            _altarChoiceEvaluator = dependencies.AltarChoiceEvaluator ?? throw new ArgumentNullException(nameof(dependencies.AltarChoiceEvaluator));
+            _altarService = HostGame.IsPoE2 ? dependencies.AltarService
+                : dependencies.AltarService ?? throw new ArgumentNullException(nameof(dependencies.AltarService));
+            _weightCalculator = HostGame.IsPoE2 ? dependencies.WeightCalculator
+                : dependencies.WeightCalculator ?? throw new ArgumentNullException(nameof(dependencies.WeightCalculator));
+            _altarChoiceEvaluator = HostGame.IsPoE2 ? dependencies.AltarChoiceEvaluator
+                : dependencies.AltarChoiceEvaluator ?? throw new ArgumentNullException(nameof(dependencies.AltarChoiceEvaluator));
             Func<Vector2, string, bool> pointIsInClickableArea = PointIsInClickableArea = dependencies.PointIsInClickableArea ?? throw new ArgumentNullException(nameof(dependencies.PointIsInClickableArea));
             ForceRefreshPointIsInClickableArea = dependencies.ForceRefreshPointIsInClickableArea ?? throw new ArgumentNullException(nameof(dependencies.ForceRefreshPointIsInClickableArea));
             InputHandler inputHandler = _inputHandler = dependencies.InputHandler ?? throw new ArgumentNullException(nameof(dependencies.InputHandler));
@@ -117,7 +120,7 @@ namespace ClickIt.Features.Click
                     : inputHandler.CanClick(controller, isRitualActive: EntityHelpers.IsRitualActive(controller))),
                 CanDispatchManualInput);
             _mechanicPriorityContextProvider = new MechanicPriorityContextProvider(settings, new MechanicPrioritySnapshotService());
-            _autoAuguryFatesClickService = new AutoAuguryFatesClickService(settings, dependencies.PluginManager,
+            _autoAuguryFatesClickService = HostGame.IsPoE2 ? null : new AutoAuguryFatesClickService(settings, dependencies.PluginManager,
                 _gameController, ClickAutomationSupport.IsClickableInEitherSpace,
                 (position, validateSettledHover, controlClick, allowWhenPaused) =>
                 {
@@ -183,7 +186,7 @@ namespace ClickIt.Features.Click
             bool AllowCandidate(string? id, Entity? entity)
                 => !settlementBlocking || ChestLootSettlement.ShouldAllowMechanicInteractionDuringPostChestLootSettlement(id, entity, out _);
 
-            if (!settlementBlocking && AltarAutomation.TryClickManualCursorPreferredAltarOption(cursorAbsolute, windowTopLeft))
+            if (!settlementBlocking && AltarAutomation?.TryClickManualCursorPreferredAltarOption(cursorAbsolute, windowTopLeft) == true)
                 return true;
 
             if (ManualCursorLabels.TryResolveCandidate(allLabels, cursorAbsolute, windowTopLeft, out LabelOnGround? hoveredLabel, out string? mechanicId))
@@ -198,7 +201,7 @@ namespace ClickIt.Features.Click
 
         internal IEnumerator ProcessRegularClick()
         {
-            if (_autoAuguryFatesClickService.TryHandlePanel())
+            if (_autoAuguryFatesClickService?.TryHandlePanel() == true)
                 yield break;
 
             yield return RegularClick.Run();
@@ -213,7 +216,7 @@ namespace ClickIt.Features.Click
                 TryHandleUltimatumWindow();
                 return true;
             }
-            if (_autoAuguryFatesClickService.TryHandlePanel())
+            if (_autoAuguryFatesClickService?.TryHandlePanel() == true)
                 return true;
 
             RectangleF window;
@@ -223,7 +226,7 @@ namespace ClickIt.Features.Click
             }
             catch { return false; }
 
-            return !HostGame.IsPoE2 && UltimatumAutomation.TryHandlePanelUi(new Vector2(window.X, window.Y));
+            return UltimatumAutomation?.TryHandlePanelUi(new Vector2(window.X, window.Y)) == true;
         }
 
         internal bool TryHandleUltimatumWindow()
@@ -231,27 +234,33 @@ namespace ClickIt.Features.Click
             if (HostGame.IsPoE2)
                 return false;
             RectangleF window = GameWindowRectResolver.Resolve(_gameController);
-            return UltimatumAutomation.TryHandlePanelUi(new Vector2(window.X, window.Y));
+            return UltimatumAutomation?.TryHandlePanelUi(new Vector2(window.X, window.Y)) == true;
         }
 
         internal bool TryProbeUltimatumHoverDuringClick(bool allowWhenPaused, Func<bool> canClick)
             => !HostGame.IsPoE2 && !MovementSkills.TryGetMovementSkillPostCastBlockState(Environment.TickCount64, out _)
-                && UltimatumAutomation.TryProbeHoverDuringClick(allowWhenPaused, canClick);
+                && UltimatumAutomation?.TryProbeHoverDuringClick(allowWhenPaused, canClick) == true;
 
         internal bool IsAutoAuguryPluginAvailable()
-            => _autoAuguryFatesClickService.IsPluginAvailable;
+            => _autoAuguryFatesClickService?.IsPluginAvailable == true;
 
         internal bool TryGetUltimatumOptionPreview(out List<UltimatumPanelOptionPreview> previews)
-            => UltimatumAutomation.TryGetOptionPreview(out previews);
+        {
+            if (UltimatumAutomation is { } automation)
+                return automation.TryGetOptionPreview(out previews);
+
+            previews = [];
+            return false;
+        }
 
         internal string? GetEssenceCurrencyWarning()
             => LabelInteraction.GetVaalOrbWarning();
 
         internal void RefreshUltimatumPreview()
-            => UltimatumAutomation.RefreshUltimatumPreview();
+            => UltimatumAutomation?.RefreshUltimatumPreview();
 
         private bool TryHandleUltimatumPanelUi(Vector2 windowTopLeft)
-            => !HostGame.IsPoE2 && UltimatumAutomation.TryHandlePanelUi(windowTopLeft);
+            => UltimatumAutomation?.TryHandlePanelUi(windowTopLeft) == true;
 
         private IReadOnlyList<LabelOnGround>? GetLabelsForRegularSelection()
             => VisibleLabelSnapshots.GetCachedLabels();

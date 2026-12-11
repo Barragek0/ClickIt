@@ -138,6 +138,21 @@ internal static class BlightHelpers
         return index >= 0 ? towers[index] : null;
     }
 
+    internal static bool TryGetTowerId(Entity entity, string? path, out string towerId)
+    {
+#if CLICKIT_POE2
+        // The shared Blight cache still compiles in PoE2, which has no native tower component.
+        towerId = DetectBaseTowerIdFromPath(path) ?? string.Empty;
+        return towerId.Length != 0;
+#else
+        towerId = string.Empty;
+        if (!DynamicAccess.TryGetComponent(entity, out BlightTower? component) || component == null)
+            return false;
+        towerId = GetBlightTowerId(component);
+        return true;
+#endif
+    }
+
     internal static string GetBlightTowerId(object tower)
     {
         try

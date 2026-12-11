@@ -6,7 +6,7 @@ namespace ClickIt.Core.Bootstrap
         AreaService AreaService,
         LabelReadModelService LabelReadModelService,
         TimeCache<List<LabelOnGround>> CachedLabels,
-        AltarService AltarService,
+        AltarService? AltarService,
         LabelFilterPort LabelFilterPort,
         LabelDebugService LabelDebugService,
         LazyModeBlockerService LazyModeBlockerService,
@@ -15,8 +15,8 @@ namespace ClickIt.Core.Bootstrap
         ShrineService ShrineService,
         InputHandler InputHandler,
         PathfindingService PathfindingService,
-        WeightCalculator WeightCalculator,
-        BlightService BlightService,
+        WeightCalculator? WeightCalculator,
+        BlightService? BlightService,
         DeferredDrawQueue DeferredDrawQueue,
         HarvestEncounterUpgrade? HarvestUpgrade = null);
 
@@ -54,7 +54,7 @@ namespace ClickIt.Core.Bootstrap
                 () => performanceMonitor.MarkInterval(IntervalKind.Label));
             TimeCache<List<LabelOnGround>> cachedLabels = labelReadModelService.CachedLabels;
 
-            AltarService altarService = new(owner, settings, cachedLabels,
+            AltarService? altarService = HostGame.IsPoE2 ? null : new(owner, settings, cachedLabels,
                 (ReadOnlySpan<long> bytes, ReadOnlySpan<double> ms) => performanceMonitor.RecordBreakdown(ProcessingSection.Altar, bytes, ms));
             InputHandler inputHandler = new(settings, gameController)
             {
@@ -69,10 +69,10 @@ namespace ClickIt.Core.Bootstrap
                 ms => performanceMonitor.RecordProcessingTiming(ProcessingSection.Pathfinding, ms),
                 bytes => performanceMonitor.RecordAllocation(ProcessingSection.Pathfinding, bytes),
                 (ReadOnlySpan<long> bytes, ReadOnlySpan<double> ms) => performanceMonitor.RecordBreakdown(ProcessingSection.Pathfinding, bytes, ms));
-            WeightCalculator weightCalculator = new(settings);
+            WeightCalculator? weightCalculator = HostGame.IsPoE2 ? null : new(settings);
             DeferredDrawQueue deferredDrawQueue = new();
 
-            BlightService blightService = new(
+            BlightService? blightService = HostGame.IsPoE2 ? null : new(
                 settings,
                 point => areaService.PointIsInClickableArea(gameController, point),
                 (ReadOnlySpan<long> bytes, ReadOnlySpan<double> ms) => performanceMonitor.RecordBreakdown(ProcessingSection.Blight, bytes, ms),
@@ -98,7 +98,7 @@ namespace ClickIt.Core.Bootstrap
                 weightCalculator,
                 blightService,
                 deferredDrawQueue,
-                new HarvestEncounterUpgrade(settings, labelFilterPort.InventoryInteractionPolicy));
+                HostGame.IsPoE2 ? null : new HarvestEncounterUpgrade(settings, labelFilterPort.InventoryInteractionPolicy));
         }
     }
 }

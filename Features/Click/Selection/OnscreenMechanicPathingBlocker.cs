@@ -2,7 +2,7 @@ namespace ClickIt.Features.Click.Selection
 {
     internal readonly record struct OnscreenMechanicPathingBlockerDependencies(
         ClickItSettings Settings,
-        AltarAutomationService AltarAutomation,
+        AltarAutomationService? AltarAutomation,
         IVisibleMechanicQueryPort VisibleMechanics,
         ClickDebugPublicationService ClickDebugPublisher);
 
@@ -24,7 +24,7 @@ namespace ClickIt.Features.Click.Selection
             if (!shouldEvaluateOnscreenMechanicChecks)
                 return false;
 
-            bool hasClickableAltars = _dependencies.AltarAutomation.HasClickableAltars();
+            bool hasClickableAltars = _dependencies.AltarAutomation?.HasClickableAltars() == true;
             bool hasClickableShrine = _dependencies.VisibleMechanics.HasClickableShrine();
             VisibleMechanicAvailabilitySnapshot visibleMechanicAvailability = _dependencies.VisibleMechanics.GetVisibleMechanicAvailabilitySnapshot();
 

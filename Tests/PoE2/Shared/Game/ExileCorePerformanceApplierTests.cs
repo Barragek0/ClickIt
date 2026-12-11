@@ -1,4 +1,4 @@
-namespace ClickIt.Tests.Platforms.PoE2.Shared.Game;
+namespace ClickIt.Tests.PoE2.Shared.Game;
 
 [TestClass]
 [DoNotParallelize]

@@ -191,7 +191,7 @@ namespace ClickIt.Features.Click.Core
                 return true;
             }
             if (mechanicId is MechanicIds.AltarsEaterOfWorlds or MechanicIds.AltarsSearingExarch
-                && _dependencies.Mechanics.AltarAutomation.ShouldApproachAltar(entity))
+                    && _dependencies.Mechanics.AltarAutomation?.ShouldApproachAltar(entity) == true)
             {
                 _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage(
                     "WalkTowardAltar", "Altar choice controls are not clickable; pathfinding toward the altar", mechanicId);

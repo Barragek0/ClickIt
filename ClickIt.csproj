@@ -75,52 +75,9 @@
     <Compile Remove="ThirdParty\Decompiled\**\*.cs" />
     <Compile Remove="Tests\**\*.cs" />
     <Compile Remove="Scripts\**\*.cs" />
-    <Compile Remove="Platforms\**\*.cs" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(ClickItHost)' == 'PoE1'">
-    <Compile Include="Platforms\PoE1\PoE1OrdinaryGlobalUsings.cs" />
-    <Compile Include="Platforms\PoE1\PoE1HostGlobalUsings.cs" />
-    <Compile Include="Platforms\PoE1\PoE1ProductGlobalUsings.cs" />
-    <Compile Include="Platforms\PoE1\Core\ClickIt.HostLifecycle.cs" />
-    <Compile Include="Platforms\PoE1\Core\ClickIt.Input.cs" />
-    <Compile Include="Platforms\PoE1\Features\Delve\DelveRevealOverlay.Host.cs" />
-    <Compile Include="Platforms\PoE1\Features\Blight\BlightTowerReader.cs" />
-    <Compile Include="Platforms\PoE1\Shared\Game\ExileCorePerformanceApplier.cs" />
-    <Compile Include="Platforms\PoE1\UI\Settings\Panels\PerformanceSettingsPanelRenderer.cs" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(ClickItHost)' == 'PoE2'">
-    <Compile Include="Platforms\Contracts\IPluginTaskScheduler.cs" />
-    <Compile Include="Platforms\Contracts\OrdinaryPluginTaskScheduler.cs" />
-    <Compile Include="Platforms\Contracts\NestedPluginTask.cs" />
-    <Compile Include="Platforms\PoE2\PoE2OrdinaryGlobalUsings.cs" />
-    <Compile Include="Platforms\PoE2\PoE2HostGlobalUsings.cs" />
-    <Compile Include="Platforms\PoE2\PoE2PluginTaskScheduler.cs" />
-    <Compile Include="Platforms\PoE2\PoE2WaitTime.cs" />
-    <Compile Include="Platforms\PoE2\PoE2TaskGlobalUsings.cs" />
-    <Compile Include="Platforms\PoE2\PoE2Coroutine.cs" />
-    <Compile Include="Platforms\PoE2\PoE2CoroutineRunner.cs" />
-    <Compile Include="Platforms\PoE2\PoE2CoroutineRuntime.cs" />
-    <Compile Include="Platforms\PoE2\PoE2CoroutineGlobalUsings.cs" />
-    <Compile Include="Platforms\PoE2\Core\ClickIt.HostLifecycle.cs" />
-    <Compile Include="Platforms\PoE2\Features\Delve\DelveRevealOverlay.Host.cs" />
-    <Compile Include="Platforms\PoE2\Features\Blight\BlightTowerReader.cs" />
-    <Compile Include="Platforms\PoE2\Shared\Game\ExileCorePerformanceApplier.cs" />
-    <Compile Include="Platforms\PoE2\UI\Settings\Panels\PerformanceSettingsPanelRenderer.cs" />
-  </ItemGroup>
-
-  <!-- Preserve Visual Studio settings designer metadata. -->
-  <ItemGroup>
-    <Compile Update="Properties\Settings.Designer.cs">
-      <AutoGen>True</AutoGen>
-      <DesignTimeSharedInput>True</DesignTimeSharedInput>
-      <DependentUpon>Settings.settings</DependentUpon>
-    </Compile>
-    <None Update="Properties\Settings.settings">
-      <Generator>SettingsSingleFileGenerator</Generator>
-      <LastGenOutput>Settings.Designer.cs</LastGenOutput>
-    </None>
+    <Compile Remove="**\*.PoE1.cs" Condition="'$(ClickItHost)' != 'PoE1'" />
+    <Compile Remove="**\*.PoE2.cs" Condition="'$(ClickItHost)' != 'PoE2'" />
+    <Compile Remove="Core\Runtime\Scheduling\**\*.cs" Condition="'$(ClickItHost)' != 'PoE2'" />
   </ItemGroup>
 
   <!-- Embed plugin resources. -->

@@ -981,7 +981,7 @@ internal sealed class BlightEntityCache
 
             if (IsEntityCurrentlyValid(entity))
             {
-                if (BlightTowerReader.TryGetTowerId(entity, path, out string towerId))
+                if (BlightHelpers.TryGetTowerId(entity, path, out string towerId))
                 {
                     if (!string.IsNullOrEmpty(towerId))
                         _scanLocalTowers.Add((entity, towerId));

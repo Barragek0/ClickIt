@@ -2,12 +2,12 @@ namespace ClickIt.Features.Click.Selection
 {
     internal readonly record struct ManualCursorLabelInteractionHandlerDependencies(
         ClickItSettings Settings,
-        AltarAutomationService AltarAutomation,
+        AltarAutomationService? AltarAutomation,
         ClickLabelInteractionService LabelInteraction,
         ChestLootSettlementTracker ChestLootSettlement,
         PathfindingLabelSuppressionEvaluator PathfindingLabelSuppression,
         PathfindingService PathfindingService,
-        UltimatumAutomationService UltimatumAutomation,
+        UltimatumAutomationService? UltimatumAutomation,
         Func<bool>? HasOffscreenLoot = null);
 
     internal sealed class ManualCursorLabelInteractionHandler(ManualCursorLabelInteractionHandlerDependencies dependencies)
@@ -40,7 +40,7 @@ namespace ClickIt.Features.Click.Selection
             // Altars are only ever clicked via the altar automation (which evaluates the top/bottom options). A hovered altar label must never fall through to the generic click - a blind click lands on a fixed label point (an arbitrary altar option), not the evaluated best choice.
             if (ClickLabelSelectionMath.IsAltarLabel(hoveredLabel))
             {
-                return _dependencies.AltarAutomation.TryClickManualCursorPreferredAltarOption(cursorAbsolute, windowTopLeft);
+                return _dependencies.AltarAutomation?.TryClickManualCursorPreferredAltarOption(cursorAbsolute, windowTopLeft) == true;
             }
 
             if (_dependencies.LabelInteraction.TryHandleHarvestUpgrade(hoveredLabel, mechanicId, windowTopLeft,
@@ -52,7 +52,7 @@ namespace ClickIt.Features.Click.Selection
                 return false;
 
             if (!HostGame.IsPoE2 && _dependencies.Settings.IsInitialUltimatumClickEnabled() && UltimatumLabelMath.IsUltimatumLabel(hoveredLabel))
-                return _dependencies.UltimatumAutomation.TryClickPreferredModifier(hoveredLabel, windowTopLeft, allowWhenHotkeyInactive: true);
+                return _dependencies.UltimatumAutomation?.TryClickPreferredModifier(hoveredLabel, windowTopLeft, allowWhenHotkeyInactive: true) == true;
 
             (bool resolved, Vector2 clickPos) = _dependencies.LabelInteraction.TryResolveLabelClickPositionResult(hoveredLabel, mechanicId, windowTopLeft, allLabels);
             if (!resolved)

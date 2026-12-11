@@ -38,8 +38,9 @@ ClickIt reads the game state, collects the labels and interactions available aro
 - `Features/` — domain behavior (`Click`, `Labels`, `Altars`, `Blight`, `Mechanics`, `Pathfinding`, ...)
 - `Shared/` — cross-domain helpers (`Diagnostics`, `Game`, `Input`, `Math`)
 - `UI/` — overlays, debug UI, introspection, settings panels
-- `Platforms/` — host-specific adapters and shared host contracts
 - `Tests/` — shared and host-specific tests
+
+Host-specific source files live beside their shared owners and use `.PoE1.cs` or `.PoE2.cs` suffixes where a host-specific implementation is needed.
 
 ### Building and testing
 

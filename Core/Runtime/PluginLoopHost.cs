@@ -87,11 +87,11 @@ namespace ClickIt.Core.Runtime
                 _state.Runtime.DelveFlareCoroutine = new Coroutine(FlareCoroutine(), plugin, PluginCoroutineNames.DelveFlare, true);
                 _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.DelveFlareCoroutine);
                 _state.Runtime.DelveFlareCoroutine.Priority = CoroutinePriority.Normal;
-            }
 
-            _state.Runtime.LinkAutomationCoroutine = new Coroutine(LinkAutomationCoroutine(), plugin, PluginCoroutineNames.LinkAutomation, true);
-            _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.LinkAutomationCoroutine);
-            _state.Runtime.LinkAutomationCoroutine.Priority = CoroutinePriority.Normal;
+                _state.Runtime.LinkAutomationCoroutine = new Coroutine(LinkAutomationCoroutine(), plugin, PluginCoroutineNames.LinkAutomation, true);
+                _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.LinkAutomationCoroutine);
+                _state.Runtime.LinkAutomationCoroutine.Priority = CoroutinePriority.Normal;
+            }
 
             // Overlay API: owns the per-overlay refresh coroutines (cadence + timing + error routing).
             _state.Rendering.OverlayRenderHost?.StartAll(

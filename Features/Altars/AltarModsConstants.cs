@@ -32,11 +32,5 @@
         Minions = 2,
         FinalBoss = 3,
     }
-    public enum EffectType
-    {
-        Neutral,
-        Upside,
-        Downside,
-    }
     #endregion
 }

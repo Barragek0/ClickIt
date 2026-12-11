@@ -84,7 +84,6 @@ global using ClickIt.Features.Pathfinding.Terrain;
 global using ClickIt.Features.Skills;
 global using ClickIt.Features.Shrines;
 global using ClickIt.Features.Strongboxes;
-global using ClickIt.Properties;
 global using ClickIt.Shared;
 global using ClickIt.Shared.Diagnostics;
 global using ClickIt.Shared.Game;

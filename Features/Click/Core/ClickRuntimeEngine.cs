@@ -69,11 +69,11 @@ namespace ClickIt.Features.Click.Core
             long runTimestamp = Stopwatch.GetTimestamp();
             _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("TickStart", "ProcessRegularClick entered", null);
 
-            if (_dependencies.Mechanics.AltarAutomation.HasClickableAltars())
+            if (_dependencies.Mechanics.AltarAutomation is { } altarAutomation && altarAutomation.HasClickableAltars())
             {
                 _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("AltarBranch", "Clickable altar detected; regular label click path skipped", null);
                 ClickStageSample altarSample = ClickStageSample.Capture();
-                IEnumerator altar = _dependencies.Mechanics.AltarAutomation.ProcessAltarClicking();
+                IEnumerator altar = altarAutomation.ProcessAltarClicking();
                 long otherBytes = altarSample.StartBytes - runStart;
                 long altarBytes = altarSample.ReadBytes();
                 while (true)

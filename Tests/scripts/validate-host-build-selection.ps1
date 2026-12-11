@@ -116,12 +116,11 @@ try {
             $sharedOwners = if ($project -eq 'ClickIt.csproj') {
                 @('Core/ClickItSettings.cs', 'Core/Settings/ClickItSettingsMigrationService.cs',
                   'Core/Settings/Defaults/SettingsDefaultsService.cs', 'UI/Settings/SettingsUiBootstrapper.cs',
-                  'Shared/Diagnostics/DeferredTextQueue.cs', 'Shared/Diagnostics/RenderSection.cs')
+                  'Shared/Rendering/DeferredDrawQueue.cs', 'Shared/Diagnostics/RenderSection.cs')
             }
             else {
-                @('Tests/Shared/Contract/PresentationContractTests.cs',
-                  'Tests/Shared/Contract/PluginTaskSchedulerContractTests.cs', 'Tests/Shared/Contract/SettingsIsolationContractTests.cs',
-                  'Tests/Shared/Harness/ClickItHostHarness.cs', 'Tests/Shared/TestUtils/EntityProbeFactory.cs',
+                @('Tests/Shared/Contract/SettingsIsolationContractTests.cs',
+                  'Tests/Shared/TestUtils/EntityProbeFactory.cs',
                   'Tests/Shared/TestUtils/ExileCoreOpaqueFactory.cs', 'Tests/Shared/TestUtils/ExileCoreVisibleObjectBuilder.cs')
             }
             if ($project -eq 'Tests/ClickIt.Tests.csproj' -and $graph.Properties.ClickItHost -eq 'PoE1') {
@@ -139,7 +138,8 @@ try {
                 }
             }
             if ($project -eq 'Tests/ClickIt.Tests.csproj' -and $graph.Properties.ClickItHost -eq 'PoE2') {
-                $sharedOwners += @('Tests/PoE2/PoE2TestGlobalUsings.cs', 'Tests/PoE2/Core/ClickItLifecycleTests.cs')
+                $sharedOwners += @('Tests/PoE2/PoE2TestGlobalUsings.cs', 'Tests/PoE2/Core/ClickItLifecycleTests.cs',
+                    'Tests/PoE2/Contract/PluginTaskSchedulerContractTests.cs')
             }
             if ($graph.Properties.ClickItHost -eq 'PoE2' -and @($paths | Where-Object { $_ -match '[\\/]Tests[\\/]PoE1[\\/]' }).Count -ne 0) {
                 throw 'PoE1-specific fixtures must not enter the unqualified PoE2 graph.'
@@ -156,40 +156,30 @@ try {
             if ($toolSources.Count -ne 0) {
                 throw "Local tooling or generated source entered the compile graph for $project."
             }
-            $platformRoot = (Join-Path $root 'Platforms').TrimEnd('\', '/') + '\'
-            $platformSources = @($graph.Items.Compile | Where-Object { $_.FullPath.StartsWith($platformRoot, [StringComparison]::OrdinalIgnoreCase) })
-            $expected = @()
-            if ($project -eq 'Tests/ClickIt.Tests.csproj') {
-                $expected += 'Contracts/IOrdinaryPresentation.cs'
-                if ($graph.Properties.ClickItHost -eq 'PoE1') {
-                    $expected += @('Contracts/IPluginTaskScheduler.cs', 'Contracts/OrdinaryPluginTaskScheduler.cs', 'Contracts/NestedPluginTask.cs')
+            $hostSources = @($paths | Where-Object { $_ -match '\.PoE[12]\.cs$|[\\/]Core[\\/]Runtime[\\/]Scheduling[\\/]' -and $_ -notmatch '[\\/]Tests[\\/]' })
+            $expected = @('Core/Globals/GlobalUsings.' + $hostName + '.cs')
+            if ($project -eq 'ClickIt.csproj') {
+                $expected += @(
+                    ('Core/ClickIt.HostLifecycle.' + $hostName + '.cs'),
+                    ('Shared/Game/ExileCorePerformanceApplier.' + $hostName + '.cs'),
+                    ('UI/Settings/Panels/PerformanceSettingsPanelRenderer.' + $hostName + '.cs')
+                )
+                if ($hostName -eq 'PoE1') {
+                    $expected += @('Core/Globals/GlobalUsings.Product.PoE1.cs', 'Core/ClickIt.Input.PoE1.cs',
+                        'Features/Delve/DelveRevealOverlay.Host.PoE1.cs')
                 }
                 else {
-                    $expected += @('PoE2/PoE2OrdinaryGlobalUsings.cs', 'PoE2/PoE2HostGlobalUsings.cs',
-                        'PoE2/PoE2TaskGlobalUsings.cs', 'PoE2/PoE2CoroutineGlobalUsings.cs')
+                    $expected += @('Core/Runtime/Scheduling/PoE2Coroutine.cs', 'Core/Runtime/Scheduling/PoE2CoroutineRunner.cs',
+                        'Core/Runtime/Scheduling/PoE2CoroutineRuntime.cs', 'Core/Runtime/Scheduling/PoE2PluginTaskScheduler.cs',
+                        'Core/Runtime/Scheduling/PoE2WaitTime.cs')
                 }
             }
-            if ($graph.Properties.ClickItHost -eq 'PoE1') {
-                $expected += @('PoE1/PoE1OrdinaryGlobalUsings.cs', 'PoE1/PoE1HostGlobalUsings.cs')
-                if ($project -eq 'ClickIt.csproj') {
-                    $expected += @('PoE1/PoE1ProductGlobalUsings.cs',
-                        'PoE1/Core/ClickIt.HostLifecycle.cs', 'PoE1/Core/ClickIt.Input.cs',
-                        'PoE1/Features/Delve/DelveRevealOverlay.Host.cs', 'PoE1/Features/Blight/BlightTowerReader.cs',
-                        'PoE1/Shared/Game/ExileCorePerformanceApplier.cs',
-                        'PoE1/UI/Settings/Panels/PerformanceSettingsPanelRenderer.cs')
-                }
+            if ($project -eq 'ClickIt.csproj' -and $hostName -eq 'PoE2') {
+                $expected += @('Core/Runtime/Scheduling/IPluginTaskScheduler.cs', 'Core/Runtime/Scheduling/PluginTaskScheduler.cs', 'Core/Runtime/Scheduling/NestedPluginTask.cs')
             }
-            elseif ($project -eq 'ClickIt.csproj') {
-                $expected += @('Contracts/IPluginTaskScheduler.cs', 'Contracts/OrdinaryPluginTaskScheduler.cs', 'Contracts/NestedPluginTask.cs', 'PoE2/PoE2OrdinaryGlobalUsings.cs', 'PoE2/PoE2HostGlobalUsings.cs',
-                    'PoE2/PoE2PluginTaskScheduler.cs', 'PoE2/PoE2WaitTime.cs', 'PoE2/PoE2TaskGlobalUsings.cs',
-                    'PoE2/PoE2Coroutine.cs', 'PoE2/PoE2CoroutineRunner.cs', 'PoE2/PoE2CoroutineRuntime.cs', 'PoE2/PoE2CoroutineGlobalUsings.cs',
-                    'PoE2/Core/ClickIt.HostLifecycle.cs', 'PoE2/Features/Delve/DelveRevealOverlay.Host.cs', 'PoE2/Features/Blight/BlightTowerReader.cs',
-                    'PoE2/Shared/Game/ExileCorePerformanceApplier.cs', 'PoE2/UI/Settings/Panels/PerformanceSettingsPanelRenderer.cs')
-            }
-            $expectedPaths = @($expected | ForEach-Object { Join-Path $platformRoot $_ })
-            $actual = @($platformSources | ForEach-Object FullPath)
-            if ($actual.Count -ne $expectedPaths.Count -or ($actual.Count -gt 0 -and @(Compare-Object $expectedPaths $actual).Count -ne 0)) {
-                throw "Unexpected qualified platform source selection for $project."
+            $expectedPaths = @($expected | ForEach-Object { Join-Path $root.Path $_ })
+            if ($hostSources.Count -ne $expectedPaths.Count -or @(Compare-Object $expectedPaths $hostSources).Count -ne 0) {
+                throw "Unexpected host-specific source selection for $project ($hostName)."
             }
         }
         Assert-Rejected $project 'Incomplete PoE1 host reference folder' @("/p:exapiPackage=$marker1")

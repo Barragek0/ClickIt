@@ -5,17 +5,17 @@ namespace ClickIt.UI.Settings.Panels
         ItemTypeFiltersPanelRenderer itemTypeFiltersPanelRenderer,
         EssenceCorruptionPanelRenderer essenceCorruptionPanelRenderer,
         StrongboxFilterPanelRenderer strongboxFilterPanelRenderer,
-        UltimatumSettingsPanelRenderer ultimatumSettingsPanelRenderer,
-        AltarSettingsPanelRenderer altarSettingsPanelRenderer,
-        BlightSettingsPanelRenderer blightSettingsPanelRenderer)
+        UltimatumSettingsPanelRenderer? ultimatumSettingsPanelRenderer,
+        AltarSettingsPanelRenderer? altarSettingsPanelRenderer,
+        BlightSettingsPanelRenderer? blightSettingsPanelRenderer)
     {
         private readonly ClickItSettings _settings = settings;
         private readonly ItemTypeFiltersPanelRenderer _itemTypeFiltersPanelRenderer = itemTypeFiltersPanelRenderer;
         private readonly EssenceCorruptionPanelRenderer _essenceCorruptionPanelRenderer = essenceCorruptionPanelRenderer;
         private readonly StrongboxFilterPanelRenderer _strongboxFilterPanelRenderer = strongboxFilterPanelRenderer;
-        private readonly UltimatumSettingsPanelRenderer _ultimatumSettingsPanelRenderer = ultimatumSettingsPanelRenderer;
-        private readonly AltarSettingsPanelRenderer _altarSettingsPanelRenderer = altarSettingsPanelRenderer;
-        private readonly BlightSettingsPanelRenderer _blightSettingsPanelRenderer = blightSettingsPanelRenderer;
+        private readonly UltimatumSettingsPanelRenderer? _ultimatumSettingsPanelRenderer = ultimatumSettingsPanelRenderer;
+        private readonly AltarSettingsPanelRenderer? _altarSettingsPanelRenderer = altarSettingsPanelRenderer;
+        private readonly BlightSettingsPanelRenderer? _blightSettingsPanelRenderer = blightSettingsPanelRenderer;
 
         private readonly struct ChestDropSettleSettingsDescriptor(
             string labelPrefix,
@@ -154,7 +154,7 @@ namespace ClickIt.UI.Settings.Panels
             }
 
             else if (string.Equals(entryId, MechanicIds.Blight, StringComparison.OrdinalIgnoreCase))
-                _blightSettingsPanelRenderer.DrawPanel();
+                _blightSettingsPanelRenderer?.DrawPanel();
 
 
             ImGui.Unindent();
@@ -557,6 +557,9 @@ namespace ClickIt.UI.Settings.Panels
 
         private void DrawUltimatumSettings()
         {
+            if (_ultimatumSettingsPanelRenderer == null)
+                return;
+
             ImGui.Spacing();
             SettingsUiRenderHelpers.DrawToggleNodeControl(
                 "Show Option Overlay##MechanicsUltimatumOverlay",
@@ -587,6 +590,9 @@ namespace ClickIt.UI.Settings.Panels
 
         private void DrawAltarsSettings()
         {
+            if (_altarSettingsPanelRenderer == null)
+                return;
+
             ImGui.Spacing();
             _altarSettingsPanelRenderer.DrawAltarsPanel(embedded: true);
         }

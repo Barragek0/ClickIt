@@ -1,4 +1,4 @@
-using ClickIt.Platforms.PoE2;
+using ClickIt.Core.Runtime.Scheduling;
 
 namespace ClickIt.Tests.Core.Runtime
 {

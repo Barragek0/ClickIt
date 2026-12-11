@@ -17,20 +17,30 @@ namespace ClickIt.Features.Click
             _performanceMonitor.RecordClickInterval,
             LockedInteractionDispatcher.PerformGuardedClick));
 
-        private AltarAutomationService AltarAutomation => field ??= new(new AltarAutomationServiceDependencies(
-            _settings,
-            _gameController,
-            _altarService.GetAltarComponentsReadOnly,
-            _altarService.RemoveAltarComponentsByElement,
-            _weightCalculator.CalculateAltarWeights,
-            (altar, weights, topModsRect, bottomModsRect, topModsTopLeft) => _altarChoiceEvaluator.DetermineChoiceElement(altar, weights, topModsRect, bottomModsRect, _altarService.DebugInfo.AddDebugStage),
-            ClickAutomationSupport.IsClickableInEitherSpace,
-            ClickAutomationSupport.EnsureCursorInsideGameWindowForClick,
-            InteractionExecutionRuntime.Execute,
-            ClickAutomationSupport.DebugLog,
-            _errorHandler.LogError,
-            LockedInteractionDispatcher.ElementLock,
-            _altarService.DebugInfo.AddDebugStage));
+        private AltarAutomationService? AltarAutomation
+        {
+            get
+            {
+                if (_altarService is not { } altarService || _altarChoiceEvaluator is not { } altarChoiceEvaluator
+                    || _weightCalculator is not { } weightCalculator)
+                    return null;
+
+                return field ??= new(new AltarAutomationServiceDependencies(
+                    _settings,
+                    _gameController,
+                    altarService.GetAltarComponentsReadOnly,
+                    altarService.RemoveAltarComponentsByElement,
+                    weightCalculator.CalculateAltarWeights,
+                    (altar, weights, topModsRect, bottomModsRect, topModsTopLeft) => altarChoiceEvaluator.DetermineChoiceElement(altar, weights, topModsRect, bottomModsRect, altarService.DebugInfo.AddDebugStage),
+                    ClickAutomationSupport.IsClickableInEitherSpace,
+                    ClickAutomationSupport.EnsureCursorInsideGameWindowForClick,
+                    InteractionExecutionRuntime.Execute,
+                    ClickAutomationSupport.DebugLog,
+                    _errorHandler.LogError,
+                    LockedInteractionDispatcher.ElementLock,
+                    altarService.DebugInfo.AddDebugStage));
+            }
+        }
 
         private ClickDebugPublicationService ClickDebugPublisher => field ??= new(new ClickDebugPublicationServiceDependencies(
             _gameController,
@@ -49,7 +59,7 @@ namespace ClickIt.Features.Click
             _settings,
             _runtimeState));
 
-        private UltimatumAutomationService UltimatumAutomation => field ??= new(new UltimatumAutomationServiceDependencies(
+        private UltimatumAutomationService? UltimatumAutomation => HostGame.IsPoE2 ? null : field ??= new(new UltimatumAutomationServiceDependencies(
             _settings,
             _gameController,
             _cachedLabels,
@@ -95,7 +105,7 @@ namespace ClickIt.Features.Click
             GroundLabelEntityAddresses,
             ClickDebugPublisher,
             LabelInteraction,
-            BlightChestTransitionSuppression.ShouldSuppressBlightChestClick,
+            BlightChestSuppression,
             VisibleLabelSnapshots.GetCachedLabels,
             static () => EntityEventHub.Instance.AreaRevision,
             static () => EntityEventHub.Instance.HasSeenSimulacrumStarter,
@@ -130,7 +140,7 @@ namespace ClickIt.Features.Click
             PathfindingLabelSuppression,
             DebugLog: ClickAutomationSupport.DebugLog,
             IsLabelFullyOverlapped: _labelClickPointResolver.IsLabelFullyOverlapped,
-            ShouldApproachAltar: AltarAutomation.ShouldApproachAltar,
+            ShouldApproachAltar: AltarAutomation is { } altarAutomation ? altarAutomation.ShouldApproachAltar : static _ => false,
             IsBlightLabelRegionClickable: region => IsBlightMenuRegionClickable?.Invoke(region) == true));
 
         private OffscreenPathingCoordinator? _offscreenPathing;
@@ -227,7 +237,7 @@ namespace ClickIt.Features.Click
             _labelClickPointResolver,
             PathfindingLabelSuppression.ShouldSuppressLeverClick,
             UltimatumLabelMath.ShouldSuppressInactiveUltimatumLabel,
-            BlightChestTransitionSuppression.ShouldSuppressBlightChestClick,
+            BlightChestSuppression,
             LabelInteraction,
             _mechanicPriorityContextProvider,
             ClickDebugPublisher,
@@ -239,8 +249,10 @@ namespace ClickIt.Features.Click
             IsClientPointClickable = PointIsInClickableArea
         });
 
-        private BlightChestTransitionSuppression BlightChestTransitionSuppression => field ??= new(
-            () => AreaUiSnapshotReader.TryReadCurrentAreaHash(_gameController, out long areaHash) ? areaHash : null);
+        private Func<LabelOnGround, string?, bool> BlightChestSuppression => field ??= HostGame.IsPoE2
+            ? static (_, _) => false
+            : new BlightChestTransitionSuppression(
+                () => AreaUiSnapshotReader.TryReadCurrentAreaHash(_gameController, out long areaHash) ? areaHash : null).ShouldSuppressBlightChestClick;
 
         private ManualCursorLabelSelector ManualCursorLabels => field ??= new(new ManualCursorLabelSelectorDependencies(
             _gameController,
@@ -253,14 +265,14 @@ namespace ClickIt.Features.Click
             VisibleMechanics,
             LabelInteraction));
 
-        private LostShipmentTargetSelector LostShipmentTargets => field ??= new(new LostShipmentTargetSelectorDependencies(
+        private LostShipmentTargetSelector? LostShipmentTargets => HostGame.IsPoE2 ? null : field ??= new(new LostShipmentTargetSelectorDependencies(
             _settings,
             _gameController,
             ClickAutomationSupport.DebugLog,
             ClickAutomationSupport.IsInsideWindowInEitherSpace,
             ClickAutomationSupport.IsClickableInEitherSpace));
 
-        private SettlersOreTargetSelector SettlersOreTargets => field ??= new(new SettlersOreTargetSelectorDependencies(
+        private SettlersOreTargetSelector? SettlersOreTargets => HostGame.IsPoE2 ? null : field ??= new(new SettlersOreTargetSelectorDependencies(
             _settings,
             _gameController,
             ClickDebugPublisher,

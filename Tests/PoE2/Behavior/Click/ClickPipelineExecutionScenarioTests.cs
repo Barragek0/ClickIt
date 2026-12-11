@@ -25,8 +25,8 @@ namespace ClickIt.Tests.Behavior.Click
                     GroundItemsDecision());
             }
 
-            using var runner = new global::ClickIt.Platforms.PoE2.PoE2CoroutineRunner(TimeProvider.System);
-            var task = runner.Run(new global::ClickIt.Platforms.PoE2.PoE2Coroutine(Dispatch(), this, "item dispatch"));
+            using var runner = new global::ClickIt.Core.Runtime.Scheduling.PoE2CoroutineRunner(TimeProvider.System);
+            var task = runner.Run(new global::ClickIt.Core.Runtime.Scheduling.PoE2Coroutine(Dispatch(), this, "item dispatch"));
             runner.Advance();
             harness.InteractionsExecuted.Should().Be(0);
             config.ClickItems = enabledAtDispatch;

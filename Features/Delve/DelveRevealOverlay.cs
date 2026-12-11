@@ -146,7 +146,13 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
     {
         try
         {
+#if CLICKIT_POE2
+            // The PoE1 chart API is unavailable in this host.
+            _rememberedStops = [];
+            ClearChart();
+#else
             RefreshChart(ctx);
+#endif
         }
         catch
         {

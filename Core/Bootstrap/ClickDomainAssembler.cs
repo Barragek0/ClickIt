@@ -3,7 +3,7 @@ namespace ClickIt.Core.Bootstrap
     internal static class ClickDomainAssembler
     {
         // Thin runtime entry wrapper so the injected internal overload stays testable without runtime traversal.
-        public static ClickAutomationPort Assemble(ClickIt owner, ClickItSettings settings, GameController gameController, CoreDomainServices core, AltarChoiceEvaluator altarChoiceEvaluator)
+        public static ClickAutomationPort Assemble(ClickIt owner, ClickItSettings settings, GameController gameController, CoreDomainServices core, AltarChoiceEvaluator? altarChoiceEvaluator)
             => Assemble(
                 settings,
                 gameController,
@@ -19,7 +19,7 @@ namespace ClickIt.Core.Bootstrap
             ClickItSettings settings,
             GameController gameController,
             CoreDomainServices core,
-            AltarChoiceEvaluator altarChoiceEvaluator,
+            AltarChoiceEvaluator? altarChoiceEvaluator,
             Func<Vector2, string, bool> pointIsInClickableArea,
             Func<Vector2, string, bool> forceRefreshPointIsInClickableArea,
             ILabelSelectionService labelSelectionService,
@@ -51,7 +51,7 @@ namespace ClickIt.Core.Bootstrap
                 inventory ?? core.InventoryInteractionPolicy,
                 () => core.InputHandler.IsClickHotkeyPressed(core.CachedLabels, core.LazyModeBlockerService.RestrictedItemsLookup)))
             {
-                BlightChestDebug = core.BlightService.BlightChestDebug,
+                BlightChestDebug = core.BlightService?.BlightChestDebug,
                 HarvestUpgrade = core.HarvestUpgrade
             };
             return port;

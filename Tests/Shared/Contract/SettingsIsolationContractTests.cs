@@ -1,4 +1,4 @@
-namespace ClickIt.Tests.Platforms.Contract
+namespace ClickIt.Tests.Shared.Contract
 {
     [TestClass]
     public class SettingsIsolationContractTests

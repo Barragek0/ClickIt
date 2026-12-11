@@ -78,8 +78,8 @@ namespace ClickIt.Features.Click.Runtime
         ClickItSettings Settings,
         GameController GameController,
         ShrineService ShrineService,
-        LostShipmentTargetSelector LostShipmentTargets,
-        SettlersOreTargetSelector SettlersOreTargets,
+        LostShipmentTargetSelector? LostShipmentTargets,
+        SettlersOreTargetSelector? SettlersOreTargets,
         Func<Vector2, string, bool> PointIsInClickableArea,
         ClickLabelInteractionService LabelInteraction,
         OffscreenStickyTargetHandler StickyTargets,
@@ -98,7 +98,7 @@ namespace ClickIt.Features.Click.Runtime
 
         private readonly VisibleMechanicCacheState cacheState = new();
         private readonly VisibleMechanicCoordinatorDependencies _dependencies = dependencies;
-        private CursedCurrencyTargetSelector CursedCurrencyTargets => field ??= new(new CursedCurrencyTargetSelectorDependencies(
+        private CursedCurrencyTargetSelector? CursedCurrencyTargets => HostGame.IsPoE2 ? null : field ??= new(new CursedCurrencyTargetSelectorDependencies(
             _dependencies.Settings,
             _dependencies.GameController,
             _dependencies.DebugLog,
@@ -144,22 +144,22 @@ namespace ClickIt.Features.Click.Runtime
         }
 
         public CursedCurrencyCandidate? ResolveNextCursedCurrencyCandidate()
-            => CursedCurrencyTargets.ResolveNextCandidate();
+            => CursedCurrencyTargets?.ResolveNextCandidate();
 
         public bool TryClickCursedCurrency(CursedCurrencyCandidate candidate)
         {
-            if (!CursedCurrencyTargets.TryRefreshCandidate(candidate.Entity, out CursedCurrencyCandidate refreshed))
+            if (CursedCurrencyTargets is not { } targets || !targets.TryRefreshCandidate(candidate.Entity, out CursedCurrencyCandidate refreshed))
                 return false;
 
             return TryClickDirectMechanic(refreshed.ClickPosition,
                 onSuccess: () => TryHandleSuccessfulMechanicAftermath(refreshed.Entity, invalidateShrineCache: false),
                 clientPosition: ToClientClickPosition(refreshed.ClickPosition),
-                canDispatchClick: () => CursedCurrencyTargets.IsCurrentTargetAtPosition(
+                canDispatchClick: () => targets.IsCurrentTargetAtPosition(
                     refreshed.Entity, refreshed.ClickPosition, tolerancePx: 2f));
         }
 
         public bool CanClickCursedCurrency(Entity? entity, Vector2 expectedPosition, float tolerancePx)
-            => CursedCurrencyTargets.IsCurrentTargetAtPosition(entity, expectedPosition, tolerancePx);
+            => CursedCurrencyTargets?.IsCurrentTargetAtPosition(entity, expectedPosition, tolerancePx) == true;
 
         public void ResolveVisibleMechanicCandidates(
             out LostShipmentCandidate? lostShipmentCandidate,
@@ -325,7 +325,7 @@ namespace ClickIt.Features.Click.Runtime
             bool useHiddenFallbackCache)
         {
             LostShipmentCandidate? lostShipmentCandidate = ResolveLostShipmentCandidate(useHiddenFallbackCache, labelsOverride);
-            SettlersOreCandidate? settlersOreCandidate = _dependencies.SettlersOreTargets.ResolveNextSettlersOreCandidate();
+            SettlersOreCandidate? settlersOreCandidate = _dependencies.SettlersOreTargets?.ResolveNextSettlersOreCandidate();
 
             if (useHiddenFallbackCache)
                 cacheState.StoreHiddenFallbackCandidates(now, labelCount, lostShipmentCandidate, settlersOreCandidate);
@@ -381,8 +381,8 @@ namespace ClickIt.Features.Click.Runtime
 
         private LostShipmentCandidate? ResolveLostShipmentCandidate(bool useHiddenFallbackCache, IReadOnlyList<LabelOnGround>? labelsOverride)
             => useHiddenFallbackCache
-                ? _dependencies.LostShipmentTargets.ResolveNextLostShipmentCandidate()
-                : _dependencies.LostShipmentTargets.ResolveNextLostShipmentCandidate(labelsOverride);
+                ? _dependencies.LostShipmentTargets?.ResolveNextLostShipmentCandidate()
+                : _dependencies.LostShipmentTargets?.ResolveNextLostShipmentCandidate(labelsOverride);
 
         public void HandleSuccessfulMechanicEntityClick(Entity? entity)
         {
