@@ -161,6 +161,40 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void Refresh_SkipsUnusedPreviewButRetainsItForEnabledInteraction(bool initial)
+        {
+            var settings = new ClickItSettings();
+            settings.ShowUltimatumOptionOverlay.Value = false;
+            RectangleF window = new(100f, 100f, 1280f, 720f);
+            List<LabelOnGround> labels =
+            [
+                CreateUltimatumLabelWithOptions(new RectangleF(50f, 60f, 300f, 40f),
+                    [(new PreviewOptionElement(new RectangleF(150f, 200f, 300f, 40f)), "Ruin II")])
+            ];
+            int labelReads = 0;
+            UltimatumPreviewService service = CreateService(settings: settings,
+                cachedLabels: new TimeCache<List<LabelOnGround>>(() => { labelReads++; return labels; }, 50));
+
+            service.Refresh(window);
+            labelReads.Should().Be(0);
+            service.TryGetOptionPreview(out _).Should().BeFalse();
+
+            settings.ClickInitialUltimatum.Value = initial;
+            settings.ClickUltimatumChoices.Value = !initial;
+            service.Refresh(window);
+            service.TryGetOptionPreview(out var previews).Should().BeTrue();
+            previews.Should().ContainSingle();
+
+            settings.ClickInitialUltimatum.Value = false;
+            settings.ClickUltimatumChoices.Value = false;
+            service.Refresh(window);
+            service.TryGetOptionPreview(out previews).Should().BeFalse();
+            previews.Should().BeEmpty();
+        }
+
+        [TestMethod]
         [TestCategory("Regression")]
         public void TryGetOptionPreview_DoesNotReturnHiddenGroundOptions()
         {

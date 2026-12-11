@@ -15,11 +15,20 @@ namespace ClickIt.Features.Click.Application
         // The panel walk and ground-label scan run on the background UltimatumPreviewRefresh coroutine (fixed cadence), never the render thread; the renderer only reads the snapshot.
         private readonly UltimatumHoverPreview _hoverPreview = new(dependencies.Automation);
 
-        internal void Refresh()
-            => Refresh(ResolveWindowArea());
+        private bool IsPreviewRequested()
+            => _dependencies.Automation.Settings.ShowUltimatumOptionOverlay?.Value == true
+                || _dependencies.Automation.Settings.IsInitialUltimatumClickEnabled()
+                || _dependencies.Automation.Settings.IsOtherUltimatumClickEnabled();
 
-        internal void Refresh(RectangleF windowArea)
+        internal void Refresh(RectangleF? windowArea = null)
         {
+            if (!IsPreviewRequested())
+            {
+                ClearPreview();
+                return;
+            }
+
+            RectangleF area = windowArea ?? ResolveWindowArea();
             List<UltimatumPanelOptionPreview> computed;
             bool found;
             bool isPanel = UltimatumPanelUiQuery.TryGetVisiblePanel(
@@ -28,7 +37,7 @@ namespace ClickIt.Features.Click.Application
             if (isPanel && panel != null)
                 found = TryGetPanelOptionPreview(panel, out computed);
             else
-                found = TryGetGroundLabelOptionPreview(windowArea, out computed);
+                found = TryGetGroundLabelOptionPreview(area, out computed);
 
             computed = _hoverPreview.Resolve(computed, panel?.Address ?? 0,
                 isPanel && _dependencies.IsGruelingGauntletPassiveActive());
@@ -38,6 +47,21 @@ namespace ClickIt.Features.Click.Application
                 _snapshotFound = found;
                 _snapshotPreviews = computed;
             }
+        }
+
+        private void ClearPreview()
+        {
+            List<UltimatumPanelOptionPreview> empty;
+            lock (_snapshotLock)
+            {
+                if (!_snapshotFound && _snapshotPreviews.Count == 0)
+                    return;
+
+                _snapshotFound = false;
+                _snapshotPreviews = empty = [];
+            }
+
+            _hoverPreview.Resolve(empty, 0, preserveSelection: false);
         }
 
         internal bool TryGetOptionPreview(out List<UltimatumPanelOptionPreview> previews)
@@ -51,6 +75,12 @@ namespace ClickIt.Features.Click.Application
 
         internal bool TryProbeHoverDuringClick(bool allowWhenPaused, Func<bool> canClick, Action<bool, Vector2> handleChoices)
         {
+            if (!IsPreviewRequested())
+            {
+                ClearPreview();
+                return false;
+            }
+
             if (_dependencies.Automation.Settings.ShowUltimatumOptionOverlay?.Value != true)
                 Refresh();
             return _hoverPreview.TryProbeDuringClick(allowWhenPaused, canClick, handleChoices, previews =>
