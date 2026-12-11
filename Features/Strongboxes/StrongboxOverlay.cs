@@ -53,16 +53,17 @@ namespace ClickIt.Features.Strongboxes
         public ProcessingSection ProcessingSection => ProcessingSection.Strongbox;
 
         public bool IsEnabled(ClickItSettings settings)
-        {
-            if (settings.ShowStrongboxFrames.Value)
-                return true;
-            lock (settings.StrongboxFilterSync)
-                return (settings.StrongboxClickIds?.Count ?? 0) > 0;
-        }
+            => settings.ShowStrongboxFrames.Value;
 
         // Coroutine thread — the only place this overlay reads labels / game memory.
         public void Refresh(OverlayRefreshContext ctx)
         {
+            if (!IsEnabled(ctx.Settings))
+            {
+                ClearOverlaySnapshot();
+                return;
+            }
+
             long metaStart = Stopwatch.GetTimestamp();
             long metaAllocStart = GC.GetAllocatedBytesForCurrentThread();
             EnsureStrongboxMetadataCache(ctx.Settings);
@@ -75,11 +76,9 @@ namespace ClickIt.Features.Strongboxes
             double resolveMs = (Stopwatch.GetTimestamp() - resolveStart) * 1000.0 / Stopwatch.Frequency;
             long resolveBytes = GC.GetAllocatedBytesForCurrentThread() - resolveAllocStart;
 
-            if (!ShouldRenderAnyStrongboxes(renderState))
+            if (!renderState.ShowFrames || renderState.ClickMetadata.Count == 0)
             {
-                _snapshot.Replace(s_emptyStrongboxes);
-                _lastScannedLabels = null;
-                _nextIncompleteRetryMs = 0;
+                ClearOverlaySnapshot();
                 RecordStrongboxBreakdown(metaBytes, metaMs, resolveBytes, resolveMs, 0, 0);
                 return;
             }
@@ -242,8 +241,17 @@ namespace ClickIt.Features.Strongboxes
                 _cachedClickMetadata,
                 _cachedDontClickMetadata);
 
-        private static bool ShouldRenderAnyStrongboxes(StrongboxRenderState renderState)
-            => renderState.ShowFrames || renderState.ClickMetadata.Count > 0;
+        private void ClearOverlaySnapshot()
+        {
+            if (_lastScannedLabels == null && _snapshot.Current.Count == 0 && _nextIncompleteRetryMs == 0)
+                return;
+
+            _snapshot.Replace(s_emptyStrongboxes);
+            _lastScannedLabels = null;
+            _lastScannedCount = 0;
+            _lastScannedRenderState = default;
+            _nextIncompleteRetryMs = 0;
+        }
 
         private static bool TryResolveStrongboxFrame(
             CachedStrongbox sb,

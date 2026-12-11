@@ -272,6 +272,35 @@ namespace ClickIt.Tests.Features.Strongboxes
         }
 
         [TestMethod]
+        public void Refresh_SkipsDisabledOverlayAndResumesWhenEnabled()
+        {
+            var settings = new ClickItSettings { StrongboxClickIds = ["large"] };
+            var overlay = new StrongboxOverlay();
+            var queue = new DeferredDrawQueue();
+            RectangleF window = new(100f, 100f, 1280f, 720f);
+            IReadOnlyList<LabelOnGround> labels = [CreateStrongboxLabel(LargeStrongboxPath, new RectangleF(50f, 60f, 100f, 40f))];
+            settings.ShowStrongboxFrames.Value = false;
+
+            overlay.IsEnabled(settings).Should().BeFalse();
+            overlay.Refresh(CreateRefreshContext(settings, labels, window));
+            GetPrivateField<IReadOnlyList<LabelOnGround>>(overlay, "_lastScannedLabels").Should().BeNull();
+
+            settings.ShowStrongboxFrames.Value = true;
+            overlay.Refresh(CreateRefreshContext(settings, labels, window));
+            overlay.Draw(CreateDrawContext(settings, window, queue));
+            queue.GetPendingFrameSnapshot().Should().ContainSingle();
+            GetPrivateField<IReadOnlyList<LabelOnGround>>(overlay, "_lastScannedLabels").Should().BeSameAs(labels);
+
+            settings.ShowStrongboxFrames.Value = false;
+            queue.ClearPending();
+            overlay.Refresh(CreateRefreshContext(settings, labels, window));
+            overlay.Draw(CreateDrawContext(settings, window, queue));
+            GetPrivateField<IReadOnlyList<LabelOnGround>>(overlay, "_lastScannedLabels").Should().BeNull();
+            queue.GetPendingFrameSnapshot().Should().BeEmpty();
+            settings.StrongboxClickIds.Should().Contain("large");
+        }
+
+        [TestMethod]
         [TestCategory("Regression")]
         public void Refresh_PublishesNewSnapshotOnlyWhenLockStateChanges()
         {
