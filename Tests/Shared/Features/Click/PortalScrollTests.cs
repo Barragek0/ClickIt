@@ -32,4 +32,27 @@ public sealed class PortalScrollTests
     [TestCategory("Boundary")]
     public void PortalWait_UsesTheHostSpecificTimeout()
         => ClickAutomationPort.PortalScrollWaitMs.Should().Be(HostGame.IsPoE2 ? 4000 : 2000);
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void PortalVisibilityDelay_RequiresSameVisiblePortalAndRestartsWhenLost()
+    {
+        var delay = new PortalVisibilityDelay();
+        delay.IsReady(1, 1000, 200).Should().BeFalse();
+        delay.IsReady(1, 1199, 200).Should().BeFalse();
+        delay.IsReady(1, 1200, 200).Should().BeTrue();
+        delay.IsReady(2, 1201, 200).Should().BeFalse();
+        delay.IsReady(2, 1401, 200).Should().BeTrue();
+        delay.Reset();
+        delay.IsReady(2, 1500, 200).Should().BeFalse();
+        delay.IsReady(2, 1700, 200).Should().BeTrue();
+    }
+
+    [TestMethod]
+    [TestCategory("Boundary")]
+    public void PortalVisibilityDelay_UsesHostSpecificDelay()
+    {
+        ClickAutomationPort.PortalScrollVisibleDelayMs.Should().Be(HostGame.IsPoE2 ? 200 : 0);
+        var delay = new PortalVisibilityDelay();
+        delay.IsReady(1, 1000, 0).Should().BeTrue();
+    }
 }
