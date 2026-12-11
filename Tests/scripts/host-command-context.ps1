@@ -47,39 +47,22 @@ function Resolve-ClickItCommandContext {
         throw 'PoE2 cannot use ExapiPackagePath.'
     }
 
-    $poe1Package = Resolve-ClickItFullPath $ExapiPackagePath $RepoRoot
-    $poe2Package = Resolve-ClickItFullPath $ExileCore2PackagePath $RepoRoot
-    if ($ClickItHost -eq 'PoE1' -and -not $poe1Package) {
-        $localPoE1 = Join-Path $RepoRoot 'ThirdParty/PoE1'
+    $package = Resolve-ClickItFullPath $(if ($ClickItHost -eq 'PoE1') { $ExapiPackagePath } else { $ExileCore2PackagePath }) $RepoRoot
+    $hostAssemblies = if ($ClickItHost -eq 'PoE1') { @('ExileCore.dll', 'GameOffsets.dll') } else { @('ExileCore2.dll', 'GameOffsets2.dll') }
+    if (-not $package) {
+        $localReferences = Join-Path $RepoRoot "ThirdParty/$ClickItHost"
         $flatReferences = Join-Path $RepoRoot 'ThirdParty'
-        if (Test-Path -LiteralPath (Join-Path $localPoE1 'ExileCore.dll') -PathType Leaf) {
-            $poe1Package = $localPoE1
-        } elseif ((Test-Path -LiteralPath (Join-Path $flatReferences 'ExileCore.dll') -PathType Leaf) -and
-                  (Test-Path -LiteralPath (Join-Path $flatReferences 'Hexa.NET.ImGui.dll') -PathType Leaf) -and
-                  (Test-Path -LiteralPath (Join-Path $flatReferences 'HexaGen.Runtime.dll') -PathType Leaf)) {
-            $poe1Package = $flatReferences
+        $package = if (Test-Path -LiteralPath (Join-Path $localReferences $hostAssemblies[0]) -PathType Leaf) { $localReferences }
+        elseif (Test-Path -LiteralPath (Join-Path $flatReferences $hostAssemblies[0]) -PathType Leaf) { $flatReferences }
+        else { $localReferences }
+    }
+    foreach ($file in ($hostAssemblies + @('ProcessMemoryUtilities.dll', 'Hexa.NET.ImGui.dll', 'HexaGen.Runtime.dll'))) {
+        if (-not (Test-Path -LiteralPath (Join-Path $package $file) -PathType Leaf)) {
+            throw "Incomplete $ClickItHost host reference folder: $package (missing $file)."
         }
     }
-    if ($ClickItHost -eq 'PoE2' -and -not $poe2Package) {
-        $localPoE2 = Join-Path $RepoRoot 'ThirdParty/PoE2'
-        $flatReferences = Join-Path $RepoRoot 'ThirdParty'
-        if (Test-Path -LiteralPath (Join-Path $localPoE2 'ExileCore2.dll') -PathType Leaf) {
-            $poe2Package = $localPoE2
-        } elseif (Test-Path -LiteralPath (Join-Path $flatReferences 'ExileCore2.dll') -PathType Leaf) {
-            $poe2Package = $flatReferences
-        } else {
-            $poe2Package = Resolve-ClickItFullPath '..\..\PoeHelper\PoE2' $RepoRoot
-        }
-    }
-    $package = if ($ClickItHost -eq 'PoE1') { $poe1Package } else { $poe2Package }
-    if ($package) {
-        $hostAssemblies = if ($ClickItHost -eq 'PoE1') { @('ExileCore.dll', 'GameOffsets.dll') } else { @('ExileCore2.dll', 'GameOffsets2.dll') }
-        foreach ($file in ($hostAssemblies + @('ProcessMemoryUtilities.dll', 'Hexa.NET.ImGui.dll', 'HexaGen.Runtime.dll'))) {
-            if (-not (Test-Path -LiteralPath (Join-Path $package $file) -PathType Leaf)) {
-                throw "Incomplete $ClickItHost host reference folder: $package (missing $file)."
-            }
-        }
-    }
+    $poe1Package = if ($ClickItHost -eq 'PoE1') { $package } else { '' }
+    $poe2Package = if ($ClickItHost -eq 'PoE2') { $package } else { '' }
 
     $properties = @("/p:ClickItHost=$ClickItHost")
     if ($ClickItHost -eq 'PoE1' -and $poe1Package) {
@@ -132,7 +115,7 @@ function Assert-ClickItTestArguments {
 
     # The extra test arguments may set test/coverage options; they must not
     # select a second host or redirect a host's build graph into another tree.
-    $reserved = 'ClickItHost|ClickItProductScope|exapiPackage|exilecore2Package|PoE2DevelopmentReferencePath|ClickItPoE2ReferencePath|BaseIntermediateOutputPath|IntermediateOutputPath|MSBuildProjectExtensionsPath|BaseOutputPath|OutputPath|OutDir|TargetPath'
+    $reserved = 'ClickItHost|ClickItProductScope|exapiPackage|exilecore2Package|ClickItReferencePath|ClickItCoreAssembly|ClickItOffsetsAssembly|BaseIntermediateOutputPath|IntermediateOutputPath|MSBuildProjectExtensionsPath|BaseOutputPath|OutputPath|OutDir|TargetPath'
     foreach ($argument in $Arguments) {
         if ($argument -match "^@" -or
             $argument -match '^(--property|[-/]p|[-/]property)$' -or

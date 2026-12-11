@@ -62,18 +62,16 @@ jobs:
         env:
           CLICKIT_POE2_REFERENCE_KEY: ${{ secrets.CLICKIT_POE2_REFERENCE_KEY }}
         run: |
-          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe1-references.enc' -OutputPath 'ThirdParty'
-          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe2-references.enc' -OutputPath 'artifacts/poe2-reference-unlocked'
+          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe1-references.enc' -OutputPath 'ThirdParty/PoE1'
+          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe2-references.enc' -OutputPath 'ThirdParty/PoE2'
+          Copy-Item -LiteralPath 'ThirdParty/PoE2/Hexa.NET.ImGui.dll', 'ThirdParty/PoE2/HexaGen.Runtime.dll' -Destination 'ThirdParty/PoE1'
 
       - name: Build and test PoE1 and PoE2
         shell: pwsh
         run: |
-          $env:UseHexaImGuiNuGet = 'true'
           & ./Tests/Scripts/invoke-build-and-test.ps1 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $env:UseHexaImGuiNuGet = ''
-          $poe2References = (Resolve-Path 'artifacts/poe2-reference-unlocked').Path
-          & ./Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE2 -ExileCore2PackagePath $poe2References -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
+          & ./Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE2 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Publish release with both DLLs

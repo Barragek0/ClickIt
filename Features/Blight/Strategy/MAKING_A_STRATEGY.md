@@ -85,7 +85,7 @@ TowerStrategyBuilder.CreateRule()
 | `SetTower(BlightTowerType type)` | **Required.** Which tower this rule controls. |
 | `SetPriority(TowerBuildPriority p)` | **Required.** Priority tier — `Critical` (0), `High` (1), `Normal` (2), `Low` (3), `Fill` (4).  Lower number runs first. |
 | `SetMaxUpgradeLevel(int level)` | **Required.** The highest level the planner will take this tower to. |
-| `SetSpecialization(TowerSpecialization spec)` | Which upgrade path to pick at the 4th (specialization) level (e.g. `Meteor` for Fireball).  **Set this on every damage tower or the default path is used.**  The executor clicks the specialization by its in-game menu index, falling back to the tower ID (`Meteor` → `MeteorTower`), so the intended branch is always selected.  Rules WITHOUT `SetSpecialization` (e.g. Chilling/Seismic coverage towers) are treated as plain upgrades that never open the specialization selection. |
+| `SetSpecialization(TowerSpecialization spec)` | Which upgrade path to pick at the 4th (specialization) level (e.g. `Meteor` for Fireball).  **Set this on every damage tower or the default path is used.**  The executor resolves the specialization by its in-game menu index, falling back to the tower ID (`Meteor` → `MeteorTower`), and checks the interaction before clicking. Rules WITHOUT `SetSpecialization` (e.g. Chilling/Seismic coverage towers) are treated as plain upgrades that never open the specialization selection. |
 
 ### Coverage tier
 
@@ -152,8 +152,7 @@ The numbers are the **in-game menu child indexes** the executor clicks, not
 the `TowerSpecialization` enum values — for most types they differ (Fireball's
 enum is `Meteor=0, Flamethrower=1`, the game menu is the reverse).  The
 executor resolves the button by the menu index first, falling back to the
-game tower ID (`Meteor` → `MeteorTower`), so the intended branch is always
-selected.
+game tower ID (`Meteor` → `MeteorTower`), and checks it before clicking.
 
 ---
 
@@ -198,7 +197,7 @@ selected.
 - [ ] Decide **coverage**: which towers are `TreatAsCoverageTower`.  At least
       one coverage type (usually Chilling and/or Seismic) unless the strategy
       is intentionally fill-only (e.g. Meteor Only).
-- [ ] Decide **placement**: player-first, pump, near existing towers, or near
+- [ ] Decide **placement**: target lane, pump, near existing towers, or near
       uncovered lanes — explicitly, so the planner does what you expect.
 - [ ] Decide **upgrade behaviour**: coverage-only-upgrades, upgrade-before-
       lower-priority, or always-upgrade-before-building-new.

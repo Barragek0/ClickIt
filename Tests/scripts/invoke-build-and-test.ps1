@@ -6,9 +6,7 @@ Build notes:
 - A single serial `dotnet build Tests/ClickIt.Tests.csproj --no-incremental -m:1 -nr:false` builds
   the whole graph (product ClickIt.csproj + test harness GameOffsetsShim.csproj + tests) in one
   MSBuild invocation without project-reference races or orphaned compiler nodes.
-- Third-party decompile is owned by THIS script: it runs ONCE, in PARALLEL with the build, and the
-  build always gets SkipThirdPartyDecompile=true so the test project's own decompile target does
-  not re-run it (the decompiled sources are excluded from compilation anyway).
+- Optional third-party decompilation runs separately from compilation when requested.
 - Tests run with --no-build --no-restore (everything was just built; restore already ran).
 #>
 
@@ -89,10 +87,6 @@ function Invoke-Build {
 
         $buildArgs += $context.MSBuildArgs
 
-        # Decompile is owned by THIS script (single parallel run below); always stop the test
-        # project's RefreshThirdPartyDecompiledSources target from re-running it.
-        $buildArgs += '/p:SkipThirdPartyDecompile=true'
-
         if (-not $BuildProjectReferences) {
             $buildArgs += '/p:BuildProjectReferences=false'
         }
@@ -117,10 +111,6 @@ function Invoke-Build {
     }
 
     $buildArgs += $context.MSBuildArgs
-
-    # Decompile is owned by THIS script (single parallel run below); always stop the test
-    # project's RefreshThirdPartyDecompiledSources target from re-running it.
-    $buildArgs += '/p:SkipThirdPartyDecompile=true'
 
     if (-not $BuildProjectReferences) {
         $buildArgs += '/p:BuildProjectReferences=false'
@@ -196,10 +186,6 @@ $testArgs = @('--no-build', '--no-restore')
 
 if ($IncludeIntegrationTests) {
     $testArgs += '-p:IncludeIntegrationTests=true'
-}
-
-if ($SkipThirdPartyDecompile) {
-    $testArgs += '/p:SkipThirdPartyDecompile=true'
 }
 
 & (Join-Path $PSScriptRoot 'invoke-dotnet-test-with-memory-guard.ps1') -ProjectPath $resolvedTestProjectPath -Configuration $Configuration -ClickItHost $context.Host -ExapiPackagePath $context.ExapiPackagePath -ExileCore2PackagePath $context.ExileCore2PackagePath -AdditionalArgs $testArgs

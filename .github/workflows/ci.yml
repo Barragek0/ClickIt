@@ -26,7 +26,10 @@ jobs:
         shell: pwsh
         env:
           CLICKIT_POE2_REFERENCE_KEY: ${{ secrets.CLICKIT_POE2_REFERENCE_KEY }}
-        run: ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe1-references.enc' -OutputPath 'ThirdParty'
+        run: |
+          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe1-references.enc' -OutputPath 'ThirdParty/PoE1'
+          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe2-references.enc' -OutputPath 'ThirdParty/PoE2'
+          Copy-Item -LiteralPath 'ThirdParty/PoE2/Hexa.NET.ImGui.dll', 'ThirdParty/PoE2/HexaGen.Runtime.dll' -Destination 'ThirdParty/PoE1'
 
       - name: Restore test project dependencies
         run: dotnet restore Tests\ClickIt.Tests.csproj -m:1 -nr:false
@@ -109,18 +112,16 @@ jobs:
         env:
           CLICKIT_POE2_REFERENCE_KEY: ${{ secrets.CLICKIT_POE2_REFERENCE_KEY }}
         run: |
-          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe1-references.enc' -OutputPath 'ThirdParty'
-          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe2-references.enc' -OutputPath 'artifacts/poe2-reference-unlocked'
+          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe1-references.enc' -OutputPath 'ThirdParty/PoE1'
+          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe2-references.enc' -OutputPath 'ThirdParty/PoE2'
+          Copy-Item -LiteralPath 'ThirdParty/PoE2/Hexa.NET.ImGui.dll', 'ThirdParty/PoE2/HexaGen.Runtime.dll' -Destination 'ThirdParty/PoE1'
 
       - name: Build and test both hosts
         shell: pwsh
         run: |
-          $env:UseHexaImGuiNuGet = 'true'
           & ./Tests/Scripts/invoke-build-and-test.ps1 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $env:UseHexaImGuiNuGet = ''
-          $hostReferences = (Resolve-Path 'artifacts/poe2-reference-unlocked').Path
-          & ./Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE2 -ExileCore2PackagePath $hostReferences -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
+          & ./Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE2 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path 'artifacts/distribution' | Out-Null
           Copy-Item -LiteralPath 'artifacts/Plugins/Compiled/ClickIt/ClickIt-PoE1.dll' -Destination 'artifacts/distribution/ClickIt-PoE1.dll'

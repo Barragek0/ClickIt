@@ -19,7 +19,7 @@ if ($markerRoot.StartsWith($repoPrefix, [StringComparison]::OrdinalIgnoreCase)) 
 $marker1 = Join-Path $markerRoot 'PoE1'
 $marker2 = Join-Path $markerRoot 'PoE2'
 function Get-ProjectGraph([string] $project, [string[]] $properties = @()) {
-    $result = & dotnet msbuild (Join-Path $root $project) -nologo '-getProperty:ClickItHost,ClickItPoE2ReferencePath,TargetPath,IntermediateOutputPath,MSBuildProjectExtensionsPath,ThirdPartyDecompileEnabled' '-getItem:Reference,Compile,EmbeddedResource,PackageReference,ProjectReference' @properties
+    $result = & dotnet msbuild (Join-Path $root $project) -nologo '-getProperty:ClickItHost,ClickItReferencePath,TargetPath,IntermediateOutputPath,MSBuildProjectExtensionsPath' '-getItem:Reference,Compile,EmbeddedResource,PackageReference,ProjectReference' @properties
     if ($LASTEXITCODE -ne 0) {
         throw "Unable to evaluate $project."
     }
@@ -60,7 +60,7 @@ try {
     New-Item -ItemType File -Path (Join-Path $marker1 'ExileCore.dll'),(Join-Path $marker2 'ExileCore2.dll') | Out-Null
 
     foreach ($project in $projects) {
-        $poe1 = Get-ProjectGraph $project @('/p:UseHexaImGuiNuGet=true')
+        $poe1 = Get-ProjectGraph $project @('/p:ClickItHost=PoE1')
         # The developer build invokes MSBuild with an early property for isolated
         # NuGet assets. Host source checkouts already live in separate folders.
         $poe2 = Get-ProjectGraph $project @('/p:ClickItHost=PoE2', '/p:BaseIntermediateOutputPath=obj/PoE2/')
@@ -80,14 +80,35 @@ try {
         if ($poe2References -contains 'ExileCore' -or $poe2References -contains 'GameOffsets') {
             throw "PoE2 selected PoE1 references for $project."
         }
-        if ($poe1.Properties.ThirdPartyDecompileEnabled -ne 'false' -or $poe2.Properties.ThirdPartyDecompileEnabled -ne 'false') {
-            throw "Generated source must be opt-in for $project."
-        }
-        $optIn = Get-ProjectGraph $project @('/p:ThirdPartyDecompileEnabled=true')
-        if ($optIn.Properties.ThirdPartyDecompileEnabled -ne 'true') {
-            throw "Explicit local decompilation was not preserved for $project."
-        }
         foreach ($graph in @($poe1, $poe2)) {
+            $hostName = $graph.Properties.ClickItHost
+            $core = if ($hostName -eq 'PoE1') { 'ExileCore' } else { 'ExileCore2' }
+            $expectedReferences = @($core, 'ProcessMemoryUtilities', 'Hexa.NET.ImGui', 'HexaGen.Runtime')
+            if ($hostName -eq 'PoE2') { $expectedReferences += 'GameOffsets2' }
+            elseif ($project -eq 'ClickIt.csproj') { $expectedReferences += 'GameOffsets' }
+            $hostReferences = @($graph.Items.Reference | Where-Object Identity -in @('ExileCore', 'ExileCore2', 'GameOffsets', 'GameOffsets2', 'ProcessMemoryUtilities', 'Hexa.NET.ImGui', 'HexaGen.Runtime'))
+            $actualReferences = @($hostReferences | ForEach-Object Identity)
+            if (@(Compare-Object $expectedReferences $actualReferences).Count -ne 0) {
+                throw "Unexpected host reference set for $project ($hostName)."
+            }
+            $expectedReferenceFolder = [IO.Path]::GetFullPath($graph.Properties.ClickItReferencePath)
+            $localFolder = Join-Path $root "ThirdParty/$hostName"
+            $flatFolder = Join-Path $root 'ThirdParty'
+            $expectedLocalFolder = if (Test-Path -LiteralPath (Join-Path $localFolder ($core + '.dll'))) { $localFolder }
+            elseif (Test-Path -LiteralPath (Join-Path $flatFolder ($core + '.dll'))) { $flatFolder }
+            else { $localFolder }
+            if ($expectedReferenceFolder -ne $expectedLocalFolder) {
+                throw "Unexpected local reference folder for $project ($hostName)."
+            }
+            foreach ($reference in $hostReferences) {
+                $actualReferencePath = [IO.Path]::GetFullPath($reference.HintPath)
+                if ($actualReferencePath -ne (Join-Path $expectedReferenceFolder ($reference.Identity + '.dll'))) {
+                    throw "Reference $($reference.Identity) did not resolve from the selected $hostName folder."
+                }
+            }
+            if (@($graph.Items.PackageReference | Where-Object Identity -eq 'Hexa.NET.ImGui').Count -ne 0) {
+                throw 'ImGui must come from the complete selected host reference folder.'
+            }
             $paths = @($graph.Items.Compile | ForEach-Object { $_.FullPath })
             if (@($paths | Where-Object { $_ -match '\.Ordinary\.cs$|[\\/]Platforms[\\/]Ordinary[\\/]' }).Count -ne 0) {
                 throw "Retired separate-product source entered the graph for $project."
@@ -171,9 +192,12 @@ try {
                 throw "Unexpected qualified platform source selection for $project."
             }
         }
+        Assert-Rejected $project 'Incomplete PoE1 host reference folder' @("/p:exapiPackage=$marker1")
+        Assert-Rejected $project 'Incomplete PoE2 host reference folder' @("/p:exilecore2Package=$marker2")
         $bothPoE1 = Get-ProjectGraph $project @("/p:exapiPackage=$marker1", "/p:exilecore2Package=$marker1")
         $bothPoE2 = Get-ProjectGraph $project @("/p:exapiPackage=$marker2", "/p:exilecore2Package=$marker2")
-        if ($bothPoE1.Properties.ClickItHost -ne 'PoE1' -or $bothPoE2.Properties.ClickItHost -ne 'PoE2') {
+        if ($bothPoE1.Properties.ClickItHost -ne 'PoE1' -or $bothPoE2.Properties.ClickItHost -ne 'PoE2' -or
+            $bothPoE1.Properties.ClickItReferencePath -ne $marker1 -or $bothPoE2.Properties.ClickItReferencePath -ne $marker2) {
             throw "Both-property host routing failed for $project."
         }
         if ($project -eq 'ClickIt.csproj') {
@@ -183,19 +207,6 @@ try {
                 $poe2Serilog.Count -ne 1 -or $poe2Serilog[0].Version -ne '4.3.0') {
                 throw 'Serilog package selection does not match the intended host assembly identity.'
             }
-            $poe2Subfolder = Join-Path $root 'ThirdParty/PoE2'
-            $flatFolder = Join-Path $root 'ThirdParty'
-            $expectedFallback = if (Test-Path -LiteralPath (Join-Path $poe2Subfolder 'ExileCore2.dll')) {
-                $poe2Subfolder
-            } elseif (Test-Path -LiteralPath (Join-Path $flatFolder 'ExileCore2.dll')) {
-                $flatFolder
-            } else {
-                [IO.Path]::GetFullPath((Join-Path $root '..\..\PoeHelper\PoE2'))
-            }
-            if ([IO.Path]::GetFullPath($poe2.Properties.ClickItPoE2ReferencePath) -ne $expectedFallback) {
-                throw "Unexpected PoE2 development fallback for $project."
-            }
-            Assert-Rejected $project 'Incomplete PoE2 host reference folder' @('/p:ClickItHost=PoE2', '/p:PoE2DevelopmentReferencePath=unused')
             Assert-Rejected $project 'ClickItHost must be PoE1 or PoE2' @('/p:ClickItHost=Invalid')
             Assert-Rejected $project 'Ambiguous host' @("/p:exapiPackage=$marker1", "/p:exilecore2Package=$marker2")
             Assert-Rejected $project 'PoE1 cannot use a valid exilecore2Package' @('/p:ClickItHost=PoE1', "/p:exilecore2Package=$marker2")
@@ -232,7 +243,7 @@ try {
 
     if ($PoE2HostPath) {
         $path = (Resolve-Path -LiteralPath $PoE2HostPath).Path
-        $graph = Get-ProjectGraph 'ClickIt.csproj' @("/p:exilecore2Package=$path", '/p:PoE2DevelopmentReferencePath=unused')
+        $graph = Get-ProjectGraph 'ClickIt.csproj' @("/p:exilecore2Package=$path")
         $references = @($graph.Items.Reference | ForEach-Object Identity)
         if ($graph.Properties.ClickItHost -ne 'PoE2' -or $references -notcontains 'ExileCore2' -or
             $references -notcontains 'GameOffsets2' -or $references -contains 'ExileCore' -or $references -contains 'GameOffsets') {
@@ -242,14 +253,6 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Installed PoE2 product reference validation failed.' }
         & dotnet msbuild (Join-Path $root 'Tests/ClickIt.Tests.csproj') -nologo -t:ValidateClickItTestHost "/p:exilecore2Package=$path"
         if ($LASTEXITCODE -ne 0) { throw 'Installed PoE2 test reference validation failed.' }
-        $fallback = Get-ProjectGraph 'ClickIt.csproj' @('/p:ClickItHost=PoE2', "/p:PoE2DevelopmentReferencePath=$path")
-        $explicit = @($graph.Items.Reference | ForEach-Object HintPath)
-        $development = @($fallback.Items.Reference | ForEach-Object HintPath)
-        if (@(Compare-Object $explicit $development).Count -ne 0) {
-            throw 'PoE2 development fallback did not select the same reference set as the supplied host.'
-        }
-        & dotnet msbuild (Join-Path $root 'ClickIt.csproj') -nologo -t:ValidateClickItHost '/p:ClickItHost=PoE2' "/p:PoE2DevelopmentReferencePath=$path"
-        if ($LASTEXITCODE -ne 0) { throw 'Installed PoE2 fallback validation failed.' }
     }
 
     # Complete existence-only fixtures after the incomplete-folder checks. They are never loaded.

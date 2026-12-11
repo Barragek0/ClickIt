@@ -13,12 +13,12 @@ Path of Exile automation plugin for the [ExileCore / ExileAPI](https://www.owned
 
 ## Quick Start
 
-1. Install the ExileAPI host for your game.
-2. Download the [latest ClickIt release](https://github.com/Barragek0/ClickIt/releases/latest).
-3. Copy `ClickIt-PoE1.dll` for PoE1 or `ClickIt-PoE2.dll` for PoE2 into that host's `Plugins/Compiled/ClickIt` folder.
+1. Install ExileAPI. [PoE1 (free)](https://github.com/exApiTools/ExileApi-Compiled/releases/tag/v330.11) [PoE2 (paid)](https://discord.gg/eMmeSyqEA3)
+2. Download the [latest ClickIt release](https://github.com/Barragek0/ClickIt/releases/latest). `ClickIt-PoE1.dll` for PoE1, `ClickIt-PoE2.dll` for PoE2.
+3. Copy the dll into the `Plugins/Compiled/ClickIt` folder.
 4. Launch the game and hold `F1` (default) to enable clicking.
 
-ClickIt searches the full game window and clicks only visible points outside blocked UI regions. Off-screen targets are considered only by bounded pathfinding. Recommended first settings: **Click Frequency Target** ~`80` and **Lazy Mode** off until the basics look right. The PoE2 port is still being qualified; supported mechanics and in-game behavior can differ from PoE1. Each host saves its own settings.
+ClickIt searches the game window and clicks visible points outside blocked UI regions. Off-screen targets are considered by bounded pathfinding. Start with **Click Frequency Target** at `80 ms` and **Lazy Mode** off until the basics look right. Supported mechanics and behavior differ between PoE1 and PoE2. Each ExileAPI installation saves its own settings.
 
 ## How It Works
 
@@ -38,38 +38,46 @@ ClickIt reads the game state, collects the labels and interactions available aro
 - `Features/` — domain behavior (`Click`, `Labels`, `Altars`, `Blight`, `Mechanics`, `Pathfinding`, ...)
 - `Shared/` — cross-domain helpers (`Diagnostics`, `Game`, `Input`, `Math`)
 - `UI/` — overlays, debug UI, introspection, settings panels
-- `Tests/` — tests mirroring the runtime ownership structure
+- `Platforms/` — host-specific adapters and shared host contracts
+- `Tests/` — shared and host-specific tests
 
 ### Building and testing
 
-On Windows, install the .NET 10 SDK and make NuGet available. Copy the following DLLs from the ExileAPI installation for each game you want to build. You do not need the other game's files for a single-host build.
+1. On Windows, install the .NET 10 SDK. From the repository root, check the SDK and refresh NuGet's download cache:
 
-- `ThirdParty/PoE1/`: `ExileCore.dll`, `GameOffsets.dll`, `ProcessMemoryUtilities.dll`, `Hexa.NET.ImGui.dll`, `HexaGen.Runtime.dll`.
-- `ThirdParty/PoE2/`: `ExileCore2.dll`, `GameOffsets2.dll`, `ProcessMemoryUtilities.dll`, `Hexa.NET.ImGui.dll`, `HexaGen.Runtime.dll`, `MoreLinq.dll`, `Serilog.dll`.
+   ```powershell
+   dotnet --list-sdks
+   dotnet nuget list source --configfile nuget.config
+   dotnet nuget locals http-cache --clear
+   ```
 
-Create the folders if necessary. Files from one host must come from the same installation. A flat `ThirdParty/` folder also works if the shared DLL filenames are compatible with both hosts; use separate folders if their versions differ. The plaintext DLLs are ignored by Git. The encrypted `*-references.enc` bundles are for CI and do not provide local references without the repository secret.
+   The repository's `nuget.config` already enables nuget.org. The build commands below restore the required packages automatically.
+2. Create the folder for each game you want to build, then copy these DLLs from that game's ExileAPI installation:
 
-In VS Code, copy `.vscode/tasks.sample.json` to `.vscode/tasks.json`, then run **Build and Test: PoE1**, **Build and Test: PoE2**, or **Build and Test** for both and whitespace verification. The combined task needs both reference sets. Each host's output is staged in `artifacts/Plugins/Compiled/ClickIt/` or `artifacts/Plugins/Compiled/ClickIt-PoE2/`.
+   - `ThirdParty/PoE1/`: `ExileCore.dll`, `GameOffsets.dll`, `ProcessMemoryUtilities.dll`, `Hexa.NET.ImGui.dll`, `HexaGen.Runtime.dll`.
+   - `ThirdParty/PoE2/`: `ExileCore2.dll`, `GameOffsets2.dll`, `ProcessMemoryUtilities.dll`, `Hexa.NET.ImGui.dll`, `HexaGen.Runtime.dll`, `MoreLinq.dll`, `Serilog.dll`.
 
-From any editor, use PowerShell in the repository root. Each command builds the selected host and runs its shared and host-specific tests through the memory guard:
+   You only need the DLLs for the games you build. Keep each game's files from the same installation. These local DLLs are ignored by Git; the encrypted bundles are for CI.
 
-```powershell
-# PoE1 only
-powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE1 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
+3. Choose how to build and test:
 
-# PoE2 only
-powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE2 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
-```
+   **VS Code:** Copy `.vscode/tasks.sample.json` to `.vscode/tasks.json`. Run **Build and Test: PoE1** or **Build and Test: PoE2** for one game, or **Build and Test** for both and a whitespace check.
 
-Run both commands to build and test both games; check that each exits successfully. To verify formatting, run `dotnet format ClickIt.sln whitespace --verify-no-changes --verbosity quiet`. The scripts also accept `-ExapiPackagePath` or `-ExileCore2PackagePath` for references outside the repository. Explicit host paths take precedence over `ThirdParty`. Generated decompiled sources are not needed.
+   **PowerShell:** From the repository root, run the command for each game you want to build:
 
-The memory guard defaults to 2048 MB and can be configured with `CLICKIT_TEST_MEMORY_THRESHOLD_MB`. Use the guarded scripts rather than invoking `dotnet test` directly. Builds and tests do not prove live-game behavior.
+   ```powershell
+   # PoE1 only
+   powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE1 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
 
-### Releases and PluginUpdater
+   # PoE2 only
+   powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE2 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
+   ```
 
-The [manual release workflow](.github/workflows/release.yml) accepts a target, tag, title, GitHub Markdown notes and latest/prerelease choice. It builds and tests both hosts before publishing the two DLLs, and appends GitHub-generated release notes. GitHub supplies source archives automatically. The workflow and host compatibility still require the final hosted and in-game verification.
+Each command builds the plugin and runs the shared and selected game's tests. Check that it exits successfully. To check formatting, run `dotnet format ClickIt.sln whitespace --verify-no-changes --verbosity quiet`.
 
-PluginUpdater installs source from `https://github.com/Barragek0/ClickIt` and tracks a Git branch; it does not select a release DLL by name. During port development the explicit branch URL is `https://github.com/Barragek0/ClickIt/tree/poe2-port`. The intended final URL is the repository default branch after the port is merged. Existing source installs must track the branch containing the port; independently installed compiled copies may need removal to avoid duplicate loading. Production update and reload behavior remains to be verified in both hosts.
+The DLLs are staged in `artifacts/Plugins/Compiled/ClickIt/` for PoE1 and `artifacts/Plugins/Compiled/ClickIt-PoE2/` for PoE2. To use an installation directly instead of copying references, pass `-ExapiPackagePath` for PoE1 or `-ExileCore2PackagePath` for PoE2. A compatible flat `ThirdParty/` folder also works, but use separate folders if shared DLL versions differ. When ExileAPI builds the plugin from source, its `exapiPackage` (PoE1) or `exilecore2Package` (PoE2) takes priority over local references.
+
+Tests run through a memory guard, which defaults to 2048 MB and can be configured with `CLICKIT_TEST_MEMORY_THRESHOLD_MB`. Use the guarded scripts rather than invoking `dotnet test` directly. Builds and tests do not prove live-game behavior.
 
 ### Testing & coverage
 

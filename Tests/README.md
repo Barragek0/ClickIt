@@ -33,15 +33,20 @@ Place tests that apply to both hosts in `Tests/Shared`, PoE1-only tests in `Test
 
 ## Running Tests Locally
 
-Run the PoE1 tests in Debug through the guarded script from the repository root, replacing the example path with your ExileAPI installation:
+After copying the host DLLs as described in the root README, run the guarded script from the repository root:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-dotnet-test-with-memory-guard.ps1 -ProjectPath Tests/ClickIt.Tests.csproj -Configuration Debug -ExapiPackagePath 'C:\path\to\ExileAPI'
+# PoE1
+powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-dotnet-test-with-memory-guard.ps1 -ClickItHost PoE1 -Configuration Debug
+
+# PoE2
+powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-dotnet-test-with-memory-guard.ps1 -ClickItHost PoE2 -Configuration Debug
 ```
 
-The normal `Test`, `Build and Test`, coverage, and CI entry points start a hidden sidecar monitor from `Tests/Scripts/memory-guard.ps1`. That sidecar watches combined `testhost*` memory, writes a temporary trip file if the threshold is exceeded, and the caller prints a memory-guard failure after `dotnet test` completes. Set `CLICKIT_TEST_MEMORY_THRESHOLD_MB` if you need to override the default `2048` MB threshold locally.
+The normal `Test`, `Build and Test`, coverage, and CI entry points start a hidden sidecar monitor from `Tests/Scripts/memory-guard.ps1`. That sidecar watches combined `testhost*` memory, writes a temporary trip file if the threshold is exceeded, and the caller prints a memory-guard failure after `dotnet test` completes. Set `CLICKIT_TEST_MEMORY_THRESHOLD_MB` if you need to override the default `2048` MB threshold locally. This guard prevents your system from freezing in the case that a test is faulty and has a memory leak.
 
 The **Build and Test** task in `.vscode/tasks.sample.json` builds and runs guarded tests for both hosts and verifies formatting. Copy the required DLLs into `ThirdParty/PoE1/` and `ThirdParty/PoE2/` as listed in the root README. Run **Build and Test: PoE1** or **Build and Test: PoE2** when only one host's references are available. Host-specific subfolders or a compatible flat `ThirdParty/` folder are selected automatically. Explicit package paths still take precedence. The encrypted CI bundles do not provide plaintext references to a normal checkout.
+
 The build, guarded-test, and coverage scripts share `-ClickItHost PoE1|PoE2`, defaulting to PoE1. Use `-ExapiPackagePath` for an explicitly installed PoE1 reference folder and `-ExileCore2PackagePath` for PoE2. Both select the full product and the applicable regression graph. Do not supply both package paths or override host properties through extra test arguments. A passing build or test suite does not establish live host behavior.
 
 The host contract checks remain isolated probes, not separate products. Shared behavioral and settings-isolation fixtures live in Tests/Shared/Contract; host-specific fixtures and native aliases live under Tests/PoE1 and Tests/PoE2. The PoE2 test graph excludes PoE1-only fixtures and exercises the actual PoE2 product scheduler. PoE1 outputs use `artifacts/Plugins/Compiled/ClickIt` and `Tests/TestResults`; PoE2 uses separate `artifacts/Plugins/Compiled/ClickIt-PoE2` and `Tests/TestResults-PoE2` directories. To customize a guarded test's results directory, use `-ResultsDirectory`; to customize build staging, use `-PluginOutputPath`.
