@@ -84,7 +84,7 @@ namespace ClickIt.Tests.UI
         public void PoE1_RetainsAllRows_AndPoE2HidesUnavailablePriorityRows()
         {
             var settings = new ClickItSettings();
-            var poe2OnlyIds = new[] { MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.SekhemasCaches, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon };
+            var poe2OnlyIds = new[] { MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.SekhemasCaches, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon };
             settings.GetMechanicTableEntries().Should().OnlyContain(entry =>
                 MechanicSettingsVisibility.IsVisible(entry, isPoE2: false) == !poe2OnlyIds.Contains(entry.Id));
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.Blight, isPoE2: true).Should().BeFalse();

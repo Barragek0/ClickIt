@@ -41,7 +41,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickItems = _settings.ClickItems.Value,
                 ItemTypeWhitelistMetadata = itemWhitelist,
                 ItemTypeBlacklistMetadata = itemBlacklist,
-                ClickBasicChests = poe1MechanicsAvailable && _settings.ClickBasicChests.Value,
+                ClickBasicChests = _settings.ClickBasicChests.Value,
                 ClickLeagueChests = leagueChestsEnabled,
                 ClickLeagueChestsOther = poe1MechanicsAvailable && leagueChestsEnabled && _settings.ClickLeagueChestsOther.Value,
                 EnabledLeagueChestSpecificIds = enabledLeagueChestSpecificIds,
@@ -118,7 +118,7 @@ namespace ClickIt.Features.Labels.Selection
             MechanicIds.DelveFossil, MechanicIds.DelveEssence, MechanicIds.AbyssChests,
             MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches,
             MechanicIds.VaalBeaconChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssFinalDepthsChests,
-            MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests
+            MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSpoilsChests
         ];
         private static readonly long s_poe1LeagueChestMask = BuildLeagueChestAvailabilityMask(isPoE2: false);
         private static readonly long s_poe2LeagueChestMask = BuildLeagueChestAvailabilityMask(isPoE2: true);
@@ -197,6 +197,8 @@ namespace ClickIt.Features.Labels.Selection
             if (settings.ClickExpeditionUniqueChests.Value) flags |= 1L << 39;
             if (settings.ClickExpeditionGenericChests.Value) flags |= 1L << 40;
             if (settings.ClickExpeditionOtherChests.Value) flags |= 1L << 41;
+            if (settings.ClickConquerorsChests.Value) flags |= 1L << 42;
+            if (settings.ClickConquerorsSpoilsChests.Value) flags |= 1L << 43;
             return flags;
         }
 

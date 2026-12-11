@@ -29,6 +29,8 @@ namespace ClickIt.Features.Mechanics
         public const string ExpeditionGenericChests = "expedition-generic-chests";
         public const string ExpeditionOtherChests = "expedition-other-chests";
         public const string SekhemasCaches = "sekhemas-caches";
+        public const string ConquerorsChests = "conquerors-chests";
+        public const string ConquerorsSpoilsChests = "conquerors-spoils-chests";
         public const string VaalBeaconChests = "vaal-beacon-chests";
         public const string VaalBeacon = "vaal-beacon";
         public const string VaalBeaconPath = "LeagueIncursionNew/IncursionPedestalEncounter";

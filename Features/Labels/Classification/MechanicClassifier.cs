@@ -187,10 +187,15 @@ namespace ClickIt.Features.Labels.Classification
 
             if (HostGame.IsPoE2)
             {
+                if (clickBasicChests && path?.Contains("Chests/MuddyChest", StringComparison.OrdinalIgnoreCase) == true)
+                    return MechanicIds.BasicChests;
+
                 if (!clickLeagueChests)
                     return null;
 
-                string? specificId = path?.Contains("Expedition", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Currency2", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ExpeditionBetterCurrencyChests
+                string? specificId = path?.Contains("Conquerors", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Supplies", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ConquerorsChests
+                    : path?.Contains("Conquerors", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Spoils", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ConquerorsSpoilsChests
+                    : path?.Contains("Expedition", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Currency2", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ExpeditionBetterCurrencyChests
                     : path?.Contains("Expedition", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Currency1", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ExpeditionCurrencyChests
                     : path?.Contains("Expedition", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Unique", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ExpeditionUniqueChests
                     : path?.Contains("Expedition", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Generic", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ExpeditionGenericChests

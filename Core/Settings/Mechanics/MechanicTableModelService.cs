@@ -98,6 +98,8 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.ExpeditionGenericChests, "Generic", settings.ClickExpeditionGenericChests, "league-chests", true, "Expedition"),
                 new(MechanicIds.ExpeditionOtherChests, "Other", settings.ClickExpeditionOtherChests, "league-chests", true, "Expedition"),
                 new(MechanicIds.SekhemasCaches, "Trial Reward Caches", settings.ClickSekhemasCaches, "league-chests", true, "Sekhemas"),
+                new(MechanicIds.ConquerorsChests, "Supplies", settings.ClickConquerorsChests, "league-chests", true, "Conquerors"),
+                new(MechanicIds.ConquerorsSpoilsChests, "War Chests", settings.ClickConquerorsSpoilsChests, "league-chests", true, "Conquerors"),
                 new(MechanicIds.VaalBeaconChests, "Vaal Beacon Chests", settings.ClickVaalBeaconChests, "league-chests", true, "Vaal"),
                 new(MechanicIds.DelveCurrency, "Currency", settings.ClickDelveCurrency, "league-chests", true, LeagueChestSubgroupDelve, "Matches any chest containing currency items."),
                 new(MechanicIds.DelveResonatorStash, "Resonator", settings.ClickDelveResonatorStash, "league-chests", true, LeagueChestSubgroupDelve, "Matches any chest containing resonators."),
