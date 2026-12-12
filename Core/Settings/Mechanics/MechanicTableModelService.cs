@@ -76,6 +76,7 @@ namespace ClickIt.Core.Settings.Mechanics
             [
                 new(MechanicIds.FaridunWarCache, "Faridun War Cache (Act 2)", settings.ClickFaridunWarCache, "basic-chests", true, Tooltip: "Always gives an Artificer's Orb."),
                 new(MechanicIds.ImpaledCorpse, "Impaled Corpse (Act 2)", settings.ClickImpaledCorpse, "basic-chests", true),
+                new(MechanicIds.EffigyChest, "Effigy (Act 2)", settings.ClickEffigyChest, "basic-chests", true),
                 new(MechanicIds.BasicChests, HostGame.IsPoE2 ? "Other Basic Chests" : "Basic Chests", settings.ClickBasicChests, "basic-chests", false),
                 new(MechanicIds.MirageGoldenDjinnCache, "Golden Djinn's Cache", settings.ClickMirageGoldenDjinnCache, "league-chests", true, LeagueChestSubgroupMirage),
                 new(MechanicIds.MirageSilverDjinnCache, "Silver Djinn's Cache", settings.ClickMirageSilverDjinnCache, "league-chests", true, LeagueChestSubgroupMirage),
@@ -130,6 +131,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.CraftingRecipes, "Crafting Recipes", settings.ClickCraftingRecipes, null, true),
                 new(MechanicIds.Doors, "Regular Doors", settings.ClickDoors, "doors", false, DoorsSubgroupRegular),
                 new(MechanicIds.AbyssDoors, "Abyss Door", settings.ClickAbyssDoors, "doors", false, "Abyss"),
+                new(MechanicIds.TreasuryDoors, "Treasury", settings.ClickTreasuryDoors, "doors", true, "Conquerors"),
                 new(MechanicIds.HeistDoors, "Doors", settings.ClickHeistDoors, "heist", false, HeistSubgroupDoors),
                 new(MechanicIds.Levers, "Levers", settings.ClickLevers, null, false),
                 new(MechanicIds.AlvaTempleDoors, "Alva Temple Doors", settings.ClickAlvaTempleDoors, "doors", true, DoorsSubgroupAlvaTemple),

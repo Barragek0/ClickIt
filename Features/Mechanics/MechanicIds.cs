@@ -7,6 +7,7 @@ namespace ClickIt.Features.Mechanics
         public const string BasicChests = "basic-chests";
         public const string FaridunWarCache = "faridun-war-cache";
         public const string ImpaledCorpse = "impaled-corpse";
+        public const string EffigyChest = "effigy-chest";
         public const string LeagueChests = "league-chests";
         public const string LeagueChestsOther = "league-chests-other";
         public const string MirageGoldenDjinnCache = "mirage-golden-djinn-cache";
@@ -63,6 +64,7 @@ namespace ClickIt.Features.Mechanics
         public const string AllflameCoralNest = "allflame-coral-nest";
         public const string Doors = "doors";
         public const string AbyssDoors = "abyss-doors";
+        public const string TreasuryDoors = "treasury-doors";
         public const string HeistDoors = "heist-doors";
         public const string Levers = "levers";
         public const string AreaTransitions = "area-transitions";

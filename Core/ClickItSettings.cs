@@ -41,6 +41,8 @@ namespace ClickIt
         public ToggleNode ClickFaridunWarCache { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickImpaledCorpse { get; set; } = new ToggleNode(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickEffigyChest { get; set; } = new ToggleNode(true);
         [Menu("League Mechanic 'Chests'", "Click league mechanic related 'chests' (blight pustules, legion war hoards / chests, sentinel caches, etc).", 2, 1400)]
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickLeagueChests { get; set; } = new ToggleNode(true);
@@ -184,6 +186,8 @@ namespace ClickIt
         public ToggleNode ClickDoors { get; set; } = new ToggleNode(false);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickAbyssDoors { get; set; } = new ToggleNode(false);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickTreasuryDoors { get; set; } = new ToggleNode(true);
         [Menu("Heist Doors", "Click Heist specific door labels. ", 8, 1400)]
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickHeistDoors { get; set; } = new ToggleNode(false);

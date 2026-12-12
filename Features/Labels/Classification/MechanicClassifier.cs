@@ -72,6 +72,9 @@ namespace ClickIt.Features.Labels.Classification
             if (HostGame.IsPoE2 && type == EntityType.WorldItem)
                 settings.ClickSanctum = false;
 
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsTreasuryDoorPath(path))
+                return settings.ClickTreasuryDoors ? MechanicIds.TreasuryDoors : null;
+
             if (HostGame.IsPoE2 && IsSanctumBasicChestPath(path))
                 return GetChestMechanicIdFromConfiguredRules(settings.ClickBasicChests, settings.ClickLeagueChests,
                     settings.ClickLeagueChestsOther, settings.EnabledLeagueChestSpecificIds, type, path, string.Empty);
@@ -177,7 +180,8 @@ namespace ClickIt.Features.Labels.Classification
             string renderName,
             bool brinerotPlunderOpened = false,
             bool clickFaridunWarCache = false,
-            bool clickImpaledCorpse = false)
+            bool clickImpaledCorpse = false,
+            bool clickEffigyChest = false)
         {
             if (MechanicIds.IsTangledFossilInitiatorPath(path))
                 return null;
@@ -204,13 +208,8 @@ namespace ClickIt.Features.Labels.Classification
                     return clickFaridunWarCache ? MechanicIds.BasicChests : null;
                 if (path?.Contains("Chests/ImpaledGuardBodyLandmark", StringComparison.OrdinalIgnoreCase) == true)
                     return clickImpaledCorpse ? MechanicIds.BasicChests : null;
-
-                if (clickBasicChests && (path?.Contains("Chests/MuddyChest", StringComparison.OrdinalIgnoreCase) == true
-                    || path?.Contains("Chests/FoundryChest", StringComparison.OrdinalIgnoreCase) == true))
-                    return MechanicIds.BasicChests;
-
-                if (!clickLeagueChests)
-                    return null;
+                if (path?.Contains("Chests/Effigy", StringComparison.OrdinalIgnoreCase) == true)
+                    return clickEffigyChest ? MechanicIds.BasicChests : null;
 
                 string? specificId = IsSanctumBasicChestPath(path) ? MechanicIds.SanctumBasicChests
                     : path?.Contains("Conquerors", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Supplies", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ConquerorsChests
@@ -232,7 +231,11 @@ namespace ClickIt.Features.Labels.Classification
                     : IsBreachGraspingCoffersPath(path) ? MechanicIds.BreachGraspingCoffers
                     : path?.Contains("LeagueIncursion/EncounterChest", StringComparison.OrdinalIgnoreCase) == true
                         ? MechanicIds.VaalBeaconChests : null;
-                return IsLeagueChestSpecificRuleEnabled(enabledSpecificLeagueChestIds, specificId) ? specificId : null;
+                if (specificId != null)
+                    return clickLeagueChests && IsLeagueChestSpecificRuleEnabled(enabledSpecificLeagueChestIds, specificId) ? specificId : null;
+
+                return clickBasicChests && path?.Contains("/Chests/", StringComparison.OrdinalIgnoreCase) == true
+                    ? MechanicIds.BasicChests : null;
             }
 
             bool isBasic = IsBasicChestName(renderName);
@@ -324,7 +327,8 @@ namespace ClickIt.Features.Labels.Classification
                 metadata.RenderName,
                 brinerotPlunderOpened,
                 settings.ClickFaridunWarCache,
-                settings.ClickImpaledCorpse);
+                settings.ClickImpaledCorpse,
+                settings.ClickEffigyChest);
             if (!string.IsNullOrWhiteSpace(chest))
                 return chest;
 
@@ -499,6 +503,9 @@ namespace ClickIt.Features.Labels.Classification
         internal static bool IsSanctumLeverPath(string? path)
             => path?.Contains("Sanctum", StringComparison.OrdinalIgnoreCase) == true
                 && path.Contains("Lever", StringComparison.OrdinalIgnoreCase);
+
+        internal static bool IsTreasuryDoorPath(string? path)
+            => path?.Contains("TreasureDoor", StringComparison.OrdinalIgnoreCase) == true;
 
         internal static bool IsAbyssDoorPath(string? path)
             => path?.Contains("/Abyss/", StringComparison.OrdinalIgnoreCase) == true

@@ -85,7 +85,8 @@ namespace ClickIt.Core.Settings.Normalization
                 yield break;
             }
 
-            if (mechanicId.Equals(MechanicIds.AbyssDoors, StringComparison.OrdinalIgnoreCase)
+            if (mechanicId.Equals(MechanicIds.TreasuryDoors, StringComparison.OrdinalIgnoreCase)
+                || mechanicId.Equals(MechanicIds.AbyssDoors, StringComparison.OrdinalIgnoreCase)
                 || mechanicId.Equals(MechanicIds.HeistDoors, StringComparison.OrdinalIgnoreCase)
                 || mechanicId.Equals(MechanicIds.AlvaTempleDoors, StringComparison.OrdinalIgnoreCase))
             {

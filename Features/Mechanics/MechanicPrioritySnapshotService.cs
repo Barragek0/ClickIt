@@ -131,6 +131,7 @@ namespace ClickIt.Features.Mechanics
             (MechanicIds.LeagueChests, MechanicIds.AllflameCoralNest),
             (MechanicIds.Doors, MechanicIds.HeistDoors),
             (MechanicIds.Doors, MechanicIds.AbyssDoors),
+            (MechanicIds.Doors, MechanicIds.TreasuryDoors),
             (MechanicIds.Doors, MechanicIds.AlvaTempleDoors),
         ];
 

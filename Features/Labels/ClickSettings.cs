@@ -12,11 +12,13 @@ namespace ClickIt.Features.Labels
         public bool ClickBasicChests { get; set; }
         public bool ClickFaridunWarCache { get; set; }
         public bool ClickImpaledCorpse { get; set; }
+        public bool ClickEffigyChest { get; set; }
         public bool ClickLeagueChests { get; set; }
         public bool ClickLeagueChestsOther { get; set; }
         public IReadOnlySet<string> EnabledLeagueChestSpecificIds { get; set; }
         public bool ClickDoors { get; set; }
         public bool ClickAbyssDoors { get; set; }
+        public bool ClickTreasuryDoors { get; set; }
         public bool ClickHeistDoors { get; set; }
         public bool ClickLevers { get; set; }
         public bool ClickAreaTransitions { get; set; }
