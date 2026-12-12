@@ -65,14 +65,12 @@ namespace ClickIt.UI.Settings.Panels
             }
             else if (string.Equals(entryId, MechanicIds.Conquerors, StringComparison.OrdinalIgnoreCase))
             {
-                SettingsUiRenderHelpers.DrawToggleNodeControl("Search Corpse##ConquerorsCorpse",
-                    _settings.ClickConquerorsCorpse,
-                    "Search Conquerors corpses independently of the Conquerors row column.",
-                    GetSettingTextColor(_settings.ClickConquerorsCorpse.Value));
-                SettingsUiRenderHelpers.DrawToggleNodeControl("War Provisions##ConquerorsWarProvisions",
-                    _settings.ClickConquerorsWarProvisions,
-                    "Click War Provisions independently of the Conquerors row column.",
-                    GetSettingTextColor(_settings.ClickConquerorsWarProvisions.Value));
+                bool searchCorpse = _settings.ClickConquerorsCorpse.Value;
+                if (SettingsUiRenderHelpers.DrawCheckbox("Search Corpse##ConquerorsCorpse", ref searchCorpse, GetSettingTextColor(searchCorpse)))
+                    _settings.ClickConquerorsCorpse.Value = searchCorpse;
+                bool warProvisions = _settings.ClickConquerorsWarProvisions.Value;
+                if (SettingsUiRenderHelpers.DrawCheckbox("War Provisions##ConquerorsWarProvisions", ref warProvisions, GetSettingTextColor(warProvisions)))
+                    _settings.ClickConquerorsWarProvisions.Value = warProvisions;
             }
             else if (string.Equals(entryId, MechanicIds.Betrayal, StringComparison.OrdinalIgnoreCase))
                 SettingsUiRenderHelpers.DrawToggleNodeControl("Corpse Sculpture##BetrayalCorpseSculpture",

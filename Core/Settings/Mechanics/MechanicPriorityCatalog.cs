@@ -7,7 +7,7 @@ namespace ClickIt.Core.Settings.Mechanics
         private static readonly HashSet<string> PoE1Only = new(StringComparer.OrdinalIgnoreCase)
         {
             MechanicIds.Blight, MechanicIds.BlightCyst, MechanicIds.LabyrinthTrials,
-            MechanicIds.Simulacrum, MechanicIds.Beyond, MechanicIds.Sanctum,
+            MechanicIds.Simulacrum, MechanicIds.Beyond,
             MechanicIds.Betrayal, MechanicIds.LegionPillars, MechanicIds.Sentinel,
             MechanicIds.Fates, MechanicIds.Memories, MechanicIds.Harvest,
             MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumWindow, MechanicIds.UltimatumCursedCurrency,
@@ -32,7 +32,7 @@ namespace ClickIt.Core.Settings.Mechanics
         {
             MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests,
             MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches,
-            MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon, MechanicIds.Conquerors
+            MechanicIds.FaridunWarCache, MechanicIds.ImpaledCorpse, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.SanctumBasicChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon, MechanicIds.Conquerors
         };
 
         private static readonly HashSet<string> PoE2WithoutMetadata = new(StringComparer.OrdinalIgnoreCase)

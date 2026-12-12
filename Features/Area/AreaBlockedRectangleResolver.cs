@@ -7,6 +7,7 @@ namespace ClickIt.Features.Area
         XpBar,
         Delve,
         NotificationButtons,
+        PassivePoint,
     }
 
     internal static class AreaBlockedRectangleResolver
@@ -19,6 +20,7 @@ namespace ClickIt.Features.Area
             ("XP Bar", "GameUI", [0], false),
             ("Delve", "SkillBar.Skills", [13, 0], false),
             ("Notifications", "NotificationButtonContainer", [4], true),
+            ("Passive Point", "GameUI", [7, 0], true),
         ];
 
         private static readonly (string Label, string RootProperty, int[] Path, bool RequireVisible) PoE2Chat = ("Chat", "GameUI", [11], false);

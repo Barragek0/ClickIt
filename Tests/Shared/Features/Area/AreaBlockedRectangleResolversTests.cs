@@ -257,6 +257,27 @@ namespace ClickIt.Tests.Features.Area
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void PoE2PassivePoint_UsesVisibleGameUiChildAndReportsUnreadableRectangle()
+        {
+            RectangleF rect = new(10, 20, 100, 80);
+            var root = CreateVisiblePathRoot(rect, 7, 0);
+            AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.PassivePoint).Should().Be("Passive Point");
+            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.PassivePoint, out bool missing)
+                .Should().Be(rect);
+            missing.Should().BeFalse();
+            EnsurePath(root, [7, 0]).IsVisible = false;
+            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.PassivePoint, out missing)
+                .Should().Be(RectangleF.Empty);
+            missing.Should().BeFalse();
+            EnsurePath(root, [7, 0]).IsVisible = true;
+            EnsurePath(root, [7, 0]).ClientRect = new RectangleF(float.NaN, 0, 10, 10);
+            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.PassivePoint, out missing)
+                .Should().BeNull();
+            missing.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void PoE2MapRectangle_DistinguishesVisibleHiddenAndUnavailable()
         {
             RectangleF rect = new(10, 20, 100, 80);

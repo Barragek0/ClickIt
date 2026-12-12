@@ -42,6 +42,8 @@ namespace ClickIt.Features.Labels.Selection
                 ItemTypeWhitelistMetadata = itemWhitelist,
                 ItemTypeBlacklistMetadata = itemBlacklist,
                 ClickBasicChests = _settings.ClickBasicChests.Value,
+                ClickFaridunWarCache = HostGame.IsPoE2 && _settings.ClickFaridunWarCache.Value,
+                ClickImpaledCorpse = HostGame.IsPoE2 && _settings.ClickImpaledCorpse.Value,
                 ClickLeagueChests = leagueChestsEnabled,
                 ClickLeagueChestsOther = poe1MechanicsAvailable && leagueChestsEnabled && _settings.ClickLeagueChestsOther.Value,
                 EnabledLeagueChestSpecificIds = enabledLeagueChestSpecificIds,
@@ -79,7 +81,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickStrongboxes = _settings.ClickStrongboxes.Value,
                 StrongboxClickMetadata = strongboxClick,
                 StrongboxDontClickMetadata = strongboxDontClick,
-                ClickSanctum = poe1MechanicsAvailable && _settings.ClickSanctum.Value,
+                ClickSanctum = _settings.ClickSanctum.Value,
                 ClickBetrayal = poe1MechanicsAvailable && _settings.ClickBetrayal.Value,
                 ClickBetrayalCorpseSculpture = poe1MechanicsAvailable && _settings.ClickBetrayalCorpseSculpture.Value,
                 ClickBlight = poe1MechanicsAvailable && _settings.ClickBlight.Value,
@@ -120,7 +122,7 @@ namespace ClickIt.Features.Labels.Selection
             MechanicIds.DelveFossil, MechanicIds.DelveEssence, MechanicIds.AbyssChests,
             MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches,
             MechanicIds.VaalBeaconChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssFinalDepthsChests,
-            MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests
+            MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.SanctumBasicChests
         ];
         private static readonly long s_poe1LeagueChestMask = BuildLeagueChestAvailabilityMask(isPoE2: false);
         private static readonly long s_poe2LeagueChestMask = BuildLeagueChestAvailabilityMask(isPoE2: true);
@@ -203,6 +205,7 @@ namespace ClickIt.Features.Labels.Selection
             if (settings.ClickConquerorsSpoilsChests.Value) flags |= 1L << 43;
             if (settings.ClickConquerorsSmallChests.Value) flags |= 1L << 44;
             if (settings.ClickConquerorsTreasuryChests.Value) flags |= 1L << 45;
+            if (settings.ClickSanctumBasicChests.Value) flags |= 1L << 46;
             return flags;
         }
 

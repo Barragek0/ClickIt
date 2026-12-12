@@ -29,7 +29,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             result.ClickHeistDoors.Should().Be(!HostGame.IsPoE2);
             result.ClickLabyrinthTrials.Should().Be(!HostGame.IsPoE2);
             result.ClickHarvest.Should().Be(!HostGame.IsPoE2);
-            result.ClickSanctum.Should().Be(!HostGame.IsPoE2);
+            result.ClickSanctum.Should().BeTrue();
             result.ClickSimulacrum.Should().Be(!HostGame.IsPoE2);
             result.ClickBeyond.Should().Be(!HostGame.IsPoE2);
             result.ClickFates.Should().Be(!HostGame.IsPoE2);
@@ -240,7 +240,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             var entries = settings.GetMechanicTableEntries().Where(entry =>
                 (entry.GroupId == "league-chests" && entry.Id != MechanicIds.LeagueChests)
                 || entry.Id is MechanicIds.HeistSecureLocker or MechanicIds.HeistSecureRepository or MechanicIds.HeistHazards).ToArray();
-            entries.Should().HaveCount(45);
+            entries.Should().HaveCount(46);
             foreach (var entry in entries)
                 entry.Node.Value = false;
 

@@ -10,6 +10,7 @@ namespace ClickIt.Features.Area.Runtime
         internal bool BuffRootUnavailable { get; set; }
         internal bool NotificationRootUnavailable { get; set; }
         internal bool GameUiRootUnavailable { get; set; }
+        internal bool PassivePointWithoutRectangle { get; set; }
         internal bool ChatWithoutRectangle { get; set; }
         internal bool XpWithoutRectangle { get; set; }
         internal bool MapWithoutRectangle { get; set; }
@@ -27,6 +28,7 @@ namespace ClickIt.Features.Area.Runtime
         public RectangleF DebuffsRectangle { get; set; }
         public RectangleF BuffsAndDebuffsRectangle { get; set; }
         public List<RectangleF> BuffsAndDebuffsRectangles { get; } = [];
+        public RectangleF PassivePointBlockedRectangle { get; set; }
         public RectangleF ChatPanelBlockedRectangle { get; set; }
         public RectangleF NotificationButtonsBlockedRectangle { get; set; }
         public RectangleF MapPanelBlockedRectangle { get; set; }
@@ -51,6 +53,7 @@ namespace ClickIt.Features.Area.Runtime
                 BuffRootUnavailable = BuffRootUnavailable,
                 NotificationRootUnavailable = NotificationRootUnavailable,
                 GameUiRootUnavailable = GameUiRootUnavailable,
+                PassivePointWithoutRectangle = PassivePointWithoutRectangle,
                 ChatWithoutRectangle = ChatWithoutRectangle,
                 XpWithoutRectangle = XpWithoutRectangle,
                 MapWithoutRectangle = MapWithoutRectangle,
@@ -69,6 +72,7 @@ namespace ClickIt.Features.Area.Runtime
                 BuffsRectangle = BuffsRectangle,
                 DebuffsRectangle = DebuffsRectangle,
                 BuffsAndDebuffsRectangle = BuffsAndDebuffsRectangle,
+                PassivePointBlockedRectangle = PassivePointBlockedRectangle,
                 ChatPanelBlockedRectangle = ChatPanelBlockedRectangle,
                 NotificationButtonsBlockedRectangle = NotificationButtonsBlockedRectangle,
                 MapPanelBlockedRectangle = MapPanelBlockedRectangle,
@@ -90,6 +94,7 @@ namespace ClickIt.Features.Area.Runtime
             BuffRootUnavailable = snapshot.BuffRootUnavailable;
             NotificationRootUnavailable = snapshot.NotificationRootUnavailable;
             GameUiRootUnavailable = snapshot.GameUiRootUnavailable;
+            PassivePointWithoutRectangle = snapshot.PassivePointWithoutRectangle;
             ChatWithoutRectangle = snapshot.ChatWithoutRectangle;
             XpWithoutRectangle = snapshot.XpWithoutRectangle;
             MapWithoutRectangle = snapshot.MapWithoutRectangle;
@@ -108,6 +113,7 @@ namespace ClickIt.Features.Area.Runtime
             BuffsRectangle = snapshot.BuffsRectangle;
             DebuffsRectangle = snapshot.DebuffsRectangle;
             BuffsAndDebuffsRectangle = snapshot.BuffsAndDebuffsRectangle;
+            PassivePointBlockedRectangle = snapshot.PassivePointBlockedRectangle;
             ChatPanelBlockedRectangle = snapshot.ChatPanelBlockedRectangle;
             NotificationButtonsBlockedRectangle = snapshot.NotificationButtonsBlockedRectangle;
             MapPanelBlockedRectangle = snapshot.MapPanelBlockedRectangle;

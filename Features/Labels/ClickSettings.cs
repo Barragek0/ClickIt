@@ -10,6 +10,8 @@ namespace ClickIt.Features.Labels
         public IReadOnlyList<string> ItemTypeWhitelistMetadata { get; set; }
         public IReadOnlyList<string> ItemTypeBlacklistMetadata { get; set; }
         public bool ClickBasicChests { get; set; }
+        public bool ClickFaridunWarCache { get; set; }
+        public bool ClickImpaledCorpse { get; set; }
         public bool ClickLeagueChests { get; set; }
         public bool ClickLeagueChestsOther { get; set; }
         public IReadOnlySet<string> EnabledLeagueChestSpecificIds { get; set; }

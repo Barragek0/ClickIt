@@ -85,11 +85,65 @@ namespace ClickIt.Tests.Features.Labels.Classification
         }
 
         [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("Metadata/Terrain/Gallows/Leagues/Sanctum/Objects/Rewards/SanctumMinorWaterFountain")]
+        [DataRow("Metadata/Objects/SanctumMapDevice")]
+        public void SanctumInteractions_BothHostsMatchConfirmedPathsAndRespectSetting(string path)
+        {
+            var settings = new ClickItSettings();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var policy = CreateInventoryInteractionPolicy();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.Sanctum);
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeTrue();
+            settings.ClickSanctum.Value = true;
+            InteractionMechanicRuleCatalog.TryResolve(factory.Create(null), path.ToLowerInvariant(), DummyLabel, null, policy)
+                .Should().Be(MechanicIds.Sanctum);
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
+            settings.ClickSanctum.Value = false;
+            InteractionMechanicRuleCatalog.TryResolve(factory.Create(null), path, DummyLabel, null, policy).Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SanctumGenericRule_MatchesOtherSanctumPathsAndReservesPoE2Levers()
+        {
+            var settings = new ClickSettings { ClickSanctum = true };
+            var policy = CreateInventoryInteractionPolicy();
+            InteractionMechanicRuleCatalog.TryResolve(settings, "Metadata/Sanctum/Other", DummyLabel, null, policy)
+                .Should().Be(MechanicIds.Sanctum);
+            InteractionMechanicRuleCatalog.TryResolve(settings, "Metadata/Sanctum/Lever", DummyLabel, null, policy)
+                .Should().Be(HostGame.IsPoE2 ? null : MechanicIds.Sanctum);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SanctumLever_UsesGenericLeverSettingOnlyOnPoE2()
+        {
+            const string path = "Metadata/Terrain/Sanctum/Objects/Lever";
+            var settings = new ClickItSettings();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var policy = CreateInventoryInteractionPolicy();
+            settings.ClickSanctum.Value = true;
+            settings.ClickLevers.Value = true;
+            ClickSettings snapshot = factory.Create(null);
+            InteractionMechanicRuleCatalog.TryResolve(snapshot, path.ToLowerInvariant(), DummyLabel, null, policy)
+                .Should().Be(HostGame.IsPoE2 ? MechanicIds.Levers : MechanicIds.Sanctum);
+            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().Be(HostGame.IsPoE2);
+            settings.ClickLevers.Value = false;
+            snapshot = factory.Create(null);
+            InteractionMechanicRuleCatalog.TryResolve(snapshot, path, DummyLabel, null, policy)
+                .Should().Be(HostGame.IsPoE2 ? null : MechanicIds.Sanctum);
+            MechanicClassifier.IsSanctumLeverPath("Metadata/Sanctum/Objects/Other").Should().BeFalse();
+            MechanicClassifier.IsSanctumLeverPath("Metadata/Other/Lever").Should().BeFalse();
+        }
+
+        [DataTestMethod]
         [TestCategory("Settings")]
         [DataRow("Metadata/Terrain/Leagues/Harvest/Objects/HarvestEncounterTree", "ClickHarvest", MechanicIds.Harvest)]
         [DataRow("Metadata/Terrain/DelveMineral/Node", "ClickSulphite", MechanicIds.DelveSulphiteVeins)]
         [DataRow("Metadata/Terrain/DELIRIUMTOWN/objects/RoundStarter", "ClickSimulacrum", MechanicIds.Simulacrum)]
-        [DataRow("Metadata/Terrain/Sanctum/Door", "ClickSanctum", MechanicIds.Sanctum)]
+        [DataRow("Metadata/Objects/SanctumMapDevice", "ClickSanctum", MechanicIds.Sanctum)]
         [DataRow("Metadata/Terrain/BetrayalMakeChoice/Some", "ClickBetrayal", MechanicIds.Betrayal)]
         [DataRow("Metadata/Terrain/BlightPump/Core", "ClickBlightPump", MechanicIds.Blight)]
         [DataRow("Metadata/Terrain/LegionInitiator/Pillar", "ClickLegionPillars", MechanicIds.LegionPillars)]
@@ -115,7 +169,7 @@ namespace ClickIt.Tests.Features.Labels.Classification
         [DataTestMethod]
         [DataRow("Metadata/Terrain/Leagues/Harvest/Objects/HarvestEncounterTree", MechanicIds.Harvest)]
         [DataRow("Metadata/Terrain/DelveMineral/Node", MechanicIds.DelveSulphiteVeins)]
-        [DataRow("Metadata/Terrain/Sanctum/Door", MechanicIds.Sanctum)]
+        [DataRow("Metadata/Objects/SanctumMapDevice", MechanicIds.Sanctum)]
         [DataRow("Metadata/Terrain/BetrayalMakeChoice/Some", MechanicIds.Betrayal)]
         [DataRow("Metadata/Terrain/BlightPump/Core", MechanicIds.Blight)]
         [DataRow("Metadata/Terrain/LegionInitiator/Pillar", MechanicIds.LegionPillars)]

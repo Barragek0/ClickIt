@@ -313,10 +313,7 @@ namespace ClickIt.UI.Settings.Panels
                 if (!SettingsUiRenderHelpers.MatchesSearch(_settings.UiState.MechanicsSearchFilter, entry.DisplayName, group.DisplayName))
                     continue;
 
-                bool enabled = entry.Node.Value;
-                Vector4 rowColor = enabled ? SettingsUiPalette.WhitelistTextColor : SettingsUiPalette.BlacklistTextColor;
-                if (SettingsUiRenderHelpers.DrawCheckbox($"{entry.DisplayName}##MechanicSubmenu_{listId}_{group.Id}_{entry.Id}", ref enabled, rowColor))
-                    entry.Node.Value = enabled;
+                DrawMechanicSubmenuCheckbox(listId, group.Id, entry);
 
             }
 

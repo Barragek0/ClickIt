@@ -12,6 +12,7 @@ namespace ClickIt.Features.Area
             snapshot => snapshot.SkillsRectangle,
             snapshot => snapshot.ManaSquareRectangle,
             snapshot => snapshot.BuffsAndDebuffsRectangle,
+            snapshot => snapshot.PassivePointBlockedRectangle,
             snapshot => snapshot.ChatPanelBlockedRectangle,
             snapshot => snapshot.NotificationButtonsBlockedRectangle,
             snapshot => snapshot.MapPanelBlockedRectangle,
@@ -39,6 +40,7 @@ namespace ClickIt.Features.Area
         public RectangleF DebuffsRectangle => _blockedSnapshotProvider.CurrentSnapshot.DebuffsRectangle;
         public RectangleF BuffsAndDebuffsRectangle => _blockedSnapshotProvider.CurrentSnapshot.BuffsAndDebuffsRectangle;
         public IReadOnlyList<RectangleF> BuffsAndDebuffsRectangles => _blockedSnapshotProvider.CurrentSnapshot.BuffsAndDebuffsRectangles;
+        public RectangleF PassivePointBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.PassivePointBlockedRectangle;
         public RectangleF ChatPanelBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.ChatPanelBlockedRectangle;
         public RectangleF NotificationButtonsBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.NotificationButtonsBlockedRectangle;
         public RectangleF MapPanelBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.MapPanelBlockedRectangle;
@@ -66,6 +68,7 @@ namespace ClickIt.Features.Area
                 if (snapshot.BuffsWithoutRectangle) return "Buff rectangle unavailable";
                 if (snapshot.DebuffsWithoutRectangle) return "Debuff rectangle unavailable";
                 if (snapshot.NotificationsWithoutRectangle) return "Notification rectangle unavailable";
+                if (snapshot.PassivePointWithoutRectangle) return "Passive Point rectangle unavailable";
                 if (snapshot.ChatWithoutRectangle) return "Chat rectangle unavailable";
                 if (snapshot.XpWithoutRectangle) return "XP bar rectangle unavailable";
                 if (snapshot.MapWithoutRectangle) return "Map rectangle unavailable";

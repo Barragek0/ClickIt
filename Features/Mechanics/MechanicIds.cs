@@ -5,6 +5,8 @@ namespace ClickIt.Features.Mechanics
         public const string Shrines = "shrines";
         public const string Items = "items";
         public const string BasicChests = "basic-chests";
+        public const string FaridunWarCache = "faridun-war-cache";
+        public const string ImpaledCorpse = "impaled-corpse";
         public const string LeagueChests = "league-chests";
         public const string LeagueChestsOther = "league-chests-other";
         public const string MirageGoldenDjinnCache = "mirage-golden-djinn-cache";
@@ -32,6 +34,7 @@ namespace ClickIt.Features.Mechanics
         public const string ConquerorsChests = "conquerors-chests";
         public const string ConquerorsSmallChests = "conquerors-small-chests";
         public const string ConquerorsTreasuryChests = "conquerors-treasury-chests";
+        public const string SanctumBasicChests = "sanctum-basic-chests";
         public const string ConquerorsSpoilsChests = "conquerors-spoils-chests";
         public const string VaalBeaconChests = "vaal-beacon-chests";
         public const string Conquerors = "conquerors";

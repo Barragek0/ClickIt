@@ -20,7 +20,10 @@ namespace ClickIt.Features.Mechanics.Rules
             static ctx => (ctx.Settings.StrongboxClickMetadata?.Count ?? 0) > 0
                 && MechanicClassifier.ShouldClickStrongbox(ctx.Settings, ctx.Path, ctx.Label)
                     ? MechanicIds.Strongboxes : null,
+            static ctx => HostGame.IsPoE2 && ctx.Settings.ClickLevers && MechanicClassifier.IsSanctumLeverPath(ctx.Path)
+                ? MechanicIds.Levers : null,
             static ctx => ctx.Settings.ClickSanctum && ctx.Path.Contains("Sanctum", StringComparison.OrdinalIgnoreCase)
+                && (!HostGame.IsPoE2 || !MechanicClassifier.IsSanctumLeverPath(ctx.Path))
                 ? MechanicIds.Sanctum : null,
             static ctx => (ctx.Path.Contains(MechanicIds.BetrayalCorpseSculpturePath, StringComparison.OrdinalIgnoreCase)
                 ? ctx.Settings.ClickBetrayalCorpseSculpture

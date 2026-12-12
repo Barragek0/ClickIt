@@ -239,6 +239,7 @@ namespace ClickIt.Tests.Features.Click
         [DataRow(MechanicIds.ConquerorsChests)]
         [DataRow(MechanicIds.ConquerorsSmallChests)]
         [DataRow(MechanicIds.ConquerorsTreasuryChests)]
+        [DataRow(MechanicIds.SanctumBasicChests)]
         [DataRow(MechanicIds.ConquerorsSpoilsChests)]
         [DataRow(MechanicIds.VaalBeaconChests)]
         public void MarkPending_PoE2LeagueChestUsesSharedSettlement(string mechanicId)

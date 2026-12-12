@@ -325,11 +325,12 @@ namespace ClickIt.Tests.UI
                 .Should().BeNull();
         }
 
-        [TestMethod]
+        [DataTestMethod]
         [TestCategory("Regression")]
-        public void MuddyChest_UsesVisibleBasicChestSettingAndMetadata()
+        [DataRow("Metadata/Chests/MuddyChest")]
+        [DataRow("Metadata/Chests/FoundryChest")]
+        public void PoE2BasicChest_UsesVisibleBasicChestSettingAndMetadata(string path)
         {
-            const string path = "Metadata/Chests/MuddyChest";
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.BasicChests);
             entry.GroupId.Should().Be("basic-chests");
@@ -345,6 +346,125 @@ namespace ClickIt.Tests.UI
             MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, true, null, EntityType.Chest, path, "").Should().BeNull();
             MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, "Metadata/Chests/Other", "Muddy Chest").Should().BeNull();
             MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Monster, path, "").Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void FaridunWarCache_UsesItsOwnBasicChestSettingAndMetadata()
+        {
+            const string path = "Metadata/Terrain/Caravan/DreadnoughtMarakethChestQuarryLandmark";
+            var settings = new ClickItSettings();
+            var entries = settings.GetMechanicTableEntries().Where(x => x.GroupId == "basic-chests").ToArray();
+            entries.Select(x => x.DisplayName).Should().Equal("Faridun War Cache (Act 2)", "Impaled Corpse (Act 2)", "Other Basic Chests");
+            var entry = entries[0];
+            entry.Id.Should().Be(MechanicIds.FaridunWarCache);
+            entry.Tooltip.Should().Be("Always gives an Artificer's Orb.");
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            factory.Create(null).ClickFaridunWarCache.Should().BeTrue();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, path.ToLowerInvariant(), "", clickFaridunWarCache: true)
+                .Should().Be(MechanicIds.BasicChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, path, "", clickFaridunWarCache: false)
+                .Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, true, null, EntityType.Chest, "Metadata/Caravan/OtherChest", "Faridun War Cache", clickFaridunWarCache: true)
+                .Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, true, null, EntityType.Monster, path, "", clickFaridunWarCache: true)
+                .Should().BeNull();
+            settings.ClickFaridunWarCache.Value = false;
+            settings.ClickBasicChests.Value = true;
+            factory.Create(null).ClickFaridunWarCache.Should().BeFalse();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, false, false, null, EntityType.Chest, "Metadata/Chests/MuddyChest", "", clickFaridunWarCache: false)
+                .Should().Be(MechanicIds.BasicChests);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ImpaledCorpse_UsesItsOwnBasicChestSettingAndMetadata()
+        {
+            const string path = "Metadata/Chests/ImpaledGuardBodyLandmark";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.ImpaledCorpse);
+            entry.DisplayName.Should().Be("Impaled Corpse (Act 2)");
+            entry.GroupId.Should().Be("basic-chests");
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            factory.Create(null).ClickImpaledCorpse.Should().BeTrue();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, path.ToLowerInvariant(), "", clickImpaledCorpse: true)
+                .Should().Be(MechanicIds.BasicChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, path, "", clickImpaledCorpse: false)
+                .Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, true, null, EntityType.Chest, "Metadata/Chests/ImpaledGuardBody", "Impaled Corpse", clickImpaledCorpse: true)
+                .Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, true, null, EntityType.Monster, path, "", clickImpaledCorpse: true)
+                .Should().BeNull();
+            settings.ClickImpaledCorpse.Value = false;
+            factory.Create(null).ClickImpaledCorpse.Should().BeFalse();
+            factory.Create(null).ClickFaridunWarCache.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SanctumWorldItem_StillUsesItemFilterWhenGenericSanctumIsEnabled()
+        {
+            var settings = new ClickSettings { ClickSanctum = true, ClickItems = true };
+            var entity = EntityProbeFactory.Create(path: "Metadata/MiscellaneousObjects/WorldItem", type: EntityType.WorldItem);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            var policy = new BlockedSanctumWorldItemPolicy();
+            MechanicClassifier.GetClickableMechanicId(label, entity, settings, null, policy,
+                InteractionRuleTestFactory.CreateInventoryInteractionPolicy(false)).Should().BeNull();
+            policy.FilterCalled.Should().BeTrue();
+        }
+
+        private sealed class BlockedSanctumWorldItemPolicy : IWorldItemMetadataPolicy
+        {
+            public bool FilterCalled { get; private set; }
+            public string GetWorldItemMetadataPath(Entity item) => "Metadata/Items/Sanctum/SanctumKey";
+            public string GetWorldItemBaseName(Entity item) => string.Empty;
+            public bool ShouldAllowWorldItemByMetadata(ClickSettings settings, Entity item, GameController? gameController, LabelOnGround? label, Func<Entity, GameController?, bool> shouldAllowWhenInventoryFull)
+                => ShouldAllowWorldItemByMetadata(settings, GetWorldItemMetadataPath(item), item, gameController, label, shouldAllowWhenInventoryFull);
+            public bool ShouldAllowWorldItemByMetadata(ClickSettings settings, string metadataPath, Entity item, GameController? gameController, LabelOnGround? label, Func<Entity, GameController?, bool> shouldAllowWhenInventoryFull)
+            {
+                FilterCalled = true;
+                return false;
+            }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SanctumBasicChest_OverridesGenericSanctumAndIsDisabledByDefault()
+        {
+            const string path = "Metadata/Chests/Sanctum/SmallChest";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.SanctumBasicChests);
+            entry.DisplayName.Should().Be("Basic Chest");
+            entry.GroupId.Should().Be("league-chests");
+            entry.Subgroup.Should().Be("Sanctum");
+            entry.DefaultEnabled.Should().BeFalse();
+            entry.Node.Value.Should().BeFalse();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            settings.ClickSanctum.Value = true;
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            Entity entity = EntityProbeFactory.Create(path: path, type: EntityType.Chest);
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+            entry.Node.Value = true;
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!)
+                .Should().Be(MechanicIds.SanctumBasicChests);
+            var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, path.ToLowerInvariant(), "")
+                .Should().Be(MechanicIds.SanctumBasicChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, enabled, EntityType.Chest, path, "").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Sanctum/OtherChest", "").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Other/SmallChest", "").Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Monster, path, "").Should().BeNull();
+            ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: false).Should().NotContain(MechanicIds.SanctumBasicChests);
         }
 
         [TestMethod]

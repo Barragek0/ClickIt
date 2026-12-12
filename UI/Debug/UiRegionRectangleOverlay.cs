@@ -39,6 +39,7 @@ namespace ClickIt.UI.Debug
             DrawRect(draw, _areaService.SkillsRectangle, SkillsColor, "Skills");
             DrawRect(draw, _areaService.SkillsTertiaryRectangle, SkillsColor, "Skills", clipTopLeft: HostGame.IsPoE2);
             DrawRect(draw, _areaService.ManaSquareRectangle, SkillsColor, "Mana Orb");
+            DrawRect(draw, _areaService.PassivePointBlockedRectangle, ButtonsColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.PassivePoint));
             DrawRect(draw, _areaService.ChatPanelBlockedRectangle, ChatColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.ChatPanel));
             DrawRect(draw, _areaService.NotificationButtonsBlockedRectangle, ButtonsColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.NotificationButtons));
             DrawRect(draw, _areaService.MapPanelBlockedRectangle, MapColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.MapPanel));

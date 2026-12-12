@@ -74,7 +74,9 @@ namespace ClickIt.Core.Settings.Mechanics
         {
             return
             [
-                new(MechanicIds.BasicChests, "Basic Chests", settings.ClickBasicChests, "basic-chests", false),
+                new(MechanicIds.FaridunWarCache, "Faridun War Cache (Act 2)", settings.ClickFaridunWarCache, "basic-chests", true, Tooltip: "Always gives an Artificer's Orb."),
+                new(MechanicIds.ImpaledCorpse, "Impaled Corpse (Act 2)", settings.ClickImpaledCorpse, "basic-chests", true),
+                new(MechanicIds.BasicChests, HostGame.IsPoE2 ? "Other Basic Chests" : "Basic Chests", settings.ClickBasicChests, "basic-chests", false),
                 new(MechanicIds.MirageGoldenDjinnCache, "Golden Djinn's Cache", settings.ClickMirageGoldenDjinnCache, "league-chests", true, LeagueChestSubgroupMirage),
                 new(MechanicIds.MirageSilverDjinnCache, "Silver Djinn's Cache", settings.ClickMirageSilverDjinnCache, "league-chests", true, LeagueChestSubgroupMirage),
                 new(MechanicIds.MirageBronzeDjinnCache, "Bronze Djinn's Cache", settings.ClickMirageBronzeDjinnCache, "league-chests", true, LeagueChestSubgroupMirage),
@@ -98,6 +100,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.ExpeditionGenericChests, "Generic", settings.ClickExpeditionGenericChests, "league-chests", true, "Expedition"),
                 new(MechanicIds.ExpeditionOtherChests, "Other", settings.ClickExpeditionOtherChests, "league-chests", true, "Expedition"),
                 new(MechanicIds.SekhemasCaches, "Trial Reward Caches", settings.ClickSekhemasCaches, "league-chests", true, "Sekhemas"),
+                new(MechanicIds.SanctumBasicChests, "Basic Chest", settings.ClickSanctumBasicChests, "league-chests", false, "Sanctum"),
                 new(MechanicIds.ConquerorsChests, "Supplies", settings.ClickConquerorsChests, "league-chests", true, "Conquerors"),
                 new(MechanicIds.ConquerorsSmallChests, "Small Chest", settings.ClickConquerorsSmallChests, "league-chests", true, "Conquerors"),
                 new(MechanicIds.ConquerorsTreasuryChests, "Treasury Chests", settings.ClickConquerorsTreasuryChests, "league-chests", true, "Conquerors"),
