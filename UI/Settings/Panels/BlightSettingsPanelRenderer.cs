@@ -8,26 +8,8 @@ internal sealed class BlightSettingsPanelRenderer(ClickItSettings settings)
     {
         ImGui.Spacing();
 
-        SettingsUiRenderHelpers.DrawToggleNodeControl(
-            "Click Blight Pump to Start the Encounter##ClickBlightPump",
-            _settings.ClickBlightPump,
-            "When enabled, ClickIt clicks the Blight pump to start the encounter.\n\n" +
-            "The pump toggle applies in either table column.\n\n" +
-            "The pump must be clicked before the blight lanes spawn and tower building can begin.\n\n" +
-            "Disable this if you want to start encounters manually and only let ClickIt handle the rest.",
-            GetActionTextColor(_settings.ClickBlightPump.Value));
-
-        ImGui.Spacing();
-
         if (!ImGui.TreeNodeEx("Tower Building##BlightTowerBuilding", ImGuiTreeNodeFlags.DefaultOpen))
             return;
-
-        SettingsUiRenderHelpers.DrawToggleNodeControl(
-            "Build Towers During Blight##ClickBlightTowers",
-            _settings.ClickBlightTowers,
-            "When enabled, ClickIt automatically scans for Blight tower foundations and builds towers according to the selected strategy during Blight encounters.\n\n" +
-            "Tower building runs during an active encounter (pump clicked and lanes spawned).",
-            GetActionTextColor(BlightService.AreTowerBuildsEnabled(_settings)));
 
         if (_settings.ClickBlightTowers.Value)
         {
@@ -115,9 +97,6 @@ internal sealed class BlightSettingsPanelRenderer(ClickItSettings settings)
         SettingsUiRenderHelpers.DrawToggleNodeControl(gameLabel, gameNode, gameTooltip);
         ImGui.Unindent();
     }
-
-    private static Vector4 GetActionTextColor(bool enabled)
-        => enabled ? SettingsUiPalette.WhitelistTextColor : SettingsUiPalette.BlacklistTextColor;
 
     private void DrawStrategySelector()
     {

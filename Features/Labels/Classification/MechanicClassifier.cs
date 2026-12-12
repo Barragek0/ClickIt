@@ -79,6 +79,10 @@ namespace ClickIt.Features.Labels.Classification
                 && path.Contains(MechanicIds.SetAblazePath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickSetAblaze ? MechanicIds.SetAblaze : null;
 
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.UltimatumEntrancePedestalPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickUltimatumEntrancePedestal ? MechanicIds.UltimatumEntrancePedestal : null;
+
             if (HostGame.IsPoE2 && IsSanctumBasicChestPath(path))
                 return GetChestMechanicIdFromConfiguredRules(settings.ClickBasicChests, settings.ClickLeagueChests,
                     settings.ClickLeagueChestsOther, settings.EnabledLeagueChestSpecificIds, type, path, string.Empty);

@@ -741,6 +741,32 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void UltimatumEntrancePedestal_UsesItsOwnEnabledSettingAndPoE2Metadata()
+        {
+            const string path = "Metadata/Terrain/Ultimatum/UltimatumEntrancePedestal";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.UltimatumEntrancePedestal);
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+
+            entry.GroupId.Should().Be("ultimatum");
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!)
+                .Should().Be(MechanicIds.UltimatumEntrancePedestal);
+            settings.ClickUltimatumEntrancePedestal.Value = false;
+            settings.ClickBasicChests.Value = true;
+            factory.Create(null).ClickUltimatumEntrancePedestal.Should().BeFalse();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Ultimatum/OtherPedestal").Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void SetAblaze_UsesItsOwnEnabledSettingAndPoE2Metadata()
         {
             const string path = "Metadata/Terrain/Act3/Objects/BurningManEffigy";

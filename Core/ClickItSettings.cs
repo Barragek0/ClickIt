@@ -381,6 +381,8 @@ namespace ClickIt
         [Menu("Click Cursed Currency", "Click Cursed Currency objects in Ultimatum encounters.", 38, 1400)]
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickUltimatumCursedCurrency { get; set; } = new ToggleNode(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickUltimatumEntrancePedestal { get; set; } = new ToggleNode(true);
         [Menu("Searing Exarch", "Clicks searing exarch altars for you based on a decision tree created from your settings.\n\nIf both options are as good as each other (according to your weights), this won't click for you.", 34, 1400)]
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickExarchAltars { get; set; } = new ToggleNode(false);

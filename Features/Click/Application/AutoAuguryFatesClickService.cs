@@ -31,7 +31,7 @@ internal sealed class AutoAuguryFatesClickService(
     internal readonly record struct PendingClick(bool AtBoss, bool Confirm, string Fate, RectangleF Rect, int SelectedCount);
 
     internal static bool IsEnabledBySettings(ClickItSettings settings)
-        => settings.ClickRecommendedFates.Value;
+        => settings.ClickFates.Value && settings.ClickRecommendedFates.Value;
 
     internal bool IsPluginAvailable => TryGetBridge(out _, out _);
 

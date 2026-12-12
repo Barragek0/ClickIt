@@ -31,7 +31,7 @@ namespace ClickIt.Tests.Features.Labels.Classification
             var settings = new ClickItSettings();
             var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
             var policy = CreateInventoryInteractionPolicy();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.Conquerors);
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.ConquerorsCorpse);
             entry.Node.Value.Should().BeTrue();
             entry.DefaultEnabled.Should().BeTrue();
             settings.ClickConquerorsCorpse.Value.Should().BeTrue();

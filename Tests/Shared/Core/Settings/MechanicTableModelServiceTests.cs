@@ -21,7 +21,8 @@ namespace ClickIt.Tests.Core.Settings
             sentinel.DefaultEnabled.Should().BeTrue();
             fates.Node.Should().BeSameAs(settings.ClickFates);
             fates.Node.Value.Should().BeFalse();
-            fates.DisplayName.Should().Be("Fates");
+            fates.DisplayName.Should().Be("Fate Encounters");
+            fates.GroupId.Should().Be("fates");
             fates.DefaultEnabled.Should().BeFalse();
             memories.Node.Should().BeSameAs(settings.ClickMemories);
             memories.Node.Value.Should().BeTrue();
@@ -78,7 +79,7 @@ namespace ClickIt.Tests.Core.Settings
             cursedCurrency.DisplayName.Should().Be("Cursed Currency");
             cursedCurrency.DefaultEnabled.Should().BeFalse();
             entries.Where(entry => entry.GroupId == "ultimatum").Select(entry => entry.DisplayName)
-                .Should().Equal("Initial Ultimatum Overlay", "Ultimatum Window", "Cursed Currency");
+                .Should().Equal("Initial Ultimatum Overlay", "Ultimatum Window", "Cursed Currency", "Entrance Pedestal");
         }
 
         [TestMethod]

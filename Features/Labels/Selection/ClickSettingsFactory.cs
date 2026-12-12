@@ -83,6 +83,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickBreach = _settings.ClickBreachNodes.Value,
                 ClickVaalBeacon = HostGame.IsPoE2 && _settings.ClickVaalBeacon.Value,
                 ClickSetAblaze = HostGame.IsPoE2 && _settings.ClickSetAblaze.Value,
+                ClickUltimatumEntrancePedestal = HostGame.IsPoE2 && _settings.ClickUltimatumEntrancePedestal.Value,
                 ClickConquerorsCorpse = HostGame.IsPoE2 && _settings.ClickConquerorsCorpse.Value,
                 ClickConquerorsWarProvisions = HostGame.IsPoE2 && _settings.ClickConquerorsWarProvisions.Value,
                 ClickSettlersOre = settlersOreEnabled && _settings.ClickSettlersOre.Value,

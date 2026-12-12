@@ -9,10 +9,10 @@ public sealed class AutoAuguryFatesClickServiceTests
     [DataTestMethod]
     [TestCategory("Settings")]
     [DataRow(false, false, false)]
-    [DataRow(false, true, true)]
+    [DataRow(false, true, false)]
     [DataRow(true, false, false)]
     [DataRow(true, true, true)]
-    public void IsEnabledBySettings_UsesRecommendationToggleInEitherColumn(bool clickFates, bool recommendations, bool expected)
+    public void IsEnabledBySettings_RequiresFateEncountersAndRecommendations(bool clickFates, bool recommendations, bool expected)
     {
         var settings = new ClickItSettings();
         settings.ClickFates.Value = clickFates;

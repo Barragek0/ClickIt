@@ -22,6 +22,12 @@ namespace ClickIt.UI.Settings.Panels
             new("league-chests", "League Mechanic Chests"),
             new("basic-chests", "Basic Chests"),
             new("miscellaneous", "Miscellaneous"),
+            new("conquerors", "Conquerors"),
+            new("betrayal", "Betrayal"),
+            new("blight", "Blight"),
+            new("harvest", "Harvest"),
+            new("simulacrum", "Simulacrum"),
+            new("fates", "Fates"),
             new("ritual-altars", "Ritual"),
             new("settlers", "Settlers"),
             new("delve", "Delve"),
@@ -329,6 +335,9 @@ namespace ClickIt.UI.Settings.Panels
 
             _embeddedSettingsPanelRenderer.DrawMechanicGroupExtraSettings(group.Id);
 
+            if (group.Id is "harvest" or "simulacrum" or "blight" or "fates")
+                _embeddedSettingsPanelRenderer.DrawMechanicEntrySubmenu(group.Id);
+
             ImGui.Unindent();
         }
 
@@ -543,13 +552,7 @@ namespace ClickIt.UI.Settings.Panels
         private static bool HasMechanicEntrySubmenu(string entryId)
             => string.Equals(entryId, MechanicIds.Items, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(entryId, MechanicIds.Essences, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(entryId, MechanicIds.Conquerors, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(entryId, MechanicIds.Betrayal, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(entryId, MechanicIds.Fates, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(entryId, MechanicIds.Strongboxes, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(entryId, MechanicIds.Harvest, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(entryId, MechanicIds.Simulacrum, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(entryId, MechanicIds.Blight, StringComparison.OrdinalIgnoreCase);
+                || string.Equals(entryId, MechanicIds.Strongboxes, StringComparison.OrdinalIgnoreCase);
 
         private void DrawMechanicEntrySubmenu(string entryId)
             => _embeddedSettingsPanelRenderer.DrawMechanicEntrySubmenu(entryId);

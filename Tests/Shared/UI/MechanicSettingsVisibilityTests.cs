@@ -60,8 +60,85 @@ namespace ClickIt.Tests.UI
         public void CommonMechanics_KeepTheirSubmenus()
         {
             var method = typeof(MechanicsTablePanelRenderer).GetMethod("HasMechanicEntrySubmenu", BindingFlags.Static | BindingFlags.NonPublic)!;
-            foreach (string id in new[] { MechanicIds.Items, MechanicIds.Essences, MechanicIds.Strongboxes, MechanicIds.Simulacrum, MechanicIds.Conquerors })
+            foreach (string id in new[] { MechanicIds.Items, MechanicIds.Essences, MechanicIds.Strongboxes })
                 ((bool)method.Invoke(null, [id])!).Should().BeTrue(id);
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void MechanicGroups_ShowBothColumnsForMixedActionsAndMoveAllActions()
+        {
+            var settings = new ClickItSettings();
+            IReadOnlyList<MechanicToggleTableEntry> entries = settings.GetMechanicTableEntries();
+            var group = new MechanicToggleGroupEntry("conquerors", "Conquerors");
+            settings.ClickConquerorsCorpse.Value = true;
+            settings.ClickConquerorsWarProvisions.Value = false;
+            ClickItSettings.ShouldRenderMechanicGroup(group, entries, false, "").Should().BeTrue();
+            ClickItSettings.ShouldRenderMechanicGroup(group, entries, true, "").Should().BeTrue();
+            ClickItSettings.SetMechanicGroupState(group.Id, entries, false);
+            settings.ClickConquerorsCorpse.Value.Should().BeFalse();
+            settings.ClickConquerorsWarProvisions.Value.Should().BeFalse();
+            ClickItSettings.ShouldRenderMechanicGroup(group, entries, false, "").Should().BeFalse();
+            ClickItSettings.ShouldRenderMechanicGroup(group, entries, true, "").Should().BeTrue();
+            ClickItSettings.SetMechanicGroupState(group.Id, entries, true);
+            settings.ClickConquerorsCorpse.Value.Should().BeTrue();
+            settings.ClickConquerorsWarProvisions.Value.Should().BeTrue();
+            ClickItSettings.ShouldRenderMechanicGroup(group, entries, true, "").Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void MechanicGroups_ReuseExistingActionSettings()
+        {
+            var settings = new ClickItSettings();
+            var entries = settings.GetMechanicTableEntries();
+            entries.Single(x => x.Id == MechanicIds.Betrayal).Node.Should().BeSameAs(settings.ClickBetrayal);
+            entries.Single(x => x.Id == MechanicIds.BetrayalCorpseSculpture).Node.Should().BeSameAs(settings.ClickBetrayalCorpseSculpture);
+            entries.Single(x => x.Id == MechanicIds.Harvest).Node.Should().BeSameAs(settings.ClickHarvest);
+            entries.Single(x => x.Id == MechanicIds.HarvestBossSeeds).Node.Should().BeSameAs(settings.HarvestBossSeeds);
+            entries.Single(x => x.Id == MechanicIds.Blight).Node.Should().BeSameAs(settings.ClickBlightPump);
+            entries.Single(x => x.Id == MechanicIds.BlightTowers).Node.Should().BeSameAs(settings.ClickBlightTowers);
+            entries.Single(x => x.Id == MechanicIds.Simulacrum).Node.Should().BeSameAs(settings.ClickSimulacrum);
+            entries.Single(x => x.Id == MechanicIds.Fates).Node.Should().BeSameAs(settings.ClickFates);
+            settings.ClickConquerors.Value = false;
+            settings.ClickConquerorsCorpse.Value = true;
+            settings.ClickConquerorsWarProvisions.Value = false;
+            entries.Single(x => x.Id == MechanicIds.ConquerorsCorpse).Node.Value.Should().BeTrue();
+            entries.Single(x => x.Id == MechanicIds.ConquerorsWarProvisions).Node.Value.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void RedesignedMechanicGroups_ExposeTheCorrectActionsForEachHost()
+        {
+            var settings = new ClickItSettings();
+            var entries = settings.GetMechanicTableEntries();
+            var expected = new Dictionary<string, string[]>
+            {
+                ["betrayal"] = ["Betrayal Encounters", "Corpse Sculpture"],
+                ["blight"] = ["Start Encounter", "Build Towers"],
+                ["harvest"] = ["Harvest Trees", "Boss Seeds"],
+                ["simulacrum"] = ["Start Next Round"],
+                ["fates"] = ["Fate Encounters"],
+                ["conquerors"] = ["Search Corpse", "War Provisions"]
+            };
+
+            foreach (var pair in expected)
+            {
+                var groupEntries = entries.Where(x => x.GroupId == pair.Key).ToArray();
+                groupEntries.Select(x => x.DisplayName).Should().Equal(pair.Value);
+                groupEntries.Should().OnlyContain(x => MechanicSettingsVisibility.IsVisible(x, pair.Key == "conquerors"));
+                groupEntries.Should().OnlyContain(x => !MechanicSettingsVisibility.IsVisible(x, pair.Key != "conquerors"));
+                var group = new MechanicToggleGroupEntry(pair.Key, pair.Key);
+                ClickItSettings.SetMechanicGroupState(pair.Key, entries, false);
+                ClickItSettings.ShouldRenderMechanicGroup(group, entries, true, "").Should().BeTrue();
+                ClickItSettings.ShouldRenderMechanicGroup(group, entries, false, "").Should().BeFalse();
+                ClickItSettings.SetMechanicGroupState(pair.Key, entries, true);
+                ClickItSettings.ShouldRenderMechanicGroup(group, entries, true, "").Should().BeFalse();
+                ClickItSettings.ShouldRenderMechanicGroup(group, entries, false, "").Should().BeTrue();
+            }
+
+            settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.Betrayal).DefaultEnabled.Should().BeFalse();
         }
 
         [TestMethod]
@@ -95,7 +172,7 @@ namespace ClickIt.Tests.UI
             var settings = new ClickItSettings();
             var poe2OnlyIds = new[] { MechanicIds.FaridunWarCache, MechanicIds.ImpaledCorpse, MechanicIds.EffigyChest, MechanicIds.KethChest, MechanicIds.KethLowerChest, MechanicIds.UnrememberedChest, MechanicIds.DesharCorpseChest, MechanicIds.PathOfMourningChests, MechanicIds.SandsweptMarshBasket, MechanicIds.JungleRuinsChests, MechanicIds.VenomCryptsSarcophagi, MechanicIds.VenomCryptsVial, MechanicIds.ChimeralWetlandsChests, MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.TreasuryDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.SekhemasCaches, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.SanctumBasicChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon, MechanicIds.Conquerors };
             settings.GetMechanicTableEntries().Should().OnlyContain(entry =>
-                MechanicSettingsVisibility.IsVisible(entry, isPoE2: false) == (!poe2OnlyIds.Contains(entry.Id) && entry.Id != MechanicIds.SetAblaze));
+                MechanicSettingsVisibility.IsVisible(entry, isPoE2: false) == (!poe2OnlyIds.Contains(entry.Id) && entry.Id != MechanicIds.SetAblaze && entry.Id != MechanicIds.UltimatumEntrancePedestal && entry.Id != MechanicIds.ConquerorsCorpse && entry.Id != MechanicIds.ConquerorsWarProvisions));
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.Blight, isPoE2: true).Should().BeFalse();
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.DelveAzuriteOnGround, isPoE2: true).Should().BeFalse();
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.Items, isPoE2: true).Should().BeTrue();

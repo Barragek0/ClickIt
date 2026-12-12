@@ -63,33 +63,21 @@ namespace ClickIt.UI.Settings.Panels
                     _essenceCorruptionPanelRenderer.DrawPanel();
 
             }
-            else if (string.Equals(entryId, MechanicIds.Conquerors, StringComparison.OrdinalIgnoreCase))
-            {
-                bool searchCorpse = _settings.ClickConquerorsCorpse.Value;
-                if (SettingsUiRenderHelpers.DrawCheckbox("Search Corpse##ConquerorsCorpse", ref searchCorpse, GetSettingTextColor(searchCorpse)))
-                    _settings.ClickConquerorsCorpse.Value = searchCorpse;
-                bool warProvisions = _settings.ClickConquerorsWarProvisions.Value;
-                if (SettingsUiRenderHelpers.DrawCheckbox("War Provisions##ConquerorsWarProvisions", ref warProvisions, GetSettingTextColor(warProvisions)))
-                    _settings.ClickConquerorsWarProvisions.Value = warProvisions;
-            }
-            else if (string.Equals(entryId, MechanicIds.Betrayal, StringComparison.OrdinalIgnoreCase))
-                SettingsUiRenderHelpers.DrawToggleNodeControl("Corpse Sculpture##BetrayalCorpseSculpture",
-                    _settings.ClickBetrayalCorpseSculpture,
-                    "Click Corpse Sculptures independently of other Betrayal interactions.",
-                    GetSettingTextColor(_settings.ClickBetrayalCorpseSculpture.Value));
             else if (string.Equals(entryId, MechanicIds.Fates, StringComparison.OrdinalIgnoreCase))
             {
-                bool available = _settings.TransientState.RuntimeCache.AutoAuguryPluginAvailable;
-                ImGui.BeginDisabled(!available);
-                SettingsUiRenderHelpers.DrawToggleNodeControl(
-                    "Choose AutoAugury Recommendations##FatesAutoAugury",
-                    _settings.ClickRecommendedFates,
-                    "Follow AutoAugury's recommended Fates while the click key is active.\nAt a Cauldron, select its recommended Fate. At the boss, place its recommended Fates in order and confirm.\nRequires the AutoAugury plugin to be enabled, available via PluginUpdater.",
-                    GetSettingTextColor(available && AutoAuguryFatesClickService.IsEnabledBySettings(_settings)));
-                ImGui.EndDisabled();
-
-                if (!available)
-                    ImGui.TextDisabled("Requires AutoAugury to be enabled and running. You can download it via PluginUpdater.");
+                if (_settings.ClickFates.Value)
+                {
+                    bool available = _settings.TransientState.RuntimeCache.AutoAuguryPluginAvailable;
+                    ImGui.BeginDisabled(!available);
+                    SettingsUiRenderHelpers.DrawToggleNodeControl(
+                        "Choose AutoAugury Recommendations##FatesAutoAugury",
+                        _settings.ClickRecommendedFates,
+                        "Follow AutoAugury's recommended Fates while the click key is active. Requires AutoAugury to be enabled and running.",
+                        GetSettingTextColor(available && AutoAuguryFatesClickService.IsEnabledBySettings(_settings)));
+                    ImGui.EndDisabled();
+                    if (!available)
+                        ImGui.TextDisabled("Requires AutoAugury to be enabled and running. You can download it via PluginUpdater.");
+                }
             }
             else if (string.Equals(entryId, MechanicIds.Strongboxes, StringComparison.OrdinalIgnoreCase))
                 DrawStrongboxSettings();
@@ -106,11 +94,6 @@ namespace ClickIt.UI.Settings.Panels
             }
             else if (string.Equals(entryId, MechanicIds.Harvest, StringComparison.OrdinalIgnoreCase))
             {
-                SettingsUiRenderHelpers.DrawToggleNodeControl(
-                    "Boss Seeds##HarvestBossSeeds",
-                    _settings.HarvestBossSeeds,
-                    "Click Harvest boss seeds independently of opening regular Harvest trees.",
-                    GetSettingTextColor(_settings.HarvestBossSeeds.Value));
                 bool harvestEnabled = _settings.ClickHarvest.Value;
                 ImGui.BeginDisabled(!harvestEnabled);
                 SettingsUiRenderHelpers.DrawToggleNodeControl(
@@ -159,7 +142,7 @@ namespace ClickIt.UI.Settings.Panels
                     ImGui.EndDisabled();
                 }
                 if (!harvestEnabled)
-                    SettingsUiRenderHelpers.DrawWrappedText("Disabled settings above will have no effect while Harvest is in the Don't Click column. Move harvest back to the Click column to enable these settings.", new Vector4(0.65f, 0.65f, 0.65f, 1f), 1f);
+                    SettingsUiRenderHelpers.DrawWrappedText("Enable Harvest Trees above to use these settings.", new Vector4(0.65f, 0.65f, 0.65f, 1f), 1f);
             }
 
             else if (string.Equals(entryId, MechanicIds.Blight, StringComparison.OrdinalIgnoreCase))
@@ -264,7 +247,8 @@ namespace ClickIt.UI.Settings.Panels
 
             if (string.Equals(groupId, "ultimatum", StringComparison.OrdinalIgnoreCase))
             {
-                DrawUltimatumSettings();
+                if (!HostGame.IsPoE2)
+                    DrawUltimatumSettings();
                 return;
             }
 
