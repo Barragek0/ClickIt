@@ -75,6 +75,10 @@ namespace ClickIt.Features.Labels.Classification
             if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsTreasuryDoorPath(path))
                 return settings.ClickTreasuryDoors ? MechanicIds.TreasuryDoors : null;
 
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.SetAblazePath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickSetAblaze ? MechanicIds.SetAblaze : null;
+
             if (HostGame.IsPoE2 && IsSanctumBasicChestPath(path))
                 return GetChestMechanicIdFromConfiguredRules(settings.ClickBasicChests, settings.ClickLeagueChests,
                     settings.ClickLeagueChestsOther, settings.EnabledLeagueChestSpecificIds, type, path, string.Empty);
@@ -186,7 +190,12 @@ namespace ClickIt.Features.Labels.Classification
             bool clickKethLowerChest = false,
             bool clickUnrememberedChest = false,
             bool clickDesharCorpseChest = false,
-            bool clickPathOfMourningChests = false)
+            bool clickPathOfMourningChests = false,
+            bool clickSandsweptMarshBasket = false,
+            bool clickJungleRuinsChests = false,
+            bool clickVenomCryptsSarcophagi = false,
+            bool clickVenomCryptsVial = false,
+            bool clickChimeralWetlandsChests = false)
         {
             if (MechanicIds.IsTangledFossilInitiatorPath(path))
                 return null;
@@ -221,6 +230,17 @@ namespace ClickIt.Features.Labels.Classification
                     return clickDesharCorpseChest ? MechanicIds.BasicChests : null;
                 if (path?.Contains("2_9/Objects/TrappedChest", StringComparison.OrdinalIgnoreCase) == true)
                     return clickPathOfMourningChests ? MechanicIds.BasicChests : null;
+                if (path?.Contains("CarverTribeWickerBasketLandmark02", StringComparison.OrdinalIgnoreCase) == true)
+                    return clickSandsweptMarshBasket ? MechanicIds.BasicChests : null;
+                if (path?.Contains("PetrosphereChest", StringComparison.OrdinalIgnoreCase) == true)
+                    return clickJungleRuinsChests ? MechanicIds.BasicChests : null;
+                if (path?.Contains("VaalSarcophagusLandmark", StringComparison.OrdinalIgnoreCase) == true)
+                    return clickVenomCryptsSarcophagi ? MechanicIds.BasicChests : null;
+                if (path?.Contains("SnakeLadyPotionChest", StringComparison.OrdinalIgnoreCase) == true)
+                    return clickVenomCryptsVial ? MechanicIds.BasicChests : null;
+                if (path?.Contains("Objects/Landmark_Chest", StringComparison.OrdinalIgnoreCase) == true
+                    && path.Contains("Act3", StringComparison.OrdinalIgnoreCase))
+                    return clickChimeralWetlandsChests ? MechanicIds.BasicChests : null;
                 if (path?.Contains("Chest", StringComparison.OrdinalIgnoreCase) == true
                     && path.Contains("Keth", StringComparison.OrdinalIgnoreCase)
                     && path.Contains("LowerTemple", StringComparison.OrdinalIgnoreCase))
@@ -352,7 +372,12 @@ namespace ClickIt.Features.Labels.Classification
                 settings.ClickKethLowerChest,
                 settings.ClickUnrememberedChest,
                 settings.ClickDesharCorpseChest,
-                settings.ClickPathOfMourningChests);
+                settings.ClickPathOfMourningChests,
+                settings.ClickSandsweptMarshBasket,
+                settings.ClickJungleRuinsChests,
+                settings.ClickVenomCryptsSarcophagi,
+                settings.ClickVenomCryptsVial,
+                settings.ClickChimeralWetlandsChests);
             if (!string.IsNullOrWhiteSpace(chest))
                 return chest;
 

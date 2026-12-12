@@ -98,6 +98,7 @@ namespace ClickIt.Shared.Game
                 || (HostGame.IsPoE2 && (MechanicClassifier.IsAbyssDoorPath(path) || MechanicClassifier.IsTreasuryDoorPath(path)))
                 || (HostGame.IsPoE2 && path.Contains(Constants.Sanctum, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.VaalBeaconPath, StringComparison.OrdinalIgnoreCase))
+                || (HostGame.IsPoE2 && path.Contains(MechanicIds.SetAblazePath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.ConquerorsCorpsePath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.ConquerorsWarProvisionsPath, StringComparison.OrdinalIgnoreCase))
                 || path.Contains(MechanicIds.BeyondInitiatorPath, StringComparison.OrdinalIgnoreCase)

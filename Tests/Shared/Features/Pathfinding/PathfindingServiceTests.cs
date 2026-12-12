@@ -487,7 +487,108 @@ namespace ClickIt.Tests.Features.Pathfinding
         }
 
         [TestMethod]
-        public void ClearLatestPath_ResetsPathSnapshot()
+        public void FailedSearchDiagnostics_ShowExploredSideOfBarrierAndExhaustedFrontier()
+        {
+            bool[][] grid = CreateGrid(width: 7, height: 5, defaultValue: true);
+            for (int y = 0; y < 5; y++)
+                grid[y][3] = false;
+            var start = new PathfindingService.GridPoint(1, 2);
+            var target = new PathfindingService.GridPoint(5, 2);
+            var resolved = new PathfindingService.GridPoint(4, 2);
+
+            _gridSearch.FindPathAStar(grid, start, resolved, 100, out int expanded).Should().BeNull();
+            var (summary, map) = _gridSearch.DescribeFailedSearch(grid, target, resolved, expanded, 100, true);
+
+            summary.Should().Contain("frontier exhausted").And.Contain("nearest explored=(2,2)");
+            map.Should().Contain("xx#GT");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void FailedSearch_ApproachesTargetOnExploredSideOfBlockedSarcophagus()
+        {
+            bool[][] grid = CreateGrid(width: 50, height: 50, defaultValue: true);
+            for (int y = 16; y <= 28; y++)
+                Array.Fill(grid[y], false);
+            var start = new PathfindingService.GridPoint(35, 40);
+            var target = new PathfindingService.GridPoint(22, 22);
+            var inaccessibleGoal = new PathfindingService.GridPoint(22, 15);
+
+            _gridSearch.FindPathAStar(grid, start, inaccessibleGoal, 5000, out int expanded).Should().BeNull();
+            expanded.Should().BeGreaterThan(0);
+            var path = _gridSearch.BuildExploredApproachPath(grid, start, target, 18);
+
+            path.Should().NotBeNull();
+            path!.First().Should().Be(start);
+            path!.Last().Should().Be(new PathfindingService.GridPoint(33, 36));
+            path.Should().OnlyContain(point => grid[point.Y][point.X] && point.Y >= 29);
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void FailedSearch_DoesNotReturnAnApproachWithoutProgressOrNearbyExploration()
+        {
+            bool[][] grid = CreateGrid(width: 100, height: 3, defaultValue: true);
+            var start = new PathfindingService.GridPoint(0, 1);
+            var target = new PathfindingService.GridPoint(99, 1);
+            _gridSearch.FindPathAStar(grid, start, target, 2, out _).Should().BeNull();
+            _gridSearch.BuildExploredApproachPath(grid, start, target, 18).Should().BeNull();
+
+            bool[][] isolated = CreateGrid(width: 3, height: 3, defaultValue: false);
+            isolated[1][1] = true;
+            isolated[0][0] = true;
+            var isolatedStart = new PathfindingService.GridPoint(1, 1);
+            var isolatedTarget = new PathfindingService.GridPoint(2, 1);
+            _gridSearch.FindPathAStar(isolated, isolatedStart, new(0, 0), 10, out _);
+            _gridSearch.BuildExploredApproachPath(isolated, isolatedStart, isolatedTarget, 18).Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void FailedSearchDiagnostics_DistinguishBudgetLimitFromExhaustion()
+        {
+            bool[][] grid = CreateGrid(width: 100, height: 3, defaultValue: true);
+            var start = new PathfindingService.GridPoint(0, 1);
+            var target = new PathfindingService.GridPoint(99, 1);
+
+            _gridSearch.FindPathAStar(grid, start, target, 2, out int expanded).Should().BeNull();
+            var (summary, _) = _gridSearch.DescribeFailedSearch(grid, target, target, expanded, 2, false);
+
+            summary.Should().Contain("budget reached").And.Contain("none in target area");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void FailedPathSnapshot_PreservesGoalAndTargetForDiagnostics()
+        {
+            var state = new PathfindingService().RuntimeState;
+            var start = new PathfindingService.GridPoint(453, 711);
+            var requested = new PathfindingService.GridPoint(343, 670);
+            var resolved = new PathfindingService.GridPoint(343, 663);
+            state.MarkPathBuildAttempt();
+            state.SetGoalResolutionDebugSnapshot(start, requested, resolved, false, "Direct goal");
+
+            state.SetFailedPathBuildSnapshot(50000, 21, "Metadata/Chests/Test", "No route", "budget reached", "map");
+
+            var snapshot = state.GetDebugSnapshot();
+            snapshot.LastTargetPath.Should().Be("Metadata/Chests/Test");
+            snapshot.LastResolvedGoal.Should().Be(resolved);
+            snapshot.LastRequestedGoal.Should().Be(requested);
+            snapshot.SearchSummary.Should().Be("budget reached");
+            snapshot.GoalAreaMap.Should().Be("map");
+
+            state.ClearLatestPath();
+            snapshot = state.GetDebugSnapshot();
+            snapshot.LastTargetPath.Should().Be("Metadata/Chests/Test");
+            snapshot.LastResolvedGoal.Should().Be(resolved);
+            snapshot.LastFailureReason.Should().Be("No route");
+            snapshot.GoalAreaMap.Should().Be("map");
+            snapshot.HasActivePath.Should().BeFalse();
+            snapshot.LastAttemptAgeMs.Should().NotBeNull();
+        }
+
+        [TestMethod]
+        public void ClearLatestPath_StopsUsingPathButPreservesLastAttempt()
         {
             var service = new PathfindingService();
 
@@ -508,7 +609,8 @@ namespace ClickIt.Tests.Features.Pathfinding
 
             service.GetLatestGridPath().Count.Should().Be(0);
             service.GetLatestScreenPath().Count.Should().Be(0);
-            service.GetDebugSnapshot().LastTargetPath.Should().BeEmpty();
+            service.GetDebugSnapshot().LastTargetPath.Should().Be("Metadata/SomeTarget");
+            service.GetDebugSnapshot().HasActivePath.Should().BeFalse();
         }
 
         [TestMethod]

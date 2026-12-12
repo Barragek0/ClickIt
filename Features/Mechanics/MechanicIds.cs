@@ -13,6 +13,11 @@ namespace ClickIt.Features.Mechanics
         public const string UnrememberedChest = "unremembered-chest";
         public const string DesharCorpseChest = "deshar-corpse-chest";
         public const string PathOfMourningChests = "path-of-mourning-chests";
+        public const string SandsweptMarshBasket = "sandswept-marsh-basket";
+        public const string JungleRuinsChests = "jungle-ruins-chests";
+        public const string VenomCryptsSarcophagi = "venom-crypts-sarcophagi";
+        public const string VenomCryptsVial = "venom-crypts-vial";
+        public const string ChimeralWetlandsChests = "chimeral-wetlands-chests";
         public const string LeagueChests = "league-chests";
         public const string LeagueChestsOther = "league-chests-other";
         public const string MirageGoldenDjinnCache = "mirage-golden-djinn-cache";
@@ -48,6 +53,8 @@ namespace ClickIt.Features.Mechanics
         public const string ConquerorsWarProvisionsPath = "Conquerors/ItemContainers/PickOne";
         public const string VaalBeacon = "vaal-beacon";
         public const string VaalBeaconPath = "LeagueIncursionNew/IncursionPedestalEncounter";
+        public const string SetAblaze = "set-ablaze";
+        public const string SetAblazePath = "Objects/BurningManEffigy";
         public const string DelveResonatorStash = "delve-resonator-stash";
         public const string DelveFossil = "delve-fossil";
         public const string DelveEssence = "delve-essence";

@@ -129,6 +129,97 @@ namespace ClickIt.Features.Pathfinding.Grid
             return null;
         }
 
+        internal (string Summary, string Map) DescribeFailedSearch(bool[][] walkable, PathfindingService.GridPoint requestedGoal, PathfindingService.GridPoint resolvedGoal, int expandedNodes, int budget, bool terrainFromCache)
+        {
+            if (expandedNodes <= 0 || !TryGetGridDimensions(walkable, out int width, out int height))
+                return ("Search did not expand any nodes.", string.Empty);
+
+            const int radius = 18;
+            int exploredNear = 0;
+            int nearestSquared = int.MaxValue;
+            PathfindingService.GridPoint nearest = default;
+            System.Text.StringBuilder map = new((radius * 2 + 2) * (radius * 2 + 1));
+            for (int y = requestedGoal.Y - radius; y <= requestedGoal.Y + radius; y++)
+            {
+                for (int x = requestedGoal.X - radius; x <= requestedGoal.X + radius; x++)
+                {
+                    char cell = '?';
+                    if (x >= 0 && x < width && y >= 0 && y < height)
+                    {
+                        cell = walkable[y][x] ? '.' : '#';
+                        if (walkable[y][x] && _nodes.TryGetValue(ToKey(x, y, width), out SearchNode node))
+                        {
+                            cell = node.Closed ? 'x' : 'o';
+                            if (node.Closed)
+                            {
+                                exploredNear++;
+                                int dx = x - requestedGoal.X;
+                                int dy = y - requestedGoal.Y;
+                                int distanceSquared = dx * dx + dy * dy;
+                                if (distanceSquared < nearestSquared)
+                                {
+                                    nearestSquared = distanceSquared;
+                                    nearest = new(x, y);
+                                }
+                            }
+                        }
+                        if (x == resolvedGoal.X && y == resolvedGoal.Y)
+                            cell = 'G';
+                        if (x == requestedGoal.X && y == requestedGoal.Y)
+                            cell = 'T';
+                    }
+                    map.Append(cell);
+                }
+                if (y < requestedGoal.Y + radius)
+                    map.Append('\n');
+            }
+
+            string outcome = expandedNodes >= SystemMath.Max(1, budget) && _open.Count > 0 ? "budget reached" : "frontier exhausted";
+            string nearestText = exploredNear > 0 ? $"({nearest.X},{nearest.Y}), distance={SystemMath.Sqrt(nearestSquared):F1}" : "none in target area";
+            return ($"{outcome}; budget={budget}; queued={_open.Count}; terrain when sampled={(terrainFromCache ? "cached" : "rebuilt")}; explored within {radius} tiles={exploredNear}; nearest explored={nearestText} (sample reused for up to 1s)", map.ToString());
+        }
+
+        internal List<PathfindingService.GridPoint>? BuildExploredApproachPath(bool[][] walkable, PathfindingService.GridPoint start, PathfindingService.GridPoint target, int radius)
+        {
+            if (!TryGetGridDimensions(walkable, out int width, out int height) || radius <= 0)
+                return null;
+
+            long startDx = (long)start.X - target.X;
+            long startDy = (long)start.Y - target.Y;
+            long startDistanceSquared = startDx * startDx + startDy * startDy;
+            long bestPlayerDistanceSquared = long.MaxValue;
+            long bestTargetDistanceSquared = long.MaxValue;
+            int bestKey = -1;
+            for (int y = SystemMath.Max(0, target.Y - radius); y <= SystemMath.Min(height - 1, target.Y + radius); y++)
+            {
+                for (int x = SystemMath.Max(0, target.X - radius); x <= SystemMath.Min(width - 1, target.X + radius); x++)
+                {
+                    long dx = (long)x - target.X;
+                    long dy = (long)y - target.Y;
+                    long distanceSquared = dx * dx + dy * dy;
+                    if (distanceSquared > (long)radius * radius || distanceSquared >= startDistanceSquared || !walkable[y][x])
+                        continue;
+
+                    long playerDx = (long)x - start.X;
+                    long playerDy = (long)y - start.Y;
+                    long playerDistanceSquared = playerDx * playerDx + playerDy * playerDy;
+                    if (playerDistanceSquared > bestPlayerDistanceSquared
+                        || (playerDistanceSquared == bestPlayerDistanceSquared && distanceSquared >= bestTargetDistanceSquared))
+                        continue;
+
+                    int key = ToKey(x, y, width);
+                    if (!_nodes.TryGetValue(key, out SearchNode node) || !node.Closed)
+                        continue;
+
+                    bestPlayerDistanceSquared = playerDistanceSquared;
+                    bestTargetDistanceSquared = distanceSquared;
+                    bestKey = key;
+                }
+            }
+
+            return bestKey >= 0 ? BuildPathFromParents(bestKey, width) : null;
+        }
+
         internal static bool TryResolveWalkableGoal(bool[][] walkable, PathfindingService.GridPoint desiredGoal, int maxRadius, out PathfindingService.GridPoint resolvedGoal)
         {
             resolvedGoal = desiredGoal;

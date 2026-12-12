@@ -242,6 +242,23 @@ namespace ClickIt.Tests.UI
 
         [DataTestMethod]
         [TestCategory("Regression")]
+        [DataRow("StrongBoxes/CasterStrongbox")]
+        [DataRow("Metadata/Chests/StrongBoxes/CasterStrongboxHigh")]
+        public void ArcaneStrongbox_UsesObservedPoE2Metadata(string path)
+        {
+            var settings = new ClickItSettings { StrongboxClickIds = ["arcane"], StrongboxDontClickIds = ["regular"] };
+            IReadOnlyList<string> click = settings.GetStrongboxClickMetadataIdentifiers();
+            IReadOnlyList<string> dontClick = settings.GetStrongboxDontClickMetadataIdentifiers();
+
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, click).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, dontClick).Should().BeFalse();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("StrongBoxes/ResearchStrongbox", string.Empty, click).Should().BeFalse();
+            StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, click, dontClick, false).Should().BeTrue();
+            StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, dontClick, click, false).Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
         [DataRow("Chests/StrongBoxes/LargeStrongboxHigh")]
         [DataRow("Metadata/Chests/StrongBoxes/LargeStrongboxHigh")]
         public void LargeStrongbox_UsesItsObservedPoE2MetadataWithoutMatchingRegular(string path)
@@ -374,7 +391,7 @@ namespace ClickIt.Tests.UI
             const string path = "Metadata/Terrain/Caravan/DreadnoughtMarakethChestQuarryLandmark";
             var settings = new ClickItSettings();
             var entries = settings.GetMechanicTableEntries().Where(x => x.GroupId == "basic-chests").ToArray();
-            entries.Select(x => x.DisplayName).Should().Equal("Mawdun Quarry Faridun War Cache", "Impaled Corpse", "Effigy", "Keth Chest", "Keth Lower Chest", "Deshar Unremembered", "Deshar Corpse Chest", "Path of Mourning Chests", "Other Basic Chests");
+            entries.Select(x => x.DisplayName).Should().Equal("Mawdun Quarry Faridun War Cache", "Impaled Corpse", "Effigy", "Keth Chest", "Keth Lower Chest", "Deshar Unremembered", "Deshar Corpse Chest", "Path of Mourning Chests", "Sandswept Marsh Basket", "Jungle Ruins Chests", "Venom Crypts Sarcophagi", "Venom Crypts Vial", "Chimeral Wetlands Chests", "Other Basic Chests");
             entries.Take(8).Should().OnlyContain(x => x.Subgroup == "Act 2");
             entries.Last().Subgroup.Should().BeNull();
             var entry = entries[0];
@@ -594,6 +611,158 @@ namespace ClickIt.Tests.UI
             MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Monster, path, "", clickPathOfMourningChests: true).Should().BeNull();
             settings.ClickPathOfMourningChests.Value = false;
             factory.Create(null).ClickPathOfMourningChests.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SandsweptMarshBasket_UsesActThreeSubmenuAndItsOwnSetting()
+        {
+            const string path = "Metadata/Chests/CarverTribeWickerBasketLandmark02";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.SandsweptMarshBasket);
+            entry.DisplayName.Should().Be("Sandswept Marsh Basket");
+            entry.GroupId.Should().Be("basic-chests");
+            entry.Subgroup.Should().Be("Act 3");
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            factory.Create(null).ClickSandsweptMarshBasket.Should().BeTrue();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, path.ToLowerInvariant(), "", clickSandsweptMarshBasket: true)
+                .Should().Be(MechanicIds.BasicChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, path, "", clickSandsweptMarshBasket: false).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, "Metadata/Chests/CarverTribeWickerBasketLandmark01", "", clickSandsweptMarshBasket: true).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Monster, path, "", clickSandsweptMarshBasket: true).Should().BeNull();
+            settings.ClickSandsweptMarshBasket.Value = false;
+            factory.Create(null).ClickSandsweptMarshBasket.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void JungleRuinsChests_UseActThreeSubmenuAndTheirOwnSetting()
+        {
+            const string path = "Metadata/Chests/PetrosphereChest";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.JungleRuinsChests);
+            entry.DisplayName.Should().Be("Jungle Ruins Chests");
+            entry.GroupId.Should().Be("basic-chests");
+            entry.Subgroup.Should().Be("Act 3");
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            factory.Create(null).ClickJungleRuinsChests.Should().BeTrue();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, path.ToLowerInvariant(), "", clickJungleRuinsChests: true)
+                .Should().Be(MechanicIds.BasicChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, path, "", clickJungleRuinsChests: false).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, "Metadata/Chests/OtherChest", "", clickJungleRuinsChests: true).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Monster, path, "", clickJungleRuinsChests: true).Should().BeNull();
+            settings.ClickJungleRuinsChests.Value = false;
+            factory.Create(null).ClickJungleRuinsChests.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void VenomCryptsSarcophagi_UseActThreeSubmenuAndTheirOwnSetting()
+        {
+            const string path = "Metadata/Chests/VaalSarcophagusLandmark";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.VenomCryptsSarcophagi);
+            entry.DisplayName.Should().Be("Venom Crypts Sarcophagi");
+            entry.GroupId.Should().Be("basic-chests");
+            entry.Subgroup.Should().Be("Act 3");
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            factory.Create(null).ClickVenomCryptsSarcophagi.Should().BeTrue();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, path.ToLowerInvariant(), "", clickVenomCryptsSarcophagi: true)
+                .Should().Be(MechanicIds.BasicChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, path, "", clickVenomCryptsSarcophagi: false).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, "Metadata/Chests/OtherSarcophagus", "", clickVenomCryptsSarcophagi: true).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Monster, path, "", clickVenomCryptsSarcophagi: true).Should().BeNull();
+            settings.ClickVenomCryptsSarcophagi.Value = false;
+            factory.Create(null).ClickVenomCryptsSarcophagi.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void VenomCryptsVial_UsesActThreeSubmenuAndItsOwnSetting()
+        {
+            const string path = "Metadata/Chests/SnakeLadyPotionChest";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.VenomCryptsVial);
+            entry.DisplayName.Should().Be("Venom Crypts Vial");
+            entry.GroupId.Should().Be("basic-chests");
+            entry.Subgroup.Should().Be("Act 3");
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            factory.Create(null).ClickVenomCryptsVial.Should().BeTrue();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, path.ToLowerInvariant(), "", clickVenomCryptsVial: true)
+                .Should().Be(MechanicIds.BasicChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, path, "", clickVenomCryptsVial: false).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, "Metadata/Chests/OtherPotionChest", "", clickVenomCryptsVial: true).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Monster, path, "", clickVenomCryptsVial: true).Should().BeNull();
+            settings.ClickVenomCryptsVial.Value = false;
+            factory.Create(null).ClickVenomCryptsVial.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ChimeralWetlandsChests_RequireBothMetadataFragmentsAndUseTheirOwnSetting()
+        {
+            const string path = "Metadata/Terrain/Gallows/Act3/3_4/Objects/Landmark_Chest";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.ChimeralWetlandsChests);
+            entry.DisplayName.Should().Be("Chimeral Wetlands Chests");
+            entry.GroupId.Should().Be("basic-chests");
+            entry.Subgroup.Should().Be("Act 3");
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            factory.Create(null).ClickChimeralWetlandsChests.Should().BeTrue();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, path.ToLowerInvariant(), "", clickChimeralWetlandsChests: true)
+                .Should().Be(MechanicIds.BasicChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, path, "", clickChimeralWetlandsChests: false).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, "Metadata/Terrain/Act2/Objects/Landmark_Chest", "", clickChimeralWetlandsChests: true).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, "Metadata/Terrain/Act3/Objects/OtherChest", "", clickChimeralWetlandsChests: true).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Monster, path, "", clickChimeralWetlandsChests: true).Should().BeNull();
+            settings.ClickChimeralWetlandsChests.Value = false;
+            factory.Create(null).ClickChimeralWetlandsChests.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SetAblaze_UsesItsOwnEnabledSettingAndPoE2Metadata()
+        {
+            const string path = "Metadata/Terrain/Act3/Objects/BurningManEffigy";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.SetAblaze);
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+
+            entry.GroupId.Should().Be("miscellaneous");
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!)
+                .Should().Be(MechanicIds.SetAblaze);
+            settings.ClickSetAblaze.Value = false;
+            settings.ClickBasicChests.Value = true;
+            factory.Create(null).ClickSetAblaze.Should().BeFalse();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Act3/Objects/OtherEffigy").Should().BeFalse();
         }
 
         [TestMethod]

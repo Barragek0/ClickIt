@@ -21,6 +21,8 @@ namespace ClickIt.Features.Pathfinding.Runtime
         private PathfindingService.GridPoint _lastResolvedGoal;
         private bool _lastGoalResolutionUsedFallback;
         private string _lastGoalResolutionNote = string.Empty;
+        private string _searchSummary = string.Empty;
+        private string _goalAreaMap = string.Empty;
         private OffscreenMovementDebugSnapshot _lastOffscreenMovementDebug = OffscreenMovementDebugSnapshot.Empty;
 
         internal PathfindingDebugSnapshot GetDebugSnapshot()
@@ -37,7 +39,13 @@ namespace ClickIt.Features.Pathfinding.Runtime
                 LastRequestedGoal: _lastRequestedGoal,
                 LastResolvedGoal: _lastResolvedGoal,
                 LastGoalResolutionUsedFallback: _lastGoalResolutionUsedFallback,
-                LastGoalResolutionNote: _lastGoalResolutionNote));
+                LastGoalResolutionNote: _lastGoalResolutionNote)
+            {
+                SearchSummary = _searchSummary,
+                GoalAreaMap = _goalAreaMap,
+                HasActivePath = _lastGridPath.Count > 0,
+                LastAttemptAgeMs = _lastPathBuildAttemptTickMs > 0 ? SystemMath.Max(0, Environment.TickCount64 - _lastPathBuildAttemptTickMs) : null
+            });
 
         internal IReadOnlyList<Vector2> GetLatestScreenPath()
         {
@@ -61,8 +69,8 @@ namespace ClickIt.Features.Pathfinding.Runtime
         {
             UpdateState(() =>
             {
-                ClearPathDataUnsafe(clearFailureReason: true);
-                _lastOffscreenMovementDebug = OffscreenMovementDebugSnapshot.Empty;
+                _lastGridPath = EmptyGridPath;
+                _lastScreenPath = EmptyScreenPath;
             });
         }
 
@@ -73,6 +81,11 @@ namespace ClickIt.Features.Pathfinding.Runtime
                 _terrainLoaded = false;
                 _areaDimensions = default;
                 ClearPathDataUnsafe(clearFailureReason: true);
+                _lastExpandedNodes = 0;
+                _lastComputeMs = 0;
+                _lastPathBuildAttemptTickMs = 0;
+                _lastStart = default;
+                _lastRequestedGoal = default;
                 _lastOffscreenMovementDebug = OffscreenMovementDebugSnapshot.Empty;
             });
         }
@@ -110,7 +123,7 @@ namespace ClickIt.Features.Pathfinding.Runtime
         internal void MarkPathBuildAttempt()
             => UpdateState(() => _lastPathBuildAttemptTickMs = Environment.TickCount64);
 
-        internal void SetFailedPathBuildSnapshot(int expandedNodes, long computeMs, string targetPath, string failureReason)
+        internal void SetFailedPathBuildSnapshot(int expandedNodes, long computeMs, string targetPath, string failureReason, string searchSummary, string goalAreaMap)
         {
             UpdateState(() =>
             {
@@ -118,7 +131,11 @@ namespace ClickIt.Features.Pathfinding.Runtime
                 _lastComputeMs = computeMs;
                 _lastTargetPath = targetPath;
                 _lastFailureReason = failureReason;
-                ClearPathDataUnsafe(clearFailureReason: false);
+                _lastGridPath = EmptyGridPath;
+                _lastScreenPath = EmptyScreenPath;
+                _lastPathLength = 0;
+                _searchSummary = searchSummary;
+                _goalAreaMap = goalAreaMap;
             });
         }
 
@@ -147,6 +164,8 @@ namespace ClickIt.Features.Pathfinding.Runtime
                 _lastComputeMs = computeMs;
                 _lastPathLength = gridPath.Count;
                 _lastFailureReason = string.Empty;
+                _searchSummary = string.Empty;
+                _goalAreaMap = string.Empty;
                 _lastTargetPath = targetPath;
                 _lastGridPath = gridPath;
                 _lastScreenPath = screenPath;
@@ -188,6 +207,8 @@ namespace ClickIt.Features.Pathfinding.Runtime
             _lastResolvedGoal = default;
             _lastGoalResolutionUsedFallback = false;
             _lastGoalResolutionNote = string.Empty;
+            _searchSummary = string.Empty;
+            _goalAreaMap = string.Empty;
 
             if (clearFailureReason)
                 _lastFailureReason = string.Empty;

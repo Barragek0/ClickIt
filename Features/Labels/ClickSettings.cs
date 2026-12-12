@@ -18,6 +18,11 @@ namespace ClickIt.Features.Labels
         public bool ClickUnrememberedChest { get; set; }
         public bool ClickDesharCorpseChest { get; set; }
         public bool ClickPathOfMourningChests { get; set; }
+        public bool ClickSandsweptMarshBasket { get; set; }
+        public bool ClickJungleRuinsChests { get; set; }
+        public bool ClickVenomCryptsSarcophagi { get; set; }
+        public bool ClickVenomCryptsVial { get; set; }
+        public bool ClickChimeralWetlandsChests { get; set; }
         public bool ClickLeagueChests { get; set; }
         public bool ClickLeagueChestsOther { get; set; }
         public IReadOnlySet<string> EnabledLeagueChestSpecificIds { get; set; }
@@ -58,6 +63,7 @@ namespace ClickIt.Features.Labels
         public bool ClickCrafting { get; set; }
         public bool ClickBreach { get; set; }
         public bool ClickVaalBeacon { get; set; }
+        public bool ClickSetAblaze { get; set; }
         public bool ClickConquerorsCorpse { get; set; }
         public bool ClickConquerorsWarProvisions { get; set; }
         public bool ClickSettlersOre { get; set; }

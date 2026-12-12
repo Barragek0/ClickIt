@@ -17,6 +17,7 @@
             service.RuntimeState.SetLatestPathState(
                 [new PathfindingService.GridPoint(0, 0), new PathfindingService.GridPoint(1, 0)],
                 [new Vector2(10, 10), new Vector2(20, 10)], "PreviousArea");
+            service.RuntimeState.MarkPathBuildAttempt();
 
             service.ReleasePreviousArea(EntityEventHub.Instance.AreaRevision + 1);
 
@@ -26,6 +27,8 @@
             service.GetLatestGridPath().Should().BeEmpty();
             service.GetLatestScreenPath().Should().BeEmpty();
             service.GetDebugSnapshot().TerrainLoaded.Should().BeFalse();
+            service.GetDebugSnapshot().LastTargetPath.Should().BeEmpty();
+            service.GetDebugSnapshot().LastAttemptAgeMs.Should().BeNull();
         }
 
         [TestMethod]

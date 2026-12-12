@@ -1014,6 +1014,8 @@ internal sealed partial class ImGuiDebugOverlay(
 
         PathfindingDebugSnapshot data = pf.Pathfinding;
 
+        DrawLiteralColored(CMuted, $"Last attempt: {(data.LastAttemptAgeMs.HasValue ? $"{data.LastAttemptAgeMs.Value} ms ago" : "none")} | Active path: {data.HasActivePath}");
+
         ImGui.Spacing();
         InlineRow(
             ("Terrain", BoolStr(data.TerrainLoaded), BoolColor(data.TerrainLoaded)),
@@ -1035,6 +1037,15 @@ internal sealed partial class ImGuiDebugOverlay(
 
         if (!string.IsNullOrWhiteSpace(data.LastFailureReason))
             DrawLiteralColored(CError, $"Failure: {data.LastFailureReason}");
+
+        if (!string.IsNullOrWhiteSpace(data.SearchSummary))
+            DrawLiteralWrapped($"Search: {data.SearchSummary}");
+        if (!string.IsNullOrWhiteSpace(data.GoalAreaMap) && ImGui.TreeNode("Goal area terrain and search"))
+        {
+            DrawLiteralWrapped("T target, G selected goal, # blocked, . unvisited, x explored, o discovered, ? outside grid. Map centered on target; grid Y increases downward.");
+            ImGui.TextUnformatted(data.GoalAreaMap);
+            ImGui.TreePop();
+        }
 
         DrawLiteralWrapped($"Target Path: {data.LastTargetPath ?? "<none>"}");
 
@@ -2196,12 +2207,22 @@ internal sealed partial class ImGuiDebugOverlay(
             {
                 PathfindingDebugSnapshot data = pf.Pathfinding;
                 sb.AppendLine($"  Terrain Loaded: {data.TerrainLoaded}");
+                sb.AppendLine($"  Last Attempt Age: {(data.LastAttemptAgeMs.HasValue ? $"{data.LastAttemptAgeMs.Value} ms" : "none")}");
+                sb.AppendLine($"  Active Path: {data.HasActivePath}");
                 sb.AppendLine($"  Grid: {data.AreaWidth} x {data.AreaHeight}");
                 sb.AppendLine($"  Expanded Nodes: {data.LastExpandedNodes}");
                 sb.AppendLine($"  Path Length: {data.LastPathLength}");
                 sb.AppendLine($"  Compute: {data.LastComputeMs} ms");
                 sb.AppendLine($"  Goal Mode: {(data.LastGoalResolutionUsedFallback ? "Fallback" : "Direct")}");
                 sb.AppendLine($"  Start=({data.LastStart.X},{data.LastStart.Y}) Req=({data.LastRequestedGoal.X},{data.LastRequestedGoal.Y}) Res=({data.LastResolvedGoal.X},{data.LastResolvedGoal.Y})");
+                if (!string.IsNullOrWhiteSpace(data.SearchSummary))
+                    sb.AppendLine($"  Search: {data.SearchSummary}");
+                if (!string.IsNullOrWhiteSpace(data.GoalAreaMap))
+                {
+                    sb.AppendLine("  Goal area (target at center; Y increases downward): T target, G selected goal, # blocked, . unvisited, x explored, o discovered, ? outside grid");
+                    foreach (string row in data.GoalAreaMap.Split('\n'))
+                        sb.AppendLine($"    {row}");
+                }
                 if (!string.IsNullOrWhiteSpace(data.LastGoalResolutionNote))
                     sb.AppendLine($"  Goal Note: {data.LastGoalResolutionNote}");
                 if (!string.IsNullOrWhiteSpace(data.LastFailureReason))

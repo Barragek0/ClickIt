@@ -21,6 +21,7 @@ namespace ClickIt.UI.Settings.Panels
             new("doors", "Doors"),
             new("league-chests", "League Mechanic Chests"),
             new("basic-chests", "Basic Chests"),
+            new("miscellaneous", "Miscellaneous"),
             new("ritual-altars", "Ritual"),
             new("settlers", "Settlers"),
             new("delve", "Delve"),
@@ -40,6 +41,7 @@ namespace ClickIt.UI.Settings.Panels
             "heist",
             "doors",
             "basic-chests",
+            "miscellaneous",
             "delve",
             "ultimatum",
             "altars"
@@ -288,6 +290,14 @@ namespace ClickIt.UI.Settings.Panels
         private void DrawMechanicGroupSubmenu(string listId, MechanicToggleGroupEntry group, IReadOnlyList<MechanicToggleTableEntry> entries)
         {
             ImGui.Indent();
+
+            if (string.Equals(group.Id, "miscellaneous", StringComparison.OrdinalIgnoreCase))
+            {
+                SettingsUiRenderHelpers.DrawWrappedText(
+                    "General interactions with objects that do not fit another mechanics category.",
+                    new Vector4(0.65f, 0.65f, 0.65f, 1f));
+                ImGui.Spacing();
+            }
 
             if (string.Equals(group.Id, "league-chests", StringComparison.OrdinalIgnoreCase))
             {

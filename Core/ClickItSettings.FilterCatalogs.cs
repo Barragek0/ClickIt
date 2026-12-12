@@ -163,7 +163,7 @@ namespace ClickIt
             new("opalescent", "Opalescent Strongbox (jewels)", ["all:StrongBox|Jewels"], ItemCategoryCatalog.Game.PoE1),
             new("unique-strongbox", "Unique Strongboxes (varies)", ["special:strongbox-unique"], PoE2MetadataIdentifiers: ["special:strongbox-unique"]),
             new("vaal-vessel", "Vaal Vessel (corrupted items)", ["all:StrongBoxes|Vaal"], ItemCategoryCatalog.Game.PoE1),
-            new("arcane", "Arcane Strongbox (caster weapons and foci)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Arcane|Strongbox"]),
+            new("arcane", "Arcane Strongbox (caster weapons and foci)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Caster|Strongbox"]),
             new("researcher", "Researcher's Strongbox (currency)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Research|Strongbox"]),
             new("solidified-corruption", "Solidified Corruption", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Solidified|Corruption"]),
             new("abyssal-trove", "Abyssal Trove Strongbox (mixed loot)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Trove"]),

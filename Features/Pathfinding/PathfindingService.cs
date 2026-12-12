@@ -18,6 +18,13 @@ namespace ClickIt.Features.Pathfinding
         private readonly PathGridSearch _gridSearch = new();
         private readonly Lock _gridSearchLock = new();
         private long _lastNoRouteTerrainRefreshMs;
+        private long _lastGoalDiagnosticMs;
+        private GridPoint _diagnosticStart;
+        private GridPoint _diagnosticRequestedGoal;
+        private GridPoint _diagnosticResolvedGoal;
+        private int _diagnosticBudget;
+        private string _diagnosticSummary = string.Empty;
+        private string _diagnosticMap = string.Empty;
         private int _areaRevision = EntityEventHub.Instance.AreaRevision;
         private readonly DedupEventBuffer _debugEvents = new();
 
@@ -72,6 +79,9 @@ namespace ClickIt.Features.Pathfinding
             _terrainCache.OwnerChange = default;
             _gridSearch.ReleaseStorage();
             _lastNoRouteTerrainRefreshMs = 0;
+            _lastGoalDiagnosticMs = 0;
+            _diagnosticSummary = string.Empty;
+            _diagnosticMap = string.Empty;
             RuntimeState.ClearTerrain();
         }
 
@@ -81,8 +91,8 @@ namespace ClickIt.Features.Pathfinding
         private void MarkPathBuildAttempt()
             => RuntimeState.MarkPathBuildAttempt();
 
-        private void SetFailedPathBuildSnapshot(int expandedNodes, long computeMs, string targetPath, string failureReason)
-            => RuntimeState.SetFailedPathBuildSnapshot(expandedNodes, computeMs, targetPath, failureReason);
+        private void SetFailedPathBuildSnapshot(int expandedNodes, long computeMs, string targetPath, string failureReason, string searchSummary, string goalAreaMap)
+            => RuntimeState.SetFailedPathBuildSnapshot(expandedNodes, computeMs, targetPath, failureReason, searchSummary, goalAreaMap);
 
         private void SetSuccessfulPathBuildSnapshot(
             GridPoint dims,
@@ -228,11 +238,36 @@ namespace ClickIt.Features.Pathfinding
                     AddDebugStage("Pathfind: refreshing cached terrain after no route");
                     return TryBuildPathToTargetCore(gameController, target, maxExpandedNodes, forceTerrainRefresh: true);
                 }
-                RecordBreakdown(terrainBytes, terrainMs, goalBytes, goalMs, astarBytes, astarMs, 0, 0);
-                AddDebugStage($"Pathfind: A* NO ROUTE start=({start.X},{start.Y}) goal=({walkableGoal.X},{walkableGoal.Y}) nodes={expandedNodes} ms={sw.ElapsedMilliseconds}");
-                SetFailedPathBuildSnapshot(expandedNodes, sw.ElapsedMilliseconds, target.Path ?? string.Empty,
-                    _terrainCache.UsingUnconfirmedOwner ? UnconfirmedTerrainFailureReason : AStarNoRouteFailureReason);
-                return false;
+                if (expandedNodes > 0 && !_terrainCache.UsingUnconfirmedOwner && !usedGoalFallback)
+                {
+                    gridPath = _gridSearch.BuildExploredApproachPath(walkable, start, goal, radius: 18);
+                    if (gridPath is { Count: > 1 })
+                    {
+                        walkableGoal = gridPath[^1];
+                        usedGoalFallback = true;
+                        SetGoalResolutionDebugSnapshot(start, goal, walkableGoal, true, "Using an explored approach tile near the target after the direct goal failed.");
+                        AddDebugStage($"Pathfind: explored approach start=({start.X},{start.Y}) target=({goal.X},{goal.Y}) res=({walkableGoal.X},{walkableGoal.Y}) nodes={expandedNodes}");
+                    }
+                }
+                if (gridPath == null || gridPath.Count <= 1)
+                {
+                    int budget = SystemMath.Max(100, maxExpandedNodes);
+                    if (!terrainFromCache || _lastGoalDiagnosticMs == 0 || now - _lastGoalDiagnosticMs >= 1000
+                        || _diagnosticStart != start || _diagnosticRequestedGoal != goal || _diagnosticResolvedGoal != walkableGoal || _diagnosticBudget != budget)
+                    {
+                        (_diagnosticSummary, _diagnosticMap) = _gridSearch.DescribeFailedSearch(walkable, goal, walkableGoal, expandedNodes, budget, terrainFromCache);
+                        _diagnosticStart = start;
+                        _diagnosticRequestedGoal = goal;
+                        _diagnosticResolvedGoal = walkableGoal;
+                        _diagnosticBudget = budget;
+                        _lastGoalDiagnosticMs = now;
+                    }
+                    RecordBreakdown(terrainBytes, terrainMs, goalBytes, goalMs, astarBytes, astarMs, 0, 0);
+                    AddDebugStage($"Pathfind: A* NO ROUTE start=({start.X},{start.Y}) goal=({walkableGoal.X},{walkableGoal.Y}) nodes={expandedNodes} ms={sw.ElapsedMilliseconds}");
+                    SetFailedPathBuildSnapshot(expandedNodes, sw.ElapsedMilliseconds, target.Path ?? string.Empty,
+                        _terrainCache.UsingUnconfirmedOwner ? UnconfirmedTerrainFailureReason : AStarNoRouteFailureReason, _diagnosticSummary, _diagnosticMap);
+                    return false;
+                }
             }
 
             AddDebugStage($"Pathfind: route OK start=({start.X},{start.Y}) goal=({walkableGoal.X},{walkableGoal.Y}) nodes={expandedNodes} len={gridPath.Count} ms={sw.ElapsedMilliseconds}");
