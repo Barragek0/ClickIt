@@ -8,6 +8,7 @@ namespace ClickIt.Features.Mechanics
         public const string FaridunWarCache = "faridun-war-cache";
         public const string ImpaledCorpse = "impaled-corpse";
         public const string EffigyChest = "effigy-chest";
+        public const string KethChest = "keth-chest";
         public const string LeagueChests = "league-chests";
         public const string LeagueChestsOther = "league-chests-other";
         public const string MirageGoldenDjinnCache = "mirage-golden-djinn-cache";

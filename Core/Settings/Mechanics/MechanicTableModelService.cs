@@ -77,6 +77,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.FaridunWarCache, "Faridun War Cache (Act 2)", settings.ClickFaridunWarCache, "basic-chests", true, Tooltip: "Always gives an Artificer's Orb."),
                 new(MechanicIds.ImpaledCorpse, "Impaled Corpse (Act 2)", settings.ClickImpaledCorpse, "basic-chests", true),
                 new(MechanicIds.EffigyChest, "Effigy (Act 2)", settings.ClickEffigyChest, "basic-chests", true),
+                new(MechanicIds.KethChest, "Keth Chest (Act 2)", settings.ClickKethChest, "basic-chests", true, Tooltip: "Rare chest containing a magic amulet."),
                 new(MechanicIds.BasicChests, HostGame.IsPoE2 ? "Other Basic Chests" : "Basic Chests", settings.ClickBasicChests, "basic-chests", false),
                 new(MechanicIds.MirageGoldenDjinnCache, "Golden Djinn's Cache", settings.ClickMirageGoldenDjinnCache, "league-chests", true, LeagueChestSubgroupMirage),
                 new(MechanicIds.MirageSilverDjinnCache, "Silver Djinn's Cache", settings.ClickMirageSilverDjinnCache, "league-chests", true, LeagueChestSubgroupMirage),

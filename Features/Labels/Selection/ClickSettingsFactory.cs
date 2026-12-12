@@ -45,6 +45,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickFaridunWarCache = HostGame.IsPoE2 && _settings.ClickFaridunWarCache.Value,
                 ClickImpaledCorpse = HostGame.IsPoE2 && _settings.ClickImpaledCorpse.Value,
                 ClickEffigyChest = HostGame.IsPoE2 && _settings.ClickEffigyChest.Value,
+                ClickKethChest = HostGame.IsPoE2 && _settings.ClickKethChest.Value,
                 ClickLeagueChests = leagueChestsEnabled,
                 ClickLeagueChestsOther = poe1MechanicsAvailable && leagueChestsEnabled && _settings.ClickLeagueChestsOther.Value,
                 EnabledLeagueChestSpecificIds = enabledLeagueChestSpecificIds,

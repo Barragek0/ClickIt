@@ -374,7 +374,7 @@ namespace ClickIt.Tests.UI
             const string path = "Metadata/Terrain/Caravan/DreadnoughtMarakethChestQuarryLandmark";
             var settings = new ClickItSettings();
             var entries = settings.GetMechanicTableEntries().Where(x => x.GroupId == "basic-chests").ToArray();
-            entries.Select(x => x.DisplayName).Should().Equal("Faridun War Cache (Act 2)", "Impaled Corpse (Act 2)", "Effigy (Act 2)", "Other Basic Chests");
+            entries.Select(x => x.DisplayName).Should().Equal("Faridun War Cache (Act 2)", "Impaled Corpse (Act 2)", "Effigy (Act 2)", "Keth Chest (Act 2)", "Other Basic Chests");
             var entry = entries[0];
             entry.Id.Should().Be(MechanicIds.FaridunWarCache);
             entry.Tooltip.Should().Be("Always gives an Artificer's Orb.");
@@ -457,6 +457,33 @@ namespace ClickIt.Tests.UI
             settings.ClickEffigyChest.Value = false;
             factory.Create(null).ClickEffigyChest.Should().BeFalse();
             factory.Create(null).ClickImpaledCorpse.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void KethChest_RequiresAllMetadataFragmentsAndUsesItsOwnSetting()
+        {
+            const string path = "Metadata/Chests/Keth/BurialChest";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.KethChest);
+            entry.DisplayName.Should().Be("Keth (Act 2)");
+            entry.Tooltip.Should().Be("Rare chest containing a magic amulet.");
+            entry.GroupId.Should().Be("basic-chests");
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            factory.Create(null).ClickKethChest.Should().BeTrue();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, path.ToLowerInvariant(), "", clickKethChest: true)
+                .Should().Be(MechanicIds.BasicChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, path, "", clickKethChest: false).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, "Metadata/Keth/Burial", "", clickKethChest: true).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, "Metadata/Chest/Burial", "", clickKethChest: true).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, "Metadata/Chest/Keth", "", clickKethChest: true).Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Monster, path, "", clickKethChest: true).Should().BeNull();
+            settings.ClickKethChest.Value = false;
+            factory.Create(null).ClickKethChest.Should().BeFalse();
         }
 
         [TestMethod]

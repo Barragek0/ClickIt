@@ -181,7 +181,8 @@ namespace ClickIt.Features.Labels.Classification
             bool brinerotPlunderOpened = false,
             bool clickFaridunWarCache = false,
             bool clickImpaledCorpse = false,
-            bool clickEffigyChest = false)
+            bool clickEffigyChest = false,
+            bool clickKethChest = false)
         {
             if (MechanicIds.IsTangledFossilInitiatorPath(path))
                 return null;
@@ -210,6 +211,10 @@ namespace ClickIt.Features.Labels.Classification
                     return clickImpaledCorpse ? MechanicIds.BasicChests : null;
                 if (path?.Contains("Chests/Effigy", StringComparison.OrdinalIgnoreCase) == true)
                     return clickEffigyChest ? MechanicIds.BasicChests : null;
+                if (path?.Contains("Chest", StringComparison.OrdinalIgnoreCase) == true
+                    && path.Contains("Keth", StringComparison.OrdinalIgnoreCase)
+                    && path.Contains("Burial", StringComparison.OrdinalIgnoreCase))
+                    return clickKethChest ? MechanicIds.BasicChests : null;
 
                 string? specificId = IsSanctumBasicChestPath(path) ? MechanicIds.SanctumBasicChests
                     : path?.Contains("Conquerors", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Supplies", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ConquerorsChests
@@ -328,7 +333,8 @@ namespace ClickIt.Features.Labels.Classification
                 brinerotPlunderOpened,
                 settings.ClickFaridunWarCache,
                 settings.ClickImpaledCorpse,
-                settings.ClickEffigyChest);
+                settings.ClickEffigyChest,
+                settings.ClickKethChest);
             if (!string.IsNullOrWhiteSpace(chest))
                 return chest;
 
