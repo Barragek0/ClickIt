@@ -13,13 +13,20 @@ namespace ClickIt.Features.Click.Application
         Func<bool> ShouldCaptureUltimatumDebug,
         Action<UltimatumDebugEvent> PublishUltimatumDebug,
         object? CursorInteractionLock = null,
-        Func<Action, bool>? DispatchInput = null);
+        Func<Action, bool>? DispatchInput = null,
+        Func<bool>? HasVisibleWaveRewardChest = null);
 
     internal sealed class UltimatumAutomationService
     {
         private const int UltimatumChoiceToBeginDelayMs = 150;
         private const int UltimatumPostBeginDelayMs = 60;
         private const int UltimatumPostBeginAdditionalClickDelayMs = 200;
+        private static readonly HashSet<string> RewardDependentWagers = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Wager of Rarity", "Wager of Rerolling", "Wager of the Present", "Wager of the Future"
+        };
+
+        internal static bool IsRewardDependentWager(string name) => RewardDependentWagers.Contains(name);
 
         private readonly UltimatumAutomationServiceDependencies _dependencies;
         private readonly UltimatumGruelingGauntletDetector _gruelingGauntletDetector = new();
@@ -51,14 +58,14 @@ namespace ClickIt.Features.Click.Application
             {
                 if (panelVisible)
                     TryHandlePanelUi(topLeft);
-                else if (!HostGame.IsPoE2 && _previewService.TryGetGroundLabel(GameWindowRectResolver.Resolve(_dependencies.GameController), out LabelOnGround? label) && label != null)
-                    TryClickPreferredModifier(label, topLeft);
+                else if (_previewService.TryGetGroundLabel(GameWindowRectResolver.Resolve(_dependencies.GameController), out LabelOnGround? label) && label != null)
+                    TryClickPreferredModifier(label, topLeft, allowWhenPaused: HostGame.IsPoE2 && allowWhenPaused);
             });
 
         public bool TryHandlePanelUi(Vector2 windowTopLeft)
-            => _panelAutomationService.TryHandlePanelUi(windowTopLeft);
+            => !HostGame.IsPoE2 && _panelAutomationService.TryHandlePanelUi(windowTopLeft);
 
-        public bool TryClickPreferredModifier(LabelOnGround label, Vector2 windowTopLeft, bool allowWhenHotkeyInactive = false)
+        public bool TryClickPreferredModifier(LabelOnGround label, Vector2 windowTopLeft, bool allowWhenHotkeyInactive = false, bool allowWhenPaused = false)
         {
             if (label == null)
             {
@@ -74,6 +81,9 @@ namespace ClickIt.Features.Click.Application
                 _dependencies.DebugLog(() => "[TryClickPreferredUltimatumModifier] Disabled by settings.");
                 return PublishInitialFailure("InitialDisabled", "Initial ultimatum click setting disabled");
             }
+
+            if (HostGame.IsPoE2 && _dependencies.HasVisibleWaveRewardChest?.Invoke() == true)
+                return PublishInitialFailure("InitialWaveChestPending", "A visible Wave Reward Chest takes priority");
 
             string labelPath = UltimatumLabelMath.TryGetLabelItemPath(label, out string resolvedLabelPath)
                 ? resolvedLabelPath
@@ -102,6 +112,17 @@ namespace ClickIt.Features.Click.Application
             {
                 _dependencies.DebugLog(() => "[TryClickPreferredUltimatumModifier] No Ultimatum options found in UI tree.");
                 return PublishInitialFailure("InitialNoOptions", "No options discovered from ultimatum label tree");
+            }
+
+            if (HostGame.IsPoE2 && (options.Count != 3 || options.Any(option =>
+                    !DynamicAccess.TryReadBool(option.OptionElement, DynamicAccessProfiles.IsVisible, out bool visible) || !visible)))
+                return PublishInitialFailure("InitialIncompleteOptions", "Expected three visible Ultimatum choices", options.Count);
+
+            if (HostGame.IsPoE2 && _dependencies.Settings.ProtectUltimatumRewardsFromWagers?.Value != false)
+            {
+                string? wager = options.Select(option => option.ModifierName).FirstOrDefault(IsRewardDependentWager);
+                if (wager != null)
+                    return PublishInitialFailure("InitialRewardWager", $"Reward-dependent wager offered: {wager}", options.Count);
             }
 
             IReadOnlyList<string> priorities = _dependencies.Settings.GetUltimatumModifierPriority();
@@ -157,6 +178,10 @@ namespace ClickIt.Features.Click.Application
                 return false;
             }
 
+            if (HostGame.IsPoE2 && (rankedCandidates.Count != 3
+                    || rankedCandidates.Any(static candidate => candidate.PriorityIndex == int.MaxValue)))
+                return PublishInitialFailure("InitialIncompleteCandidates", "Not all three choices are valid and ranked", rankedCandidates.Count);
+
             _dependencies.DebugLog(() => $"[TryClickPreferredUltimatumModifier] Found {rankedCandidates.Count} ranked Ultimatum option(s).");
 
             UltimatumGruelingDecision bestDecision = UltimatumGruelingGroundDecisionEngine.Resolve(
@@ -186,7 +211,7 @@ namespace ClickIt.Features.Click.Application
                 windowTopLeft,
                 "[TryClickPreferredUltimatumModifier] Skipping click - cursor outside PoE window",
                 $"[TryClickPreferredUltimatumModifier] Rejected by clickable-area check. best='{bestModifier}',",
-                $"[TryClickPreferredUltimatumModifier] Clicking '{bestModifier}' (priority index {bestIndex}) at", allowWhenHotkeyInactive: allowWhenHotkeyInactive);
+                $"[TryClickPreferredUltimatumModifier] Clicking '{bestModifier}' (priority index {bestIndex}) at", allowWhenPaused: allowWhenPaused, allowWhenHotkeyInactive: allowWhenHotkeyInactive);
 
             if (!clicked)
             {
@@ -202,7 +227,7 @@ namespace ClickIt.Features.Click.Application
             }
 
             ClickPipelineTiming.Sleep(UltimatumChoiceToBeginDelayMs);
-            bool clickedBeginButton = TryClickBeginButton(label, windowTopLeft, allowWhenHotkeyInactive);
+            bool clickedBeginButton = TryClickBeginButton(label, windowTopLeft, allowWhenHotkeyInactive, allowWhenPaused);
             _dependencies.PublishUltimatumDebug(new UltimatumDebugEvent("InitialHandled", "InitialLabel", false, false)
             {
                 CandidateCount = options.Count,
@@ -217,7 +242,7 @@ namespace ClickIt.Features.Click.Application
 
         private bool TryClickElement(Element element, Vector2 windowTopLeft, string outsideWindowLog, string rejectedClickableAreaLogPrefix, string clickLog, bool allowWhenPaused = false, bool allowWhenHotkeyInactive = false)
         {
-            if (allowWhenPaused ? !_dependencies.Settings.IsOtherUltimatumClickEnabled() : !_dependencies.Settings.IsInitialUltimatumClickEnabled())
+            if (allowWhenPaused && !HostGame.IsPoE2 ? !_dependencies.Settings.IsOtherUltimatumClickEnabled() : !_dependencies.Settings.IsInitialUltimatumClickEnabled())
                 return false;
             RectangleF rect = element.GetClientRect();
 
@@ -250,7 +275,7 @@ namespace ClickIt.Features.Click.Application
             return false;
         }
 
-        private bool TryClickBeginButton(LabelOnGround label, Vector2 windowTopLeft, bool allowWhenHotkeyInactive)
+        private bool TryClickBeginButton(LabelOnGround label, Vector2 windowTopLeft, bool allowWhenHotkeyInactive, bool allowWhenPaused = false)
         {
             List<string> diagnostics = new(8);
             Element? beginButton = UltimatumUiTreeResolver.GetUltimatumBeginButton(label, diagnostics);
@@ -262,7 +287,7 @@ namespace ClickIt.Features.Click.Application
                 return false;
             }
 
-            if (!TryClickElement(beginButton, windowTopLeft, "[TryClickUltimatumBeginButton] Skipping click - cursor outside PoE window", "[TryClickUltimatumBeginButton] Rejected by clickable-area check.", "[TryClickUltimatumBeginButton] Clicking Begin at", allowWhenHotkeyInactive: allowWhenHotkeyInactive))
+            if (!TryClickElement(beginButton, windowTopLeft, "[TryClickUltimatumBeginButton] Skipping click - cursor outside PoE window", "[TryClickUltimatumBeginButton] Rejected by clickable-area check.", "[TryClickUltimatumBeginButton] Clicking Begin at", allowWhenPaused: allowWhenPaused, allowWhenHotkeyInactive: allowWhenHotkeyInactive))
                 return false;
 
             ClickPipelineTiming.Sleep(UltimatumPostBeginDelayMs + UltimatumPostBeginAdditionalClickDelayMs);

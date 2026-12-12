@@ -52,7 +52,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
             var challenge = new LabelProbe
             {
                 Label = root,
-                ItemOnGround = EntityProbeFactory.Create(path: "Metadata/Terrain/Leagues/Ultimatum/Objects/UltimatumChallengeInteractable")
+                ItemOnGround = EntityProbeFactory.Create(path: HostGame.IsPoE2 ? "Metadata/Terrain/Objects/UltimatumSelector" : "Metadata/Terrain/Leagues/Ultimatum/Objects/UltimatumChallengeInteractable")
             };
             LabelOnGround[] labels = [loot, challenge];
 

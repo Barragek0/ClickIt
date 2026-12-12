@@ -296,7 +296,7 @@ namespace ClickIt.Core.Runtime
             }
 
             (PluginLazyModeContextSnapshot lazyModeContext, PluginClickRuntimeStateSnapshot runtimeState) = ResolveRegularClickRuntimeState(hotkeyActive);
-            bool ultimatumHoverEnabled = !HostGame.IsPoE2 && (_settings.ShowUltimatumOptionOverlay?.Value == true
+            bool ultimatumHoverEnabled = (_settings.ShowUltimatumOptionOverlay?.Value == true
                 || _settings.IsInitialUltimatumClickEnabled() || _settings.IsOtherUltimatumClickEnabled());
 
             bool CanHoverWhileClicking(bool allowWhenPaused)

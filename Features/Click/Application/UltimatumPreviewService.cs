@@ -31,8 +31,9 @@ namespace ClickIt.Features.Click.Application
             RectangleF area = windowArea ?? ResolveWindowArea();
             List<UltimatumPanelOptionPreview> computed;
             bool found;
-            bool isPanel = UltimatumPanelUiQuery.TryGetVisiblePanel(
-                    _dependencies.Automation.GameController, logFailures: false, static _ => { }, out UltimatumPanel? panel)
+            UltimatumPanel? panel = null;
+            bool isPanel = !HostGame.IsPoE2 && UltimatumPanelUiQuery.TryGetVisiblePanel(
+                    _dependencies.Automation.GameController, logFailures: false, static _ => { }, out panel)
                 && panel != null;
             if (isPanel && panel != null)
                 found = TryGetPanelOptionPreview(panel, out computed);

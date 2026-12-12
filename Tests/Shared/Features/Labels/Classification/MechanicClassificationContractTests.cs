@@ -155,6 +155,8 @@ namespace ClickIt.Tests.Features.Labels.Classification
         [DataRow("Metadata/Terrain/Brequel/Some", "ClickBreach", MechanicIds.BreachNodes)]
         public void InteractionRuleCatalog_RequiresEachMechanicSetting(string path, string settingName, string expected)
         {
+            if (HostGame.IsPoE2 && expected == MechanicIds.UltimatumInitialOverlay)
+                path = "Metadata/Terrain/Objects/UltimatumSelector";
             object settings = new ClickSettings();
             var property = typeof(ClickSettings).GetProperty(settingName)!;
             var policy = CreateInventoryInteractionPolicy(allowClosedDoorPast: false);
@@ -181,6 +183,8 @@ namespace ClickIt.Tests.Features.Labels.Classification
         [DataRow("Metadata/Terrain/Brequel/Some", MechanicIds.BreachNodes)]
         public void InteractionRuleCatalog_ResolvesExpectedMechanicIds_ForAllRuleOwnedMechanics(string path, string expectedMechanicId)
         {
+            if (HostGame.IsPoE2 && expectedMechanicId == MechanicIds.UltimatumInitialOverlay)
+                path = "Metadata/Terrain/Objects/UltimatumSelector";
             ClickSettings settings = CreateFullyEnabledInteractionSettings();
 
             string? mechanicId = InteractionMechanicRuleCatalog.TryResolve(

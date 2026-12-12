@@ -79,7 +79,7 @@ namespace ClickIt.Tests.Core.Settings
             cursedCurrency.DisplayName.Should().Be("Cursed Currency");
             cursedCurrency.DefaultEnabled.Should().BeFalse();
             entries.Where(entry => entry.GroupId == "ultimatum").Select(entry => entry.DisplayName)
-                .Should().Equal("Initial Ultimatum Overlay", "Ultimatum Window", "Cursed Currency", "Entrance Pedestal");
+                .Should().Equal("Entrance Pedestal", "Start Corruption Trial", "Pickup Soul Cores", "Trial Rewards", HostGame.IsPoE2 ? "Choose Modifiers" : "Initial Ultimatum Overlay", "Ultimatum Window", "Cursed Currency");
         }
 
         [TestMethod]

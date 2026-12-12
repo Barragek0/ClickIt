@@ -5,6 +5,16 @@ namespace ClickIt.Tests.UI
     {
         [TestMethod]
         [TestCategory("Settings")]
+        public void BasicChestEntries_ExplainTheirRewardsAndQuestItem()
+        {
+            var entries = new ClickItSettings().GetMechanicTableEntries()
+                .Where(entry => entry.GroupId == "basic-chests" && MechanicSettingsVisibility.IsVisible(entry, true)).ToArray();
+            entries.Should().OnlyContain(entry => !string.IsNullOrWhiteSpace(entry.Tooltip));
+            entries.Single(entry => entry.Id == MechanicIds.VenomCryptsVial).Tooltip.Should().Contain("Corpse-snake Venom").And.Contain("quest item");
+            entries.Single(entry => entry.Id == MechanicIds.JungleRuinsChests).Tooltip.Should().Contain("not been confirmed");
+        }
+        [TestMethod]
+        [TestCategory("Settings")]
         public void ResetVisibleMechanics_LeavesHiddenSettingsUnchanged()
         {
             var settings = new ClickItSettings();
@@ -767,6 +777,136 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void CorruptionTrial_UsesItsOwnEnabledSettingAndPoE2Metadata()
+        {
+            const string path = "Metadata/Terrain/Ultimatum/SurvivalEncounter/SurvivalEncounterTimer";
+            var settings = new ClickItSettings();
+            var entries = settings.GetMechanicTableEntries();
+            var trial = entries.Single(entry => entry.Id == MechanicIds.UltimatumCorruptionTrial);
+            var selector = entries.Single(entry => entry.Id == MechanicIds.UltimatumInitialOverlay);
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+
+            entries.Where(entry => entry.GroupId == "ultimatum").Select(entry => entry.Id).Take(5)
+                .Should().Equal(MechanicIds.UltimatumEntrancePedestal, MechanicIds.UltimatumCorruptionTrial, MechanicIds.UltimatumSoulCores, MechanicIds.UltimatumTrialRewards, MechanicIds.UltimatumInitialOverlay);
+            trial.DefaultEnabled.Should().BeTrue();
+            trial.Node.Value.Should().BeTrue();
+            selector.DefaultEnabled.Should().BeTrue();
+            selector.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(trial, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(trial, false).Should().BeFalse();
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!)
+                .Should().Be(MechanicIds.UltimatumCorruptionTrial);
+            settings.ClickUltimatumCorruptionTrial.Value = false;
+            settings.ClickBasicChests.Value = true;
+            factory.Create(null).ClickUltimatumCorruptionTrial.Should().BeFalse();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Ultimatum/SurvivalEncounter/OtherTimer").Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UltimatumSoulCores_UseIndependentEnabledSettingAndMetadata()
+        {
+            const string path = "Metadata/Terrain/Ultimatum/SoulCoreEncounter/SoulCorePickup";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(value => value.Id == MechanicIds.UltimatumSoulCores);
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+
+            entry.GroupId.Should().Be("ultimatum");
+            entry.DisplayName.Should().Be("Pickup Soul Cores");
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!)
+                .Should().Be(MechanicIds.UltimatumSoulCores);
+            settings.ClickUltimatumSoulCores.Value = false;
+            settings.ClickBasicChests.Value = true;
+            factory.Create(null).ClickUltimatumSoulCores.Should().BeFalse();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Ultimatum/SoulCoreEncounter/OtherPickup").Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UltimatumTrialRewards_UseIndependentEnabledSettingAndMetadata()
+        {
+            const string path = "Metadata/Terrain/Ultimatum/Objects/UltimatumRewardChest";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(value => value.Id == MechanicIds.UltimatumTrialRewards);
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+
+            entry.GroupId.Should().Be("ultimatum");
+            entry.DisplayName.Should().Be("Trial Rewards");
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!)
+                .Should().Be(MechanicIds.UltimatumTrialRewards);
+            settings.ClickUltimatumTrialRewards.Value = false;
+            settings.ClickBasicChests.Value = true;
+            factory.Create(null).ClickUltimatumTrialRewards.Should().BeFalse();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Ultimatum/UltimatumTreasureRoomPedestal").Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void TrialOfChaosActions_HaveExplanatoryTooltips()
+        {
+            var entries = new ClickItSettings().GetMechanicTableEntries();
+            var ids = new[]
+            {
+                MechanicIds.UltimatumEntrancePedestal, MechanicIds.UltimatumCorruptionTrial,
+                MechanicIds.UltimatumSoulCores, MechanicIds.UltimatumTrialRewards,
+                MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumWaveRewardChest
+            };
+
+            foreach (string id in ids)
+                entries.Single(entry => entry.Id == id).Tooltip.Should().NotBeNullOrWhiteSpace(id);
+            entries.Single(entry => entry.Id == MechanicIds.UltimatumInitialOverlay).Tooltip.Should().Contain("Modifier Priority");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UltimatumWaveRewardChest_UsesItsOwnLeagueChestSetting()
+        {
+            const string path = "Metadata/Chests/Ultimatum/UltimatumWaveRewardChest";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(value => value.Id == MechanicIds.UltimatumWaveRewardChest);
+
+            entry.GroupId.Should().Be("league-chests");
+            entry.Subgroup.Should().Be("Trial of Chaos");
+            entry.DisplayName.Should().Be("Wave Reward Chest");
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, enabled, EntityType.Chest, path.ToLowerInvariant(), "")
+                .Should().Be(MechanicIds.UltimatumWaveRewardChest);
+
+            settings.ClickUltimatumWaveRewardChest.Value = false;
+            enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, enabled, EntityType.Chest, path, "")
+                .Should().BeNull("a disabled specific chest must not fall through to basic chests");
+            settings.ClickUltimatumWaveRewardChest.Value = true;
+            ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: false)
+                .Should().NotContain(MechanicIds.UltimatumWaveRewardChest);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void SetAblaze_UsesItsOwnEnabledSettingAndPoE2Metadata()
         {
             const string path = "Metadata/Terrain/Act3/Objects/BurningManEffigy";
@@ -827,7 +967,7 @@ namespace ClickIt.Tests.UI
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.SanctumBasicChests);
             entry.DisplayName.Should().Be("Basic Chest");
             entry.GroupId.Should().Be("league-chests");
-            entry.Subgroup.Should().Be("Sekhemas");
+            entry.Subgroup.Should().Be("Trial of the Sekhemas");
             entry.DefaultEnabled.Should().BeFalse();
             entry.Node.Value.Should().BeFalse();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
@@ -1230,7 +1370,7 @@ namespace ClickIt.Tests.UI
             ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/LeagueIncursionNew/IncursionPedestalEncounter").Should().BeTrue();
             var vaalBeacon = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.VaalBeaconChests);
             vaalBeacon.Subgroup.Should().Be("Vaal");
-            settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.SekhemasCaches).Subgroup.Should().Be("Sekhemas");
+            settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.SekhemasCaches).Subgroup.Should().Be("Trial of the Sekhemas");
             MechanicSettingsVisibility.IsVisible(vaalBeacon, true).Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(vaalBeacon, false).Should().BeFalse();
             enabled.Should().Contain(MechanicIds.VaalBeaconChests);

@@ -11,7 +11,7 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.Simulacrum, MechanicIds.Beyond,
             MechanicIds.Betrayal, MechanicIds.LegionPillars, MechanicIds.Sentinel,
             MechanicIds.Fates, MechanicIds.Memories, MechanicIds.Harvest,
-            MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumWindow, MechanicIds.UltimatumCursedCurrency,
+            MechanicIds.UltimatumWindow, MechanicIds.UltimatumCursedCurrency,
             MechanicIds.AlvaTempleDoors,
             MechanicIds.MirageGoldenDjinnCache, MechanicIds.MirageSilverDjinnCache, MechanicIds.MirageBronzeDjinnCache,
             MechanicIds.HeistSecureLocker, MechanicIds.HeistSecureRepository, MechanicIds.HeistHazards,
@@ -32,7 +32,7 @@ namespace ClickIt.Core.Settings.Mechanics
         private static readonly HashSet<string> PoE2Only = new(StringComparer.OrdinalIgnoreCase)
         {
             MechanicIds.ConquerorsCorpse, MechanicIds.ConquerorsWarProvisions,
-            MechanicIds.SetAblaze, MechanicIds.UltimatumEntrancePedestal,
+            MechanicIds.SetAblaze, MechanicIds.UltimatumEntrancePedestal, MechanicIds.UltimatumCorruptionTrial, MechanicIds.UltimatumSoulCores, MechanicIds.UltimatumTrialRewards, MechanicIds.UltimatumWaveRewardChest,
             MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests,
             MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.TreasuryDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches,
             MechanicIds.FaridunWarCache, MechanicIds.ImpaledCorpse, MechanicIds.EffigyChest, MechanicIds.KethChest, MechanicIds.KethLowerChest, MechanicIds.UnrememberedChest, MechanicIds.DesharCorpseChest, MechanicIds.PathOfMourningChests, MechanicIds.SandsweptMarshBasket, MechanicIds.JungleRuinsChests, MechanicIds.VenomCryptsSarcophagi, MechanicIds.VenomCryptsVial, MechanicIds.ChimeralWetlandsChests, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.SanctumBasicChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon, MechanicIds.Conquerors
@@ -57,6 +57,9 @@ namespace ClickIt.Core.Settings.Mechanics
             new(MechanicIds.UltimatumWindow, "Ultimatum Window"),
             new(MechanicIds.UltimatumCursedCurrency, "Cursed Currency"),
             new(MechanicIds.UltimatumEntrancePedestal, "Ultimatum Entrance Pedestal"),
+            new(MechanicIds.UltimatumCorruptionTrial, "Ultimatum Corruption Trial"),
+            new(MechanicIds.UltimatumSoulCores, "Ultimatum Soul Cores"),
+            new(MechanicIds.UltimatumTrialRewards, "Ultimatum Trial Rewards"),
             new(MechanicIds.Essences, "Essences"),
             new(MechanicIds.Items, "Items"),
             new(MechanicIds.Strongboxes, "Strongboxes"),
@@ -112,6 +115,9 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.UltimatumWindow,
             MechanicIds.UltimatumCursedCurrency,
             MechanicIds.UltimatumEntrancePedestal,
+            MechanicIds.UltimatumCorruptionTrial,
+            MechanicIds.UltimatumSoulCores,
+            MechanicIds.UltimatumTrialRewards,
             MechanicIds.Harvest,
             MechanicIds.CraftingRecipes,
             MechanicIds.LeagueChests,

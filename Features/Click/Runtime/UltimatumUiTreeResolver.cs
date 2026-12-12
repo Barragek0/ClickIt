@@ -76,7 +76,7 @@ namespace ClickIt.Features.Click.Runtime
             if (!TryGetUltimatumRoot(label, diagnostics, out object? root) || root == null)
                 return results;
 
-            if (TryGetUltimatumOptionsFromChoicePanelObject(root, diagnostics, out List<(Element OptionElement, string ModifierName)> panelResults))
+            if (!HostGame.IsPoE2 && TryGetUltimatumOptionsFromChoicePanelObject(root, diagnostics, out List<(Element OptionElement, string ModifierName)> panelResults))
                 return panelResults;
 
             return CollectTreeOptions(root, diagnostics, results);
@@ -90,10 +90,11 @@ namespace ClickIt.Features.Click.Runtime
             if (!TryGetPrimaryTreeBranch(root, diagnostics, out object? branch) || branch == null)
                 return null;
 
-            if (!TryGetTreeNode(branch, diagnostics, "Label->Child(0)->Child(0)->Child(4)", 4, out object? beginNode) || beginNode == null)
+            int buttonIndex = HostGame.IsPoE2 ? 5 : 4;
+            if (!TryGetTreeNode(branch, diagnostics, $"Label->Child(0)->Child(0)->Child({buttonIndex})", buttonIndex, out object? beginNode) || beginNode == null)
                 return null;
 
-            if (!TryGetElementChildNode(beginNode, diagnostics, "Label->Child(0)->Child(0)->Child(4)->Child(0)", 0, out Element? beginButton) || beginButton == null)
+            if (!TryGetElementChildNode(beginNode, diagnostics, $"Label->Child(0)->Child(0)->Child({buttonIndex})->Child(0)", 0, out Element? beginButton) || beginButton == null)
                 return null;
 
             diagnostics?.Add($"Tree ok: beginButton={DescribeElement(beginButton)}");
@@ -171,6 +172,14 @@ namespace ClickIt.Features.Click.Runtime
         private static bool TryGetTreeOptionContainer(object root, List<string>? diagnostics, out object? container)
         {
             container = null;
+
+            if (HostGame.IsPoE2)
+            {
+                bool found = TryGetNodeFromIndices(root, [0, 0, 3, 2, 0], out container) && container != null;
+                if (!found)
+                    diagnostics?.Add("Tree fail: PoE2 option container unavailable.");
+                return found;
+            }
 
             if (!TryGetPrimaryTreeBranch(root, diagnostics, out object? branch) || branch == null)
                 return false;

@@ -100,6 +100,9 @@ namespace ClickIt.Shared.Game
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.VaalBeaconPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.SetAblazePath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.UltimatumEntrancePedestalPath, StringComparison.OrdinalIgnoreCase))
+                || (HostGame.IsPoE2 && path.Contains(MechanicIds.UltimatumCorruptionTrialPath, StringComparison.OrdinalIgnoreCase))
+                || (HostGame.IsPoE2 && path.Contains(MechanicIds.UltimatumSoulCoresPath, StringComparison.OrdinalIgnoreCase))
+                || (HostGame.IsPoE2 && path.Contains(MechanicIds.UltimatumTrialRewardsPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.ConquerorsCorpsePath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.ConquerorsWarProvisionsPath, StringComparison.OrdinalIgnoreCase))
                 || path.Contains(MechanicIds.BeyondInitiatorPath, StringComparison.OrdinalIgnoreCase)
@@ -127,7 +130,7 @@ namespace ClickIt.Shared.Game
                 || path.Contains(MechanicIds.BetrayalCorpseSculpturePath, StringComparison.OrdinalIgnoreCase)
                 || path.Contains(Constants.BlightPump)
                 || path.Contains(Constants.BlightFoundation)
-                || path.Contains(Constants.UltimatumChallengeInteractablePath)
+                || (HostGame.IsPoE2 ? Constants.IsUltimatumInteractablePath(path) : path.Contains(Constants.UltimatumChallengeInteractablePath))
                 || path.Contains(Constants.SwitchOnce)
                 || path.Contains(Constants.RitualPath);
         }

@@ -84,7 +84,20 @@
             ("Volatile Fiends", 5), ("Enraged Bosses", 3), ("Lethal Rare Monsters", 3), ("Temple Traps", 2),
             ("Random Projectiles", 1), ("Stormcaller Runes", 3), ("Impending Doom", 2), ("Blood Globules", 2),
             ("Vaal Omnitect", 3), ("Pyramid Beams", 2), ("Petrification Statues", 3), ("Stalking Shade", 3),
-            ("Burning Turrets", 3), ("Shocking Turrets", 3), ("Heart Tethers", 3), ("Blood Mist", 1), ("Entangling Monsters", 1)
+            ("Burning Turrets", 3), ("Shocking Turrets", 3), ("Heart Tethers", 3), ("Blood Mist", 1), ("Entangling Monsters", 1),
+            ("Wager of Rarity", 1), ("Wager of Rerolling", 1), ("Wager of Danger", 1), ("Wager of the Present", 1),
+            ("Wager of the Future", 1), ("Wager of Upgrades", 1), ("Wager of Chaos", 1), ("Wager of Mystery", 1), ("Wager of Ruin", 1)
+        ];
+        internal static readonly string[] PoE2DefaultPriority =
+        [
+            "Wager of Rarity", "Wager of Rerolling", "Lessened Reach", "Shielding Monsters", "Resistant Monsters",
+            "Unstoppable Monsters", "Enraged Bosses", "Lethal Rare Monsters", "Temple Traps", "Blood Globules",
+            "Volatile Fiends", "Toxic Monsters", "Prismatic Monsters", "Deadly Monsters", "Time Paradox", "Monster Speed",
+            "Burning Turrets", "Shocking Turrets", "Entangling Monsters", "Drought", "Occasional Impotence",
+            "Random Projectiles", "Wager of Danger", "Wager of the Present", "Wager of the Future", "Wager of Upgrades",
+            "Wager of Chaos", "Pyramid Beams", "Heart Tethers", "Stormcaller Runes", "Vaal Omnitect", "Impending Doom",
+            "Chaotic Monsters", "Reduced Recovery", "Damaged Defences", "Reduced Resistances", "Escalating Damage Taken",
+            "Petrification Statues", "Blood Mist", "Stalking Shade", "Wager of Mystery", "Wager of Ruin"
         ];
         private static readonly HashSet<string> PoE2ModifierNames = new(PoE2Modifiers.Select(item => item.Name), StringComparer.OrdinalIgnoreCase);
         private static readonly IReadOnlyDictionary<string, string> PoE2Descriptions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -121,7 +134,16 @@
             ["Shocking Turrets"] = "Turrets fire lightning projectiles.",
             ["Heart Tethers"] = "Heart tethers slow players and punish breaking them.",
             ["Blood Mist"] = "Monsters inside the mist are immune to damage.",
-            ["Entangling Monsters"] = "Monster hits inflict grasping vines."
+            ["Entangling Monsters"] = "Monster hits inflict grasping vines.",
+            ["Wager of Rarity"] = "Destroys pending rewards in exchange for increased item rarity.",
+            ["Wager of Rerolling"] = "Upgrades previous modifiers and rerolls pending rewards.",
+            ["Wager of Danger"] = "Boss-room modifiers are offered at maximum tier for an additional reward.",
+            ["Wager of the Present"] = "Upgrades previously chosen modifiers and doubles pending currency rewards.",
+            ["Wager of the Future"] = "Upgrades offered modifiers and doubles offered currency rewards.",
+            ["Wager of Upgrades"] = "Choosing a modifier upgrades a previous modifier in exchange for increased rewards.",
+            ["Wager of Chaos"] = "Upgrades previous modifiers in exchange for additional room rewards.",
+            ["Wager of Mystery"] = "Hides offered modifiers in exchange for lucky rewards.",
+            ["Wager of Ruin"] = "Sets Ruin to five and summons a Ruin-inflicting shade for an additional reward."
         };
         public static readonly string[] AllModifierNames = HostGame.IsPoE2
             ? [.. PoE1ModifierNames.Concat(PoE2Modifiers.Select(item => item.Name)).Distinct(StringComparer.OrdinalIgnoreCase)]

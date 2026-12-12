@@ -55,8 +55,7 @@ namespace ClickIt.Core.Bootstrap
             CoreDomainServices core = CoreDomainAssembler.Assemble(owner, settings, gameController);
             RenderingDomainServices rendering = RenderingDomainAssembler.Assemble(owner, settings, core);
             ClickAutomationPort clickAutomationPort = ClickDomainAssembler.Assemble(owner, settings, gameController, core, rendering.AltarChoiceEvaluator);
-            if (!HostGame.IsPoE2)
-                rendering.OverlayRenderHost.Register(RenderingDomainAssembler.CreateUltimatumOverlay(clickAutomationPort));
+            rendering.OverlayRenderHost.Register(RenderingDomainAssembler.CreateUltimatumOverlay(clickAutomationPort));
             rendering.InventoryFullWarningOverlay.EssenceCurrencyWarning = clickAutomationPort.GetEssenceCurrencyWarning;
             SettingsDomainServices settingsDomain = SettingsDomainAssembler.Assemble(owner);
             return new CompositionRootParts(core, rendering, clickAutomationPort, settingsDomain);

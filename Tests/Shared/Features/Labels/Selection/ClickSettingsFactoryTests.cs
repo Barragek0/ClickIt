@@ -38,7 +38,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             result.ClickAlvaTempleDoors.Should().Be(!HostGame.IsPoE2);
             result.ClickOtherUltimatum.Should().Be(!HostGame.IsPoE2);
             result.ClickUltimatumCursedCurrency.Should().Be(!HostGame.IsPoE2);
-            result.ClickInitialUltimatum.Should().Be(!HostGame.IsPoE2);
+            result.ClickInitialUltimatum.Should().BeTrue();
             result.ClickAreaTransitions.Should().BeTrue();
             settings.ClickHeistDoors.Value.Should().BeTrue();
             settings.ClickLabyrinthTrials.Value.Should().BeTrue();
@@ -240,7 +240,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             var entries = settings.GetMechanicTableEntries().Where(entry =>
                 (entry.GroupId == "league-chests" && entry.Id != MechanicIds.LeagueChests)
                 || entry.Id is MechanicIds.HeistSecureLocker or MechanicIds.HeistSecureRepository or MechanicIds.HeistHazards).ToArray();
-            entries.Should().HaveCount(46);
+            entries.Should().HaveCount(47);
             foreach (var entry in entries)
                 entry.Node.Value = false;
 
@@ -264,7 +264,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
         [TestMethod]
         public void Create_SpecDefaults_DisabledByDefaultMechanicsStayOff_EnabledByDefaultStayOn()
         {
-            // Spec 20.3: basic chests, area transitions, labyrinth trials, altar clicks, and ultimatum initial/choices are DISABLED by default; strongboxes, items, essences, shrines, and the ultimatum take-reward button are ENABLED by default.
+            // Initial Ultimatum selection defaults on only for PoE2; other defaults are shared.
             var settings = new ClickItSettings();
             var factory = new ClickSettingsFactory(
                 settings,
@@ -279,7 +279,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             result.ClickLabyrinthTrials.Should().BeFalse("labyrinth trials are disabled by default (spec 14/20)");
             result.ClickEater.Should().BeFalse("eater altar clicks are disabled by default (spec 22/20)");
             result.ClickExarch.Should().BeFalse("exarch altar clicks are disabled by default (spec 22/20)");
-            result.ClickInitialUltimatum.Should().BeFalse("initial ultimatum clicks are disabled by default (spec 23/20)");
+            result.ClickInitialUltimatum.Should().Be(HostGame.IsPoE2);
             result.ClickOtherUltimatum.Should().BeFalse("ultimatum choice-panel clicks are disabled by default (spec 23/20)");
             result.ClickUltimatumCursedCurrency.Should().Be(!HostGame.IsPoE2);
             result.ClickStrongboxes.Should().BeTrue("strongbox clicks are enabled by default (spec 14)");

@@ -141,8 +141,38 @@ namespace ClickIt.Tests.Core.Settings
             var restored = JsonConvert.DeserializeObject<ClickItSettings>(legacyJson);
 
             restored.Should().NotBeNull();
-            restored!.GetUltimatumModifierPriority()[0].Should().Be("Ruin");
-            restored.GetUltimatumModifierPriority()[1].Should().Be("Choking Miasma");
+            restored!.UltimatumModifierPriority.Take(2).Should().Equal("Ruin", "Choking Miasma");
+            if (HostGame.IsPoE2)
+                restored.GetUltimatumModifierPriority().Should().NotContain("Ruin");
+            else
+                restored.GetUltimatumModifierPriority().Take(2).Should().Equal("Ruin", "Choking Miasma");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void LegacyUltimatumOrder_MigratesAvailableModifiersWithoutChangingSavedPoe1Order()
+        {
+            const string legacyJson = "{\"UltimatumModifierPriority\":[\"Ruin\",\"Stormcaller Runes\",\"Drought\"]}";
+            var restored = JsonConvert.DeserializeObject<ClickItSettings>(legacyJson)!;
+
+            restored.UltimatumModifierPriority.Take(3).Should().Equal("Ruin", "Stormcaller Runes", "Drought");
+            if (HostGame.IsPoE2)
+                restored.GetUltimatumModifierPriority().Take(2).Should().Equal("Stormcaller Runes", "Drought");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PreviousPoe2AutomaticPriority_UsesNewPoe2Defaults()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            string[] previousDefaults = UltimatumModifiersConstants.AllModifierNames
+                .Where(name => !name.StartsWith("Wager of ", StringComparison.OrdinalIgnoreCase)).ToArray();
+            string json = JsonConvert.SerializeObject(new { UltimatumModifierPriority = previousDefaults });
+            var restored = JsonConvert.DeserializeObject<ClickItSettings>(json)!;
+
+            restored.GetUltimatumModifierPriority().Should().Equal(UltimatumModifiersConstants.PoE2DefaultPriority);
+            restored.UltimatumModifierPriority.Should().Equal(previousDefaults);
         }
 
         [TestMethod]

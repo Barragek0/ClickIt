@@ -51,7 +51,7 @@ namespace ClickIt.Features.Click.Selection
             if (_dependencies.LabelInteraction.IsEssenceOpeningBlocked(hoveredLabel, mechanicId))
                 return false;
 
-            if (!HostGame.IsPoE2 && _dependencies.Settings.IsInitialUltimatumClickEnabled() && UltimatumLabelMath.IsUltimatumLabel(hoveredLabel))
+            if (_dependencies.Settings.IsInitialUltimatumClickEnabled() && UltimatumLabelMath.IsUltimatumLabel(hoveredLabel))
                 return _dependencies.UltimatumAutomation?.TryClickPreferredModifier(hoveredLabel, windowTopLeft, allowWhenHotkeyInactive: true) == true;
 
             (bool resolved, Vector2 clickPos) = _dependencies.LabelInteraction.TryResolveLabelClickPositionResult(hoveredLabel, mechanicId, windowTopLeft, allLabels);

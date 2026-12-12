@@ -4,6 +4,19 @@ namespace ClickIt.Tests.UI
     public class ClickItSettingsScreenTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void Bootstrap_WiresUltimatumPriorityRendererForCurrentHost()
+        {
+            var nodes = SettingsUiBootstrapper.CreateScreenNodes(new ClickItSettings());
+            object wrapper = nodes.UltimatumModifierTablePanel.DrawDelegate.Target!;
+            Action drawPanel = wrapper.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+                .Select(field => field.GetValue(wrapper)).OfType<Action>().Single();
+            object closure = drawPanel.Target!;
+            closure.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+                .Select(field => field.GetValue(closure)).OfType<UltimatumSettingsPanelRenderer>().Should().ContainSingle();
+        }
+
+        [TestMethod]
         public void AlertSoundTestState_IsIndependentAcrossSettingsInstancesAndReload()
         {
             var first = new ClickItSettings();

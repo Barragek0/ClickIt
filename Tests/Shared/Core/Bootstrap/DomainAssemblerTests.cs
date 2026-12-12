@@ -107,10 +107,12 @@ namespace ClickIt.Tests.Core.Bootstrap
             clickAutomationPort.LockedInteractionDispatcher.Should().NotBeNull();
             if (HostGame.IsPoE2)
             {
-                foreach (string property in new[] { "AltarAutomation", "UltimatumAutomation", "LostShipmentTargets", "SettlersOreTargets" })
+                foreach (string property in new[] { "AltarAutomation", "LostShipmentTargets", "SettlersOreTargets" })
                     typeof(ClickAutomationPort).GetProperty(property, BindingFlags.Instance | BindingFlags.NonPublic)!
                         .GetValue(clickAutomationPort).Should().BeNull(property);
                 RuntimeMemberAccessor.GetRequiredMemberValue(clickAutomationPort, "_autoAuguryFatesClickService").Should().BeNull();
+                typeof(ClickAutomationPort).GetProperty("UltimatumAutomation", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .GetValue(clickAutomationPort).Should().NotBeNull();
                 clickAutomationPort.TryGetUltimatumOptionPreview(out var previews).Should().BeFalse();
                 previews.Should().BeEmpty();
             }

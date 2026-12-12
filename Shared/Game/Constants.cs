@@ -34,7 +34,7 @@ namespace ClickIt.Shared.Game
         public static bool IsUltimatumInteractablePath(string? path)
         {
             return !string.IsNullOrWhiteSpace(path)
-                && path.Contains(UltimatumChallengeInteractablePath, StringComparison.OrdinalIgnoreCase);
+                && path.Contains(HostGame.IsPoE2 ? "UltimatumSelector" : UltimatumChallengeInteractablePath, StringComparison.OrdinalIgnoreCase);
         }
         #endregion
 

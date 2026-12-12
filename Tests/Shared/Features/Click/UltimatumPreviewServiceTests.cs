@@ -167,6 +167,7 @@ namespace ClickIt.Tests.Features.Click
         {
             var settings = new ClickItSettings();
             settings.ShowUltimatumOptionOverlay.Value = false;
+            settings.ClickInitialUltimatum.Value = false;
             RectangleF window = new(100f, 100f, 1280f, 720f);
             List<LabelOnGround> labels =
             [
@@ -221,11 +222,12 @@ namespace ClickIt.Tests.Features.Click
         [TestCategory("Regression")]
         public void TryGetOptionPreview_SelectsVisibleChoiceWhenHigherPriorityChoiceIsHidden()
         {
-            var settings = new ClickItSettings { UltimatumModifierPriority = ["Ruin", "Razor Dance"] };
+            var settings = new ClickItSettings();
+            settings.ActiveUltimatumModifierPriority = ["Stormcaller Runes", "Reduced Recovery"];
             var hidden = new PreviewOptionElement(new RectangleF(150f, 200f, 100f, 40f)) { IsVisible = false };
             var visible = new PreviewOptionElement(new RectangleF(260f, 200f, 100f, 40f));
             List<LabelOnGround> labels = [CreateUltimatumLabelWithOptions(
-                new RectangleF(50f, 60f, 300f, 40f), [(hidden, "Ruin II"), (visible, "Razor Dance II")])];
+                new RectangleF(50f, 60f, 300f, 40f), [(hidden, "Stormcaller Runes II"), (visible, "Reduced Recovery II")])];
             UltimatumPreviewService service = CreateService(settings: settings,
                 cachedLabels: new TimeCache<List<LabelOnGround>>(() => labels, 50));
 
@@ -233,18 +235,19 @@ namespace ClickIt.Tests.Features.Click
 
             service.TryGetOptionPreview(out List<UltimatumPanelOptionPreview> previews).Should().BeTrue();
             previews.Should().ContainSingle().Which.IsSelected.Should().BeTrue();
-            previews[0].ModifierName.Should().Be("Razor Dance II");
+            previews[0].ModifierName.Should().Be("Reduced Recovery II");
         }
 
         [TestMethod]
         [TestCategory("Regression")]
         public void TryGetOptionPreview_SelectsDrawableChoiceWhenHigherPriorityChoiceHasEmptyRect()
         {
-            var settings = new ClickItSettings { UltimatumModifierPriority = ["Ruin", "Razor Dance"] };
+            var settings = new ClickItSettings();
+            settings.ActiveUltimatumModifierPriority = ["Stormcaller Runes", "Reduced Recovery"];
             var empty = new PreviewOptionElement(new RectangleF(150f, 200f, 0f, 40f));
             var visible = new PreviewOptionElement(new RectangleF(260f, 200f, 100f, 40f));
             List<LabelOnGround> labels = [CreateUltimatumLabelWithOptions(
-                new RectangleF(50f, 60f, 300f, 40f), [(empty, "Ruin II"), (visible, "Razor Dance II")])];
+                new RectangleF(50f, 60f, 300f, 40f), [(empty, "Stormcaller Runes II"), (visible, "Reduced Recovery II")])];
             UltimatumPreviewService service = CreateService(settings: settings,
                 cachedLabels: new TimeCache<List<LabelOnGround>>(() => labels, 50));
 
@@ -252,7 +255,7 @@ namespace ClickIt.Tests.Features.Click
 
             service.TryGetOptionPreview(out List<UltimatumPanelOptionPreview> previews).Should().BeTrue();
             previews.Should().ContainSingle().Which.IsSelected.Should().BeTrue();
-            previews[0].ModifierName.Should().Be("Razor Dance II");
+            previews[0].ModifierName.Should().Be("Reduced Recovery II");
         }
 
         [TestMethod]
@@ -296,7 +299,7 @@ namespace ClickIt.Tests.Features.Click
             PreviewTreeElement root = (PreviewTreeElement)((PreviewLabelProbe)label).Label!;
             PreviewTreeElement rootChild = (PreviewTreeElement)root.Children![0]!;
             PreviewTreeElement branch = (PreviewTreeElement)rootChild.Children![0]!;
-            branch.Children![2] = null;
+            branch.Children![HostGame.IsPoE2 ? 3 : 2] = null;
 
             service.Refresh(window);
             service.TryGetOptionPreview(out List<UltimatumPanelOptionPreview> second).Should().BeFalse();
@@ -331,7 +334,7 @@ namespace ClickIt.Tests.Features.Click
             RectangleF labelRect,
             IReadOnlyList<(Element OptionElement, string ModifierName)> options)
         {
-            Entity item = EntityProbeFactory.Create(path: "Metadata/Leagues/Ultimatum/Objects/UltimatumChallengeInteractable");
+            Entity item = EntityProbeFactory.Create(path: HostGame.IsPoE2 ? "Metadata/Terrain/Objects/UltimatumSelector" : "Metadata/Leagues/Ultimatum/Objects/UltimatumChallengeInteractable");
             PreviewTreeElement root = CreateUltimatumRoot(options);
             root.ClientRect = labelRect;
 
@@ -365,6 +368,12 @@ namespace ClickIt.Tests.Features.Click
                     new PreviewTreeElement { Children = Array.Empty<object?>() }
                 }
             };
+
+            if (HostGame.IsPoE2)
+                branch.Children = new object?[] { null, null, null, new UltimatumUiTreeResolverTests.ReflectionFriendlyNode
+                {
+                    Children = new object?[] { null, null, new UltimatumUiTreeResolverTests.ReflectionFriendlyNode { Children = new object?[] { optionContainer } } }
+                } };
 
             return new PreviewTreeElement
             {

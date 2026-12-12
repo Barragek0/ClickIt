@@ -238,8 +238,30 @@ namespace ClickIt.Features.Click
         }
 
         internal bool TryProbeUltimatumHoverDuringClick(bool allowWhenPaused, Func<bool> canClick)
-            => !HostGame.IsPoE2 && !MovementSkills.TryGetMovementSkillPostCastBlockState(Environment.TickCount64, out _)
-                && UltimatumAutomation?.TryProbeHoverDuringClick(allowWhenPaused, canClick) == true;
+        {
+            if (MovementSkills.TryGetMovementSkillPostCastBlockState(Environment.TickCount64, out _))
+                return false;
+
+            if (!HostGame.IsPoE2 || !_settings.ClickUltimatumWaveRewardChest.Value)
+                return UltimatumAutomation?.TryProbeHoverDuringClick(allowWhenPaused, canClick) == true;
+
+            long lastChestCheck = long.MinValue;
+            bool chestAvailable = false;
+            bool CanProbe()
+            {
+                if (!canClick())
+                    return false;
+                long now = Environment.TickCount64;
+                if (lastChestCheck == long.MinValue || now - lastChestCheck >= 50)
+                {
+                    chestAvailable = LabelSelectionScan.HasVisibleUltimatumWaveRewardChest(GetLabelsForRegularSelection());
+                    lastChestCheck = now;
+                }
+                return !chestAvailable;
+            }
+
+            return UltimatumAutomation?.TryProbeHoverDuringClick(allowWhenPaused, CanProbe) == true;
+        }
 
         internal bool IsAutoAuguryPluginAvailable()
             => _autoAuguryFatesClickService?.IsPluginAvailable == true;

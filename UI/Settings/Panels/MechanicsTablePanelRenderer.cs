@@ -31,7 +31,7 @@ namespace ClickIt.UI.Settings.Panels
             new("ritual-altars", "Ritual"),
             new("settlers", "Settlers"),
             new("delve", "Delve"),
-            new("ultimatum", "Ultimatum"),
+            new("ultimatum", HostGame.IsPoE2 ? "Trial of Chaos" : "Ultimatum"),
             new("altars", "Altars")
         ];
 
@@ -330,7 +330,15 @@ namespace ClickIt.UI.Settings.Panels
                     continue;
 
                 DrawMechanicSubmenuCheckbox(listId, group.Id, entry);
-
+                if (HostGame.IsPoE2 && entry.Node.Value && string.Equals(entry.Id, MechanicIds.UltimatumInitialOverlay, StringComparison.OrdinalIgnoreCase))
+                {
+                    ImGui.Indent();
+                    SettingsUiRenderHelpers.DrawToggleNodeControl(
+                        "Don't Click if there are Reward-Dependent Wagers##UltimatumProtectRewards",
+                        _settings.ProtectUltimatumRewardsFromWagers,
+                        "Do not select any modifier if Wager of Rarity, Rerolling, the Present, or the Future is offered. These wagers depend on previous choices or pending rewards.");
+                    ImGui.Unindent();
+                }
             }
 
             _embeddedSettingsPanelRenderer.DrawMechanicGroupExtraSettings(group.Id);

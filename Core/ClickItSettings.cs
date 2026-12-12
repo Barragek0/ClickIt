@@ -121,6 +121,8 @@ namespace ClickIt
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickSanctumBasicChests { get; set; } = new ToggleNode(false);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickUltimatumWaveRewardChest { get; set; } = new ToggleNode(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickConquerorsSpoilsChests { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickVaalBeaconChests { get; set; } = new ToggleNode(true);
@@ -374,7 +376,9 @@ namespace ClickIt
         public ToggleNode ClickStrongboxes { get; set; } = new ToggleNode(true);
         [Menu("Click Initial Ultimatum", "Click the first Ultimatum interaction from the ground label, then click Begin using configured modifier priority.", 32, 1400)]
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
-        public ToggleNode ClickInitialUltimatum { get; set; } = new ToggleNode(false);
+        public ToggleNode ClickInitialUltimatum { get; set; } = new ToggleNode(HostGame.IsPoE2);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ProtectUltimatumRewardsFromWagers { get; set; } = new ToggleNode(true);
         [Menu("Click Ultimatum Choices", "Click later Ultimatum panel choices/confirm interactions using configured modifier priority.", 33, 1400)]
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickUltimatumChoices { get; set; } = new ToggleNode(false);
@@ -383,6 +387,12 @@ namespace ClickIt
         public ToggleNode ClickUltimatumCursedCurrency { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickUltimatumEntrancePedestal { get; set; } = new ToggleNode(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickUltimatumCorruptionTrial { get; set; } = new ToggleNode(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickUltimatumSoulCores { get; set; } = new ToggleNode(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickUltimatumTrialRewards { get; set; } = new ToggleNode(true);
         [Menu("Searing Exarch", "Clicks searing exarch altars for you based on a decision tree created from your settings.\n\nIf both options are as good as each other (according to your weights), this won't click for you.", 34, 1400)]
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickExarchAltars { get; set; } = new ToggleNode(false);
@@ -558,6 +568,10 @@ namespace ClickIt
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
         [SettingsBackendOnly]
         public List<string> UltimatumModifierPriority { get; set; } = [];
+
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        [SettingsBackendOnly]
+        public List<string> PoE2UltimatumModifierPriority { get; set; } = [];
 
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
         [SettingsBackendOnly]

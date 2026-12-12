@@ -94,6 +94,14 @@ namespace ClickIt.Features.Labels.Application
             return selected;
         }
 
+        public LabelOnGround? GetNextLabelToClickUncached(
+            IReadOnlyList<LabelOnGround>? allLabels,
+            Func<LabelOnGround, LabelCandidateBuildResult, bool> isAcceptable)
+        {
+            PruneExpiredBuildCacheEntries(Environment.TickCount64);
+            return SelectCore(allLabels, 0, allLabels?.Count ?? 0, isAcceptable);
+        }
+
         private LabelOnGround? SelectCore(
             IReadOnlyList<LabelOnGround>? allLabels,
             int startIndex,

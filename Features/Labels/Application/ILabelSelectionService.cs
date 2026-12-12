@@ -9,6 +9,11 @@ namespace ClickIt.Features.Labels.Application
             int maxCount,
             Func<LabelOnGround, LabelCandidateBuildResult, bool>? isAcceptable);
 
+        LabelOnGround? GetNextLabelToClickUncached(
+            IReadOnlyList<LabelOnGround>? allLabels,
+            Func<LabelOnGround, LabelCandidateBuildResult, bool> isAcceptable)
+            => GetNextLabelToClick(allLabels, 0, allLabels?.Count ?? 0, isAcceptable);
+
         bool IsWithinConfiguredClickDistance(Entity? item) => true;
     }
 }

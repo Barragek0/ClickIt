@@ -2,10 +2,16 @@ namespace ClickIt
 {
     public partial class ClickItSettings
     {
+        internal List<string> ActiveUltimatumModifierPriority
+        {
+            get => HostGame.IsPoE2 ? PoE2UltimatumModifierPriority : UltimatumModifierPriority;
+            set { if (HostGame.IsPoE2) PoE2UltimatumModifierPriority = value; else UltimatumModifierPriority = value; }
+        }
+
         internal void ResetUltimatumModifierPriorityDefaults()
         {
             lock (UltimatumPrioritySync)
-                UltimatumModifierPriority = [.. UltimatumModifiersConstants.AllModifierNames];
+                ActiveUltimatumModifierPriority = [.. (HostGame.IsPoE2 ? UltimatumModifiersConstants.PoE2DefaultPriority : UltimatumModifiersConstants.AllModifierNames)];
         }
 
         internal void ResetUltimatumTakeRewardModifierDefaults()
@@ -18,19 +24,37 @@ namespace ClickIt
         {
             lock (UltimatumPrioritySync)
             {
-                UltimatumModifierPriority ??= [];
+                ActiveUltimatumModifierPriority ??= [];
 
-                if (UltimatumModifierPriority.Count == 0)
+                if (ActiveUltimatumModifierPriority.Count == 0)
                 {
-                    UltimatumModifierPriority = [.. UltimatumModifiersConstants.AllModifierNames];
+                    if (HostGame.IsPoE2 && UltimatumModifierPriority is { Count: > 0 })
+                    {
+                        // Older PoE2 settings automatically saved this mixed host default even though the priority UI was unavailable.
+                        var previousDefaults = UltimatumModifiersConstants.AllModifierNames
+                            .Where(static name => !name.StartsWith("Wager of ", StringComparison.OrdinalIgnoreCase));
+                        if (UltimatumModifierPriority.SequenceEqual(previousDefaults, StringComparer.OrdinalIgnoreCase))
+                        {
+                            ResetUltimatumModifierPriorityDefaults();
+                            return;
+                        }
+                        HashSet<string> available = new(UltimatumModifiersConstants.PoE2DefaultPriority, StringComparer.OrdinalIgnoreCase);
+                        ActiveUltimatumModifierPriority = [.. UltimatumModifierPriority.Where(available.Contains).Distinct(StringComparer.OrdinalIgnoreCase)];
+                        foreach (string modifier in UltimatumModifiersConstants.PoE2DefaultPriority)
+                            if (!ActiveUltimatumModifierPriority.Contains(modifier, StringComparer.OrdinalIgnoreCase))
+                                ActiveUltimatumModifierPriority.Add(modifier);
+                        return;
+                    }
+                    ResetUltimatumModifierPriorityDefaults();
                     return;
                 }
 
-                HashSet<string> valid = new(UltimatumModifiersConstants.AllModifierNames, StringComparer.OrdinalIgnoreCase);
+                string[] defaults = HostGame.IsPoE2 ? UltimatumModifiersConstants.PoE2DefaultPriority : UltimatumModifiersConstants.AllModifierNames;
+                HashSet<string> valid = new(defaults, StringComparer.OrdinalIgnoreCase);
                 HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
 
-                List<string> sanitized = new(UltimatumModifierPriority.Count);
-                foreach (string modifier in UltimatumModifierPriority)
+                List<string> sanitized = new(ActiveUltimatumModifierPriority.Count);
+                foreach (string modifier in ActiveUltimatumModifierPriority)
                 {
                     if (string.IsNullOrWhiteSpace(modifier))
                         continue;
@@ -42,12 +66,12 @@ namespace ClickIt
                     sanitized.Add(modifier);
                 }
 
-                foreach (string modifier in UltimatumModifiersConstants.AllModifierNames)
+                foreach (string modifier in defaults)
                     if (seen.Add(modifier))
                         sanitized.Add(modifier);
 
 
-                UltimatumModifierPriority = sanitized;
+                ActiveUltimatumModifierPriority = sanitized;
             }
         }
 

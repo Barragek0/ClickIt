@@ -4,6 +4,33 @@ namespace ClickIt.Tests.Features.Labels.Application
     [TestCategory("Parity")]
     public class LabelSelectionServiceTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UncachedFilteredSelection_PreservesFullContextAndDoesNotCacheItsEmptyResult()
+        {
+            LabelOnGround label = CreateOpaqueLabel(address: 0x1234);
+            IReadOnlyList<LabelOnGround> labels = [label];
+            Entity itemProbe = EntityProbeFactory.Create();
+            List<IReadOnlyList<LabelOnGround>?> contexts = [];
+            var service = new LabelSelectionService(new LabelSelectionServiceDependencies(
+                GameController: null,
+                CreateClickSettings: context => { contexts.Add(context); return TestClickSettings(); },
+                ShouldCaptureLabelDebug: static () => false,
+                PublishLabelDebugStage: static _ => { },
+                TryBuildLabelCandidate: (LabelOnGround _, ClickSettings _, out Entity? item, out string? mechanicId, out LabelCandidateRejectReason rejectReason) =>
+                {
+                    item = itemProbe;
+                    mechanicId = MechanicIds.Items;
+                    rejectReason = LabelCandidateRejectReason.None;
+                    return true;
+                },
+                GetMechanicIdForLabelCore: static _ => MechanicIds.Items));
+
+            service.GetNextLabelToClickUncached(labels, static (_, _) => false).Should().BeNull();
+            service.GetNextLabelToClick(labels, 0, labels.Count, null).Should().BeSameAs(label);
+            contexts.Should().OnlyContain(context => ReferenceEquals(context, labels));
+        }
+
         [DataTestMethod]
         [DataRow("success", "", "", 1, true)]
         [DataRow("null", "success", "", 2, true)]

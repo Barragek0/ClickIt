@@ -46,6 +46,8 @@ namespace ClickIt.Features.Mechanics
         public const string ConquerorsSmallChests = "conquerors-small-chests";
         public const string ConquerorsTreasuryChests = "conquerors-treasury-chests";
         public const string SanctumBasicChests = "sanctum-basic-chests";
+        public const string UltimatumWaveRewardChest = "ultimatum-wave-reward-chest";
+        public const string UltimatumWaveRewardChestPath = "Ultimatum/UltimatumWaveRewardChest";
         public const string ConquerorsSpoilsChests = "conquerors-spoils-chests";
         public const string VaalBeaconChests = "vaal-beacon-chests";
         public const string Conquerors = "conquerors";
@@ -62,6 +64,12 @@ namespace ClickIt.Features.Mechanics
         public const string SetAblazePath = "Objects/BurningManEffigy";
         public const string UltimatumEntrancePedestal = "ultimatum-entrance-pedestal";
         public const string UltimatumEntrancePedestalPath = "UltimatumEntrancePedestal";
+        public const string UltimatumCorruptionTrial = "ultimatum-corruption-trial";
+        public const string UltimatumCorruptionTrialPath = "SurvivalEncounter/SurvivalEncounterTimer";
+        public const string UltimatumSoulCores = "ultimatum-soul-cores";
+        public const string UltimatumSoulCoresPath = "SoulCoreEncounter/SoulCorePickup";
+        public const string UltimatumTrialRewards = "ultimatum-trial-rewards";
+        public const string UltimatumTrialRewardsPath = "Objects/UltimatumRewardChest";
         public const string DelveResonatorStash = "delve-resonator-stash";
         public const string DelveFossil = "delve-fossil";
         public const string DelveEssence = "delve-essence";

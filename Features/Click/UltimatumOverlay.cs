@@ -28,7 +28,7 @@ namespace ClickIt.Features.Click
         public ProcessingSection ProcessingSection => ProcessingSection.Ultimatum;
 
         public bool IsEnabled(ClickItSettings settings)
-            => !HostGame.IsPoE2 && settings.ShowUltimatumOptionOverlay?.Value == true;
+            => settings.ShowUltimatumOptionOverlay?.Value == true;
 
         public void Refresh(OverlayRefreshContext ctx)
             => _refreshPreview();
@@ -39,16 +39,28 @@ namespace ClickIt.Features.Click
             if (previews == null || previews.Count == 0)
                 return;
 
+            bool canHighlightSelection = true;
+            if (HostGame.IsPoE2)
+            {
+                canHighlightSelection = previews.Count == 3;
+                for (int i = 0; i < previews.Count && canHighlightSelection; i++)
+                    if (previews[i].PriorityIndex == int.MaxValue
+                        || (ctx.Settings.ProtectUltimatumRewardsFromWagers?.Value != false
+                            && UltimatumAutomationService.IsRewardDependentWager(previews[i].ModifierName)))
+                        canHighlightSelection = false;
+            }
+
             int totalPriorities = SystemMath.Max(1, ctx.Settings.GetUltimatumModifierPriority().Count);
             for (int i = 0; i < previews.Count; i++)
             {
                 UltimatumPanelOptionPreview preview = previews[i];
-                Color color = preview.IsSelected
+                bool selected = preview.IsSelected && canHighlightSelection;
+                Color color = selected
                     ? Color.LawnGreen
                     : preview.PriorityIndex == int.MaxValue
                         ? HostColor.Rgba(190, 190, 190, 220)
                         : ToSharpDxColor(UltimatumModifiersConstants.GetPriorityGradientColor(preview.PriorityIndex, totalPriorities));
-                int thickness = preview.IsSelected ? 4 : 2;
+                int thickness = selected ? 4 : 2;
 
                 // Re-project the option element's client rect each frame (cached decision data only) so the frames follow the panel/window instead of lagging a refresh cadence behind.
                 RectangleF rect = preview.Element.GetClientRect();

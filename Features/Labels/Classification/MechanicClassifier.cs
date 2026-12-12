@@ -83,6 +83,21 @@ namespace ClickIt.Features.Labels.Classification
                 && path.Contains(MechanicIds.UltimatumEntrancePedestalPath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickUltimatumEntrancePedestal ? MechanicIds.UltimatumEntrancePedestal : null;
 
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.UltimatumCorruptionTrialPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickUltimatumCorruptionTrial ? MechanicIds.UltimatumCorruptionTrial : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.UltimatumSoulCoresPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickUltimatumSoulCores ? MechanicIds.UltimatumSoulCores : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.UltimatumTrialRewardsPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickUltimatumTrialRewards ? MechanicIds.UltimatumTrialRewards : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem && Constants.IsUltimatumInteractablePath(path))
+                return settings.ClickInitialUltimatum ? MechanicIds.UltimatumInitialOverlay : null;
+
             if (HostGame.IsPoE2 && IsSanctumBasicChestPath(path))
                 return GetChestMechanicIdFromConfiguredRules(settings.ClickBasicChests, settings.ClickLeagueChests,
                     settings.ClickLeagueChestsOther, settings.EnabledLeagueChestSpecificIds, type, path, string.Empty);
@@ -254,7 +269,8 @@ namespace ClickIt.Features.Labels.Classification
                     && path.Contains("Burial", StringComparison.OrdinalIgnoreCase))
                     return clickKethChest ? MechanicIds.BasicChests : null;
 
-                string? specificId = IsSanctumBasicChestPath(path) ? MechanicIds.SanctumBasicChests
+                string? specificId = path?.Contains(MechanicIds.UltimatumWaveRewardChestPath, StringComparison.OrdinalIgnoreCase) == true ? MechanicIds.UltimatumWaveRewardChest
+                    : IsSanctumBasicChestPath(path) ? MechanicIds.SanctumBasicChests
                     : path?.Contains("Conquerors", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Supplies", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ConquerorsChests
                     : path?.Contains("Conquerors", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Spoils", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ConquerorsSpoilsChests
                     : path?.Contains("Conquerors", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Small", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ConquerorsSmallChests

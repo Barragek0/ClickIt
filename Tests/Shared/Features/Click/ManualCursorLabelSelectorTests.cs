@@ -67,7 +67,7 @@ namespace ClickIt.Tests.Features.Click
         public void TryResolveCandidate_ReturnsFalse_WhenHoveredUltimatumCandidateIsInactive()
         {
             Entity ultimatumItem = EntityProbeFactory.Create(
-                path: Constants.UltimatumChallengeInteractablePath,
+                path: HostGame.IsPoE2 ? "Metadata/Terrain/Objects/UltimatumSelector" : Constants.UltimatumChallengeInteractablePath,
                 isValid: true,
                 type: EntityType.Monster);
             LabelOnGround label = CreateLabelWithRect(ultimatumItem, new RectangleF(10f, 20f, 40f, 20f));

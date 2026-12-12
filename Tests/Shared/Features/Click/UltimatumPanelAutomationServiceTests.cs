@@ -190,10 +190,10 @@ namespace ClickIt.Tests.Features.Click
                 panelRuntimeSeam: new StubUltimatumPanelRuntimeSeam
                 {
                     VisiblePanel = panel,
-                    ChoiceCandidates = [new UltimatumPanelChoiceCandidate(choiceElement, useProbedName ? string.Empty : "Ruin II", useProbedName ? int.MaxValue : 0, false)],
+                    ChoiceCandidates = [new UltimatumPanelChoiceCandidate(choiceElement, useProbedName ? string.Empty : "Stormcaller Runes II", useProbedName ? int.MaxValue : 0, false)],
                     ConfirmButton = confirmElement
                 },
-                readProbedModifier: useProbedName ? (_, element) => ReferenceEquals(element, choiceElement) ? "Ruin II" : string.Empty : null);
+                readProbedModifier: useProbedName ? (_, element) => ReferenceEquals(element, choiceElement) ? "Stormcaller Runes II" : string.Empty : null);
 
             bool result = service.TryHandlePanelUi(Vector2.Zero);
 
@@ -211,7 +211,7 @@ namespace ClickIt.Tests.Features.Click
         [TestMethod]
         [TestCategory("Regression")]
         [DataRow("")]
-        [DataRow("Ruin II")]
+        [DataRow("Stormcaller Runes II")]
         public void TryHandlePanelUi_DoesNotConfirm_WhenNoChoiceWasSuccessfullyClicked(string modifierName)
         {
             List<UltimatumDebugEvent> debugEvents = [];

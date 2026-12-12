@@ -5,7 +5,7 @@ namespace ClickIt.UI.Settings.Panels
         ItemTypeFiltersPanelRenderer itemTypeFiltersPanelRenderer,
         EssenceCorruptionPanelRenderer essenceCorruptionPanelRenderer,
         StrongboxFilterPanelRenderer strongboxFilterPanelRenderer,
-        UltimatumSettingsPanelRenderer? ultimatumSettingsPanelRenderer,
+        UltimatumSettingsPanelRenderer ultimatumSettingsPanelRenderer,
         AltarSettingsPanelRenderer? altarSettingsPanelRenderer,
         BlightSettingsPanelRenderer? blightSettingsPanelRenderer)
     {
@@ -13,7 +13,7 @@ namespace ClickIt.UI.Settings.Panels
         private readonly ItemTypeFiltersPanelRenderer _itemTypeFiltersPanelRenderer = itemTypeFiltersPanelRenderer;
         private readonly EssenceCorruptionPanelRenderer _essenceCorruptionPanelRenderer = essenceCorruptionPanelRenderer;
         private readonly StrongboxFilterPanelRenderer _strongboxFilterPanelRenderer = strongboxFilterPanelRenderer;
-        private readonly UltimatumSettingsPanelRenderer? _ultimatumSettingsPanelRenderer = ultimatumSettingsPanelRenderer;
+        private readonly UltimatumSettingsPanelRenderer _ultimatumSettingsPanelRenderer = ultimatumSettingsPanelRenderer;
         private readonly AltarSettingsPanelRenderer? _altarSettingsPanelRenderer = altarSettingsPanelRenderer;
         private readonly BlightSettingsPanelRenderer? _blightSettingsPanelRenderer = blightSettingsPanelRenderer;
 
@@ -247,8 +247,7 @@ namespace ClickIt.UI.Settings.Panels
 
             if (string.Equals(groupId, "ultimatum", StringComparison.OrdinalIgnoreCase))
             {
-                if (!HostGame.IsPoE2)
-                    DrawUltimatumSettings();
+                DrawUltimatumSettings();
                 return;
             }
 
@@ -550,9 +549,6 @@ namespace ClickIt.UI.Settings.Panels
 
         private void DrawUltimatumSettings()
         {
-            if (_ultimatumSettingsPanelRenderer == null)
-                return;
-
             ImGui.Spacing();
             SettingsUiRenderHelpers.DrawToggleNodeControl(
                 "Show Option Overlay##MechanicsUltimatumOverlay",
@@ -562,6 +558,8 @@ namespace ClickIt.UI.Settings.Panels
             bool modifiersOpen = ImGui.TreeNode("Modifier Priority##MechanicsUltimatumModifiers");
             if (modifiersOpen)
             {
+                if (HostGame.IsPoE2)
+                    SettingsUiRenderHelpers.DrawInstructionText("Modifiers higher in the list are preferred.");
                 _ultimatumSettingsPanelRenderer.DrawModifierTablePanel(embedded: true);
                 ImGui.TreePop();
             }

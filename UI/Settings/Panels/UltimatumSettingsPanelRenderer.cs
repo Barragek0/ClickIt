@@ -125,7 +125,7 @@ namespace ClickIt.UI.Settings.Panels
         {
             lock (_settings.UltimatumPrioritySync)
             {
-                List<string> order = _settings.UltimatumModifierPriority;
+                List<string> order = _settings.ActiveUltimatumModifierPriority;
                 if (first < 0 || second < 0 || first >= order.Count || second >= order.Count
                     || !string.Equals(order[first], firstName, StringComparison.OrdinalIgnoreCase)
                     || !string.Equals(order[second], secondName, StringComparison.OrdinalIgnoreCase))

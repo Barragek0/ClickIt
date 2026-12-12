@@ -273,6 +273,9 @@ namespace ClickIt.Tests.Features.Click
             Element container = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
             List<string> diagnostics = [];
 
+            object branch = HostGame.IsPoE2
+                ? new ReflectionFriendlyNode { Children = new object?[] { null, null, null, new ReflectionFriendlyNode { Children = new object?[] { null, null, new ReflectionFriendlyNode { Children = new object?[] { container } } } } } }
+                : new ReflectionFriendlyNode { Children = new object?[] { null, null, new ReflectionFriendlyNode { Children = new object?[] { container } } } };
             object? resolved = InvokePrivateWithOutResult(
                 "TryGetTreeOptionContainer",
                 new ReflectionFriendlyNode
@@ -283,18 +286,7 @@ namespace ClickIt.Tests.Features.Click
                         {
                             Children = new object?[]
                             {
-                                new ReflectionFriendlyNode
-                                {
-                                    Children = new object?[]
-                                    {
-                                        null,
-                                        null,
-                                        new ReflectionFriendlyNode
-                                        {
-                                            Children = new object?[] { container }
-                                        }
-                                    }
-                                }
+                                branch
                             }
                         }
                     }
@@ -625,7 +617,16 @@ namespace ClickIt.Tests.Features.Click
             ]);
 
         private static ReflectionFriendlyNode CreateTreeRoot(params object?[] options)
-            => new()
+            => HostGame.IsPoE2 ? new ReflectionFriendlyNode
+            {
+                Children = new object?[] { new ReflectionFriendlyNode { Children = new object?[] { new ReflectionFriendlyNode
+                {
+                    Children = new object?[] { null, null, null, new ReflectionFriendlyNode
+                    {
+                        Children = new object?[] { null, null, new ReflectionFriendlyNode { Children = new object?[] { new ReflectionFriendlyNode { Children = options } } } }
+                    } }
+                } } } }
+            } : new()
             {
                 Children = new object?[]
                 {
@@ -657,7 +658,13 @@ namespace ClickIt.Tests.Features.Click
             };
 
         private static MethodBackedNode CreateMethodBackedTreeRoot(params object?[] options)
-            => new([
+            => HostGame.IsPoE2 ? new MethodBackedNode([
+                new MethodBackedNode([
+                    new MethodBackedNode([null, null, null, new MethodBackedNode([
+                        null, null, new MethodBackedNode([new MethodBackedNode(options)])
+                    ])])
+                ])
+            ]) : new([
                 new MethodBackedNode([
                     new MethodBackedNode([
                         null,

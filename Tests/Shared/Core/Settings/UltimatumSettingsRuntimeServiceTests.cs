@@ -9,8 +9,8 @@ namespace ClickIt.Tests.Core.Settings
         {
             var settings = new ClickItSettings();
             settings.EnsureUltimatumModifiersInitialized();
-            string first = settings.UltimatumModifierPriority[0];
-            string second = settings.UltimatumModifierPriority[1];
+            string first = settings.ActiveUltimatumModifierPriority[0];
+            string second = settings.ActiveUltimatumModifierPriority[1];
             var panel = new UltimatumSettingsPanelRenderer(settings);
             MethodInfo swap = typeof(UltimatumSettingsPanelRenderer).GetMethod("SwapModifierPriority", BindingFlags.Instance | BindingFlags.NonPublic)!;
 

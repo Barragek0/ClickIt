@@ -9,7 +9,26 @@ namespace ClickIt.Tests.UI
         {
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.Sanctum);
-            entry.DisplayName.Should().Be(HostGame.IsPoE2 ? "Sekhemas" : "Sanctum");
+            entry.DisplayName.Should().Be(HostGame.IsPoE2 ? "Trial of the Sekhemas" : "Sanctum");
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void UltimatumGroup_UsesHostSpecificTableName()
+        {
+            var groups = (MechanicToggleGroupEntry[])typeof(MechanicsTablePanelRenderer)
+                .GetField("MechanicToggleGroups", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+            groups.Single(group => group.Id == "ultimatum").DisplayName
+                .Should().Be(HostGame.IsPoE2 ? "Trial of Chaos" : "Ultimatum");
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void VisibleUltimatumActions_HaveTooltips()
+        {
+            var entries = new ClickItSettings().GetMechanicTableEntries()
+                .Where(entry => entry.GroupId == "ultimatum" && MechanicSettingsVisibility.IsVisible(entry, HostGame.IsPoE2));
+            entries.Should().OnlyContain(entry => !string.IsNullOrWhiteSpace(entry.Tooltip));
         }
 
         [TestMethod]
@@ -172,7 +191,7 @@ namespace ClickIt.Tests.UI
             var settings = new ClickItSettings();
             var poe2OnlyIds = new[] { MechanicIds.FaridunWarCache, MechanicIds.ImpaledCorpse, MechanicIds.EffigyChest, MechanicIds.KethChest, MechanicIds.KethLowerChest, MechanicIds.UnrememberedChest, MechanicIds.DesharCorpseChest, MechanicIds.PathOfMourningChests, MechanicIds.SandsweptMarshBasket, MechanicIds.JungleRuinsChests, MechanicIds.VenomCryptsSarcophagi, MechanicIds.VenomCryptsVial, MechanicIds.ChimeralWetlandsChests, MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.TreasuryDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.SekhemasCaches, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.SanctumBasicChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon, MechanicIds.Conquerors };
             settings.GetMechanicTableEntries().Should().OnlyContain(entry =>
-                MechanicSettingsVisibility.IsVisible(entry, isPoE2: false) == (!poe2OnlyIds.Contains(entry.Id) && entry.Id != MechanicIds.SetAblaze && entry.Id != MechanicIds.UltimatumEntrancePedestal && entry.Id != MechanicIds.ConquerorsCorpse && entry.Id != MechanicIds.ConquerorsWarProvisions));
+                MechanicSettingsVisibility.IsVisible(entry, isPoE2: false) == (!poe2OnlyIds.Contains(entry.Id) && entry.Id != MechanicIds.SetAblaze && entry.Id != MechanicIds.UltimatumEntrancePedestal && entry.Id != MechanicIds.UltimatumCorruptionTrial && entry.Id != MechanicIds.UltimatumSoulCores && entry.Id != MechanicIds.UltimatumTrialRewards && entry.Id != MechanicIds.UltimatumWaveRewardChest && entry.Id != MechanicIds.ConquerorsCorpse && entry.Id != MechanicIds.ConquerorsWarProvisions));
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.Blight, isPoE2: true).Should().BeFalse();
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.DelveAzuriteOnGround, isPoE2: true).Should().BeFalse();
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.Items, isPoE2: true).Should().BeTrue();
@@ -190,7 +209,6 @@ namespace ClickIt.Tests.UI
         [DataRow(MechanicIds.Fates)]
         [DataRow(MechanicIds.Memories)]
         [DataRow(MechanicIds.LabyrinthTrials)]
-        [DataRow(MechanicIds.UltimatumInitialOverlay)]
         [DataRow(MechanicIds.UltimatumWindow)]
         [DataRow(MechanicIds.UltimatumCursedCurrency)]
         [DataRow(MechanicIds.AlvaTempleDoors)]

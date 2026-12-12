@@ -176,6 +176,7 @@
         [DataRow("Metadata/Terrain/Leagues/Sanctum/Start", true)]
         [DataRow("Metadata/Terrain/Leagues/Blight/BlightPump", true)]
         [DataRow("Metadata/Leagues/Ultimatum/Objects/UltimatumChallengeInteractable", true)]
+        [DataRow("metadata/leagues/ultimatum/objects/ultimatumchallengeinteractable", false)]
         [DataRow("Metadata/Terrain/Leagues/Ritual/RitualRuneInteractable", true)]
         [DataRow("Metadata/Heist/Objects/Level/DoorwayDecoration", true)]
         [DataRow("Metadata/Heist/Objects/Level/SideProp", false)]
@@ -184,6 +185,8 @@
         [DataRow("DELVeMINERAL", false)]
         public void IsPathForClickableObject_VariousPatterns(string path, bool expected)
         {
+            if (HostGame.IsPoE2 && path.Contains("UltimatumChallengeInteractable", StringComparison.Ordinal))
+                expected = false;
             ClickableLabelPolicy.IsPathForClickableObject(path).Should().Be(expected);
         }
 

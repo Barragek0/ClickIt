@@ -57,6 +57,11 @@ namespace ClickIt.Tests.Features.Click
             bool result = service.TryHandlePanelUi(Vector2.Zero);
 
             result.Should().BeFalse();
+            if (HostGame.IsPoE2)
+            {
+                debugEvents.Should().BeEmpty();
+                return;
+            }
             debugEvents.Should().ContainSingle();
             debugEvents[0].Stage.Should().Be("PanelSkip");
             debugEvents[0].Notes.Should().Be("Other Ultimatum click setting disabled");
@@ -76,6 +81,11 @@ namespace ClickIt.Tests.Features.Click
             bool result = service.TryHandlePanelUi(Vector2.Zero);
 
             result.Should().BeFalse();
+            if (HostGame.IsPoE2)
+            {
+                debugEvents.Should().BeEmpty();
+                return;
+            }
             debugEvents.Should().ContainSingle();
             debugEvents[0].Stage.Should().Be("PanelMissing");
             debugEvents[0].Notes.Should().Be("Ultimatum panel not visible/available");
@@ -155,7 +165,7 @@ namespace ClickIt.Tests.Features.Click
             List<string> logs = [];
             SetDebugLog(service, messageFactory => logs.Add(messageFactory()));
 
-            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", null!, Vector2.Zero, false);
+            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", null!, Vector2.Zero, false, false);
 
             result.Should().BeFalse();
             logs.Should().Contain(log => log.Contains("Begin button not found", StringComparison.Ordinal));
@@ -246,7 +256,7 @@ namespace ClickIt.Tests.Features.Click
             UltimatumAutomationService service = CreateService();
             LabelOnGround label = CreateUltimatumLabel(beginButton: null);
 
-            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", label, Vector2.Zero, false);
+            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", label, Vector2.Zero, false, false);
 
             result.Should().BeFalse();
         }
@@ -260,7 +270,7 @@ namespace ClickIt.Tests.Features.Click
                 ensureCursorInsideGameWindowForClick: static _ => true,
                 isClickableInEitherSpace: static (_, _) => false);
 
-            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", label, new Vector2(100f, 200f), false);
+            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", label, new Vector2(100f, 200f), false, false);
 
             result.Should().BeFalse();
         }
@@ -279,7 +289,7 @@ namespace ClickIt.Tests.Features.Click
                 performClick: (clickPosition, element, _) => clicks.Add((clickPosition, element)),
                 recordClickInterval: () => clickIntervals++);
 
-            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", label, new Vector2(100f, 200f), false);
+            bool result = InvokePrivate<bool>(service, "TryClickBeginButton", label, new Vector2(100f, 200f), false, false);
 
             result.Should().BeTrue();
             clicks.Should().ContainSingle();
@@ -381,7 +391,7 @@ namespace ClickIt.Tests.Features.Click
             LabelOnGround label = CreateUltimatumLabel();
 
             UltimatumLabelMath.TryGetLabelItemPath(label, out string path).Should().BeTrue();
-            path.Should().Contain(Constants.UltimatumChallengeInteractablePath);
+            Constants.IsUltimatumInteractablePath(path).Should().BeTrue();
             UltimatumLabelMath.IsUltimatumLabel(label).Should().BeTrue();
         }
 
@@ -418,7 +428,7 @@ namespace ClickIt.Tests.Features.Click
 
             result.Should().BeFalse();
             debugEvents.Should().ContainSingle();
-            debugEvents[0].Stage.Should().Be("InitialNoPriorityCandidate");
+            debugEvents[0].Stage.Should().Be(HostGame.IsPoE2 ? "InitialIncompleteOptions" : "InitialNoPriorityCandidate");
             debugEvents[0].CandidateCount.Should().Be(1);
         }
 
@@ -438,8 +448,9 @@ namespace ClickIt.Tests.Features.Click
 
             result.Should().BeFalse();
             debugEvents.Should().ContainSingle();
-            debugEvents[0].Stage.Should().Be("InitialNoPriorityCandidate");
-            debugEvents[0].Notes.Should().Be("No candidate matched ultimatum priority table");
+            debugEvents[0].Stage.Should().Be(HostGame.IsPoE2 ? "InitialIncompleteOptions" : "InitialNoPriorityCandidate");
+            if (!HostGame.IsPoE2)
+                debugEvents[0].Notes.Should().Be("No candidate matched ultimatum priority table");
         }
 
         [TestMethod]
@@ -459,7 +470,7 @@ namespace ClickIt.Tests.Features.Click
             result.Should().BeFalse();
             debugEvents.Should().ContainSingle();
             debugEvents[0].Stage.Should().Be("InitialChoiceClickFailed");
-            debugEvents[0].BestModifier.Should().Be("Ruin III");
+            debugEvents[0].BestModifier.Should().Be(HostGame.IsPoE2 ? "Stormcaller Runes III" : "Ruin III");
             debugEvents[0].ClickedChoice.Should().BeFalse();
         }
 
@@ -551,7 +562,8 @@ namespace ClickIt.Tests.Features.Click
             Action<Vector2, Element?, bool>? performClick = null,
             Action? recordClickInterval = null,
             Func<bool>? shouldCaptureUltimatumDebug = null,
-            Action<bool>? recordManualAuthorization = null)
+            Action<bool>? recordManualAuthorization = null,
+            Func<bool>? hasVisibleWaveRewardChest = null)
         {
             settings ??= new ClickItSettings();
             if (!useNullGameController)
@@ -575,7 +587,8 @@ namespace ClickIt.Tests.Features.Click
                 (position, element, allowPaused, allowInactive) => { recordManualAuthorization?.Invoke(allowInactive); performClick(position, element, allowPaused); return true; },
                 recordClickInterval,
                 shouldCaptureUltimatumDebug,
-                publishUltimatumDebug));
+                publishUltimatumDebug,
+                HasVisibleWaveRewardChest: hasVisibleWaveRewardChest));
         }
 
         private static void SetDebugLog(UltimatumAutomationService service, Action<Func<string>> debugLog)
@@ -608,6 +621,8 @@ namespace ClickIt.Tests.Features.Click
             Element? beginButton = null,
             bool isVisible = true)
         {
+            if (HostGame.IsPoE2 && itemPath.EndsWith("UltimatumChallengeInteractable", StringComparison.Ordinal))
+                itemPath = "Metadata/Terrain/Objects/UltimatumSelector";
             Entity item = EntityProbeFactory.Create(path: itemPath);
             UltimatumLabelProbe label = (UltimatumLabelProbe)RuntimeHelpers.GetUninitializedObject(typeof(UltimatumLabelProbe));
             Element root = CreateUltimatumRoot(options ?? [], beginButton, isVisible);
@@ -622,6 +637,10 @@ namespace ClickIt.Tests.Features.Click
             Element? beginButton,
             bool isVisible)
         {
+            if (HostGame.IsPoE2 && options.Count == 1 && options[0].ModifierName == "Ruin III")
+                options = [(options[0].OptionElement, "Stormcaller Runes III"),
+                    (new TestOptionElement(new RectangleF(50f, 20f, 30f, 40f)), "Blood Mist"),
+                    (new TestOptionElement(new RectangleF(90f, 20f, 30f, 40f)), "Stalking Shade")];
             UltimatumUiTreeResolverTests.ReflectionFriendlyNode optionContainer = new()
             {
                 Children = options
@@ -644,6 +663,12 @@ namespace ClickIt.Tests.Features.Click
                     new UltimatumTreeElement { Children = beginButton != null ? new object?[] { beginButton } : Array.Empty<object?>() }
                 }
             };
+
+            if (HostGame.IsPoE2)
+                branch.Children = new object?[] { null, null, null, new UltimatumUiTreeResolverTests.ReflectionFriendlyNode
+                {
+                    Children = new object?[] { null, null, new UltimatumUiTreeResolverTests.ReflectionFriendlyNode { Children = new object?[] { optionContainer } } }
+                }, null, new UltimatumTreeElement { Children = beginButton != null ? new object?[] { beginButton } : Array.Empty<object?>() } };
 
             return new UltimatumTreeElement
             {
@@ -679,6 +704,8 @@ namespace ClickIt.Tests.Features.Click
         public sealed class TestOptionElement(RectangleF clientRect) : Element
         {
             public new bool IsValid { get; set; } = true;
+
+            public new bool IsVisible { get; set; } = true;
 
             public new bool IsSaturated { get; set; }
 

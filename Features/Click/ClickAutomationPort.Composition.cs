@@ -59,7 +59,7 @@ namespace ClickIt.Features.Click
             _settings,
             _runtimeState));
 
-        private UltimatumAutomationService? UltimatumAutomation => HostGame.IsPoE2 ? null : field ??= new(new UltimatumAutomationServiceDependencies(
+        private UltimatumAutomationService? UltimatumAutomation => field ??= new(new UltimatumAutomationServiceDependencies(
             _settings,
             _gameController,
             _cachedLabels,
@@ -67,13 +67,15 @@ namespace ClickIt.Features.Click
             ClickAutomationSupport.IsClickableInEitherSpace,
             ClickAutomationSupport.DebugLog,
             (clickPos, clickElement, allowWhenPaused, allowWhenHotkeyInactive) => LockedInteractionDispatcher.PerformClick(clickPos, clickElement, _gameController, allowWhenPaused: allowWhenPaused, allowWhenHotkeyInactive: allowWhenHotkeyInactive,
-                canDispatchClick: () => (allowWhenPaused ? _settings.IsOtherUltimatumClickEnabled() : _settings.IsInitialUltimatumClickEnabled())
+                canDispatchClick: () => (allowWhenPaused && !HostGame.IsPoE2 ? _settings.IsOtherUltimatumClickEnabled() : _settings.IsInitialUltimatumClickEnabled())
                     && (!allowWhenHotkeyInactive || allowWhenPaused || CanDispatchManualInput())),
             _performanceMonitor.RecordClickInterval,
             ClickAutomationSupport.ShouldCaptureUltimatumDebug,
             ClickAutomationSupport.PublishUltimatumEvent,
             LockedInteractionDispatcher.ElementLock,
-            _inputHandler.TryDispatchInput));
+            _inputHandler.TryDispatchInput,
+            () => _settings.ClickUltimatumWaveRewardChest.Value
+                && LabelSelectionScan.HasVisibleUltimatumWaveRewardChest(GetLabelsForRegularSelection())));
 
         private ClickLabelInteractionService LabelInteraction => field ??= new(new ClickLabelInteractionServiceDependencies(
             _settings,
@@ -246,7 +248,9 @@ namespace ClickIt.Features.Click
             IsEssenceClickingEnabled = () => _settings.ClickEssences.Value || EssenceService.HasCorruptionSelection(_settings),
             IsStrongboxClickingEnabled = () => _settings.GetStrongboxClickMetadataIdentifiers().Count > 0,
             ShouldSuppressLockedStrongboxClick = LockedStrongboxLabelSuppression.ShouldSuppress,
-            IsClientPointClickable = PointIsInClickableArea
+            IsClientPointClickable = PointIsInClickableArea,
+            HasActiveUltimatumSelector = () => UltimatumAutomation?.TryGetOptionPreview(out _) == true,
+            IsWithinClickDistance = entity => ClickSafetyPolicy.IsWithinSearchRadius(_settings, entity)
         });
 
         private Func<LabelOnGround, string?, bool> BlightChestSuppression => field ??= HostGame.IsPoE2

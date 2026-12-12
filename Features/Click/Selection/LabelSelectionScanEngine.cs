@@ -30,6 +30,10 @@ namespace ClickIt.Features.Click.Selection
         public Func<RectangleF>? GetViewport { get; init; }
 
         public Func<Vector2, string, bool> IsClientPointClickable { get; init; } = static (_, _) => false;
+
+        public Func<bool> HasActiveUltimatumSelector { get; init; } = static () => false;
+
+        public Func<Entity?, bool> IsWithinClickDistance { get; init; } = static _ => true;
     }
 
     internal sealed class LabelSelectionScanEngine(LabelSelectionScanEngineDependencies dependencies)
@@ -80,12 +84,69 @@ namespace ClickIt.Features.Click.Selection
             IReadOnlyList<LabelOnGround>? allLabels,
             Func<Entity?, string?, bool>? additionalEligibility = null)
         {
+            if (HostGame.IsPoE2 && _dependencies.HasActiveUltimatumSelector())
+            {
+                LabelOnGround? rewardChest = FindEligibleUltimatumWaveRewardChest(allLabels, additionalEligibility);
+                if (rewardChest != null && _dependencies.LabelInteractionPort.GetMechanicIdForLabelInContext(rewardChest, allLabels) == MechanicIds.UltimatumWaveRewardChest)
+                    return (rewardChest, MechanicIds.UltimatumWaveRewardChest);
+            }
+
             LabelOnGround? nextLabel = FindNextLabelToClick(allLabels, additionalEligibility);
+            if (HostGame.IsPoE2 && nextLabel != null && UltimatumLabelMath.IsUltimatumLabel(nextLabel))
+            {
+                LabelOnGround? rewardChest = FindEligibleUltimatumWaveRewardChest(allLabels, additionalEligibility);
+                if (rewardChest != null && _dependencies.LabelInteractionPort.GetMechanicIdForLabelInContext(rewardChest, allLabels) == MechanicIds.UltimatumWaveRewardChest)
+                    return (rewardChest, MechanicIds.UltimatumWaveRewardChest);
+            }
             Element? uiHover = ResolveUiHoverElement();
             nextLabel = PreferUiHoverLabel(nextLabel, allLabels, UiHoverTargetKind.Essence, ClickLabelSelectionMath.IsEssenceLabel, uiHover, additionalEligibility);
             nextLabel = PreferUiHoverLabel(nextLabel, allLabels, UiHoverTargetKind.Strongbox, ClickLabelSelectionMath.IsStrongboxLabel, uiHover, additionalEligibility);
             // The cached scan's mechanic is not a live resolution of the final hover-adjusted label.
             return (nextLabel, nextLabel != null ? _dependencies.LabelInteractionPort.GetMechanicIdForLabel(nextLabel) : null);
+        }
+
+        internal LabelOnGround? FindEligibleUltimatumWaveRewardChest(
+            IReadOnlyList<LabelOnGround>? allLabels, Func<Entity?, string?, bool>? additionalEligibility = null)
+        {
+            if (!ContainsUltimatumWaveRewardLabel(allLabels))
+                return null;
+            return FindNextLabelToClick(allLabels, (entity, mechanicId) =>
+                string.Equals(mechanicId, MechanicIds.UltimatumWaveRewardChest, StringComparison.OrdinalIgnoreCase)
+                && _dependencies.IsWithinClickDistance(entity)
+                && (additionalEligibility == null || additionalEligibility(entity, mechanicId)), useUncachedSelection: true);
+        }
+
+        internal bool HasVisibleUltimatumWaveRewardChest(IReadOnlyList<LabelOnGround>? allLabels)
+        {
+            if (!ContainsUltimatumWaveRewardLabel(allLabels))
+                return false;
+
+            RectangleF window;
+            try { window = _dependencies.GetViewport?.Invoke() ?? GameWindowRectResolver.Resolve(_dependencies.GameController); }
+            catch { return false; }
+            if (window.Width <= 0 || window.Height <= 0)
+                return false;
+
+            return _dependencies.LabelSelectionService.GetNextLabelToClickUncached(allLabels,
+                (label, candidate) => string.Equals(candidate.MechanicId, MechanicIds.UltimatumWaveRewardChest, StringComparison.OrdinalIgnoreCase)
+                    && _dependencies.IsWithinClickDistance(candidate.Item)
+                    && _dependencies.LabelInteractionPort.GetMechanicIdForLabelInContext(label, allLabels) == MechanicIds.UltimatumWaveRewardChest
+                    && LabelGeometry.TryGetLabelRectOnScreen(label, window, out _)) != null;
+        }
+
+        private static bool ContainsUltimatumWaveRewardLabel(IReadOnlyList<LabelOnGround>? allLabels)
+        {
+            if (allLabels == null)
+                return false;
+
+            for (int i = 0; i < allLabels.Count; i++)
+            {
+                LabelOnGround? label = allLabels[i];
+                if (label != null && UltimatumLabelMath.TryGetLabelItemPath(label, out string path)
+                    && path.Contains(MechanicIds.UltimatumWaveRewardChestPath, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
         }
 
         private LabelOnGround? PreferUiHoverLabel(
@@ -202,7 +263,8 @@ namespace ClickIt.Features.Click.Selection
 
         private LabelOnGround? FindNextLabelToClick(
             IReadOnlyList<LabelOnGround>? allLabels,
-            Func<Entity?, string?, bool>? additionalEligibility)
+            Func<Entity?, string?, bool>? additionalEligibility,
+            bool useUncachedSelection = false)
         {
             if (allLabels == null || allLabels.Count == 0)
                 return null;
@@ -222,6 +284,9 @@ namespace ClickIt.Features.Click.Selection
             bool IsAcceptable(LabelOnGround label, LabelCandidateBuildResult result)
             {
                 examined++;
+                if (useUncachedSelection && additionalEligibility != null && !additionalEligibility(result.Item, result.MechanicId))
+                    return false;
+
                 string? entityPath = result.EntityPath;
                 bool suppressLever = _dependencies.ShouldSuppressLeverClick(label, entityPath);
                 bool suppressUltimatum = _dependencies.ShouldSuppressInactiveUltimatumLabel(label, entityPath);
@@ -259,7 +324,7 @@ namespace ClickIt.Features.Click.Selection
                     return false;
                 }
 
-                if (additionalEligibility != null && !additionalEligibility(result.Item, result.MechanicId))
+                if (!useUncachedSelection && additionalEligibility != null && !additionalEligibility(result.Item, result.MechanicId))
                     return false;
 
                 if (!_dependencies.LabelInteraction.CanSelectLabel(label, result.MechanicId)
@@ -272,8 +337,9 @@ namespace ClickIt.Features.Click.Selection
                 return true;
             }
 
-            LabelOnGround? label = _dependencies.LabelSelectionService.GetNextLabelToClick(
-                allLabels, start, endExclusive - start, IsAcceptable);
+            LabelOnGround? label = useUncachedSelection
+                ? _dependencies.LabelSelectionService.GetNextLabelToClickUncached(allLabels, IsAcceptable)
+                : _dependencies.LabelSelectionService.GetNextLabelToClick(allLabels, start, endExclusive - start, IsAcceptable);
 
             if (label != null)
             {

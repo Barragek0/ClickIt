@@ -1,7 +1,7 @@
 namespace ClickIt.Tests.Features.Click
 {
     [TestClass]
-    public class UltimatumOverlayTests
+    public partial class UltimatumOverlayTests
     {
         [TestMethod]
         [TestCategory("Regression")]
@@ -11,7 +11,7 @@ namespace ClickIt.Tests.Features.Click
             settings.ShowUltimatumOptionOverlay.Value = true;
             var overlay = new UltimatumOverlay(() => null, () => { });
 
-            overlay.IsEnabled(settings).Should().Be(!HostGame.IsPoE2);
+            overlay.IsEnabled(settings).Should().BeTrue();
             settings.ShowUltimatumOptionOverlay.Value.Should().BeTrue();
         }
 

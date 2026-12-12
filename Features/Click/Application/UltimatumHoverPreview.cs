@@ -13,6 +13,7 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
     private long _lastManuallyHoveredAddress;
     private List<UltimatumPanelOptionPreview> _choices = [];
     private bool _preserveSelection;
+    private bool _dispatchingFreshProbe;
 
     internal List<UltimatumPanelOptionPreview> Resolve(
         List<UltimatumPanelOptionPreview> previews, long panelAddress, bool preserveSelection)
@@ -91,7 +92,7 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
         lock (_stateLock)
         {
             if (_count != 3 || _nextProbe >= _count || _lastManuallyHoveredAddress != 0
-                || (allowWhenPaused && _panelAddress == 0)
+                || (allowWhenPaused && _panelAddress == 0 && !HostGame.IsPoE2)
                 || !Monitor.TryEnter(inputLock))
                 return false;
 
@@ -100,10 +101,10 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
                 if (!canClick())
                     return false;
 
-                bool panelVisible = UltimatumPanelUiQuery.TryGetVisiblePanel(
-                    dependencies.GameController, logFailures: false, static _ => { }, out UltimatumPanel? panel);
-                if ((HostGame.IsPoE2 && !panelVisible)
-                    || (panelVisible ? panel?.Address ?? 0 : 0) != _panelAddress
+                UltimatumPanel? panel = null;
+                bool panelVisible = !HostGame.IsPoE2 && UltimatumPanelUiQuery.TryGetVisiblePanel(
+                    dependencies.GameController, logFailures: false, static _ => { }, out panel);
+                if ((panelVisible ? panel?.Address ?? 0 : 0) != _panelAddress
                     || (dependencies.Settings.ShowUltimatumOptionOverlay?.Value != true
                         && !(panelVisible ? dependencies.Settings.IsOtherUltimatumClickEnabled() : dependencies.Settings.IsInitialUltimatumClickEnabled()))
                     || Keyboard.IsHostKeyDown(Keys.LButton) || Keyboard.IsHostKeyDown(Keys.RButton)
@@ -135,10 +136,23 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
                     }
                     bool allResolved = _names.Take(_count).All(name => name != null
                         && UltimatumModifierPriorityMatcher.GetModifierPriorityIndex(name, priorities) != int.MaxValue);
-                    _nextProbe = allResolved ? _count : 0;
+                    _nextProbe = allResolved && !HostGame.IsPoE2 ? _count : 0;
                     if (allResolved && canClick() && CursorStillAt(current.X, current.Y))
                     {
-                        handleChoices(panelVisible, new Vector2(window.X, window.Y));
+                        _dispatchingFreshProbe = true;
+                        try
+                        {
+                            handleChoices(panelVisible, new Vector2(window.X, window.Y));
+                        }
+                        finally
+                        {
+                            _dispatchingFreshProbe = false;
+                            if (HostGame.IsPoE2)
+                            {
+                                Array.Clear(_names);
+                                _nextProbe = 0;
+                            }
+                        }
                         if (Mouse.GetCursorPos(out Mouse.POINT afterAction))
                             current = afterAction;
                     }
@@ -166,7 +180,7 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
     {
         lock (_stateLock)
         {
-            if (panelAddress == _panelAddress && element.Address != 0)
+            if ((!HostGame.IsPoE2 || _dispatchingFreshProbe) && panelAddress == _panelAddress && element.Address != 0)
                 for (int i = 0; i < _count; i++)
                     if (_addresses[i] == element.Address)
                         return _names[i] ?? string.Empty;

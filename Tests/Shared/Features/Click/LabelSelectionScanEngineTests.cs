@@ -5,6 +5,98 @@ namespace ClickIt.Tests.Features.Click
     public class LabelSelectionScanEngineTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        [DataRow(true, true)]
+        [DataRow(false, false)]
+        public void ResolveNextLabelCandidate_PrefersEligibleWaveChestWhileSelectorIsActive(bool selectorActive, bool expectChest)
+        {
+            LabelOnGround selector = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            LabelOnGround chest = CreateWaveLabel();
+            IReadOnlyList<LabelOnGround> labels = [selector, chest];
+            string GetMechanic(LabelOnGround label) => ReferenceEquals(label, chest)
+                ? MechanicIds.UltimatumWaveRewardChest : MechanicIds.UltimatumInitialOverlay;
+            var engine = CreateEngine(
+                labelInteractionPort: new FakeLabelInteractionPort(label => label == null ? null : GetMechanic(label)),
+                labelSelectionService: new FakeLabelSelectionService((allLabels, index, _) => allLabels?[index], GetMechanic),
+                hasActiveUltimatumSelector: () => selectorActive);
+
+            var result = engine.ResolveNextLabelCandidate(labels);
+
+            result.Label.Should().BeSameAs(HostGame.IsPoE2 && expectChest ? chest : selector);
+            result.MechanicId.Should().Be(HostGame.IsPoE2 && expectChest ? MechanicIds.UltimatumWaveRewardChest : MechanicIds.UltimatumInitialOverlay);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void FindEligibleWaveChest_RespectsSuppressionAndAdditionalEligibility()
+        {
+            LabelOnGround chest = CreateWaveLabel();
+            IReadOnlyList<LabelOnGround> labels = [chest];
+            var port = new FakeLabelInteractionPort(_ => MechanicIds.UltimatumWaveRewardChest);
+            var selection = new FakeLabelSelectionService((allLabels, index, _) => allLabels?[index], _ => MechanicIds.UltimatumWaveRewardChest);
+            var allowed = CreateEngine(labelInteractionPort: port, labelSelectionService: selection);
+            var blocked = CreateEngine(labelInteractionPort: port, labelSelectionService: selection,
+                shouldSuppressLeverClick: (_, _) => true);
+            var outOfRange = CreateEngine(labelInteractionPort: port, labelSelectionService: selection,
+                isWithinClickDistance: _ => false);
+
+            allowed.FindEligibleUltimatumWaveRewardChest(labels).Should().BeSameAs(chest);
+            allowed.FindEligibleUltimatumWaveRewardChest(labels, (_, _) => false).Should().BeNull();
+            blocked.FindEligibleUltimatumWaveRewardChest(labels).Should().BeNull();
+            outOfRange.FindEligibleUltimatumWaveRewardChest(labels).Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ResolveNextLabelCandidate_LeavesOtherPrioritiesAloneWithoutSelector()
+        {
+            LabelOnGround other = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            LabelOnGround chest = CreateWaveLabel();
+            IReadOnlyList<LabelOnGround> labels = [other, chest];
+            string GetMechanic(LabelOnGround label) => ReferenceEquals(label, chest)
+                ? MechanicIds.UltimatumWaveRewardChest : MechanicIds.Shrines;
+            var engine = CreateEngine(
+                labelInteractionPort: new FakeLabelInteractionPort(label => label == null ? null : GetMechanic(label)),
+                labelSelectionService: new FakeLabelSelectionService((allLabels, index, _) => allLabels?[index], GetMechanic));
+
+            engine.ResolveNextLabelCandidate(labels).Label.Should().BeSameAs(other);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ResolveNextLabelCandidate_DoesNotPreferAChestWhoseLiveMechanicWasDisabled()
+        {
+            LabelOnGround selector = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            LabelOnGround chest = CreateWaveLabel();
+            IReadOnlyList<LabelOnGround> labels = [selector, chest];
+            var engine = CreateEngine(
+                labelInteractionPort: new FakeLabelInteractionPort(label => ReferenceEquals(label, chest) ? null : MechanicIds.UltimatumInitialOverlay),
+                labelSelectionService: new FakeLabelSelectionService((allLabels, index, _) => allLabels?[index],
+                    label => ReferenceEquals(label, chest) ? MechanicIds.UltimatumWaveRewardChest : MechanicIds.UltimatumInitialOverlay),
+                hasActiveUltimatumSelector: () => true);
+
+            engine.ResolveNextLabelCandidate(labels).Label.Should().BeSameAs(selector);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void HasVisibleWaveChest_DetectsObstructedChestButIgnoresOffscreenAndIneligibleLabels()
+        {
+            var label = CreateWaveLabel();
+            label.Label = new WaveElementProbe { Rect = new RectangleF(10f, 20f, 30f, 40f) };
+            IReadOnlyList<LabelOnGround> labels = [label];
+            var selection = new FakeLabelSelectionService((allLabels, index, _) => allLabels?[index], _ => MechanicIds.UltimatumWaveRewardChest);
+            var engine = CreateEngine(labelInteractionPort: new FakeLabelInteractionPort(_ => MechanicIds.UltimatumWaveRewardChest),
+                labelSelectionService: selection, shouldSuppressLeverClick: (_, _) => true,
+                getViewport: () => new RectangleF(0f, 0f, 800f, 600f));
+
+            engine.HasVisibleUltimatumWaveRewardChest(labels).Should().BeTrue();
+            engine.FindEligibleUltimatumWaveRewardChest(labels).Should().BeNull();
+            ((WaveElementProbe)label.Label!).Rect = new RectangleF(1000f, 1000f, 30f, 40f);
+            engine.HasVisibleUltimatumWaveRewardChest(labels).Should().BeFalse();
+        }
+
+        [TestMethod]
         public void ResolveNextLabelCandidate_SkipsLockedStrongboxLabel()
         {
             LabelOnGround locked = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
@@ -140,7 +232,10 @@ namespace ClickIt.Tests.Features.Click
             Func<LabelOnGround, string?, bool>? shouldSuppressInactiveUltimatumLabel = null,
             Func<LabelOnGround, string?, bool>? shouldSuppressBlightChestClick = null,
             Func<LabelOnGround, string?, bool?, bool>? shouldSuppressLockedStrongboxClick = null,
-            ClickDebugPublicationService? clickDebugPublisher = null)
+            ClickDebugPublicationService? clickDebugPublisher = null,
+            Func<bool>? hasActiveUltimatumSelector = null,
+            Func<Entity?, bool>? isWithinClickDistance = null,
+            Func<RectangleF>? getViewport = null)
         {
             GameController gameController = (GameController)RuntimeHelpers.GetUninitializedObject(typeof(GameController));
             ILabelInteractionPort safeLabelInteractionPort = labelInteractionPort ?? new FakeLabelInteractionPort();
@@ -167,8 +262,31 @@ namespace ClickIt.Tests.Features.Click
                 DebugLog: static _ => { })
             {
                 ShouldSuppressLockedStrongboxClick = shouldSuppressLockedStrongboxClick ?? (static (_, _, _) => false),
-                CanResolveClickablePoint = static (_, _, _) => true
+                CanResolveClickablePoint = static (_, _, _) => true,
+                HasActiveUltimatumSelector = hasActiveUltimatumSelector ?? (static () => false),
+                IsWithinClickDistance = isWithinClickDistance ?? (static _ => true),
+                GetViewport = getViewport
             });
+        }
+
+        public sealed class WaveLabelProbe : LabelOnGround
+        {
+            public new Element? Label { get; set; }
+            public new Entity? ItemOnGround { get; set; }
+        }
+
+        private static WaveLabelProbe CreateWaveLabel()
+        {
+            var label = (WaveLabelProbe)RuntimeHelpers.GetUninitializedObject(typeof(WaveLabelProbe));
+            label.ItemOnGround = EntityProbeFactory.Create(path: "Metadata/Ultimatum/UltimatumWaveRewardChest");
+            return label;
+        }
+
+        public sealed class WaveElementProbe : Element
+        {
+            public new bool IsValid => true;
+            public RectangleF Rect { get; set; }
+            public override RectangleF GetClientRect() => Rect;
         }
 
         private sealed class FakeLabelInteractionPort(
@@ -189,7 +307,8 @@ namespace ClickIt.Tests.Features.Click
         }
 
         private sealed class FakeLabelSelectionService(
-            Func<IReadOnlyList<LabelOnGround>?, int, int, LabelOnGround?>? getNextLabelToClick = null) : ILabelSelectionService
+            Func<IReadOnlyList<LabelOnGround>?, int, int, LabelOnGround?>? getNextLabelToClick = null,
+            Func<LabelOnGround, string?>? getMechanic = null) : ILabelSelectionService
         {
             public LabelOnGround? GetNextLabelToClick(IReadOnlyList<LabelOnGround>? allLabels, int startIndex, int maxCount)
                 => getNextLabelToClick?.Invoke(allLabels, startIndex, maxCount);
@@ -206,7 +325,7 @@ namespace ClickIt.Tests.Features.Click
                 for (int i = startIndex; i < limit; i++)
                 {
                     LabelOnGround? label = getNextLabelToClick?.Invoke(allLabels, i, 1);
-                    if (label != null && isAcceptable(label, default))
+                    if (label != null && isAcceptable(label, new LabelCandidateBuildResult(true, null, getMechanic?.Invoke(label), null, LabelCandidateRejectReason.None)))
                         return label;
                 }
                 return null;

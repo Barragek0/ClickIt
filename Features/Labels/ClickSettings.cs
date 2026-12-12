@@ -65,6 +65,9 @@ namespace ClickIt.Features.Labels
         public bool ClickVaalBeacon { get; set; }
         public bool ClickSetAblaze { get; set; }
         public bool ClickUltimatumEntrancePedestal { get; set; }
+        public bool ClickUltimatumCorruptionTrial { get; set; }
+        public bool ClickUltimatumSoulCores { get; set; }
+        public bool ClickUltimatumTrialRewards { get; set; }
         public bool ClickConquerorsCorpse { get; set; }
         public bool ClickConquerorsWarProvisions { get; set; }
         public bool ClickSettlersOre { get; set; }

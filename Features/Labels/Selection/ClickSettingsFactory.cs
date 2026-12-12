@@ -84,6 +84,9 @@ namespace ClickIt.Features.Labels.Selection
                 ClickVaalBeacon = HostGame.IsPoE2 && _settings.ClickVaalBeacon.Value,
                 ClickSetAblaze = HostGame.IsPoE2 && _settings.ClickSetAblaze.Value,
                 ClickUltimatumEntrancePedestal = HostGame.IsPoE2 && _settings.ClickUltimatumEntrancePedestal.Value,
+                ClickUltimatumCorruptionTrial = HostGame.IsPoE2 && _settings.ClickUltimatumCorruptionTrial.Value,
+                ClickUltimatumSoulCores = HostGame.IsPoE2 && _settings.ClickUltimatumSoulCores.Value,
+                ClickUltimatumTrialRewards = HostGame.IsPoE2 && _settings.ClickUltimatumTrialRewards.Value,
                 ClickConquerorsCorpse = HostGame.IsPoE2 && _settings.ClickConquerorsCorpse.Value,
                 ClickConquerorsWarProvisions = HostGame.IsPoE2 && _settings.ClickConquerorsWarProvisions.Value,
                 ClickSettlersOre = settlersOreEnabled && _settings.ClickSettlersOre.Value,
@@ -108,7 +111,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickMemories = poe1MechanicsAvailable && _settings.ClickMemories.Value,
                 ClickRitualInitiate = _settings.ClickRitualInitiate.Value,
                 ClickRitualCompleted = _settings.ClickRitualCompleted.Value,
-                ClickInitialUltimatum = poe1MechanicsAvailable && _settings.IsInitialUltimatumClickEnabled(),
+                ClickInitialUltimatum = _settings.IsInitialUltimatumClickEnabled(),
                 ClickOtherUltimatum = poe1MechanicsAvailable && _settings.IsOtherUltimatumClickEnabled(),
                 ClickUltimatumCursedCurrency = poe1MechanicsAvailable && _settings.ClickUltimatumCursedCurrency.Value,
                 MechanicPriorityIndexMap = mechanicPrioritySnapshot.PriorityIndexMap,
@@ -136,7 +139,7 @@ namespace ClickIt.Features.Labels.Selection
             MechanicIds.DelveFossil, MechanicIds.DelveEssence, MechanicIds.AbyssChests,
             MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches,
             MechanicIds.VaalBeaconChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssFinalDepthsChests,
-            MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.SanctumBasicChests
+            MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.SanctumBasicChests, MechanicIds.UltimatumWaveRewardChest
         ];
         private static readonly long s_poe1LeagueChestMask = BuildLeagueChestAvailabilityMask(isPoE2: false);
         private static readonly long s_poe2LeagueChestMask = BuildLeagueChestAvailabilityMask(isPoE2: true);
@@ -220,6 +223,7 @@ namespace ClickIt.Features.Labels.Selection
             if (settings.ClickConquerorsSmallChests.Value) flags |= 1L << 44;
             if (settings.ClickConquerorsTreasuryChests.Value) flags |= 1L << 45;
             if (settings.ClickSanctumBasicChests.Value) flags |= 1L << 46;
+            if (settings.ClickUltimatumWaveRewardChest.Value) flags |= 1L << 47;
             return flags;
         }
 
