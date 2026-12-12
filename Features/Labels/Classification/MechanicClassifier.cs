@@ -182,7 +182,11 @@ namespace ClickIt.Features.Labels.Classification
             bool clickFaridunWarCache = false,
             bool clickImpaledCorpse = false,
             bool clickEffigyChest = false,
-            bool clickKethChest = false)
+            bool clickKethChest = false,
+            bool clickKethLowerChest = false,
+            bool clickUnrememberedChest = false,
+            bool clickDesharCorpseChest = false,
+            bool clickPathOfMourningChests = false)
         {
             if (MechanicIds.IsTangledFossilInitiatorPath(path))
                 return null;
@@ -211,6 +215,16 @@ namespace ClickIt.Features.Labels.Classification
                     return clickImpaledCorpse ? MechanicIds.BasicChests : null;
                 if (path?.Contains("Chests/Effigy", StringComparison.OrdinalIgnoreCase) == true)
                     return clickEffigyChest ? MechanicIds.BasicChests : null;
+                if (path?.Contains("LandmarkSkeletonChest", StringComparison.OrdinalIgnoreCase) == true)
+                    return clickUnrememberedChest ? MechanicIds.BasicChests : null;
+                if (path?.Contains("CorpseChestCampsiteVastiriOutskirts", StringComparison.OrdinalIgnoreCase) == true)
+                    return clickDesharCorpseChest ? MechanicIds.BasicChests : null;
+                if (path?.Contains("2_9/Objects/TrappedChest", StringComparison.OrdinalIgnoreCase) == true)
+                    return clickPathOfMourningChests ? MechanicIds.BasicChests : null;
+                if (path?.Contains("Chest", StringComparison.OrdinalIgnoreCase) == true
+                    && path.Contains("Keth", StringComparison.OrdinalIgnoreCase)
+                    && path.Contains("LowerTemple", StringComparison.OrdinalIgnoreCase))
+                    return clickKethLowerChest ? MechanicIds.BasicChests : null;
                 if (path?.Contains("Chest", StringComparison.OrdinalIgnoreCase) == true
                     && path.Contains("Keth", StringComparison.OrdinalIgnoreCase)
                     && path.Contains("Burial", StringComparison.OrdinalIgnoreCase))
@@ -334,7 +348,11 @@ namespace ClickIt.Features.Labels.Classification
                 settings.ClickFaridunWarCache,
                 settings.ClickImpaledCorpse,
                 settings.ClickEffigyChest,
-                settings.ClickKethChest);
+                settings.ClickKethChest,
+                settings.ClickKethLowerChest,
+                settings.ClickUnrememberedChest,
+                settings.ClickDesharCorpseChest,
+                settings.ClickPathOfMourningChests);
             if (!string.IsNullOrWhiteSpace(chest))
                 return chest;
 

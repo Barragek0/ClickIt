@@ -1414,6 +1414,8 @@ internal sealed partial class ImGuiDebugOverlay(
         if (!string.IsNullOrEmpty(id.GroundItemName))
             DrawLiteralWrapped($"Ground: {id.GroundItemName}");
 
+        DrawLiteralWrapped($"Fit: {id.Fit.Status} | Item: {id.Fit.ItemWidth}x{id.Fit.ItemHeight} | Grid: {id.Fit.InventoryWidth}x{id.Fit.InventoryHeight} | Warning trigger: {InventoryFullWarningOverlay.ShouldShowInventoryPickupBlockedWarning(id)}");
+
         if (!string.IsNullOrEmpty(id.Notes))
             DrawLiteralColored(CMuted, $"Note: {id.Notes}");
 
@@ -2378,6 +2380,8 @@ internal sealed partial class ImGuiDebugOverlay(
                 sb.AppendLine($"  Full: {id.InventoryFull} Slots: {id.OccupiedCells}/{id.CapacityCells}");
                 sb.AppendLine($"  Ground: {id.GroundItemName}");
                 sb.AppendLine($"  Decision Allow Pickup: {id.DecisionAllowPickup}");
+                sb.AppendLine($"  Fit: {id.Fit.Status} Item: {id.Fit.ItemWidth}x{id.Fit.ItemHeight} Grid: {id.Fit.InventoryWidth}x{id.Fit.InventoryHeight}");
+                sb.AppendLine($"  Warning Trigger Eligible: {InventoryFullWarningOverlay.ShouldShowInventoryPickupBlockedWarning(id)}");
                 if (!string.IsNullOrEmpty(id.Notes))
                     sb.AppendLine($"  Note: {id.Notes}");
             }

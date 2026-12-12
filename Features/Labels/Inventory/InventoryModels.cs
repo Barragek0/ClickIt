@@ -1,5 +1,21 @@
 namespace ClickIt.Features.Labels.Inventory
 {
+    internal enum InventoryFitStatus
+    {
+        Unspecified,
+        ItemMissing,
+        ItemSizeUnavailable,
+        InventoryUnavailable,
+        LayoutUnreliable,
+        Fits,
+        NoFit
+    }
+
+    internal readonly record struct InventoryFitResult(InventoryFitStatus Status, int ItemWidth = 0, int ItemHeight = 0, int InventoryWidth = 0, int InventoryHeight = 0)
+    {
+        public bool HasSpace => Status == InventoryFitStatus.Fits;
+    }
+
     internal readonly record struct InventoryFullProbe(
         bool HasPrimaryInventory,
         bool UsedFullFlag,

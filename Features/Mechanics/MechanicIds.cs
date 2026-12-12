@@ -9,6 +9,10 @@ namespace ClickIt.Features.Mechanics
         public const string ImpaledCorpse = "impaled-corpse";
         public const string EffigyChest = "effigy-chest";
         public const string KethChest = "keth-chest";
+        public const string KethLowerChest = "keth-lower-chest";
+        public const string UnrememberedChest = "unremembered-chest";
+        public const string DesharCorpseChest = "deshar-corpse-chest";
+        public const string PathOfMourningChests = "path-of-mourning-chests";
         public const string LeagueChests = "league-chests";
         public const string LeagueChestsOther = "league-chests-other";
         public const string MirageGoldenDjinnCache = "mirage-golden-djinn-cache";

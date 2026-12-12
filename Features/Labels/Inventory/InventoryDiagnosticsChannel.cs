@@ -7,7 +7,7 @@ namespace ClickIt.Features.Labels.Inventory
             trailCapacity,
             static (snapshot, sequence) => snapshot with { Sequence = sequence },
             static snapshot =>
-                $"{snapshot.Sequence:00000} {snapshot.Stage} | f:{snapshot.InventoryFull} a:{snapshot.DecisionAllowPickup} c:{snapshot.CapacityCells} o:{snapshot.OccupiedCells} s:{snapshot.IsGroundStackable} p:{snapshot.HasPartialMatchingStack} n:{snapshot.Notes}");
+                $"{snapshot.Sequence:00000} {snapshot.Stage} | f:{snapshot.InventoryFull} a:{snapshot.DecisionAllowPickup} c:{snapshot.CapacityCells} o:{snapshot.OccupiedCells} s:{snapshot.IsGroundStackable} p:{snapshot.HasPartialMatchingStack} fit:{snapshot.Fit.Status} item:{snapshot.Fit.ItemWidth}x{snapshot.Fit.ItemHeight} grid:{snapshot.Fit.InventoryWidth}x{snapshot.Fit.InventoryHeight} n:{snapshot.Notes}");
 
         public InventoryDebugSnapshot GetLatest() => _store.GetLatest();
 

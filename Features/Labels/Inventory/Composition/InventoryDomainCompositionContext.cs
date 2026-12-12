@@ -149,32 +149,35 @@ namespace ClickIt.Features.Labels.Inventory.Composition
             return (success, items);
         }
 
-        private bool HasInventorySpaceForGroundItem(Entity? groundItemEntity, GameController? gameController)
+        private InventoryFitResult HasInventorySpaceForGroundItem(Entity? groundItemEntity, GameController? gameController)
         {
             if (groundItemEntity == null)
-                return false;
+                return new(InventoryFitStatus.ItemMissing);
 
             if (!InventoryCoreLogic.TryResolveInventoryItemSize(groundItemEntity, out int requiredWidth, out int requiredHeight)
                 && !InventoryCoreLogic.TryResolveFallbackInventoryItemSizeFromPath(groundItemEntity.Path, out requiredWidth, out requiredHeight))
             {
-                return false;
+                return new(InventoryFitStatus.ItemSizeUnavailable);
             }
 
             if (requiredWidth <= 0 || requiredHeight <= 0)
-                return false;
+                return new(InventoryFitStatus.ItemSizeUnavailable);
 
             if (!_snapshotProvider!.TryBuild(gameController, out InventorySnapshot snapshot))
-                return false;
+                return new(InventoryFitStatus.InventoryUnavailable, requiredWidth, requiredHeight);
 
-            if (!snapshot.HasPrimaryInventory || !snapshot.Layout.IsReliable)
-                return false;
+            if (!snapshot.HasPrimaryInventory)
+                return new(InventoryFitStatus.InventoryUnavailable, requiredWidth, requiredHeight, snapshot.Width, snapshot.Height);
+            if (!snapshot.Layout.IsReliable || snapshot.Width <= 0 || snapshot.Height <= 0)
+                return new(InventoryFitStatus.LayoutUnreliable, requiredWidth, requiredHeight, snapshot.Width, snapshot.Height);
 
-            return InventoryFitEvaluator.HasSpaceForItemFootprint(
+            bool fits = InventoryFitEvaluator.HasSpaceForItemFootprint(
                 snapshot.Width,
                 snapshot.Height,
                 snapshot.Layout.Entries,
                 requiredWidth,
                 requiredHeight);
+            return new(fits ? InventoryFitStatus.Fits : InventoryFitStatus.NoFit, requiredWidth, requiredHeight, snapshot.Width, snapshot.Height);
         }
 
         public void Dispose()

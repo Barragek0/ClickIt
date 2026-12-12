@@ -24,6 +24,8 @@ namespace ClickIt.Features.Labels.Inventory
         long Sequence,
         long TimestampMs)
     {
+        public InventoryFitResult Fit { get; init; }
+
         public static readonly InventoryDebugSnapshot Empty = new(
             HasData: false,
             Stage: string.Empty,

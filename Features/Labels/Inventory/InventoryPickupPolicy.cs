@@ -10,7 +10,7 @@ namespace ClickIt.Features.Labels.Inventory
         int MatchingPathCount,
         int PartialMatchingStackCount,
         bool HasPartialMatchingStack,
-        bool HasSpaceForGroundItem);
+        InventoryFitResult Fit);
 
     internal readonly record struct InventoryPickupPolicyDependencies(
         Func<GameController?, (bool InventoryFull, InventoryFullProbe Probe)> IsInventoryFull,
@@ -18,7 +18,7 @@ namespace ClickIt.Features.Labels.Inventory
         Func<Entity, string> GetWorldItemBaseName,
         Func<Entity?, bool> IsGroundItemStackable,
         Func<string, Entity?, GameController?, (bool HasPartialMatchingStack, int MatchingPathCount, int PartialMatchingStackCount)> HasMatchingPartialStackInInventory,
-        Func<Entity?, GameController?, bool> HasInventorySpaceForGroundItem,
+        Func<Entity?, GameController?, InventoryFitResult> EvaluateInventorySpaceForGroundItem,
         Func<bool, string, bool> ShouldAllowPickupWhenPrimaryInventoryMissing,
         Func<bool, Entity?, bool> ShouldAllowPickupWhenGroundItemEntityMissing,
         Func<bool, string, string, bool> ShouldAllowPickupWhenGroundItemIdentityMissing,
@@ -49,7 +49,7 @@ namespace ClickIt.Features.Labels.Inventory
         gameController);
 
 
-            bool hasSpaceForGroundItem = _dependencies.HasInventorySpaceForGroundItem(groundItemEntity, gameController);
+            InventoryFitResult fit = _dependencies.EvaluateInventorySpaceForGroundItem(groundItemEntity, gameController);
 
             return new InventoryPickupSnapshot(
                 Probe: probe,
@@ -61,7 +61,7 @@ namespace ClickIt.Features.Labels.Inventory
                 MatchingPathCount: matchingPathCount,
                 PartialMatchingStackCount: partialMatchingStackCount,
                 HasPartialMatchingStack: hasPartialMatchingStack,
-                HasSpaceForGroundItem: hasSpaceForGroundItem);
+                Fit: fit);
         }
     }
 
@@ -121,7 +121,7 @@ namespace ClickIt.Features.Labels.Inventory
 
             if (!snapshot.InventoryFull)
             {
-                bool allowPickupWhenNotFull = snapshot.HasSpaceForGroundItem || (snapshot.IsStackable && snapshot.HasPartialMatchingStack);
+                bool allowPickupWhenNotFull = snapshot.Fit.HasSpace || (snapshot.IsStackable && snapshot.HasPartialMatchingStack);
                 string stage = allowPickupWhenNotFull ? "InventoryNotFullAllow" : "InventoryNotFullNoFit";
 
                 PublishInventoryDebug(
@@ -174,7 +174,8 @@ namespace ClickIt.Features.Labels.Inventory
                 matchingPathCount,
                 partialMatchingStackCount,
                 hasPartialMatchingStack,
-                allowPickup));
+                allowPickup) with
+            { Fit = snapshot.Fit });
         }
     }
 }

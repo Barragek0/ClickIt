@@ -24,7 +24,7 @@ namespace ClickIt.Tests.Shared.TestUtils
                 _ => "Test Item",
                 _ => false,
                 (_, _, _) => (false, 0, 0),
-                (_, _) => false,
+                (_, _) => new InventoryFitResult(InventoryFitStatus.NoFit),
                 InventoryCoreLogic.ShouldAllowPickupWhenPrimaryInventoryMissing,
                 InventoryCoreLogic.ShouldAllowPickupWhenGroundItemEntityMissing,
                 InventoryCoreLogic.ShouldAllowPickupWhenGroundItemIdentityMissing,

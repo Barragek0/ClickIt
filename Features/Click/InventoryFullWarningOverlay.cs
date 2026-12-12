@@ -8,7 +8,6 @@ namespace ClickIt.Features.Click
     {
         private const string InventoryFullWarningText = "Your inventory is full";
         private const string InventoryLayoutUnreliableNotesPrefix = "Inventory layout unreliable";
-        private const int NotFullNoFitMinFreeCellsToSuppressWarning = 12;
         private const int InventoryFullWarningHoldMs = 10_000;
         private const int InventoryFullWarningTextSize = 48;
         private const float PlayerFeetWarningOffsetY = 50f;
@@ -191,7 +190,7 @@ namespace ClickIt.Features.Click
                 if (snapshot.Notes.StartsWith(InventoryLayoutUnreliableNotesPrefix, StringComparison.Ordinal))
                     return false;
 
-                if (ShouldSuppressNotFullNoFitWarning(snapshot))
+                if (snapshot.Fit.Status is not (InventoryFitStatus.NoFit or InventoryFitStatus.Unspecified))
                     return false;
 
                 return !string.IsNullOrWhiteSpace(snapshot.GroundItemPath)
@@ -199,15 +198,6 @@ namespace ClickIt.Features.Click
             }
 
             return false;
-        }
-
-        private static bool ShouldSuppressNotFullNoFitWarning(InventoryDebugSnapshot snapshot)
-        {
-            if (snapshot.InventoryFull || !snapshot.UsedCellOccupancy || snapshot.CapacityCells <= 0)
-                return false;
-
-            int freeCells = snapshot.CapacityCells - SystemMath.Max(0, snapshot.OccupiedCells);
-            return freeCells >= NotFullNoFitMinFreeCellsToSuppressWarning;
         }
 
         internal static bool ShouldRefreshInventoryFullWarningTimestamp(long lastProcessedSequence, long currentSequence, InventoryDebugSnapshot snapshot)

@@ -47,21 +47,55 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
-        public void ShouldShowInventoryPickupBlockedWarning_ReturnsFalse_WhenNotFullNoFitHasLargeFreeCellCount()
+        public void ShouldShowInventoryPickupBlockedWarning_ReturnsTrue_WhenItemCannotFitDespiteManyFreeCells()
         {
             var snapshot = CreateInventorySnapshot(stage: "InventoryNotFullNoFit", inventoryFull: false, allowPickup: false) with
             {
                 CapacityCells = 60,
-                OccupiedCells = 2,
+                OccupiedCells = 39,
                 UsedCellOccupancy = true,
-                Notes = "Inventory fullness from PlayerInventories[0].InventorySlotItems footprint (raw:2 parsed:2)",
+                Notes = "Inventory fullness from PlayerInventories[0].InventorySlotItems footprint (raw:30 parsed:30)",
                 GroundItemPath = "Metadata/Items/Currency/CurrencyRerollRare",
-                GroundItemName = string.Empty,
-                IsGroundStackable = false
+                GroundItemName = "Steelpoint Quarterstaff",
+                IsGroundStackable = false,
+                Fit = new InventoryFitResult(InventoryFitStatus.NoFit, 2, 4, 12, 5)
             };
 
             bool blocked = InventoryFullWarningOverlay.ShouldShowInventoryPickupBlockedWarning(snapshot);
-            blocked.Should().BeFalse();
+            blocked.Should().BeTrue();
+        }
+
+        [DataTestMethod]
+        [TestCategory("Boundary")]
+        [DataRow((int)InventoryFitStatus.ItemMissing)]
+        [DataRow((int)InventoryFitStatus.ItemSizeUnavailable)]
+        [DataRow((int)InventoryFitStatus.InventoryUnavailable)]
+        [DataRow((int)InventoryFitStatus.LayoutUnreliable)]
+        public void ShouldShowInventoryPickupBlockedWarning_ReturnsFalse_WhenFitCannotBeEstablished(int fitStatus)
+        {
+            var snapshot = CreateInventorySnapshot(stage: "InventoryNotFullNoFit", inventoryFull: false, allowPickup: false) with
+            {
+                Fit = new InventoryFitResult((InventoryFitStatus)fitStatus)
+            };
+
+            InventoryFullWarningOverlay.ShouldShowInventoryPickupBlockedWarning(snapshot).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void Draw_ShowsWarning_WhenItemCannotFitDespiteManyFreeCells()
+        {
+            var snapshot = CreateInventorySnapshot("InventoryNotFullNoFit", false, false, sequence: 1) with
+            {
+                OccupiedCells = 39,
+                Fit = new InventoryFitResult(InventoryFitStatus.NoFit, 2, 4, 12, 5)
+            };
+            DeferredDrawQueue queue = new();
+            var overlay = new InventoryFullWarningOverlay(null, () => snapshot);
+
+            overlay.Draw(CreateRenderContext(queue));
+
+            queue.GetPendingTextSnapshot().Should().Contain("Your inventory is full");
         }
 
         [TestMethod]
