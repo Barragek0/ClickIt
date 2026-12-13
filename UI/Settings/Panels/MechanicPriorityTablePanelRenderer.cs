@@ -15,6 +15,7 @@ namespace ClickIt.UI.Settings.Panels
         {
             SettingsDefaultsService.EnsureMechanicPrioritiesInitialized(_settings);
 
+            SettingsUiRenderHelpers.DrawSearchBar("##MechanicPrioritySearch", "Clear##MechanicPrioritySearchClear", ref _settings.UiState.MechanicPrioritySearchFilter);
             if (SettingsUiRenderHelpers.DrawResetDefaultsButton("Reset Defaults##MechanicPriorityResetDefaults"))
             {
                 MechanicSettingsVisibility.ResetVisiblePriorities(_settings);
@@ -54,6 +55,8 @@ namespace ClickIt.UI.Settings.Panels
             for (int i = 0; i < visibleRows.Count; i++)
             {
                 VisibleMechanicPriorityRow row = visibleRows[i];
+                if (!SettingsUiRenderHelpers.MatchesSearch(_settings.UiState.MechanicPrioritySearchFilter, row.Entry.DisplayName, row.MechanicId))
+                    continue;
 
                 if (TryDrawMechanicPriorityMoveRow(visibleRows, i, row.OrderIndex, row.MechanicId, row.Entry))
                     continue;

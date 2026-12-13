@@ -23,14 +23,30 @@ namespace ClickIt.Core.Settings.Altar
             foreach ((string id, string _, string type, int _) in AltarModsConstants.UpsideMods)
             {
                 string compositeKey = BuildCompositeKey(type, id);
-                bool isDivineOrbAlert = (type == ClickItSettings.AltarTypeMinion && id == "#% chance to drop an additional Divine Orb")
-                    || (type == ClickItSettings.AltarTypeBoss && id == "Final Boss drops # additional Divine Orbs");
+                bool isDivineOrbAlert = IsDefaultAlert(id, type);
 
                 if (settings.ModAlerts.TryAdd(compositeKey, false) && isDivineOrbAlert)
                     settings.ModAlerts[compositeKey] = true;
 
             }
         }
+
+        internal static void ResetSection(ClickItSettings settings, bool isUpside)
+        {
+            InitializeDefaultWeights(settings);
+            var mods = isUpside ? AltarModsConstants.UpsideMods : AltarModsConstants.DownsideMods;
+            foreach ((string id, string _, string type, int defaultValue) in mods)
+            {
+                string key = BuildCompositeKey(type, id);
+                settings.ModTiers[key] = defaultValue;
+                if (isUpside)
+                    settings.ModAlerts[key] = IsDefaultAlert(id, type);
+            }
+        }
+
+        private static bool IsDefaultAlert(string id, string type)
+            => (type == ClickItSettings.AltarTypeMinion && id == "#% chance to drop an additional Divine Orb")
+                || (type == ClickItSettings.AltarTypeBoss && id == "Final Boss drops # additional Divine Orbs");
 
         internal static string BuildCompositeKey(string type, string id)
             => $"{type}|{id}";

@@ -3,6 +3,18 @@ namespace ClickIt.Tests.UI
     [TestClass]
     public class ClickItSettingsScreenTests
     {
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(70f, true, 70f)]
+        [DataRow(500f, true, 318f)]
+        [DataRow(70f, false, 344f)]
+        public void TransferRows_KeepArrowAlignedWhenTooltipAndLabelWidthsVary(float textWidth, bool hasTooltip, float expectedLabelWidth)
+        {
+            var layout = SettingsUiRenderHelpers.CalculateTransferRowLayout(400f, 20f, 28f, 8f, textWidth, 18f, hasTooltip);
+            layout.ArrowOffset.Should().Be(352f);
+            layout.LabelWidth.Should().Be(expectedLabelWidth);
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void Bootstrap_WiresUltimatumPriorityRendererForCurrentHost()

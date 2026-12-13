@@ -35,6 +35,11 @@ namespace ClickIt.Features.Mechanics
         public const string ArastasExaltedBellPath = "4_8b/Objects/BellExalted";
         public const string ExcavationChest = "excavation-chest";
         public const string ExcavationChestPath = "PrecursorFloorChests/PrecursorLandmarkChest_02";
+        public const string OriathHarbourChest = "oriath-harbour-chest";
+        public const string OriathHarbourChestPath = "Oriath/FaustusBoatLandmark";
+        public const string SlumsOfTheopolisChests = "slums-of-theopolis-chests";
+        public const string SlumsOfTheopolisLandmarkChestPath = "5_2/Objects/LandmarkChest";
+        public const string SlumsOfTheopolisCisternChestPath = "Chests/CisternChestCrate06";
         public const string AbandonedPrisonLever = "abandoned-prison-lever";
         public const string AbandonedPrisonLeverPath = "4_5_1/Objects/TortureLever";
         public const string AbandonedPrisonCellLeverPath = "4_5_1/Objects/PrisonLever";

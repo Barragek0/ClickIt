@@ -31,6 +31,13 @@ namespace ClickIt.UI.Settings
             => ClickItSettings.StrongboxTableEntriesById.TryGetValue(id, out var entry)
                 && entry.IsAvailable(isPoE2);
 
+        internal static void ResetVisibleMechanicGroup(IReadOnlyList<MechanicToggleTableEntry> entries, string groupId, bool isPoE2)
+        {
+            foreach (MechanicToggleTableEntry entry in entries)
+                if (string.Equals(entry.GroupId, groupId, StringComparison.OrdinalIgnoreCase) && IsVisible(entry, isPoE2))
+                    entry.Node.Value = entry.DefaultEnabled;
+        }
+
         internal static void ResetVisibleStrongboxTypes(ClickItSettings settings)
         {
             lock (settings.StrongboxFilterSync)

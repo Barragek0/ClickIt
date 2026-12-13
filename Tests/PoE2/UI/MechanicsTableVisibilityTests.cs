@@ -10,6 +10,7 @@ namespace ClickIt.Tests.UI
             var entries = new ClickItSettings().GetMechanicTableEntries()
                 .Where(entry => entry.GroupId == "basic-chests" && MechanicSettingsVisibility.IsVisible(entry, true)).ToArray();
             entries.Single(entry => entry.Id == MechanicIds.VenomCryptsVial).Tooltip.Should().Contain("Corpse-snake Venom").And.Contain("quest item");
+            entries.Single(entry => entry.Id == MechanicIds.ArastasBells).Tooltip.Should().Contain("3 Exalted Orbs").And.Contain("3 Regal Orbs");
             entries.Single(entry => entry.Id == MechanicIds.JungleRuinsChests).Tooltip.Should().BeNullOrWhiteSpace();
         }
         [TestMethod]
@@ -456,7 +457,7 @@ namespace ClickIt.Tests.UI
             const string path = "Metadata/Terrain/Caravan/DreadnoughtMarakethChestQuarryLandmark";
             var settings = new ClickItSettings();
             var entries = settings.GetMechanicTableEntries().Where(x => x.GroupId == "basic-chests" && MechanicSettingsVisibility.IsVisible(x, true)).ToArray();
-            entries.Select(x => x.DisplayName).Should().Equal("Mawdun Quarry Faridun War Cache", "Impaled Corpse", "Effigy", "Keth Chest", "Keth Lower Chest", "Deshar Unremembered", "Deshar Corpse Chest", "Path of Mourning Chests", "Sandswept Marsh Basket", "Jungle Ruins Chests", "Venom Crypts Sarcophagi", "Venom Crypts Vial", "Chimeral Wetlands Chests", "Drowned City Barrels", "Utzaal Idols", "Aggorat Idols", "Utzaal Chests", "Set Ablaze", "Isle of Kin Fossil", "Isle of Kin Flayed Sailer", "Isle of Kin Beast Pen", "Isle of Kin Rhoa Pen", "Kedge Bay Dead Mans Chest", "Journeys End Exploding Chests", "Whakapanu Island Petrified Pirate", "Singing Caverns Beckoning Clam", "Halls of the Dead Totem", "Arastas Bells", "Excavation Chest", "Abandoned Prison Lever", "Abandoned Prison Weapon Racks", "Abandoned Prison Strongbox", "Solitary Confinement Strongbox", "Other Rare Basic Chests", "Other Magic Basic Chests", "Other Normal Basic Chests");
+            entries.Select(x => x.DisplayName).Should().Equal("Mawdun Quarry Faridun War Cache", "Impaled Corpse", "Effigy", "Keth Chest", "Keth Lower Chest", "Deshar Unremembered", "Deshar Corpse Chest", "Path of Mourning Chests", "Sandswept Marsh Basket", "Jungle Ruins Chests", "Venom Crypts Sarcophagi", "Venom Crypts Vial", "Chimeral Wetlands Chests", "Drowned City Barrels", "Utzaal Idols", "Aggorat Idols", "Utzaal Chests", "Set Ablaze", "Isle of Kin Fossil", "Isle of Kin Flayed Sailer", "Isle of Kin Beast Pen", "Isle of Kin Rhoa Pen", "Kedge Bay Dead Mans Chest", "Journeys End Exploding Chests", "Whakapanu Island Petrified Pirate", "Singing Caverns Beckoning Clam", "Halls of the Dead Totem", "Arastas Bells", "Excavation Chest", "Abandoned Prison Lever", "Abandoned Prison Weapon Racks", "Abandoned Prison Strongbox", "Solitary Confinement Strongbox", "Oriath Harbour Chest", "Slums of Theopolis Chests", "Rare", "Magic", "Normal");
             entries.Take(8).Should().OnlyContain(x => x.Subgroup == "Act 2");
             entries.Last().Subgroup.Should().BeNull();
             var entry = entries[0];
@@ -1118,6 +1119,51 @@ namespace ClickIt.Tests.UI
             factory.Create(null).ClickJourneysEndExplodingChests.Should().BeFalse();
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
             ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/KedgeBayChests/OtherChest").Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void OriathHarbourChest_UsesItsOwnActFiveSetting()
+        {
+            const string path = "Metadata/Terrain/Oriath/FaustusBoatLandmark";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.OriathHarbourChest);
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            entry.GroupId.Should().Be("basic-chests");
+            entry.Subgroup.Should().Be("Act 5");
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
+            settings.ClickOriathHarbourChest.Value = false;
+            factory.Create(null).ClickOriathHarbourChest.Should().BeFalse();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Oriath/OtherBoat").Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("Metadata/Terrain/5_2/Objects/LandmarkChest")]
+        [DataRow("Metadata/Chests/CisternChestCrate06")]
+        public void SlumsOfTheopolisChests_UseTheirOwnActFiveSetting(string path)
+        {
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.SlumsOfTheopolisChests);
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            entry.GroupId.Should().Be("basic-chests");
+            entry.Subgroup.Should().Be("Act 5");
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
+            settings.ClickSlumsOfTheopolisChests.Value = false;
+            settings.ClickOtherRareBasicChests.Value = true;
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+            MechanicClassifier.IsSlumsOfTheopolisChestPath("Metadata/Chests/CisternChestCrate07").Should().BeFalse();
         }
 
         [TestMethod]

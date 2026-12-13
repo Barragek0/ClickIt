@@ -32,7 +32,10 @@ namespace ClickIt.Core.Settings.Mechanics
 
                 bool inSourceSet = moveToClick ? !entry.Node.Value : entry.Node.Value;
                 bool childMatchesFilter = SettingsUiRenderHelpers.MatchesSearch(filter, entry.DisplayName);
-                if (inSourceSet && (matchesFilter || childMatchesFilter))
+                bool subgroupMatchesFilter = (group.Id == "league-chests" || (HostGame.IsPoE2 && group.Id == "basic-chests"))
+                    && !string.IsNullOrWhiteSpace(entry.Subgroup)
+                    && SettingsUiRenderHelpers.MatchesSearch(filter, entry.Subgroup);
+                if (inSourceSet && (matchesFilter || childMatchesFilter || subgroupMatchesFilter))
                     return true;
             }
 
@@ -101,16 +104,18 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.WhakapanuPetrifiedPirate, "Whakapanu Island Petrified Pirate", settings.ClickWhakapanuPetrifiedPirate, "basic-chests", true, "Act 4"),
                 new(MechanicIds.SingingCavernsBeckoningClam, "Singing Caverns Beckoning Clam", settings.ClickSingingCavernsBeckoningClam, "basic-chests", true, "Act 4", Tooltip: "Drops a quest item."),
                 new(MechanicIds.HallsOfTheDeadTotem, "Halls of the Dead Totem", settings.ClickHallsOfTheDeadTotem, "basic-chests", true, "Act 4", Tooltip: "Allows you to choose between two permanent buffs."),
-                new(MechanicIds.ArastasBells, "Arastas Bells", settings.ClickArastasBells, "basic-chests", true, "Act 4"),
+                new(MechanicIds.ArastasBells, "Arastas Bells", settings.ClickArastasBells, "basic-chests", true, "Act 4", "One bell drops 3 Exalted Orbs; the other drops 3 Regal Orbs."),
                 new(MechanicIds.ExcavationChest, "Excavation Chest", settings.ClickExcavationChest, "basic-chests", true, "Act 4"),
                 new(MechanicIds.AbandonedPrisonLever, "Abandoned Prison Lever", settings.ClickAbandonedPrisonLever, "basic-chests", true, "Act 4"),
                 new(MechanicIds.AbandonedPrisonRiotArmaments, "Abandoned Prison Weapon Racks", settings.ClickAbandonedPrisonRiotArmaments, "basic-chests", true, "Act 4"),
                 new(MechanicIds.AbandonedPrisonStrongbox, "Abandoned Prison Strongbox", settings.ClickAbandonedPrisonStrongbox, "basic-chests", true, "Act 4"),
                 new(MechanicIds.SolitaryConfinementStrongbox, "Solitary Confinement Strongbox", settings.ClickSolitaryConfinementStrongbox, "basic-chests", true, "Act 4"),
+                new(MechanicIds.OriathHarbourChest, "Oriath Harbour Chest", settings.ClickOriathHarbourChest, "basic-chests", true, "Act 5"),
+                new(MechanicIds.SlumsOfTheopolisChests, "Slums of Theopolis Chests", settings.ClickSlumsOfTheopolisChests, "basic-chests", true, "Act 5"),
                 new(MechanicIds.BasicChests, "Basic Chests", settings.ClickBasicChests, "basic-chests", false),
-                new(MechanicIds.OtherRareBasicChests, "Other Rare Basic Chests", settings.ClickOtherRareBasicChests, "basic-chests", true),
-                new(MechanicIds.OtherMagicBasicChests, "Other Magic Basic Chests", settings.ClickOtherMagicBasicChests, "basic-chests", false),
-                new(MechanicIds.OtherNormalBasicChests, "Other Normal Basic Chests", settings.ClickOtherNormalBasicChests, "basic-chests", false),
+                new(MechanicIds.OtherRareBasicChests, "Rare", settings.ClickOtherRareBasicChests, "basic-chests", true),
+                new(MechanicIds.OtherMagicBasicChests, "Magic", settings.ClickOtherMagicBasicChests, "basic-chests", false),
+                new(MechanicIds.OtherNormalBasicChests, "Normal", settings.ClickOtherNormalBasicChests, "basic-chests", false),
                 new(MechanicIds.MirageGoldenDjinnCache, "Golden Djinn's Cache", settings.ClickMirageGoldenDjinnCache, "league-chests", true, LeagueChestSubgroupMirage),
                 new(MechanicIds.MirageSilverDjinnCache, "Silver Djinn's Cache", settings.ClickMirageSilverDjinnCache, "league-chests", true, LeagueChestSubgroupMirage),
                 new(MechanicIds.MirageBronzeDjinnCache, "Bronze Djinn's Cache", settings.ClickMirageBronzeDjinnCache, "league-chests", true, LeagueChestSubgroupMirage),
@@ -151,9 +156,9 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.DelveSpecialArmour, "Special Armour", settings.ClickDelveSpecialArmour, "league-chests", true, LeagueChestSubgroupDelve, "Contains armour that can have Delve-specific modifiers, such as 'Reduced Cold Damage Taken'."),
                 new(MechanicIds.DelveSpecialTrinket, "Special Jewellery", settings.ClickDelveSpecialTrinket, "league-chests", true, LeagueChestSubgroupDelve, "Contains jewellery that can have Delve-specific modifiers, such as 'Curse Enemies with Frostbite on Hit'."),
                 new(MechanicIds.DelveSpecialWeapon, "Special Weapon", settings.ClickDelveSpecialWeapon, "league-chests", false, LeagueChestSubgroupDelve, "Contains weapons that can have Delve-specific modifiers, such as 'Adds x to x Chaos Damage to Spells'."),
-                new(MechanicIds.DelveFallbackArmour, "Armour", settings.ClickDelveFallbackArmour, "league-chests", false, LeagueChestSubgroupDelve, IsFallback: true),
-                new(MechanicIds.DelveFallbackJewellery, "Jewellery", settings.ClickDelveFallbackJewellery, "league-chests", false, LeagueChestSubgroupDelve, IsFallback: true),
-                new(MechanicIds.DelveFallbackWeapons, "Weapons", settings.ClickDelveFallbackWeapons, "league-chests", false, LeagueChestSubgroupDelve, IsFallback: true),
+                new(MechanicIds.DelveFallbackArmour, "Armour (Fallback)", settings.ClickDelveFallbackArmour, "league-chests", false, LeagueChestSubgroupDelve, "Matches remaining Delve armour chests that do not match a more specific option.", IsFallback: true),
+                new(MechanicIds.DelveFallbackJewellery, "Jewellery (Fallback)", settings.ClickDelveFallbackJewellery, "league-chests", false, LeagueChestSubgroupDelve, "Matches remaining Delve jewellery chests that do not match a more specific option.", IsFallback: true),
+                new(MechanicIds.DelveFallbackWeapons, "Weapons (Fallback)", settings.ClickDelveFallbackWeapons, "league-chests", false, LeagueChestSubgroupDelve, "Matches remaining Delve weapon chests that do not match a more specific option.", IsFallback: true),
                 new(MechanicIds.SynthesisSynthesisedStash, "Synthesised Stash", settings.ClickSynthesisSynthesisedStash, "league-chests", true, LeagueChestSubgroupSynthesis),
                 new(MechanicIds.AllflameCursedTreasure, "Cursed Treasure", settings.ClickAllflameCursedTreasure, "league-chests", true, LeagueChestSubgroupAllflame),
                 new(MechanicIds.AllflameBrinerotPlunder, "Brinerot Plunder", settings.ClickAllflameBrinerotPlunder, "league-chests", true, LeagueChestSubgroupAllflame),

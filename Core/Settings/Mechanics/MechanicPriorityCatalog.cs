@@ -38,6 +38,8 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.HallsOfTheDeadTotem,
             MechanicIds.ArastasBells,
             MechanicIds.ExcavationChest,
+            MechanicIds.OriathHarbourChest,
+            MechanicIds.SlumsOfTheopolisChests,
             MechanicIds.AbandonedPrisonLever,
             MechanicIds.AbandonedPrisonRiotArmaments,
             MechanicIds.AbandonedPrisonStrongbox,

@@ -13,6 +13,10 @@ namespace ClickIt.UI.Settings
         internal string EssenceSearchFilter = string.Empty;
         internal string StrongboxSearchFilter = string.Empty;
         internal string MechanicsSearchFilter = string.Empty;
+        internal string BasicChestSearchFilter = string.Empty;
+        internal string LeagueChestSearchFilter = string.Empty;
+        internal string MechanicPrioritySearchFilter = string.Empty;
+        internal string HarvestTargetsSearchFilter = string.Empty;
         internal string UltimatumSearchFilter = string.Empty;
         internal string UltimatumTakeRewardSearchFilter = string.Empty;
         internal bool MechanicsAltarWeightTablesExpanded;

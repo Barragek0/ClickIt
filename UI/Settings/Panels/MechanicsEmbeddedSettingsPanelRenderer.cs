@@ -118,6 +118,9 @@ namespace ClickIt.UI.Settings.Panels
                         "The node must match every checked AND option and at least one checked OR option. Empty columns are ignored. Leave everything in OR to match any checked option.",
                         new Vector4(0.65f, 0.65f, 0.65f, 1f), 1f);
                     _settings.HarvestRerollAndTargets ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    SettingsUiRenderHelpers.DrawSearchBar("##HarvestTargetsSearch", "Clear##HarvestTargetsSearchClear", ref _settings.UiState.HarvestTargetsSearchFilter);
+                    if (SettingsUiRenderHelpers.DrawResetDefaultsButton("Reset Defaults##HarvestTargetsReset"))
+                        SettingsDefaultsService.ResetHarvestTargetDefaults(_settings);
                     SettingsUiRenderHelpers.DrawDualTransferTable(
                         "HarvestRerollConditions", "AND", "OR",
                         new Vector4(0.2f, 0.4f, 0.6f, 0.3f), new Vector4(0.2f, 0.6f, 0.2f, 0.3f),
@@ -168,6 +171,8 @@ namespace ClickIt.UI.Settings.Panels
 
             foreach (var target in targets)
             {
+                if (!SettingsUiRenderHelpers.MatchesSearch(_settings.UiState.HarvestTargetsSearchFilter, target.Label))
+                    continue;
                 if (_settings.HarvestRerollAndTargets.Contains(target.Id) != andColumn)
                     continue;
 
@@ -284,12 +289,44 @@ namespace ClickIt.UI.Settings.Panels
 
         private void DrawStrongboxSettings()
         {
+            DrawStrongboxOverlaySetting();
+            _strongboxFilterPanelRenderer.DrawPanel();
+        }
+
+        private void DrawStrongboxOverlaySetting()
+        {
             ImGui.Spacing();
             SettingsUiRenderHelpers.DrawToggleNodeControl(
                 "Show Strongbox Overlay##MechanicsStrongboxesOverlay",
                 _settings.ShowStrongboxFrames,
                 "When enabled, draws a visual frame around strongboxes indicating whether or not they are locked.");
-            _strongboxFilterPanelRenderer.DrawPanel();
+        }
+
+        internal void DrawSharedFilterControls(string entryId)
+        {
+            if (entryId == MechanicIds.Items)
+                _itemTypeFiltersPanelRenderer.DrawControls();
+            else if (entryId == MechanicIds.Strongboxes)
+            {
+                DrawStrongboxOverlaySetting();
+                _strongboxFilterPanelRenderer.DrawControls();
+            }
+        }
+
+        internal void DrawSharedFilterColumn(string entryId, bool moveToClick)
+        {
+            if (entryId == MechanicIds.Items)
+                _itemTypeFiltersPanelRenderer.DrawSharedColumn(moveToClick);
+            else if (entryId == MechanicIds.Strongboxes)
+                _strongboxFilterPanelRenderer.DrawSharedColumn(moveToClick);
+        }
+
+        internal void PrepareSharedFilterColumns(string entryId)
+        {
+            if (entryId == MechanicIds.Items)
+                _itemTypeFiltersPanelRenderer.PrepareSharedColumns();
+            else if (entryId == MechanicIds.Strongboxes)
+                _strongboxFilterPanelRenderer.PrepareSharedColumns();
         }
 
         private void DrawDelveSettings()

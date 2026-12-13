@@ -11,9 +11,13 @@ namespace ClickIt.UI.Settings
             Action drawLeft,
             Action drawRight,
             float leftColumnWeight = 0.5f,
-            float rightColumnWeight = 0.5f)
+            float rightColumnWeight = 0.5f,
+            Action? drawMiddleRows = null,
+            Action? drawLeftAfter = null,
+            Action? drawRightAfter = null)
         {
-            if (!ImGui.BeginTable(tableId, 2, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Borders | ImGuiTableFlags.Resizable | ImGuiTableFlags.Hideable))
+            ImGuiTableFlags borderFlags = drawMiddleRows is null ? ImGuiTableFlags.Borders : ImGuiTableFlags.BordersOuter | ImGuiTableFlags.BordersInnerV;
+            if (!ImGui.BeginTable(tableId, 2, ImGuiTableFlags.SizingStretchProp | borderFlags | ImGuiTableFlags.Resizable | ImGuiTableFlags.Hideable))
                 return;
 
             try
@@ -30,6 +34,15 @@ namespace ClickIt.UI.Settings
                 if (ImGui.TableSetColumnIndex(1))
                     drawRight();
 
+                if (drawMiddleRows is not null)
+                {
+                    drawMiddleRows();
+                    ImGui.TableNextRow();
+                    if (ImGui.TableSetColumnIndex(0))
+                        drawLeftAfter?.Invoke();
+                    if (ImGui.TableSetColumnIndex(1))
+                        drawRightAfter?.Invoke();
+                }
             }
             finally
             {
@@ -68,22 +81,40 @@ namespace ClickIt.UI.Settings
             }
         }
 
-        internal static bool DrawTransferListRow(string listId, string key, string displayText, bool moveToPrimaryList, Vector4 textColor)
+        internal static bool DrawTransferListRow(string listId, string key, string displayText, bool moveToPrimaryList, Vector4 textColor, string? tooltip = null, float rightInset = 0f)
         {
-            float rowWidth = CalculateTransferRowWidth();
             const float arrowWidth = 28f;
+            bool hasTooltip = !string.IsNullOrWhiteSpace(tooltip);
+            float rowStart = ImGui.GetCursorPosX();
+            (float rowWidth, float arrowOffset) = CalculateTransferRowLayout(
+                ImGui.GetContentRegionAvail().X, rightInset, arrowWidth, ImGui.GetStyle().ItemSpacing.X,
+                ImGui.CalcTextSize(displayText).X, hasTooltip ? ImGui.CalcTextSize("(?)").X : 0f, hasTooltip);
 
             if (moveToPrimaryList)
             {
                 bool leftArrowClicked = ImGui.Button($"<-##Move_{listId}_{key}", new NumVector2(arrowWidth, 0));
                 ImGui.SameLine();
                 DrawTransferListSelectable(listId, key, displayText, rowWidth, textColor);
+                if (hasTooltip)
+                    DrawInlineTooltip(tooltip!);
                 return leftArrowClicked;
             }
 
+            ImGui.AlignTextToFramePadding();
             DrawTransferListSelectable(listId, key, displayText, rowWidth, textColor);
+            if (hasTooltip)
+                DrawInlineTooltip(tooltip!);
             ImGui.SameLine();
+            ImGui.SetCursorPosX(rowStart + arrowOffset);
             return ImGui.Button($"->##Move_{listId}_{key}", new NumVector2(arrowWidth, 0));
+        }
+
+        internal static (float LabelWidth, float ArrowOffset) CalculateTransferRowLayout(
+            float availableWidth, float rightInset, float arrowWidth, float spacing, float textWidth, float tooltipWidth, bool hasTooltip)
+        {
+            float arrowOffset = SystemMath.Max(0f, availableWidth - rightInset - arrowWidth);
+            float labelBudget = SystemMath.Max(1f, arrowOffset - spacing - (hasTooltip ? tooltipWidth + spacing : 0f));
+            return (hasTooltip ? SystemMath.Min(labelBudget, SystemMath.Max(1f, textWidth)) : labelBudget, arrowOffset);
         }
 
         internal static void DrawSimpleTransferList<T>(
@@ -97,7 +128,9 @@ namespace ClickIt.UI.Settings
             Func<T, string> getId,
             Func<T, string> getDisplayName,
             Func<T, string, bool> matchesSearch,
-            Action<string>? onMove = null)
+            Action<string>? onMove = null,
+            float rightInset = 0f,
+            bool finishFrameOnMove = false)
         {
             ImGui.PushID(id);
 
@@ -111,13 +144,14 @@ namespace ClickIt.UI.Settings
                     continue;
 
                 hasEntries = true;
-                bool arrowClicked = DrawTransferListRow(id, entryId, getDisplayName(entry), moveToPrimaryList, textColor);
+                bool arrowClicked = DrawTransferListRow(id, entryId, getDisplayName(entry), moveToPrimaryList, textColor, rightInset: rightInset);
 
                 if (arrowClicked)
                 {
                     MoveTransferListEntry(source, target, entryId);
                     onMove?.Invoke(entryId);
-                    break;
+                    if (!finishFrameOnMove)
+                        break;
                 }
             }
 
@@ -137,10 +171,13 @@ namespace ClickIt.UI.Settings
             string label,
             bool isExpanded,
             bool moveToPrimaryList,
-            Vector4 textColor)
+            Vector4 textColor,
+            float rightInset = 0f)
         {
-            float rowWidth = CalculateTransferRowWidth();
             const float arrowWidth = 28f;
+            float rowStart = ImGui.GetCursorPosX();
+            (float rowWidth, float arrowOffset) = CalculateTransferRowLayout(
+                ImGui.GetContentRegionAvail().X, rightInset, arrowWidth, ImGui.GetStyle().ItemSpacing.X, 0f, 0f, false);
 
             if (moveToPrimaryList)
             {
@@ -152,9 +189,11 @@ namespace ClickIt.UI.Settings
                 return new ExpandableTransferRowState(rowClicked, leftArrowClicked, rowHovered, leftArrowHovered);
             }
 
+            ImGui.AlignTextToFramePadding();
             bool clicked = DrawExpandableTransferSelectable(label, isExpanded, rowWidth, textColor);
             bool hovered = ImGui.IsItemHovered();
             ImGui.SameLine();
+            ImGui.SetCursorPosX(rowStart + arrowOffset);
             bool rightArrowClicked = ImGui.Button($"->##{moveButtonId}", new NumVector2(arrowWidth, 0));
             bool rightArrowHovered = ImGui.IsItemHovered();
             return new ExpandableTransferRowState(clicked, rightArrowClicked, hovered, rightArrowHovered);

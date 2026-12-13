@@ -210,6 +210,51 @@ public class HarvestEncounterUpgradeTests
     }
 
     [TestMethod]
+    [TestCategory("Settings")]
+    public void ResetHarvestTargets_RestoresTableDefaultsWithoutChangingRerollControls()
+    {
+        var settings = new ClickItSettings();
+        var defaults = new ClickItSettings();
+        settings.HarvestRerollTargetMods.Value = true;
+        settings.HarvestRerollMethod.Value = 0;
+        settings.HarvestRerollAndTargets.Add("decks");
+        settings.HarvestTargetStackedDecks.Value = false;
+        settings.HarvestTargetThreads.Value = false;
+        settings.HarvestTargetCurrencyItems.Value = true;
+        settings.HarvestTargetUniqueItems.Value = true;
+        settings.HarvestTargetDuplicatedItems.Value = false;
+        settings.HarvestTargetAdditionalRareTier3SacredFauna.Value = true;
+        settings.HarvestTargetLifeforceQuantity.Value = false;
+        settings.HarvestTargetRareFaunaChance.Value = true;
+        settings.HarvestMinStackedDecks.Value = 3;
+        settings.HarvestMinThreads.Value = 3;
+        settings.HarvestMinCurrencyItems.Value = 1;
+        settings.HarvestMinAdditionalRareTier3SacredFauna.Value = 2;
+        settings.HarvestMinLifeforceQuantity.Value = 50;
+        settings.HarvestMinRareFaunaChance.Value = 50;
+
+        SettingsDefaultsService.ResetHarvestTargetDefaults(settings);
+
+        settings.HarvestRerollAndTargets.Should().BeEquivalentTo(defaults.HarvestRerollAndTargets);
+        settings.HarvestTargetStackedDecks.Value.Should().Be(defaults.HarvestTargetStackedDecks.Value);
+        settings.HarvestTargetThreads.Value.Should().Be(defaults.HarvestTargetThreads.Value);
+        settings.HarvestTargetCurrencyItems.Value.Should().Be(defaults.HarvestTargetCurrencyItems.Value);
+        settings.HarvestTargetUniqueItems.Value.Should().Be(defaults.HarvestTargetUniqueItems.Value);
+        settings.HarvestTargetDuplicatedItems.Value.Should().Be(defaults.HarvestTargetDuplicatedItems.Value);
+        settings.HarvestTargetAdditionalRareTier3SacredFauna.Value.Should().Be(defaults.HarvestTargetAdditionalRareTier3SacredFauna.Value);
+        settings.HarvestTargetLifeforceQuantity.Value.Should().Be(defaults.HarvestTargetLifeforceQuantity.Value);
+        settings.HarvestTargetRareFaunaChance.Value.Should().Be(defaults.HarvestTargetRareFaunaChance.Value);
+        settings.HarvestMinStackedDecks.Value.Should().Be(defaults.HarvestMinStackedDecks.Value);
+        settings.HarvestMinThreads.Value.Should().Be(defaults.HarvestMinThreads.Value);
+        settings.HarvestMinCurrencyItems.Value.Should().Be(defaults.HarvestMinCurrencyItems.Value);
+        settings.HarvestMinAdditionalRareTier3SacredFauna.Value.Should().Be(defaults.HarvestMinAdditionalRareTier3SacredFauna.Value);
+        settings.HarvestMinLifeforceQuantity.Value.Should().Be(defaults.HarvestMinLifeforceQuantity.Value);
+        settings.HarvestMinRareFaunaChance.Value.Should().Be(defaults.HarvestMinRareFaunaChance.Value);
+        settings.HarvestRerollTargetMods.Value.Should().BeTrue();
+        settings.HarvestRerollMethod.Value.Should().Be(0);
+    }
+
+    [TestMethod]
     [TestCategory("Regression")]
     public void ChaosReroll_WaitsForChangedModifiersOrTimeout()
     {

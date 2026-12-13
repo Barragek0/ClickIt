@@ -14,13 +14,6 @@ namespace ClickIt.UI.Settings
             string TableId,
             bool ShowAlertColumn);
 
-        internal static float CalculateTransferRowWidth()
-        {
-            float availableWidth = SystemMath.Max(80f, ImGui.GetContentRegionAvail().X);
-            const float arrowWidth = 28f;
-            return SystemMath.Max(40f, availableWidth - arrowWidth - 6f);
-        }
-
         internal static Vector4 GetUltimatumPriorityRowColor(int index, int totalCount)
             => UltimatumModifiersConstants.GetPriorityGradientColor(index, totalCount, 0.30f);
 

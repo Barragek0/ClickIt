@@ -9,21 +9,13 @@ namespace ClickIt.UI.Settings.Panels
             [.. ClickItSettings.StrongboxTableEntries.Where(static entry => MechanicSettingsVisibility.IsStrongboxTypeVisible(entry.Id, HostGame.IsPoE2))];
 
         private readonly ClickItSettings _settings = settings;
+        private HashSet<string> _sharedClick = new(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string> _sharedDontClick = new(StringComparer.OrdinalIgnoreCase);
 
         public void DrawPanel()
         {
+            DrawControls();
             (HashSet<string> click, HashSet<string> dontClick) = GetStrongboxSelectionSnapshot();
-
-            SettingsUiRenderHelpers.DrawSearchBar("##StrongboxSearch", "Clear##StrongboxSearchClear", ref _settings.UiState.StrongboxSearchFilter);
-            if (SettingsUiRenderHelpers.DrawResetDefaultsButton("Reset Defaults##StrongboxResetDefaults"))
-            {
-                MechanicSettingsVisibility.ResetVisibleStrongboxTypes(_settings);
-                (click, dontClick) = GetStrongboxSelectionSnapshot();
-            }
-
-
-            ImGui.Spacing();
-
             SettingsUiRenderHelpers.DrawDualTransferTable(
                 tableId: "StrongboxFilterLists",
                 leftHeader: "Click",
@@ -32,6 +24,31 @@ namespace ClickIt.UI.Settings.Panels
                 rightBackground: new Vector4(0.6f, 0.2f, 0.2f, 0.3f),
                 drawLeft: () => DrawStrongboxFilterList("Click##Strongbox", click, dontClick, moveToClick: false, textColor: SettingsUiPalette.WhitelistTextColor),
                 drawRight: () => DrawStrongboxFilterList("DontClick##Strongbox", dontClick, click, moveToClick: true, textColor: SettingsUiPalette.BlacklistTextColor));
+        }
+
+        internal void DrawControls()
+        {
+            SettingsUiRenderHelpers.DrawSearchBar("##StrongboxSearch", "Clear##StrongboxSearchClear", ref _settings.UiState.StrongboxSearchFilter);
+            if (SettingsUiRenderHelpers.DrawResetDefaultsButton("Reset Defaults##StrongboxResetDefaults"))
+            {
+                SettingsDefaultsService.EnsureStrongboxFiltersInitialized(_settings);
+                MechanicSettingsVisibility.ResetVisibleStrongboxTypes(_settings);
+            }
+
+            ImGui.Spacing();
+        }
+
+        internal void PrepareSharedColumns()
+            => (_sharedClick, _sharedDontClick) = GetStrongboxSelectionSnapshot();
+
+        internal void DrawSharedColumn(bool moveToClick)
+        {
+            HashSet<string> click = new(_sharedClick, StringComparer.OrdinalIgnoreCase);
+            HashSet<string> dontClick = new(_sharedDontClick, StringComparer.OrdinalIgnoreCase);
+            DrawStrongboxFilterList(moveToClick ? "DontClick##Strongbox" : "Click##Strongbox",
+                moveToClick ? dontClick : click, moveToClick ? click : dontClick, moveToClick,
+                moveToClick ? SettingsUiPalette.BlacklistTextColor : SettingsUiPalette.WhitelistTextColor,
+                moveToClick ? ImGui.GetStyle().IndentSpacing : 0f, finishFrameOnMove: true);
         }
 
         private (HashSet<string> Click, HashSet<string> DontClick) GetStrongboxSelectionSnapshot()
@@ -44,7 +61,7 @@ namespace ClickIt.UI.Settings.Panels
             }
         }
 
-        private void DrawStrongboxFilterList(string id, HashSet<string> sourceSet, HashSet<string> targetSet, bool moveToClick, Vector4 textColor)
+        private void DrawStrongboxFilterList(string id, HashSet<string> sourceSet, HashSet<string> targetSet, bool moveToClick, Vector4 textColor, float rightInset = 0f, bool finishFrameOnMove = false)
         {
             SettingsUiRenderHelpers.DrawSimpleTransferList(
                 id,
@@ -57,7 +74,9 @@ namespace ClickIt.UI.Settings.Panels
                 s_getId,
                 s_getDisplayName,
                 s_matchesSearch,
-                entryId => MoveStrongbox(entryId, moveToClick));
+                entryId => MoveStrongbox(entryId, moveToClick),
+                rightInset,
+                finishFrameOnMove);
         }
 
         private void MoveStrongbox(string entryId, bool moveToClick)

@@ -2,6 +2,25 @@ namespace ClickIt.Core.Settings.Defaults
 {
     internal sealed class SettingsDefaultsService
     {
+        internal static void ResetHarvestTargetDefaults(ClickItSettings settings)
+        {
+            settings.HarvestRerollAndTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            settings.HarvestTargetStackedDecks.Value = true;
+            settings.HarvestTargetThreads.Value = true;
+            settings.HarvestTargetCurrencyItems.Value = false;
+            settings.HarvestTargetUniqueItems.Value = false;
+            settings.HarvestTargetDuplicatedItems.Value = true;
+            settings.HarvestTargetAdditionalRareTier3SacredFauna.Value = false;
+            settings.HarvestTargetLifeforceQuantity.Value = true;
+            settings.HarvestTargetRareFaunaChance.Value = false;
+            settings.HarvestMinStackedDecks.Value = 1;
+            settings.HarvestMinThreads.Value = 1;
+            settings.HarvestMinCurrencyItems.Value = 4;
+            settings.HarvestMinAdditionalRareTier3SacredFauna.Value = 4;
+            settings.HarvestMinLifeforceQuantity.Value = 100;
+            settings.HarvestMinRareFaunaChance.Value = 100;
+        }
+
         public void Apply(ClickItSettings settings)
         {
             ArgumentNullException.ThrowIfNull(settings);

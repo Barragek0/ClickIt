@@ -8,12 +8,17 @@ namespace ClickIt.UI.Settings.Panels
         private readonly MechanicsEmbeddedSettingsPanelRenderer _embeddedSettingsPanelRenderer = embeddedSettingsPanelRenderer;
         private IReadOnlyList<MechanicToggleTableEntry>? _cachedEntries;
         private IReadOnlyList<MechanicToggleTableEntry>? _visibleEntries;
+        private NumVector2 _basicChestOutlineMin;
+        private NumVector2 _basicChestOutlineMax;
+        private readonly List<float> _basicChestSeparators = [];
 
         private const string ClickMechanicsListId = "Click##Mechanics";
         private const string DontClickMechanicsListId = "DontClick##Mechanics";
         private const float ExpandedColumnWeight = 0.72f;
         private const float CollapsedColumnWeight = 0.28f;
         private readonly record struct MechanicsListRenderProgress(bool HasEntries, bool ShouldStopRendering);
+        internal readonly record struct MechanicsLayoutRow(string Id, bool IsGroup);
+        internal readonly record struct MechanicsColumnLayout(HashSet<MechanicsLayoutRow> Before, HashSet<MechanicsLayoutRow> After);
 
         private static readonly MechanicToggleGroupEntry[] MechanicToggleGroups =
         [
@@ -74,6 +79,20 @@ namespace ClickIt.UI.Settings.Panels
             }
 
             (float leftColumnWeight, float rightColumnWeight) = GetMechanicsTableColumnWeights();
+            string? sharedRowId = GetSharedFilterRowId();
+            if (sharedRowId is not null && !IsSharedFilterVisible(GetVisibleEntries(), sharedRowId, _settings.UiState.MechanicsSearchFilter))
+                sharedRowId = null;
+            bool sharedFilter = sharedRowId is not null;
+            MechanicsColumnLayout clickLayout = default;
+            MechanicsColumnLayout dontClickLayout = default;
+            if (sharedFilter)
+            {
+                IReadOnlyList<MechanicToggleTableEntry> entries = GetVisibleEntries();
+                bool anchorClick = _settings.UiState.ExpandedMechanicsTableRowId.StartsWith(ClickMechanicsListId + ":", StringComparison.Ordinal);
+                MechanicsLayoutRow marker = new(sharedRowId!, sharedRowId == "basic-chests" || sharedRowId == "league-chests");
+                (clickLayout, dontClickLayout) = PlanSharedMechanicLayout(
+                    GetMechanicsLayoutRows(entries, false, marker), GetMechanicsLayoutRows(entries, true, marker), anchorClick, marker);
+            }
 
             SettingsUiRenderHelpers.DrawDualTransferTable(
                 tableId: "MechanicsFilterLists",
@@ -81,10 +100,20 @@ namespace ClickIt.UI.Settings.Panels
                 rightHeader: "Don't Click",
                 leftBackground: new Vector4(0.2f, 0.6f, 0.2f, 0.3f),
                 rightBackground: new Vector4(0.6f, 0.2f, 0.2f, 0.3f),
-                drawLeft: () => DrawMechanicsTableList(ClickMechanicsListId, moveToClick: false, SettingsUiPalette.WhitelistTextColor),
-                drawRight: () => DrawMechanicsTableList(DontClickMechanicsListId, moveToClick: true, SettingsUiPalette.BlacklistTextColor),
+                drawLeft: () => DrawMechanicsTableList(ClickMechanicsListId, moveToClick: false, SettingsUiPalette.WhitelistTextColor, sharedFilter ? 1 : 0, sharedFilter ? clickLayout.Before : null),
+                drawRight: () => DrawMechanicsTableList(DontClickMechanicsListId, moveToClick: true, SettingsUiPalette.BlacklistTextColor, sharedFilter ? 1 : 0, sharedFilter ? dontClickLayout.Before : null),
                 leftColumnWeight: leftColumnWeight,
-                rightColumnWeight: rightColumnWeight);
+                rightColumnWeight: rightColumnWeight,
+                drawMiddleRows: sharedFilter ? () => DrawSharedFilterTable(sharedRowId!) : null,
+                drawLeftAfter: sharedFilter ? () => DrawMechanicsTableList(ClickMechanicsListId, false, SettingsUiPalette.WhitelistTextColor, 1, clickLayout.After) : null,
+                drawRightAfter: sharedFilter ? () => DrawMechanicsTableList(DontClickMechanicsListId, true, SettingsUiPalette.BlacklistTextColor, 1, dontClickLayout.After) : null);
+
+            if (sharedFilter && _basicChestOutlineMax.X > _basicChestOutlineMin.X && _basicChestOutlineMax.Y > _basicChestOutlineMin.Y)
+            {
+                ImGui.GetWindowDrawList().AddRect(_basicChestOutlineMin, _basicChestOutlineMax, ImGui.GetColorU32(ImGuiCol.TableBorderStrong));
+                foreach (float y in _basicChestSeparators)
+                    ImGui.GetWindowDrawList().AddLine(new NumVector2(_basicChestOutlineMin.X, y), new NumVector2(_basicChestOutlineMax.X, y), ImGui.GetColorU32(ImGuiCol.TableBorderStrong));
+            }
         }
 
         private readonly record struct FocusedMechanicsColumn(string TableId, string Header, Vector4 Background, string ListId, bool MoveToClick, Vector4 TextColor);
@@ -139,26 +168,27 @@ namespace ClickIt.UI.Settings.Panels
             return null;
         }
 
-        private void DrawMechanicsTableList(string listId, bool moveToClick, Vector4 textColor)
+        private void DrawMechanicsTableList(string listId, bool moveToClick, Vector4 textColor, int segment = 0, HashSet<MechanicsLayoutRow>? rows = null)
         {
             ImGui.PushID(listId);
 
             IReadOnlyList<MechanicToggleTableEntry> entries = GetVisibleEntries();
-            MechanicsListRenderProgress entryProgress = DrawStandaloneMechanicEntries(listId, entries, moveToClick, textColor);
+            MechanicsListRenderProgress entryProgress = segment == 2 && rows is null ? default : DrawStandaloneMechanicEntries(listId, entries, moveToClick, textColor, rows);
             if (entryProgress.ShouldStopRendering)
             {
                 ImGui.PopID();
                 return;
             }
 
-            MechanicsListRenderProgress groupProgress = DrawMechanicGroupRows(listId, entries, moveToClick, textColor);
+            MechanicsListRenderProgress groupProgress = DrawMechanicGroupRows(listId, entries, moveToClick, textColor, segment, rows);
             if (groupProgress.ShouldStopRendering)
             {
                 ImGui.PopID();
                 return;
             }
 
-            SettingsUiRenderHelpers.DrawNoEntriesPlaceholder(entryProgress.HasEntries || groupProgress.HasEntries);
+            if (segment == 0)
+                SettingsUiRenderHelpers.DrawNoEntriesPlaceholder(entryProgress.HasEntries || groupProgress.HasEntries);
 
             ImGui.PopID();
         }
@@ -178,13 +208,16 @@ namespace ClickIt.UI.Settings.Panels
             string listId,
             IReadOnlyList<MechanicToggleTableEntry> entries,
             bool moveToClick,
-            Vector4 textColor)
+            Vector4 textColor,
+            HashSet<MechanicsLayoutRow>? rows = null)
         {
             bool hasEntries = false;
 
             foreach (MechanicToggleTableEntry entry in entries)
             {
                 if (!string.IsNullOrEmpty(entry.GroupId))
+                    continue;
+                if (rows is not null && !rows.Contains(new MechanicsLayoutRow(entry.Id, false)))
                     continue;
                 if (!ClickItSettings.ShouldRenderMechanicEntry(entry, moveToClick, _settings.UiState.MechanicsSearchFilter))
                     continue;
@@ -214,12 +247,18 @@ namespace ClickIt.UI.Settings.Panels
             string listId,
             IReadOnlyList<MechanicToggleTableEntry> entries,
             bool moveToClick,
-            Vector4 textColor)
+            Vector4 textColor,
+            int segment = 0,
+            HashSet<MechanicsLayoutRow>? rows = null)
         {
             bool hasEntries = false;
 
             foreach (MechanicToggleGroupEntry group in MechanicToggleGroups)
             {
+                if (rows is null && !ShouldDrawMechanicGroupInSegment(group.Id, segment))
+                    continue;
+                if (rows is not null && !rows.Contains(new MechanicsLayoutRow(group.Id, true)))
+                    continue;
                 if (!ClickItSettings.ShouldRenderMechanicGroup(group, entries, moveToClick, _settings.UiState.MechanicsSearchFilter))
                     continue;
 
@@ -235,11 +274,55 @@ namespace ClickIt.UI.Settings.Panels
                 if (rowState.RowClicked)
                     ToggleExpandedMechanicTableRow(listId, group.Id);
 
-                if (IsExpandedMechanicTableRow(listId, group.Id))
+                if (IsExpandedMechanicTableRow(listId, group.Id) && group.Id != "league-chests" && !(HostGame.IsPoE2 && group.Id == "basic-chests"))
                     DrawMechanicGroupSubmenu(listId, group, entries);
             }
 
             return new MechanicsListRenderProgress(hasEntries, ShouldStopRendering: false);
+        }
+
+        private static bool ShouldDrawMechanicGroupInSegment(string groupId, int segment)
+        {
+            bool isBasicChests = string.Equals(groupId, "basic-chests", StringComparison.OrdinalIgnoreCase);
+            return segment == 0 || (segment == 1 ? !isBasicChests : isBasicChests);
+        }
+
+        private List<MechanicsLayoutRow> GetMechanicsLayoutRows(IReadOnlyList<MechanicToggleTableEntry> entries, bool moveToClick, MechanicsLayoutRow marker)
+        {
+            List<MechanicsLayoutRow> rows = [];
+            foreach (MechanicToggleTableEntry entry in entries)
+                if (string.IsNullOrEmpty(entry.GroupId) && (new MechanicsLayoutRow(entry.Id, false) == marker || ClickItSettings.ShouldRenderMechanicEntry(entry, moveToClick, _settings.UiState.MechanicsSearchFilter)))
+                    rows.Add(new MechanicsLayoutRow(entry.Id, false));
+
+            foreach (MechanicToggleGroupEntry group in MechanicToggleGroups)
+                if (new MechanicsLayoutRow(group.Id, true) == marker || ClickItSettings.ShouldRenderMechanicGroup(group, entries, moveToClick, _settings.UiState.MechanicsSearchFilter))
+                    rows.Add(new MechanicsLayoutRow(group.Id, true));
+            return rows;
+        }
+
+        internal static (MechanicsColumnLayout Click, MechanicsColumnLayout DontClick) PlanSharedMechanicLayout(
+            IReadOnlyList<MechanicsLayoutRow> clickRows, IReadOnlyList<MechanicsLayoutRow> dontClickRows, bool anchorClick, MechanicsLayoutRow marker)
+        {
+            IReadOnlyList<MechanicsLayoutRow> anchor = anchorClick ? clickRows : dontClickRows;
+            int anchorSlot = 0;
+            while (anchorSlot < anchor.Count && anchor[anchorSlot] != marker)
+                anchorSlot++;
+
+            return (SplitSharedMechanicRows(clickRows, marker, anchorSlot), SplitSharedMechanicRows(dontClickRows, marker, anchorSlot));
+        }
+
+        private static MechanicsColumnLayout SplitSharedMechanicRows(IReadOnlyList<MechanicsLayoutRow> rows, MechanicsLayoutRow marker, int anchorSlot)
+        {
+            HashSet<MechanicsLayoutRow> before = [];
+            HashSet<MechanicsLayoutRow> after = [];
+            int position = 0;
+            foreach (MechanicsLayoutRow row in rows)
+            {
+                if (row == marker)
+                    continue;
+                (position++ < anchorSlot ? before : after).Add(row);
+            }
+            return new MechanicsColumnLayout(before, after);
         }
 
         private bool TryDrawMechanicEntryWithSubmenu(string listId, MechanicToggleTableEntry entry, bool moveToClick, Vector4 textColor, out bool shouldStopRendering)
@@ -262,7 +345,7 @@ namespace ClickIt.UI.Settings.Panels
                 ToggleExpandedMechanicTableRow(listId, entry.Id);
 
 
-            if (IsExpandedMechanicTableRow(listId, entry.Id))
+            if (IsExpandedMechanicTableRow(listId, entry.Id) && entry.Id != MechanicIds.Items && entry.Id != MechanicIds.Strongboxes)
                 DrawMechanicEntrySubmenu(entry.Id);
 
 
@@ -294,14 +377,6 @@ namespace ClickIt.UI.Settings.Panels
         private void DrawMechanicGroupSubmenu(string listId, MechanicToggleGroupEntry group, IReadOnlyList<MechanicToggleTableEntry> entries)
         {
             ImGui.Indent();
-
-            if (string.Equals(group.Id, "league-chests", StringComparison.OrdinalIgnoreCase))
-            {
-                DrawLeagueChestGroupSubmenu(listId, group, entries);
-                _embeddedSettingsPanelRenderer.DrawMechanicGroupExtraSettings(group.Id);
-                ImGui.Unindent();
-                return;
-            }
 
             List<MechanicToggleTableEntry> groupedEntries = CollectMechanicGroupEntries(entries, group.Id, out bool hasSubgroups);
             if (hasSubgroups)
@@ -339,6 +414,202 @@ namespace ClickIt.UI.Settings.Panels
             ImGui.Unindent();
         }
 
+        private bool IsSharedBasicChestsExpanded()
+            => HostGame.IsPoE2 && (IsExpandedMechanicTableRow(ClickMechanicsListId, "basic-chests")
+                || IsExpandedMechanicTableRow(DontClickMechanicsListId, "basic-chests"));
+
+        private string? GetSharedFilterRowId()
+        {
+            if (IsSharedBasicChestsExpanded())
+                return "basic-chests";
+            if (IsExpandedMechanicTableRow(ClickMechanicsListId, "league-chests") || IsExpandedMechanicTableRow(DontClickMechanicsListId, "league-chests"))
+                return "league-chests";
+            foreach (string id in new[] { MechanicIds.Items, MechanicIds.Strongboxes })
+                if (IsExpandedMechanicTableRow(ClickMechanicsListId, id) || IsExpandedMechanicTableRow(DontClickMechanicsListId, id))
+                    return id;
+            return null;
+        }
+
+        internal static bool IsSharedFilterVisible(IReadOnlyList<MechanicToggleTableEntry> entries, string rowId, string filter)
+        {
+            MechanicToggleGroupEntry? group = MechanicToggleGroups.FirstOrDefault(item => item.Id == rowId);
+            if (group is not null)
+                return ClickItSettings.ShouldRenderMechanicGroup(group, entries, false, filter)
+                    || ClickItSettings.ShouldRenderMechanicGroup(group, entries, true, filter);
+
+            MechanicToggleTableEntry? entry = entries.FirstOrDefault(item => item.Id == rowId && string.IsNullOrEmpty(item.GroupId));
+            return entry is not null && (ClickItSettings.ShouldRenderMechanicEntry(entry, false, filter)
+                || ClickItSettings.ShouldRenderMechanicEntry(entry, true, filter));
+        }
+
+        private void DrawSharedFilterTable(string rowId)
+        {
+            if (rowId is "basic-chests" or "league-chests")
+            {
+                DrawChestTransferTable(rowId);
+                return;
+            }
+
+            _basicChestOutlineMin = default;
+            _basicChestOutlineMax = default;
+            _basicChestSeparators.Clear();
+            HashSet<MechanicsLayoutRow> row = [new MechanicsLayoutRow(rowId, false)];
+            ImGui.TableNextRow();
+            if (ImGui.TableSetColumnIndex(0))
+                DrawMechanicsTableList(ClickMechanicsListId, false, SettingsUiPalette.WhitelistTextColor, 2, row);
+            if (ImGui.TableSetColumnIndex(1))
+                DrawMechanicsTableList(DontClickMechanicsListId, true, SettingsUiPalette.BlacklistTextColor, 2, row);
+
+            ImGui.TableNextRow();
+            if (ImGui.TableSetColumnIndex(0))
+            {
+                ImGui.Indent();
+                _embeddedSettingsPanelRenderer.DrawSharedFilterControls(rowId);
+                ImGui.Unindent();
+            }
+
+            _embeddedSettingsPanelRenderer.PrepareSharedFilterColumns(rowId);
+            ImGui.TableNextRow();
+            if (ImGui.TableSetColumnIndex(0))
+            {
+                ImGui.Indent();
+                NumVector2 pos = ImGui.GetCursorScreenPos();
+                _basicChestOutlineMin = new NumVector2(pos.X - ImGui.GetStyle().CellPadding.X, pos.Y - ImGui.GetStyle().CellPadding.Y);
+                _embeddedSettingsPanelRenderer.DrawSharedFilterColumn(rowId, false);
+                ImGui.Unindent();
+            }
+            if (ImGui.TableSetColumnIndex(1))
+            {
+                NumVector2 pos = ImGui.GetCursorScreenPos();
+                _basicChestOutlineMax.X = pos.X + ImGui.GetContentRegionAvail().X - ImGui.GetStyle().IndentSpacing + ImGui.GetStyle().CellPadding.X;
+                _embeddedSettingsPanelRenderer.DrawSharedFilterColumn(rowId, true);
+            }
+            ImGui.TableNextRow();
+            if (ImGui.TableSetColumnIndex(0))
+                _basicChestOutlineMax.Y = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y;
+        }
+
+        private void DrawChestTransferTable(string groupId)
+        {
+            _basicChestOutlineMin = default;
+            _basicChestOutlineMax = default;
+            _basicChestSeparators.Clear();
+            List<MechanicToggleTableEntry> groupEntries = CollectMechanicGroupEntries(GetVisibleEntries(), groupId, out _);
+            bool basic = groupId == "basic-chests";
+            string otherName = basic ? "Other Basic Chests" : "Other League Mechanic Chests";
+            string groupName = basic ? "Basic Chests" : "League Mechanic Chests";
+
+            HashSet<MechanicsLayoutRow> row = [new MechanicsLayoutRow(groupId, true)];
+            ImGui.TableNextRow();
+            if (ImGui.TableSetColumnIndex(0))
+                DrawMechanicsTableList(ClickMechanicsListId, false, SettingsUiPalette.WhitelistTextColor, 2, row);
+            if (ImGui.TableSetColumnIndex(1))
+                DrawMechanicsTableList(DontClickMechanicsListId, true, SettingsUiPalette.BlacklistTextColor, 2, row);
+
+            ImGui.TableNextRow();
+            if (ImGui.TableSetColumnIndex(0))
+            {
+                ImGui.Indent();
+                if (basic)
+                    DrawChestFilterControls(groupId, ref _settings.UiState.BasicChestSearchFilter);
+                else
+                    DrawChestFilterControls(groupId, ref _settings.UiState.LeagueChestSearchFilter);
+                ImGui.Unindent();
+            }
+
+            string filter = _settings.UiState.MechanicsSearchFilter;
+            string chestFilter = basic ? _settings.UiState.BasicChestSearchFilter : _settings.UiState.LeagueChestSearchFilter;
+            string[] subgroups = [.. GetOrderedSubgroupNames(groupEntries), otherName];
+            var sections = subgroups.Select(name => (Name: name, Entries: groupEntries.Where(entry =>
+                (name == otherName ? string.IsNullOrWhiteSpace(entry.Subgroup) : string.Equals(entry.Subgroup, name, StringComparison.OrdinalIgnoreCase))
+                && SettingsUiRenderHelpers.MatchesSearch(filter, groupName, name, entry.DisplayName)
+                && SettingsUiRenderHelpers.MatchesSearch(chestFilter, groupName, name, entry.DisplayName)).ToArray()))
+                .Where(section => section.Entries.Length > 0).ToArray();
+
+            bool firstSection = true;
+            foreach (var section in sections)
+            {
+                // Capture both sides before drawing either column so a transferred entry appears once per frame.
+                MechanicToggleTableEntry[] click = section.Entries.Where(entry => entry.Node.Value).ToArray();
+                MechanicToggleTableEntry[] dontClick = section.Entries.Where(entry => !entry.Node.Value).ToArray();
+                ImGui.TableNextRow();
+                if (ImGui.TableSetColumnIndex(0))
+                {
+                    if (!firstSection)
+                        _basicChestSeparators.Add(ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y);
+                    DrawBasicChestSectionHeader(section.Name, false, firstSection);
+                }
+                if (ImGui.TableSetColumnIndex(1))
+                    DrawBasicChestSectionHeader(section.Name, true, firstSection);
+                firstSection = false;
+
+                ImGui.TableNextRow();
+                if (ImGui.TableSetColumnIndex(0))
+                {
+                    ImGui.Indent();
+                    DrawBasicChestTransferColumn(click, false);
+                    ImGui.Unindent();
+                }
+                if (ImGui.TableSetColumnIndex(1))
+                    DrawBasicChestTransferColumn(dontClick, true);
+            }
+
+            ImGui.TableNextRow();
+            if (ImGui.TableSetColumnIndex(0))
+            {
+                _basicChestOutlineMax.Y = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y;
+                ImGui.Indent();
+                _embeddedSettingsPanelRenderer.DrawMechanicGroupExtraSettings(groupId);
+                ImGui.Unindent();
+            }
+        }
+
+        private void DrawChestFilterControls(string groupId, ref string filter)
+        {
+            SettingsUiRenderHelpers.DrawSearchBar($"##{groupId}Search", $"Clear##{groupId}SearchClear", ref filter);
+            if (SettingsUiRenderHelpers.DrawResetDefaultsButton($"Reset Defaults##{groupId}Reset"))
+                MechanicSettingsVisibility.ResetVisibleMechanicGroup(_settings.GetMechanicTableEntries(), groupId, HostGame.IsPoE2);
+            ImGui.Spacing();
+        }
+
+        private void DrawBasicChestSectionHeader(string name, bool rightColumn, bool firstSection)
+        {
+            float inset = ImGui.GetStyle().IndentSpacing;
+            if (!rightColumn)
+                ImGui.Indent(inset);
+
+            NumVector2 position = ImGui.GetCursorScreenPos();
+            NumVector2 padding = ImGui.GetStyle().CellPadding;
+            NumVector2 start = new(position.X - padding.X, position.Y - padding.Y);
+            NumVector2 end = new(position.X + ImGui.GetContentRegionAvail().X - (rightColumn ? inset : 0f) + padding.X,
+                position.Y + ImGui.GetTextLineHeight() + padding.Y);
+            ImGui.GetWindowDrawList().AddRectFilled(start, end, ImGui.GetColorU32(new Vector4(0.17f, 0.17f, 0.17f, 1f)));
+            if (firstSection)
+            {
+                if (rightColumn)
+                    _basicChestOutlineMax.X = end.X;
+                else
+                    _basicChestOutlineMin = start;
+            }
+            if (!rightColumn)
+            {
+                ImGui.TextUnformatted(name);
+                ImGui.Unindent(inset);
+            }
+        }
+
+        private static void DrawBasicChestTransferColumn(IReadOnlyList<MechanicToggleTableEntry> entries, bool moveToClick)
+        {
+            string listId = moveToClick ? "BasicChestDontClick" : "BasicChestClick";
+            foreach (MechanicToggleTableEntry entry in entries)
+            {
+                if (SettingsUiRenderHelpers.DrawTransferListRow(listId, entry.Id, entry.DisplayName, moveToClick,
+                    moveToClick ? SettingsUiPalette.BlacklistTextColor : SettingsUiPalette.WhitelistTextColor, entry.Tooltip,
+                    moveToClick ? ImGui.GetStyle().IndentSpacing : 0f))
+                    entry.Node.Value = moveToClick;
+            }
+        }
+
         private void DrawGroupedMechanicSubmenu(string listId, MechanicToggleGroupEntry group, IReadOnlyList<MechanicToggleTableEntry> entries)
         {
             DrawMechanicSubgroups(
@@ -347,17 +618,6 @@ namespace ClickIt.UI.Settings.Panels
                 group.DisplayName,
                 entries,
                 subgroupName => _embeddedSettingsPanelRenderer.DrawMechanicSubgroupExtraSettings(group.Id, subgroupName));
-        }
-
-        private void DrawLeagueChestGroupSubmenu(string listId, MechanicToggleGroupEntry group, IReadOnlyList<MechanicToggleTableEntry> entries)
-        {
-            SettingsUiRenderHelpers.DrawWrappedText(
-                "I'll add more specific league chests to this list in future releases of the plugin.",
-                new Vector4(0.65f, 0.65f, 0.65f, 1f));
-            ImGui.Spacing();
-
-            List<MechanicToggleTableEntry> leagueEntries = CollectMechanicGroupEntries(entries, group.Id, out _);
-            DrawMechanicSubgroups(listId, group.Id, group.DisplayName, leagueEntries);
         }
 
         private void DrawMechanicSubgroups(
@@ -567,6 +827,9 @@ namespace ClickIt.UI.Settings.Panels
 
             string listId = expandedKey[..separatorIndex];
             string rowId = expandedKey[(separatorIndex + 1)..];
+            if ((HostGame.IsPoE2 && rowId == "basic-chests") || rowId == "league-chests"
+                || rowId == MechanicIds.Items || rowId == MechanicIds.Strongboxes)
+                return (0.5f, 0.5f);
             if (!ComplexMechanicRowIds.Contains(rowId))
                 return (0.5f, 0.5f);
 
@@ -590,10 +853,16 @@ namespace ClickIt.UI.Settings.Panels
         }
 
         private bool IsExpandedMechanicTableRow(string listId, string rowId)
-            => string.Equals(_settings.UiState.ExpandedMechanicsTableRowId, SettingsUiRenderHelpers.BuildExpandedRowKey(listId, rowId), StringComparison.Ordinal);
+            => string.Equals(_settings.UiState.ExpandedMechanicsTableRowId, SettingsUiRenderHelpers.BuildExpandedRowKey(listId, rowId), StringComparison.Ordinal)
+                || ((rowId == "league-chests" || (HostGame.IsPoE2 && rowId == "basic-chests")) && _settings.UiState.ExpandedMechanicsTableRowId.EndsWith(":" + rowId, StringComparison.Ordinal));
 
         private void ToggleExpandedMechanicTableRow(string listId, string rowId)
         {
+            if ((rowId == "league-chests" || (HostGame.IsPoE2 && rowId == "basic-chests")) && IsExpandedMechanicTableRow(listId, rowId))
+            {
+                _settings.UiState.ExpandedMechanicsTableRowId = string.Empty;
+                return;
+            }
             _settings.UiState.ExpandedMechanicsTableRowId = SettingsUiRenderHelpers.ToggleExpandedRowKey(_settings.UiState.ExpandedMechanicsTableRowId, listId, rowId);
         }
 

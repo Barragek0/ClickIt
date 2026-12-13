@@ -72,6 +72,8 @@ namespace ClickIt.UI.Settings
             ImGui.Spacing();
             ImGui.Spacing();
             DrawSearchBar(descriptor.SearchId, descriptor.ClearId, ref searchFilter);
+            if (DrawResetDefaultsButton($"Reset Defaults##{descriptor.TableId}Reset"))
+                AltarWeightSettingsService.ResetSection(settings, descriptor.ShowAlertColumn);
             ImGui.Spacing();
             DrawAltarModTable(settings, descriptor, searchFilter, mods, getSectionStyle);
             ImGui.TreePop();

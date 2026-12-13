@@ -3,35 +3,13 @@ namespace ClickIt.UI.Settings.Panels
     internal sealed class ItemTypeFiltersPanelRenderer(ClickItSettings settings)
     {
         private readonly ClickItSettings _settings = settings;
+        private HashSet<string> _sharedWhitelist = new(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string> _sharedBlacklist = new(StringComparer.OrdinalIgnoreCase);
 
         public void DrawPanel()
         {
-            HashSet<string> whitelist;
-            HashSet<string> blacklist;
-            lock (_settings.ItemFilterSync)
-            {
-                SettingsDefaultsService.EnsureItemTypeFiltersInitialized(_settings);
-                whitelist = new HashSet<string>(_settings.ItemTypeWhitelistIds, StringComparer.OrdinalIgnoreCase);
-                blacklist = new HashSet<string>(_settings.ItemTypeBlacklistIds, StringComparer.OrdinalIgnoreCase);
-            }
-
-            SettingsUiRenderHelpers.DrawInstructionText("Table rows with [v] next to them can be clicked to open subtype filter options.");
-            ImGui.Spacing();
-
-            SettingsUiRenderHelpers.DrawSearchBar("##ItemTypeSearch", "Clear##ItemTypeClear", ref _settings.UiState.ItemTypeSearchFilter);
-            if (SettingsUiRenderHelpers.DrawResetDefaultsButton("Reset Defaults##ItemTypeDefaults"))
-            {
-                MechanicSettingsVisibility.ResetVisibleItemCategories(_settings);
-                lock (_settings.ItemFilterSync)
-                {
-                    whitelist = new HashSet<string>(_settings.ItemTypeWhitelistIds, StringComparer.OrdinalIgnoreCase);
-                    blacklist = new HashSet<string>(_settings.ItemTypeBlacklistIds, StringComparer.OrdinalIgnoreCase);
-                }
-            }
-
-
-            ImGui.Spacing();
-
+            DrawControls();
+            (HashSet<string> whitelist, HashSet<string> blacklist) = GetSelectionSnapshot();
             SettingsUiRenderHelpers.DrawDualTransferTable(
                 tableId: "ItemTypeFilterLists",
                 leftHeader: "Click",
@@ -42,7 +20,48 @@ namespace ClickIt.UI.Settings.Panels
                 drawRight: () => DrawItemTypeList("Don't Click##ItemType", blacklist, whitelist, moveToWhitelist: true, textColor: SettingsUiPalette.BlacklistTextColor));
         }
 
-        private void DrawItemTypeList(string id, HashSet<string> sourceSet, HashSet<string> targetSet, bool moveToWhitelist, Vector4 textColor)
+        private (HashSet<string> Whitelist, HashSet<string> Blacklist) GetSelectionSnapshot()
+        {
+            HashSet<string> whitelist;
+            HashSet<string> blacklist;
+            lock (_settings.ItemFilterSync)
+            {
+                SettingsDefaultsService.EnsureItemTypeFiltersInitialized(_settings);
+                whitelist = new HashSet<string>(_settings.ItemTypeWhitelistIds, StringComparer.OrdinalIgnoreCase);
+                blacklist = new HashSet<string>(_settings.ItemTypeBlacklistIds, StringComparer.OrdinalIgnoreCase);
+            }
+            return (whitelist, blacklist);
+        }
+
+        internal void DrawControls()
+        {
+            SettingsUiRenderHelpers.DrawInstructionText("Table rows with [v] next to them can be clicked to open subtype filter options.");
+            ImGui.Spacing();
+
+            SettingsUiRenderHelpers.DrawSearchBar("##ItemTypeSearch", "Clear##ItemTypeClear", ref _settings.UiState.ItemTypeSearchFilter);
+            if (SettingsUiRenderHelpers.DrawResetDefaultsButton("Reset Defaults##ItemTypeDefaults"))
+            {
+                SettingsDefaultsService.EnsureItemTypeFiltersInitialized(_settings);
+                MechanicSettingsVisibility.ResetVisibleItemCategories(_settings);
+            }
+
+            ImGui.Spacing();
+        }
+
+        internal void PrepareSharedColumns()
+            => (_sharedWhitelist, _sharedBlacklist) = GetSelectionSnapshot();
+
+        internal void DrawSharedColumn(bool moveToWhitelist)
+        {
+            HashSet<string> whitelist = new(_sharedWhitelist, StringComparer.OrdinalIgnoreCase);
+            HashSet<string> blacklist = new(_sharedBlacklist, StringComparer.OrdinalIgnoreCase);
+            DrawItemTypeList(moveToWhitelist ? "Don't Click##ItemType" : "Click##ItemType",
+                moveToWhitelist ? blacklist : whitelist, moveToWhitelist ? whitelist : blacklist, moveToWhitelist,
+                moveToWhitelist ? SettingsUiPalette.BlacklistTextColor : SettingsUiPalette.WhitelistTextColor,
+                moveToWhitelist ? ImGui.GetStyle().IndentSpacing : 0f, finishFrameOnMove: true);
+        }
+
+        private void DrawItemTypeList(string id, HashSet<string> sourceSet, HashSet<string> targetSet, bool moveToWhitelist, Vector4 textColor, float rightInset = 0f, bool finishFrameOnMove = false)
         {
             ImGui.PushID(id);
 
@@ -53,7 +72,7 @@ namespace ClickIt.UI.Settings.Panels
                     continue;
 
                 hasEntries = true;
-                SettingsUiRenderHelpers.ExpandableTransferRowState rowState = DrawItemTypeRow(id, category, moveToWhitelist, textColor);
+                SettingsUiRenderHelpers.ExpandableTransferRowState rowState = DrawItemTypeRow(id, category, moveToWhitelist, textColor, rightInset);
 
                 if (rowState.ArrowClicked)
                 {
@@ -61,7 +80,9 @@ namespace ClickIt.UI.Settings.Panels
                     sourceSet.Remove(category.Id);
                     targetSet.Add(category.Id);
                     _settings.UiState.ExpandedItemTypeRowKey = string.Empty;
-                    break;
+                    if (!finishFrameOnMove)
+                        break;
+                    continue;
                 }
 
                 if (rowState.RowClicked)
@@ -86,7 +107,7 @@ namespace ClickIt.UI.Settings.Panels
                 && sourceSet.Contains(category.Id) && MatchesItemTypeSearch(category, _settings.UiState.ItemTypeSearchFilter);
         }
 
-        private SettingsUiRenderHelpers.ExpandableTransferRowState DrawItemTypeRow(string id, ItemCategoryDefinition category, bool moveToWhitelist, Vector4 textColor)
+        private SettingsUiRenderHelpers.ExpandableTransferRowState DrawItemTypeRow(string id, ItemCategoryDefinition category, bool moveToWhitelist, Vector4 textColor, float rightInset)
         {
             string label = BuildItemTypeRowLabel(id, category);
             return SettingsUiRenderHelpers.DrawExpandableTransferListRow(
@@ -94,7 +115,8 @@ namespace ClickIt.UI.Settings.Panels
                 label,
                 IsExpandedRow(id, category.Id),
                 moveToWhitelist,
-                textColor);
+                textColor,
+                rightInset);
         }
 
         private static string BuildItemTypeRowLabel(string id, ItemCategoryDefinition category)

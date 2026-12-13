@@ -67,6 +67,8 @@ namespace ClickIt.Features.Labels.Selection
                 ClickHallsOfTheDeadTotem = HostGame.IsPoE2 && _settings.ClickHallsOfTheDeadTotem.Value,
                 ClickArastasBells = HostGame.IsPoE2 && _settings.ClickArastasBells.Value,
                 ClickExcavationChest = HostGame.IsPoE2 && _settings.ClickExcavationChest.Value,
+                ClickOriathHarbourChest = HostGame.IsPoE2 && _settings.ClickOriathHarbourChest.Value,
+                ClickSlumsOfTheopolisChests = HostGame.IsPoE2 && _settings.ClickSlumsOfTheopolisChests.Value,
                 ClickAbandonedPrisonLever = HostGame.IsPoE2 && _settings.ClickAbandonedPrisonLever.Value,
                 ClickAbandonedPrisonRiotArmaments = HostGame.IsPoE2 && _settings.ClickAbandonedPrisonRiotArmaments.Value,
                 ClickAbandonedPrisonStrongbox = HostGame.IsPoE2 && _settings.ClickAbandonedPrisonStrongbox.Value,
