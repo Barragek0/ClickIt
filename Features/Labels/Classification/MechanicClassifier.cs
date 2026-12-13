@@ -150,6 +150,10 @@ namespace ClickIt.Features.Labels.Classification
                 return settings.ClickNobleTerracesBell ? MechanicIds.BasicChests : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && IsSquareOfTheSaviourPath(path))
+                return settings.ClickSquareOfTheSaviour ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && IsAbandonedPrisonLeverPath(path))
                 return settings.ClickAbandonedPrisonLever ? MechanicIds.BasicChests : null;
 
@@ -738,9 +742,14 @@ namespace ClickIt.Features.Labels.Classification
             => path?.Contains(MechanicIds.AbandonedPrisonLeverPath, StringComparison.OrdinalIgnoreCase) == true
                 || path?.Contains(MechanicIds.AbandonedPrisonCellLeverPath, StringComparison.OrdinalIgnoreCase) == true;
 
+        internal static bool IsSquareOfTheSaviourPath(string? path)
+            => path?.Contains(MechanicIds.SquareOfTheSaviourPath, StringComparison.OrdinalIgnoreCase) == true
+                || path?.Contains(MechanicIds.SquareOfTheSaviourAlternatePath, StringComparison.OrdinalIgnoreCase) == true;
+
         internal static bool IsNobleTerracesBellPath(string? path)
             => path?.Contains(MechanicIds.NobleTerracesBellPath, StringComparison.OrdinalIgnoreCase) == true
-                || path?.Contains(MechanicIds.NobleTerracesAlchemyBellPath, StringComparison.OrdinalIgnoreCase) == true;
+                || path?.Contains(MechanicIds.NobleTerracesAlchemyBellPath, StringComparison.OrdinalIgnoreCase) == true
+                || path?.Contains(MechanicIds.NobleTerracesRegalBellPath, StringComparison.OrdinalIgnoreCase) == true;
 
         internal static bool IsCradleOfTheNineChestPath(string? path)
             => path?.Contains(MechanicIds.CradleOfTheNineChestsPath, StringComparison.OrdinalIgnoreCase) == true

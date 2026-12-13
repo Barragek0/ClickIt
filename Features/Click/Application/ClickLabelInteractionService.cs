@@ -20,7 +20,9 @@ namespace ClickIt.Features.Click.Application
         Func<LabelOnGround, bool>? CanStartSimulacrumRound = null,
         Func<bool>? IsInputAvailable = null,
         Func<Action, bool>? DispatchInput = null,
-        Func<bool>? CanDispatchManualInput = null);
+        Func<bool>? CanDispatchManualInput = null,
+        Func<LabelOnGround, bool>? IsLabelVisibleFresh = null,
+        Func<int>? GetAreaRevision = null);
 
     internal sealed class ClickLabelInteractionService(ClickLabelInteractionServiceDependencies dependencies)
     {
@@ -46,6 +48,63 @@ namespace ClickIt.Features.Click.Application
         private const int VaalOrbWarningHoldMs = 3_000;
         private const long BlightChestDebugCaptureIntervalMs = 500;
         private readonly ClickLabelInteractionServiceDependencies _dependencies = dependencies;
+        private readonly Lock _repeatLabelLock = new();
+        private readonly Dictionary<(long Label, long Entity), long> _recentLabelClicks = [];
+        private int _repeatLabelAreaRevision = int.MinValue;
+        private const long RepeatLabelWindowMs = 2000;
+
+        private bool IsRepeatLabelVisible(LabelOnGround? label)
+        {
+            if (label == null || _dependencies.IsLabelVisibleFresh == null)
+                return true;
+            if (!TryGetLabelIdentity(label, out var identity))
+                return false;
+            bool repeated;
+            lock (_repeatLabelLock)
+            {
+                ResetRepeatLabelsForArea();
+                long now = Environment.TickCount64;
+                repeated = _recentLabelClicks.TryGetValue(identity, out long at) && now >= at && now - at < RepeatLabelWindowMs;
+            }
+            return !repeated || _dependencies.IsLabelVisibleFresh(label);
+        }
+
+        private void RecordLabelClick((long Label, long Entity)? identity)
+        {
+            if (!identity.HasValue || _dependencies.IsLabelVisibleFresh == null)
+                return;
+            lock (_repeatLabelLock)
+            {
+                ResetRepeatLabelsForArea();
+                long now = Environment.TickCount64;
+                if (_recentLabelClicks.Count >= 64)
+                    _recentLabelClicks.Clear();
+                _recentLabelClicks[identity.Value] = now;
+            }
+        }
+
+        private void ResetRepeatLabelsForArea()
+        {
+            int area = _dependencies.GetAreaRevision?.Invoke() ?? 0;
+            if (area == _repeatLabelAreaRevision)
+                return;
+            _recentLabelClicks.Clear();
+            _repeatLabelAreaRevision = area;
+        }
+
+        private static bool TryGetLabelIdentity(LabelOnGround label, out (long Label, long Entity) identity)
+        {
+            identity = default;
+            try
+            {
+                if (label.Address == 0 || !DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item)
+                    || !DynamicAccess.TryReadEntityAddress(item, out long address) || address == 0)
+                    return false;
+                identity = (label.Address, address);
+                return true;
+            }
+            catch { return false; }
+        }
         private bool DispatchInput(Action input, Func<bool>? authorization = null)
         {
             if (_dependencies.DispatchInput != null)
@@ -658,17 +717,20 @@ namespace ClickIt.Features.Click.Application
         internal bool PerformTrackedLabelClick(Vector2 clickPos, LabelOnGround? label, bool forceUiHoverVerification,
             string? mechanicId, IReadOnlyList<LabelOnGround>? allLabels)
         {
+            (long Label, long Entity)? identity = label != null && TryGetLabelIdentity(label, out var key) ? key : null;
             CaptureBlightChestDebug(label, mechanicId: null, reason: "reclick", requireChestMechanic: false);
             Element? expectedElement = DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? rawLabel)
                 ? rawLabel as Element : null;
-            return ExecuteInteraction(
+            bool clicked = ExecuteInteraction(
                 clickPos,
                 expectedElement,
                 _dependencies.GameController,
                 useHoldClick: false,
                 forceUiHoverVerification: forceUiHoverVerification,
-                canDispatchClick: CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
-                    CreateLabelHoverIdentityCheck(label, expectedElement, forceUiHoverVerification)));
+                canDispatchClick: CombineDispatchChecks(() => IsRepeatLabelVisible(label), CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
+                    CreateLabelHoverIdentityCheck(label, expectedElement, forceUiHoverVerification))));
+            if (clicked) RecordLabelClick(identity);
+            return clicked;
         }
 
         internal bool PerformMechanicClick(Vector2 clickPos, IntervalKind interval = IntervalKind.Click, Func<Element?, bool>? validateSettledHover = null, Vector2? clientClickPosition = null, Func<bool>? canDispatchClick = null)
@@ -682,9 +744,14 @@ namespace ClickIt.Features.Click.Application
         internal bool PerformManualCursorInteraction(Vector2 clickPos, bool useHoldClick, Vector2? clientClickPosition = null,
             LabelOnGround? label = null, string? mechanicId = null, IReadOnlyList<LabelOnGround>? allLabels = null,
             Func<bool>? canDispatchClick = null)
-            => ExecuteInteraction(clickPos, null, _dependencies.GameController, useHoldClick, allowWhenHotkeyInactive: true,
+        {
+            (long Label, long Entity)? identity = label != null && TryGetLabelIdentity(label, out var key) ? key : null;
+            bool clicked = ExecuteInteraction(clickPos, null, _dependencies.GameController, useHoldClick, allowWhenHotkeyInactive: true,
                 avoidCursorMove: true, clientClickPosition: clientClickPosition,
-                canDispatchClick: CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels), canDispatchClick));
+                canDispatchClick: CombineDispatchChecks(() => IsRepeatLabelVisible(label), CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels), canDispatchClick)));
+            if (clicked) RecordLabelClick(identity);
+            return clicked;
+        }
 
         private static Func<bool>? CombineDispatchChecks(Func<bool>? first, Func<bool>? second)
             => first == null ? second : second == null ? first : () => first() && second();
@@ -695,11 +762,13 @@ namespace ClickIt.Features.Click.Application
             if (IsEssenceOpeningBlocked(label, mechanicId))
                 return false;
 
+            (long Label, long Entity)? identity = TryGetLabelIdentity(label, out var key) ? key : null;
+
             CaptureBlightChestDebug(label, mechanicId, "click", requireChestMechanic: true);
             Element? expectedElement = DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? rawLabel)
                 ? rawLabel as Element : null;
             bool forceHoverVerification = OffscreenPathingMath.ShouldForceUiHoverVerificationForLabel(label);
-            return ExecuteInteraction(
+            bool clicked = ExecuteInteraction(
                 clickPos,
                 expectedElement,
                 _dependencies.GameController,
@@ -707,10 +776,12 @@ namespace ClickIt.Features.Click.Application
                 forceUiHoverVerification: forceHoverVerification,
                 allowWhenHotkeyInactive: allowWhenHotkeyInactive,
                 clientClickPosition: clientClickPosition,
-                canDispatchClick: CombineDispatchChecks(
+                canDispatchClick: CombineDispatchChecks(() => IsRepeatLabelVisible(label), CombineDispatchChecks(
                     allowWhenHotkeyInactive ? () => _dependencies.CanDispatchManualInput?.Invoke() != false : null,
                     CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
-                        CreateLabelHoverIdentityCheck(label, expectedElement, forceHoverVerification))));
+                        CreateLabelHoverIdentityCheck(label, expectedElement, forceHoverVerification)))));
+            if (clicked) RecordLabelClick(identity);
+            return clicked;
         }
 
         private Func<bool> CreateLabelHoverIdentityCheck(LabelOnGround? label, Element? expectedElement, bool forceVerification)

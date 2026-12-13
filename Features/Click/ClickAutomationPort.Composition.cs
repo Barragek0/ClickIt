@@ -99,7 +99,9 @@ namespace ClickIt.Features.Click
                 label, Environment.TickCount64, out _, refreshDrops: true),
             IsInputAvailable: () => _inputHandler.IsInputAvailable,
             DispatchInput: _inputHandler.TryDispatchInput,
-            CanDispatchManualInput: CanDispatchManualInput));
+            CanDispatchManualInput: CanDispatchManualInput,
+            IsLabelVisibleFresh: GroundLabelEntityAddresses.IsVisibleLabelFresh,
+            GetAreaRevision: static () => EntityEventHub.Instance.AreaRevision));
 
         private ChestLootSettlementTracker ChestLootSettlement => field ??= new(new ChestLootSettlementTrackerDependencies(
             _settings,

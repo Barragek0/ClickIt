@@ -3,6 +3,22 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class GroundLabelEntityAddressProviderTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void FreshVisibility_RequiresMatchingLabelAndEntityAndFailsClosed()
+        {
+            var target = CreateLabel(CreateItem(0x111), 0x2001);
+            IList<LabelOnGround>? visible = [target];
+            var provider = new GroundLabelEntityAddressProvider(() => visible, () => visible);
+            provider.IsVisibleLabelFresh(target).Should().BeTrue();
+            visible = [CreateLabel(CreateItem(0x222), 0x2001)];
+            provider.IsVisibleLabelFresh(target).Should().BeFalse();
+            visible = [];
+            provider.IsVisibleLabelFresh(target).Should().BeFalse();
+            visible = null;
+            provider.IsVisibleLabelFresh(target).Should().BeFalse();
+        }
+
         private static GroundLabelEntityAddressProvider CreateProvider(Func<IList<LabelOnGround>?> getLabels)
             => new(getLabels);
 

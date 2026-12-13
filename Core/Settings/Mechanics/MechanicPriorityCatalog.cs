@@ -49,6 +49,7 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.CradleOfTheNineChests,
             MechanicIds.ProcessionHall,
             MechanicIds.NobleTerracesBell,
+            MechanicIds.SquareOfTheSaviour,
             MechanicIds.AbandonedPrisonLever,
             MechanicIds.AbandonedPrisonRiotArmaments,
             MechanicIds.AbandonedPrisonStrongbox,

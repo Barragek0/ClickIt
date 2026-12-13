@@ -58,8 +58,12 @@ namespace ClickIt.Features.Mechanics
         public const string ProcessionHall = "procession-hall";
         public const string ProcessionHallPath = "5_14/Objects/CurrencyReliquary";
         public const string NobleTerracesBell = "noble-terraces-bell";
+        public const string SquareOfTheSaviour = "square-of-the-saviour";
+        public const string SquareOfTheSaviourPath = "5_16/Objects/LanddmarkChest";
+        public const string SquareOfTheSaviourAlternatePath = "5_16/Objects/LandmarkChest";
         public const string NobleTerracesBellPath = "5_15/Objects/BellChance";
         public const string NobleTerracesAlchemyBellPath = "5_15/Objects/BellAlchemy";
+        public const string NobleTerracesRegalBellPath = "5_15/Objects/BellRegal";
         public const string AbandonedPrisonLever = "abandoned-prison-lever";
         public const string AbandonedPrisonLeverPath = "4_5_1/Objects/TortureLever";
         public const string AbandonedPrisonCellLeverPath = "4_5_1/Objects/PrisonLever";

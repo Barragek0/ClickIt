@@ -121,6 +121,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.CradleOfTheNineChests, "Cradle of the Nine Chests", settings.ClickCradleOfTheNineChests, "basic-chests", true, "Act 5"),
                 new(MechanicIds.ProcessionHall, "Procession Hall", settings.ClickProcessionHall, "basic-chests", true, "Act 5"),
                 new(MechanicIds.NobleTerracesBell, "Noble Terraces Bell", settings.ClickNobleTerracesBell, "basic-chests", true, "Act 5"),
+                new(MechanicIds.SquareOfTheSaviour, "Square of the Saviour", settings.ClickSquareOfTheSaviour, "basic-chests", true, "Act 5"),
                 new(MechanicIds.BasicChests, "Basic Chests", settings.ClickBasicChests, "basic-chests", false),
                 new(MechanicIds.OtherRareBasicChests, "Rare", settings.ClickOtherRareBasicChests, "basic-chests", true),
                 new(MechanicIds.OtherMagicBasicChests, "Magic", settings.ClickOtherMagicBasicChests, "basic-chests", false),

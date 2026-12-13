@@ -88,6 +88,39 @@ namespace ClickIt.Features.Click.State
             }
         }
 
+        // A retained label wrapper can outlive its membership in the visible collection.
+        // A failed or changing read cannot authorize another click.
+        internal bool IsVisibleLabelFresh(LabelOnGround label)
+        {
+            try
+            {
+                if (_getVisibleLabels?.Invoke() is not { } labels || label.Address == 0
+                    || !DynamicAccess.TryGetLabelItemOnGround(label, out Entity? expected)
+                    || !DynamicAccess.TryReadEntityAddress(expected, out long expectedAddress) || expectedAddress == 0)
+                    return false;
+
+                int count = labels.Count;
+                bool found = false;
+                for (int i = 0; i < count; i++)
+                {
+                    LabelOnGround current = labels[i];
+                    if (current.Address != label.Address)
+                        continue;
+                    if (!DynamicAccess.TryGetLabelItemOnGround(current, out Entity? item)
+                        || !DynamicAccess.TryReadEntityAddress(item, out long address))
+                        return false;
+                    found = address == expectedAddress;
+                    break;
+                }
+
+                return found && labels.Count == count;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         internal bool TryObserveNewWorldItems(HashSet<long> knownAddresses, out bool foundNew)
         {
             foundNew = false;

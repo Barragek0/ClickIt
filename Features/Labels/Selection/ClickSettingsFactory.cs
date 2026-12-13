@@ -78,6 +78,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickCradleOfTheNineChests = HostGame.IsPoE2 && _settings.ClickCradleOfTheNineChests.Value,
                 ClickProcessionHall = HostGame.IsPoE2 && _settings.ClickProcessionHall.Value,
                 ClickNobleTerracesBell = HostGame.IsPoE2 && _settings.ClickNobleTerracesBell.Value,
+                ClickSquareOfTheSaviour = HostGame.IsPoE2 && _settings.ClickSquareOfTheSaviour.Value,
                 ClickAbandonedPrisonLever = HostGame.IsPoE2 && _settings.ClickAbandonedPrisonLever.Value,
                 ClickAbandonedPrisonRiotArmaments = HostGame.IsPoE2 && _settings.ClickAbandonedPrisonRiotArmaments.Value,
                 ClickAbandonedPrisonStrongbox = HostGame.IsPoE2 && _settings.ClickAbandonedPrisonStrongbox.Value,

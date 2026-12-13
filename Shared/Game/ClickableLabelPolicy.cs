@@ -117,6 +117,7 @@ namespace ClickIt.Shared.Game
                 || (HostGame.IsPoE2 && MechanicClassifier.IsCradleOfTheNineChestPath(path))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.ProcessionHallPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && MechanicClassifier.IsNobleTerracesBellPath(path))
+                || (HostGame.IsPoE2 && MechanicClassifier.IsSquareOfTheSaviourPath(path))
                 || (HostGame.IsPoE2 && MechanicClassifier.IsAbandonedPrisonLeverPath(path))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.AbandonedPrisonRiotArmamentsPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.JourneysEndExplodingChestsPath, StringComparison.OrdinalIgnoreCase))

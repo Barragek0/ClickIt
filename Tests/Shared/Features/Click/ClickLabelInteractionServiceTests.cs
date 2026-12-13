@@ -4,6 +4,74 @@ namespace ClickIt.Tests.Features.Click
     public class ClickLabelInteractionServiceTests
     {
         [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [TestCategory("Regression")]
+        public void RepeatLabel_RechecksVisibleCollectionForAutomaticAndManualClicks(bool manual)
+        {
+            var item = EntityProbeFactory.Create(path: "Metadata/CraftingUnlocks/Recipe", address: 0x111);
+            var label = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(100, 100, 60, 20), item, 0x2001);
+            bool visible = true;
+            int reads = 0;
+            var service = CreateService(request => request.CanDispatchClick?.Invoke() != false,
+                labelInteractionPort: new MutableMechanicPort { MechanicId = MechanicIds.CraftingRecipes },
+                settings: new ClickItSettings(), isLabelVisibleFresh: _ => { reads++; return visible; });
+
+            bool Click() => manual
+                ? service.PerformManualCursorInteraction(Vector2.Zero, false, label: label, mechanicId: MechanicIds.CraftingRecipes)
+                : service.PerformResolvedLabelInteraction(Vector2.Zero, label, MechanicIds.CraftingRecipes);
+
+            Click().Should().BeTrue();
+            reads.Should().Be(0);
+            visible = false;
+            Click().Should().BeFalse();
+            reads.Should().Be(1);
+            visible = true;
+            Click().Should().BeTrue("a still-visible target must remain retryable");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RepeatLabel_TracksChestRetriesWithoutBlockingDifferentTargetsAndClearsOnAreaChange()
+        {
+            var first = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(100, 100, 60, 20),
+                EntityProbeFactory.Create(path: "Metadata/CraftingUnlocks/Recipe", address: 0x111), 0x2001);
+            var second = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(200, 100, 60, 20),
+                EntityProbeFactory.Create(path: "Metadata/CraftingUnlocks/Recipe", address: 0x222), 0x2002);
+            int area = 1;
+            int reads = 0;
+            var service = CreateService(request => request.CanDispatchClick?.Invoke() != false,
+                labelInteractionPort: new MutableMechanicPort { MechanicId = MechanicIds.CraftingRecipes },
+                settings: new ClickItSettings(), isLabelVisibleFresh: _ => { reads++; return false; }, getAreaRevision: () => area);
+
+            service.PerformResolvedLabelInteraction(Vector2.Zero, first, MechanicIds.CraftingRecipes).Should().BeTrue();
+            service.PerformResolvedLabelInteraction(Vector2.Zero, second, MechanicIds.CraftingRecipes).Should().BeTrue();
+            service.PerformTrackedLabelClick(Vector2.Zero, first, false, MechanicIds.CraftingRecipes, [first]).Should().BeFalse();
+            reads.Should().Be(1);
+            area++;
+            service.PerformResolvedLabelInteraction(Vector2.Zero, first, MechanicIds.CraftingRecipes).Should().BeTrue();
+            reads.Should().Be(1);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RejectedLabelClick_DoesNotMarkTargetAsClicked()
+        {
+            var label = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(100, 100, 60, 20),
+                EntityProbeFactory.Create(path: "Metadata/CraftingUnlocks/Recipe", address: 0x111), 0x2001);
+            bool send = false;
+            int reads = 0;
+            var service = CreateService(request => request.CanDispatchClick?.Invoke() != false && send,
+                labelInteractionPort: new MutableMechanicPort { MechanicId = MechanicIds.CraftingRecipes },
+                settings: new ClickItSettings(), isLabelVisibleFresh: _ => { reads++; return false; });
+
+            service.PerformResolvedLabelInteraction(Vector2.Zero, label, MechanicIds.CraftingRecipes).Should().BeFalse();
+            send = true;
+            service.PerformResolvedLabelInteraction(Vector2.Zero, label, MechanicIds.CraftingRecipes).Should().BeTrue();
+            reads.Should().Be(0);
+        }
+
+        [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow(false, false, false)]
         [DataRow(true, false, true)]
@@ -402,7 +470,9 @@ namespace ClickIt.Tests.Features.Click
             ILabelInteractionPort? labelInteractionPort = null,
             Func<bool>? groundItemsVisible = null,
             ClickItSettings? settings = null,
-            Func<object?>? getDelveChart = null)
+            Func<object?>? getDelveChart = null,
+            Func<LabelOnGround, bool>? isLabelVisibleFresh = null,
+            Func<int>? getAreaRevision = null)
         {
             return new ClickLabelInteractionService(new ClickLabelInteractionServiceDependencies(
                 Settings: settings ?? (ClickItSettings)RuntimeHelpers.GetUninitializedObject(typeof(ClickItSettings)),
@@ -414,7 +484,9 @@ namespace ClickIt.Tests.Features.Click
                 ExecuteInteraction: executeInteraction,
                 GroundItemsVisible: groundItemsVisible ?? (static () => true),
                 DebugLog: static _ => { },
-                GetDelveChart: getDelveChart ?? (static () => null)));
+                GetDelveChart: getDelveChart ?? (static () => null),
+                IsLabelVisibleFresh: isLabelVisibleFresh,
+                GetAreaRevision: getAreaRevision));
         }
 
         private static LabelOnGround CreateOpaqueLabel()
