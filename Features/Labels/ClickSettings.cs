@@ -37,6 +37,15 @@ namespace ClickIt.Features.Labels
         public bool ClickExcavationChest { get; set; }
         public bool ClickOriathHarbourChest { get; set; }
         public bool ClickSlumsOfTheopolisChests { get; set; }
+        public bool ClickCisternsChest { get; set; }
+        public bool ClickHallowedTombs { get; set; }
+        public bool ClickGardensOfCeciliaMazeChests { get; set; }
+        public bool ClickFallenEstates { get; set; }
+        public bool ClickHighTemplarGemChest { get; set; }
+        public bool ClickHighTemplarCurrency { get; set; }
+        public bool ClickCradleOfTheNineChests { get; set; }
+        public bool ClickProcessionHall { get; set; }
+        public bool ClickNobleTerracesBell { get; set; }
         public bool ClickAbandonedPrisonLever { get; set; }
         public bool ClickAbandonedPrisonRiotArmaments { get; set; }
         public bool ClickAbandonedPrisonStrongbox { get; set; }

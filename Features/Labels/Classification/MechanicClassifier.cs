@@ -115,6 +115,41 @@ namespace ClickIt.Features.Labels.Classification
                 return settings.ClickSlumsOfTheopolisChests ? MechanicIds.BasicChests : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.CisternsChestPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickCisternsChest ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.HallowedTombsPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickHallowedTombs ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.GardensOfCeciliaMazeChestsPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickGardensOfCeciliaMazeChests ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.FallenEstatesPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickFallenEstates ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.HighTemplarGemChestPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickHighTemplarGemChest ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.HighTemplarCurrencyPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickHighTemplarCurrency ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsCradleOfTheNineChestPath(path))
+                return settings.ClickCradleOfTheNineChests ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.ProcessionHallPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickProcessionHall ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.NobleTerracesBellPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickNobleTerracesBell ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && IsAbandonedPrisonLeverPath(path))
                 return settings.ClickAbandonedPrisonLever ? MechanicIds.BasicChests : null;
 
@@ -702,6 +737,10 @@ namespace ClickIt.Features.Labels.Classification
         internal static bool IsAbandonedPrisonLeverPath(string? path)
             => path?.Contains(MechanicIds.AbandonedPrisonLeverPath, StringComparison.OrdinalIgnoreCase) == true
                 || path?.Contains(MechanicIds.AbandonedPrisonCellLeverPath, StringComparison.OrdinalIgnoreCase) == true;
+
+        internal static bool IsCradleOfTheNineChestPath(string? path)
+            => path?.Contains(MechanicIds.CradleOfTheNineChestsPath, StringComparison.OrdinalIgnoreCase) == true
+                || path?.Contains(MechanicIds.CradleOfTheNineLibraryChestPath, StringComparison.OrdinalIgnoreCase) == true;
 
         internal static bool IsSlumsOfTheopolisChestPath(string? path)
             => path?.Contains(MechanicIds.SlumsOfTheopolisLandmarkChestPath, StringComparison.OrdinalIgnoreCase) == true
