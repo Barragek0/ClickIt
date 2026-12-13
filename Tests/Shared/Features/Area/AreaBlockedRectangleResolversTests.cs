@@ -257,23 +257,29 @@ namespace ClickIt.Tests.Features.Area
 
         [TestMethod]
         [TestCategory("Regression")]
-        public void PoE2PassivePoint_UsesVisibleGameUiChildAndReportsUnreadableRectangle()
+        public void PoE2NotificationChildren_UseEachVisibleChildAndReportUnreadableRectangle()
         {
-            RectangleF rect = new(10, 20, 100, 80);
-            var root = CreateVisiblePathRoot(rect, 7, 0);
-            AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.PassivePoint).Should().Be("Passive Point");
-            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.PassivePoint, out bool missing)
-                .Should().Be(rect);
-            missing.Should().BeFalse();
+            RectangleF first = new(10, 20, 100, 80);
+            RectangleF second = new(130, 20, 40, 30);
+            var root = CreateVisiblePathRoot(first, 7, 0);
+            EnsurePath(root, [7, 1]).ClientRect = second;
+            AreaBlockedRectangleCollectionResolver.ResolvePoE2NotificationChildRectangles(root, out bool complete)
+                .Should().Equal(first, second);
+            complete.Should().BeTrue();
             EnsurePath(root, [7, 0]).IsVisible = false;
-            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.PassivePoint, out missing)
-                .Should().Be(RectangleF.Empty);
-            missing.Should().BeFalse();
+            AreaBlockedRectangleCollectionResolver.ResolvePoE2NotificationChildRectangles(root, out complete)
+                .Should().Equal(second);
+            complete.Should().BeTrue();
             EnsurePath(root, [7, 0]).IsVisible = true;
             EnsurePath(root, [7, 0]).ClientRect = new RectangleF(float.NaN, 0, 10, 10);
-            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.PassivePoint, out missing)
-                .Should().BeNull();
-            missing.Should().BeTrue();
+            AreaBlockedRectangleCollectionResolver.ResolvePoE2NotificationChildRectangles(root, out complete)
+                .Should().Equal(second);
+            complete.Should().BeFalse();
+            AreaBlockedRectangleCollectionResolver.ResolvePoE2NotificationChildRectangles(new AreaUiNodeTraversalTests.FakeNode(), out complete)
+                .Should().BeEmpty();
+            complete.Should().BeTrue();
+            AreaBlockedRectangleCollectionResolver.ResolvePoE2NotificationChildRectangles(null, out complete).Should().BeEmpty();
+            complete.Should().BeFalse();
         }
 
         [TestMethod]

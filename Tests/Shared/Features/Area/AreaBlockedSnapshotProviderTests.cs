@@ -5,6 +5,21 @@ namespace ClickIt.Tests.Features.Area
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void NotificationChildRectangles_AreCopiedBetweenStateAndSnapshot()
+        {
+            var state = new AreaBlockedState();
+            RectangleF first = new(10, 10, 30, 20);
+            RectangleF second = new(50, 10, 30, 20);
+            state.NotificationChildRectangles.AddRange([first, second]);
+            AreaBlockedSnapshot snapshot = state.CreateSnapshot();
+            state.NotificationChildRectangles.Clear();
+            snapshot.NotificationChildRectangles.Should().Equal(first, second);
+            state.ApplySnapshot(snapshot);
+            state.NotificationChildRectangles.Should().Equal(first, second);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void PoE2QuestTracker_PreservesPriorRowsDuringPartialReadAndRecovers()
         {
             var state = new AreaBlockedState();

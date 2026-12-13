@@ -81,8 +81,8 @@ namespace ClickIt.UI.Settings.Panels
             bool portalOpen = ImGui.TreeNodeEx(HostGame.IsPoE2 ? "Portal##ControlsPortalScroll" : "Portal Scroll##ControlsPortalScroll", ImGuiTreeNodeFlags.DefaultOpen);
             ImGui.PopStyleColor();
             SettingsUiRenderHelpers.DrawInlineTooltip(HostGame.IsPoE2
-                ? "Press your in-game Portal key to watch for a new portal.\n\nClickIt waits up to four seconds and clicks its visible label.\nOther automatic clicks are paused until the wait ends or you change area."
-                : "Press your in-game Use Portal Scroll key to watch for a new portal.\n\nClickIt waits up to two seconds and clicks its visible label.\nOther automatic clicks are paused until the wait ends or you change area.");
+                ? "Press your in-game Portal key to watch for a new portal.\n\nClickIt waits up to four seconds and clicks its visible label.\nOther automatic clicks are paused until the wait ends or you change area.\n\nThis doesn't work correctly with MTX, you need to use the default portal."
+                : "Press your in-game Use Portal Scroll key to watch for a new portal.\n\nClickIt waits up to two seconds and clicks its visible label.\nOther automatic clicks are paused until the wait ends or you change area.\n\nThis doesn't work correctly with MTX, you need to use the default portal.");
             if (portalOpen)
             {
                 SettingsUiRenderHelpers.DrawToggleNodeControl("Enable##ControlsPortalScrollEnabled", _settings.PortalScrollAutomation, HostGame.IsPoE2 ? "Automatically click the new portal after using Portal." : "Automatically click the new portal after using a Portal Scroll.");

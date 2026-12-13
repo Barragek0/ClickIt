@@ -80,6 +80,80 @@ namespace ClickIt.Features.Labels.Classification
                 return settings.ClickSetAblaze ? MechanicIds.SetAblaze : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.IsleOfKinFlayedSailerPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickIsleOfKinFlayedSailer ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.KedgeBayDeadMansChestPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickKedgeBayDeadMansChest ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.WhakapanuPetrifiedPiratePath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickWhakapanuPetrifiedPirate ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.SingingCavernsBeckoningClamPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickSingingCavernsBeckoningClam ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.HallsOfTheDeadTotemPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickHallsOfTheDeadTotem ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && IsArastasBellsPath(path))
+                return settings.ClickArastasBells ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.ExcavationChestPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickExcavationChest ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && IsAbandonedPrisonLeverPath(path))
+                return settings.ClickAbandonedPrisonLever ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.AbandonedPrisonRiotArmamentsPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickAbandonedPrisonRiotArmaments ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.AbandonedPrisonStrongboxPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickAbandonedPrisonStrongbox && !IsLockedChest(item) ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.SolitaryConfinementStrongboxPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickSolitaryConfinementStrongbox && !IsLockedChest(item) ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.JourneysEndExplodingChestsPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickJourneysEndExplodingChests ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.IsleOfKinBeastPenPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickIsleOfKinBeastPen ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.IsleOfKinRhoaPenPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickIsleOfKinRhoaPen ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && (path.Contains(MechanicIds.AggoratExceptionalIdolPath, StringComparison.OrdinalIgnoreCase)
+                    || path.Contains(MechanicIds.AggoratElegantIdolPath, StringComparison.OrdinalIgnoreCase)
+                    || path.Contains(MechanicIds.AggoratExquisiteIdolPath, StringComparison.OrdinalIgnoreCase)))
+                return settings.ClickAggoratExceptionalIdol ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.UtzaalGoldenIdolPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickUtzaalGoldenIdol ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && IsPoE2AdditionalLeverPath(path))
+                return settings.ClickLevers ? MechanicIds.Levers : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains("Doors/BrutalistDoor", StringComparison.OrdinalIgnoreCase))
+                return settings.ClickDoors ? MechanicIds.Doors : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && path.Contains(MechanicIds.UltimatumEntrancePedestalPath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickUltimatumEntrancePedestal ? MechanicIds.UltimatumEntrancePedestal : null;
 
@@ -139,7 +213,7 @@ namespace ClickIt.Features.Labels.Classification
                     return MechanicIds.Items;
             }
 
-            return ResolveFallbackMechanicId(settings, type, path, label);
+            return ResolveFallbackMechanicId(settings, type, path, label, item);
         }
 
         internal static bool CanClickGroundAzurite(Entity? item)
@@ -214,7 +288,15 @@ namespace ClickIt.Features.Labels.Classification
             bool clickJungleRuinsChests = false,
             bool clickVenomCryptsSarcophagi = false,
             bool clickVenomCryptsVial = false,
-            bool clickChimeralWetlandsChests = false)
+            bool clickChimeralWetlandsChests = false,
+            bool clickDrownedCityBarrels = false,
+            bool clickUtzaalChests = false,
+            bool usePoE2ChestRarity = false,
+            Entity? otherBasicChestEntity = null,
+            bool clickOtherRareBasicChests = false,
+            bool clickOtherMagicBasicChests = false,
+            bool clickOtherNormalBasicChests = false,
+            bool clickIsleOfKinFossil = false)
         {
             if (MechanicIds.IsTangledFossilInitiatorPath(path))
                 return null;
@@ -237,6 +319,12 @@ namespace ClickIt.Features.Labels.Classification
 
             if (HostGame.IsPoE2)
             {
+                if (path?.Contains("4_1_1/Objects/Landmark_Chest", StringComparison.OrdinalIgnoreCase) == true)
+                    return clickIsleOfKinFossil ? MechanicIds.BasicChests : null;
+                if (path?.Contains("Chests/BarrelSunkenCity", StringComparison.OrdinalIgnoreCase) == true)
+                    return clickDrownedCityBarrels ? MechanicIds.BasicChests : null;
+                if (path?.Contains("Chests/VaalStoneChestNoDisable", StringComparison.OrdinalIgnoreCase) == true)
+                    return clickUtzaalChests ? MechanicIds.BasicChests : null;
                 if (path?.Contains("Caravan/DreadnoughtMarakethChestQuarryLandmark", StringComparison.OrdinalIgnoreCase) == true)
                     return clickFaridunWarCache ? MechanicIds.BasicChests : null;
                 if (path?.Contains("Chests/ImpaledGuardBodyLandmark", StringComparison.OrdinalIgnoreCase) == true)
@@ -293,7 +381,16 @@ namespace ClickIt.Features.Labels.Classification
                 if (specificId != null)
                     return clickLeagueChests && IsLeagueChestSpecificRuleEnabled(enabledSpecificLeagueChestIds, specificId) ? specificId : null;
 
-                return clickBasicChests && path?.Contains("/Chests/", StringComparison.OrdinalIgnoreCase) == true
+                if (path?.Contains("/Chests/", StringComparison.OrdinalIgnoreCase) != true)
+                    return null;
+                if (!usePoE2ChestRarity)
+                    return clickBasicChests ? MechanicIds.BasicChests : null;
+                if (!clickOtherRareBasicChests && !clickOtherMagicBasicChests && !clickOtherNormalBasicChests)
+                    return null;
+                MonsterRarity? rarity = DynamicAccess.TryGetComponent(otherBasicChestEntity, out ObjectMagicProperties? properties)
+                    && DynamicAccess.TryGetDynamicValue(properties, DynamicAccessProfiles.Rarity, out object? rawRarity)
+                    && rawRarity is MonsterRarity value ? value : null;
+                return IsOtherBasicChestRarityEnabled(rarity, clickOtherRareBasicChests, clickOtherMagicBasicChests, clickOtherNormalBasicChests)
                     ? MechanicIds.BasicChests : null;
             }
 
@@ -312,6 +409,15 @@ namespace ClickIt.Features.Labels.Classification
 
             return null;
         }
+
+        internal static bool IsOtherBasicChestRarityEnabled(MonsterRarity? rarity, bool rare, bool magic, bool normal)
+            => rarity switch
+            {
+                MonsterRarity.Rare => rare,
+                MonsterRarity.Magic => magic,
+                MonsterRarity.White => normal,
+                _ => false,
+            };
 
         internal static bool TryGetSettlersOreMechanicId(string? path, out string? mechanicId)
         {
@@ -369,7 +475,7 @@ namespace ClickIt.Features.Labels.Classification
             return GetRitualMechanicId(settings.ClickRitualInitiate, settings.ClickRitualCompleted, path, label);
         }
 
-        private static string? ResolveFallbackMechanicId(ClickSettings settings, EntityType type, string path, LabelOnGround label)
+        private static string? ResolveFallbackMechanicId(ClickSettings settings, EntityType type, string path, LabelOnGround label, Entity item)
         {
             LabelItemMetadata metadata = ResolveLabelItemMetadata(label);
 
@@ -397,7 +503,15 @@ namespace ClickIt.Features.Labels.Classification
                 settings.ClickJungleRuinsChests,
                 settings.ClickVenomCryptsSarcophagi,
                 settings.ClickVenomCryptsVial,
-                settings.ClickChimeralWetlandsChests);
+                settings.ClickChimeralWetlandsChests,
+                settings.ClickDrownedCityBarrels,
+                settings.ClickUtzaalChests,
+                usePoE2ChestRarity: HostGame.IsPoE2,
+                otherBasicChestEntity: item,
+                clickOtherRareBasicChests: settings.ClickOtherRareBasicChests,
+                clickOtherMagicBasicChests: settings.ClickOtherMagicBasicChests,
+                clickOtherNormalBasicChests: settings.ClickOtherNormalBasicChests,
+                clickIsleOfKinFossil: settings.ClickIsleOfKinFossil);
             if (!string.IsNullOrWhiteSpace(chest))
                 return chest;
 
@@ -572,6 +686,19 @@ namespace ClickIt.Features.Labels.Classification
         internal static bool IsSanctumLeverPath(string? path)
             => path?.Contains("Sanctum", StringComparison.OrdinalIgnoreCase) == true
                 && path.Contains("Lever", StringComparison.OrdinalIgnoreCase);
+
+        internal static bool IsPoE2AdditionalLeverPath(string? path)
+            => path?.Contains("FlowingMetal_StartButton", StringComparison.OrdinalIgnoreCase) == true
+                || path?.Contains("VaalForgeMasterSluceLever", StringComparison.OrdinalIgnoreCase) == true
+                || path?.Contains("4_5_2/Objects/PrisonBossDoorLever", StringComparison.OrdinalIgnoreCase) == true;
+
+        internal static bool IsAbandonedPrisonLeverPath(string? path)
+            => path?.Contains(MechanicIds.AbandonedPrisonLeverPath, StringComparison.OrdinalIgnoreCase) == true
+                || path?.Contains(MechanicIds.AbandonedPrisonCellLeverPath, StringComparison.OrdinalIgnoreCase) == true;
+
+        internal static bool IsArastasBellsPath(string? path)
+            => path?.Contains(MechanicIds.ArastasBellsPath, StringComparison.OrdinalIgnoreCase) == true
+                || path?.Contains(MechanicIds.ArastasExaltedBellPath, StringComparison.OrdinalIgnoreCase) == true;
 
         internal static bool IsTreasuryDoorPath(string? path)
             => path?.Contains("TreasureDoor", StringComparison.OrdinalIgnoreCase) == true;

@@ -13,7 +13,7 @@ Path of Exile automation plugin for the [ExileCore / ExileAPI](https://www.owned
 
 ## Quick Start
 
-1. Install ExileAPI. [PoE1 (free)](https://github.com/exApiTools/ExileApi-Compiled/releases/tag/v330.11) [PoE2 (paid)](https://discord.gg/eMmeSyqEA3)
+1. Install ExileAPI. [PoE1 (free)](https://github.com/exApiTools/ExileApi-Compiled/releases/) [PoE2 (paid)](https://discord.gg/eMmeSyqEA3)
 2. Download the [latest ClickIt release](https://github.com/Barragek0/ClickIt/releases/latest). `ClickIt-PoE1.dll` for PoE1, `ClickIt-PoE2.dll` for PoE2.
 3. Copy the dll into the `Plugins/Compiled/ClickIt` folder.
 4. Launch the game and hold `F1` (default) to enable clicking.

@@ -31,8 +31,19 @@ namespace ClickIt.Core.Settings.Mechanics
 
         private static readonly HashSet<string> PoE2Only = new(StringComparer.OrdinalIgnoreCase)
         {
+            MechanicIds.KedgeBayDeadMansChest,
+            MechanicIds.JourneysEndExplodingChests,
+            MechanicIds.WhakapanuPetrifiedPirate,
+            MechanicIds.SingingCavernsBeckoningClam,
+            MechanicIds.HallsOfTheDeadTotem,
+            MechanicIds.ArastasBells,
+            MechanicIds.ExcavationChest,
+            MechanicIds.AbandonedPrisonLever,
+            MechanicIds.AbandonedPrisonRiotArmaments,
+            MechanicIds.AbandonedPrisonStrongbox,
+            MechanicIds.SolitaryConfinementStrongbox,
             MechanicIds.ConquerorsCorpse, MechanicIds.ConquerorsWarProvisions,
-            MechanicIds.SetAblaze, MechanicIds.UltimatumEntrancePedestal, MechanicIds.UltimatumCorruptionTrial, MechanicIds.UltimatumSoulCores, MechanicIds.UltimatumTrialRewards, MechanicIds.UltimatumWaveRewardChest,
+            MechanicIds.SetAblaze, MechanicIds.DrownedCityBarrels, MechanicIds.IsleOfKinFossil, MechanicIds.IsleOfKinFlayedSailer, MechanicIds.IsleOfKinBeastPen, MechanicIds.IsleOfKinRhoaPen, MechanicIds.OtherRareBasicChests, MechanicIds.OtherMagicBasicChests, MechanicIds.OtherNormalBasicChests, MechanicIds.UtzaalGoldenIdol, MechanicIds.UtzaalGloriousIdol, MechanicIds.AggoratExceptionalIdol, MechanicIds.AggoratElegantIdol, MechanicIds.AggoratExquisiteIdol, MechanicIds.UtzaalChests, MechanicIds.UltimatumEntrancePedestal, MechanicIds.UltimatumCorruptionTrial, MechanicIds.UltimatumSoulCores, MechanicIds.UltimatumTrialRewards, MechanicIds.UltimatumWaveRewardChest,
             MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests,
             MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.TreasuryDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.SekhemasCaches,
             MechanicIds.FaridunWarCache, MechanicIds.ImpaledCorpse, MechanicIds.EffigyChest, MechanicIds.KethChest, MechanicIds.KethLowerChest, MechanicIds.UnrememberedChest, MechanicIds.DesharCorpseChest, MechanicIds.PathOfMourningChests, MechanicIds.SandsweptMarshBasket, MechanicIds.JungleRuinsChests, MechanicIds.VenomCryptsSarcophagi, MechanicIds.VenomCryptsVial, MechanicIds.ChimeralWetlandsChests, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.SanctumBasicChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon, MechanicIds.Conquerors

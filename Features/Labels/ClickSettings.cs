@@ -10,6 +10,9 @@ namespace ClickIt.Features.Labels
         public IReadOnlyList<string> ItemTypeWhitelistMetadata { get; set; }
         public IReadOnlyList<string> ItemTypeBlacklistMetadata { get; set; }
         public bool ClickBasicChests { get; set; }
+        public bool ClickOtherRareBasicChests { get; set; }
+        public bool ClickOtherMagicBasicChests { get; set; }
+        public bool ClickOtherNormalBasicChests { get; set; }
         public bool ClickFaridunWarCache { get; set; }
         public bool ClickImpaledCorpse { get; set; }
         public bool ClickEffigyChest { get; set; }
@@ -23,6 +26,25 @@ namespace ClickIt.Features.Labels
         public bool ClickVenomCryptsSarcophagi { get; set; }
         public bool ClickVenomCryptsVial { get; set; }
         public bool ClickChimeralWetlandsChests { get; set; }
+        public bool ClickDrownedCityBarrels { get; set; }
+        public bool ClickIsleOfKinFossil { get; set; }
+        public bool ClickIsleOfKinFlayedSailer { get; set; }
+        public bool ClickKedgeBayDeadMansChest { get; set; }
+        public bool ClickWhakapanuPetrifiedPirate { get; set; }
+        public bool ClickSingingCavernsBeckoningClam { get; set; }
+        public bool ClickHallsOfTheDeadTotem { get; set; }
+        public bool ClickArastasBells { get; set; }
+        public bool ClickExcavationChest { get; set; }
+        public bool ClickAbandonedPrisonLever { get; set; }
+        public bool ClickAbandonedPrisonRiotArmaments { get; set; }
+        public bool ClickAbandonedPrisonStrongbox { get; set; }
+        public bool ClickSolitaryConfinementStrongbox { get; set; }
+        public bool ClickJourneysEndExplodingChests { get; set; }
+        public bool ClickIsleOfKinBeastPen { get; set; }
+        public bool ClickIsleOfKinRhoaPen { get; set; }
+        public bool ClickUtzaalGoldenIdol { get; set; }
+        public bool ClickAggoratExceptionalIdol { get; set; }
+        public bool ClickUtzaalChests { get; set; }
         public bool ClickLeagueChests { get; set; }
         public bool ClickLeagueChestsOther { get; set; }
         public IReadOnlySet<string> EnabledLeagueChestSpecificIds { get; set; }

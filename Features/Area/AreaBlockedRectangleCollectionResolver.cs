@@ -2,6 +2,46 @@ namespace ClickIt.Features.Area
 {
     internal static class AreaBlockedRectangleCollectionResolver
     {
+        internal static List<RectangleF> ResolvePoE2NotificationChildRectangles(object? root, out bool complete)
+        {
+            List<RectangleF> rectangles = [];
+            complete = false;
+            try
+            {
+                if (!AreaUiNodeTraversal.TryGetKnownChild(root, 7, out object? group, out bool absent))
+                {
+                    complete = absent;
+                    return rectangles;
+                }
+
+                complete = AreaUiNodeTraversal.TryResolveChildNodes(group!, out List<object?> children);
+                foreach (object? child in children)
+                {
+                    if (!AreaUiNodeTraversal.TryReadVisibility(child, out bool valid, out bool visible) || !valid)
+                    {
+                        complete = false;
+                        continue;
+                    }
+                    if (!visible)
+                        continue;
+                    if (!AreaUiNodeTraversal.TryGetClientRect(child!, out RectangleF rect)
+                        || !float.IsFinite(rect.X) || !float.IsFinite(rect.Y)
+                        || !float.IsFinite(rect.Width) || !float.IsFinite(rect.Height))
+                    {
+                        complete = false;
+                        continue;
+                    }
+                    if (rect.Width > 1f && rect.Height > 1f)
+                        rectangles.Add(rect);
+                }
+            }
+            catch
+            {
+                complete = false;
+            }
+            return rectangles;
+        }
+
         internal static List<RectangleF> ResolveButtonRectangles(GameController controller)
             => ResolveButtonRectanglesFromRoot(AreaUiSnapshotReader.TryGetIngameUiProperty(controller, "GameUI"));
 

@@ -148,7 +148,7 @@ namespace ClickIt
 
         internal static readonly StrongboxFilterEntry[] StrongboxTableEntries =
         [
-            new("regular", "Regular Strongbox (mixed loot)", ["special:regular-strongbox"], PoE2MetadataIdentifiers: ["special:regular-strongbox"]),
+            new("regular", "Regular Strongbox (mixed loot)", ["special:regular-strongbox"], PoE2MetadataIdentifiers: ["special:regular-strongbox", "all:StrongBoxes|Strongbox|Basic"]),
             new("arcanist", "Arcanist Strongbox (currency)", ["all:StrongBoxes|Arcanist"], ItemCategoryCatalog.Game.PoE1),
             new("armourer", "Armourer Strongbox (armour)", ["all:StrongBoxes|Armory"], PoE2MetadataIdentifiers: ["all:StrongBoxes|Armourer|Strongbox"]),
             new("artisan", "Artisan Strongbox (quality currency)", ["all:StrongBoxes|Artisan"], ItemCategoryCatalog.Game.PoE1),

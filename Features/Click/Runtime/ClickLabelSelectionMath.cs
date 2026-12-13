@@ -86,7 +86,8 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
             }
 
-            return path.Contains("Switch_Once", StringComparison.OrdinalIgnoreCase);
+            return path.Contains("Switch_Once", StringComparison.OrdinalIgnoreCase)
+                || (HostGame.IsPoE2 && MechanicClassifier.IsPoE2AdditionalLeverPath(path));
         }
 
         internal static ulong GetLeverIdentityKey(LabelOnGround label)

@@ -50,7 +50,7 @@ namespace ClickIt.Features.Area
             {
                 ApplyBuffAndDebuffRectangles(_blockedState, RectangleF.Empty, RectangleF.Empty);
                 _blockedState.NotificationButtonsBlockedRectangle = RectangleF.Empty;
-                _blockedState.PassivePointBlockedRectangle = RectangleF.Empty;
+                _blockedState.NotificationChildRectangles.Clear();
                 _blockedState.ChatPanelBlockedRectangle = RectangleF.Empty;
                 _blockedState.XpBarBlockedRectangle = RectangleF.Empty;
                 _blockedState.MapPanelBlockedRectangle = RectangleF.Empty;
@@ -58,7 +58,7 @@ namespace ClickIt.Features.Area
                 _blockedState.DebuffsWithoutRectangle = false;
                 _blockedState.NotificationsWithoutRectangle = false;
                 _blockedState.QuestWithoutRectangle = false;
-                _blockedState.PassivePointWithoutRectangle = false;
+                _blockedState.NotificationChildrenWithoutRectangle = false;
                 _blockedState.ChatWithoutRectangle = false;
                 _blockedState.XpWithoutRectangle = false;
                 _blockedState.MapWithoutRectangle = false;
@@ -158,7 +158,7 @@ namespace ClickIt.Features.Area
             {
                 ApplyBuffAndDebuffRectangles(_blockedState, RectangleF.Empty, RectangleF.Empty);
                 _blockedState.NotificationButtonsBlockedRectangle = RectangleF.Empty;
-                _blockedState.PassivePointBlockedRectangle = RectangleF.Empty;
+                _blockedState.NotificationChildRectangles.Clear();
                 _blockedState.ChatPanelBlockedRectangle = RectangleF.Empty;
                 _blockedState.XpBarBlockedRectangle = RectangleF.Empty;
                 _blockedState.MapPanelBlockedRectangle = RectangleF.Empty;
@@ -166,7 +166,7 @@ namespace ClickIt.Features.Area
                 _blockedState.DebuffsWithoutRectangle = false;
                 _blockedState.NotificationsWithoutRectangle = false;
                 _blockedState.QuestWithoutRectangle = false;
-                _blockedState.PassivePointWithoutRectangle = false;
+                _blockedState.NotificationChildrenWithoutRectangle = false;
                 _blockedState.ChatWithoutRectangle = false;
                 _blockedState.XpWithoutRectangle = false;
                 _blockedState.MapWithoutRectangle = false;
@@ -202,9 +202,13 @@ namespace ClickIt.Features.Area
             if (HostGame.IsPoE2)
             {
                 _blockedState.GameUiRootUnavailable = gameUi == null;
-                RectangleF? passivePoint = AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(gameUi, AreaBlockedRectangleKind.PassivePoint, out bool missingPassivePoint);
-                _blockedState.PassivePointWithoutRectangle = passivePoint.HasValue ? false : missingPassivePoint || _blockedState.PassivePointWithoutRectangle;
-                _blockedState.PassivePointBlockedRectangle = passivePoint ?? _blockedState.PassivePointBlockedRectangle;
+                List<RectangleF> notifications = AreaBlockedRectangleCollectionResolver.ResolvePoE2NotificationChildRectangles(gameUi, out bool notificationsComplete);
+                _blockedState.NotificationChildrenWithoutRectangle = !notificationsComplete;
+                if (notificationsComplete || _blockedState.NotificationChildRectangles.Count == 0)
+                {
+                    _blockedState.NotificationChildRectangles.Clear();
+                    _blockedState.NotificationChildRectangles.AddRange(notifications);
+                }
                 RectangleF? chat = AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(gameUi, AreaBlockedRectangleKind.ChatPanel, out bool missingChat);
                 RectangleF? xp = AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(gameUi, AreaBlockedRectangleKind.XpBar, out bool missingXp);
                 _blockedState.ChatWithoutRectangle = chat.HasValue ? false : missingChat || _blockedState.ChatWithoutRectangle;

@@ -10,14 +10,14 @@ namespace ClickIt.Features.Area
         internal bool BuffRootUnavailable { get; init; }
         internal bool NotificationRootUnavailable { get; init; }
         internal bool GameUiRootUnavailable { get; init; }
-        internal bool PassivePointWithoutRectangle { get; init; }
+        internal bool NotificationChildrenWithoutRectangle { get; init; }
         internal bool ChatWithoutRectangle { get; init; }
         internal bool XpWithoutRectangle { get; init; }
         internal bool MapWithoutRectangle { get; init; }
         internal bool RefreshFailed { get; init; }
         internal bool HasUnreadableVisibleOverlay => BuffsWithoutRectangle || DebuffsWithoutRectangle || NotificationsWithoutRectangle || QuestWithoutRectangle
             || QuestRootUnavailable || BuffRootUnavailable || NotificationRootUnavailable || GameUiRootUnavailable || RefreshFailed
-            || PassivePointWithoutRectangle || ChatWithoutRectangle || XpWithoutRectangle || MapWithoutRectangle;
+            || NotificationChildrenWithoutRectangle || ChatWithoutRectangle || XpWithoutRectangle || MapWithoutRectangle;
         internal long LastBlockedUiRectanglesRefreshTimestampMs { get; init; }
         internal long LastBuffsAndDebuffsRectanglesRefreshTimestampMs { get; init; }
         internal RectangleF FullScreenRectangle { get; init; } = RectangleF.Empty;
@@ -32,7 +32,7 @@ namespace ClickIt.Features.Area
         internal RectangleF BuffsRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF DebuffsRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF BuffsAndDebuffsRectangle { get; init; } = RectangleF.Empty;
-        internal RectangleF PassivePointBlockedRectangle { get; init; } = RectangleF.Empty;
+        internal IReadOnlyList<RectangleF> NotificationChildRectangles { get; init; } = [];
         internal RectangleF ChatPanelBlockedRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF NotificationButtonsBlockedRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF MapPanelBlockedRectangle { get; init; } = RectangleF.Empty;
