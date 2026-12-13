@@ -1351,11 +1351,12 @@ namespace ClickIt.Tests.UI
             ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/5_14/Objects/OtherReliquary").Should().BeFalse();
         }
 
-        [TestMethod]
+        [DataTestMethod]
+        [DataRow("Metadata/Terrain/5_15/Objects/BellChance")]
+        [DataRow("Metadata/Terrain/5_15/Objects/BellAlchemy")]
         [TestCategory("Regression")]
-        public void NobleTerracesBell_UsesItsOwnActFiveSetting()
+        public void NobleTerracesBell_UsesItsOwnActFiveSetting(string path)
         {
-            const string path = "Metadata/Terrain/5_15/Objects/BellChance";
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.NobleTerracesBell);
             var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);

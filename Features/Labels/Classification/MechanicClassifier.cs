@@ -146,7 +146,7 @@ namespace ClickIt.Features.Labels.Classification
                 return settings.ClickProcessionHall ? MechanicIds.BasicChests : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.NobleTerracesBellPath, StringComparison.OrdinalIgnoreCase))
+                && IsNobleTerracesBellPath(path))
                 return settings.ClickNobleTerracesBell ? MechanicIds.BasicChests : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
@@ -737,6 +737,10 @@ namespace ClickIt.Features.Labels.Classification
         internal static bool IsAbandonedPrisonLeverPath(string? path)
             => path?.Contains(MechanicIds.AbandonedPrisonLeverPath, StringComparison.OrdinalIgnoreCase) == true
                 || path?.Contains(MechanicIds.AbandonedPrisonCellLeverPath, StringComparison.OrdinalIgnoreCase) == true;
+
+        internal static bool IsNobleTerracesBellPath(string? path)
+            => path?.Contains(MechanicIds.NobleTerracesBellPath, StringComparison.OrdinalIgnoreCase) == true
+                || path?.Contains(MechanicIds.NobleTerracesAlchemyBellPath, StringComparison.OrdinalIgnoreCase) == true;
 
         internal static bool IsCradleOfTheNineChestPath(string? path)
             => path?.Contains(MechanicIds.CradleOfTheNineChestsPath, StringComparison.OrdinalIgnoreCase) == true
