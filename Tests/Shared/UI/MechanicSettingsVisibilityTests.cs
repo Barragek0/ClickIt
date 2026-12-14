@@ -3,12 +3,89 @@ namespace ClickIt.Tests.UI
     [TestClass]
     public class MechanicSettingsVisibilityTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ExpeditionGroup_UsesShatterRemnantsAsItsOnlyAction()
+        {
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.ExpeditionShatterRemnants);
+            var group = new MechanicToggleGroupEntry("expedition", "Expedition");
+            entry.DisplayName.Should().Be("Shatter Remnants");
+            entry.GroupId.Should().Be("expedition");
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            ClickItSettings.ShouldRenderMechanicGroup(group, [entry], false, "").Should().BeTrue();
+            ClickItSettings.SetMechanicGroupState("expedition", [entry], false);
+            settings.ClickExpeditionShatterRemnants.Value.Should().BeFalse();
+            ClickItSettings.ShouldRenderMechanicGroup(group, [entry], true, "").Should().BeTrue();
+        }
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void CampaignStrongboxes_DefaultOnForExistingFiltersAndPreserveSubsequentChanges()
+        {
+            var settings = new ClickItSettings { StrongboxClickIds = ["regular"], StrongboxDontClickIds = ["large"] };
+            SettingsDefaultsService.EnsureStrongboxFiltersInitialized(settings);
+            settings.StrongboxClickIds.Should().Contain("campaign-act4").And.Contain("campaign-act6");
+            settings.StrongboxDontClickIds.Should().Contain("large");
+            settings.StrongboxClickIds.Remove("campaign-act4");
+            settings.StrongboxDontClickIds.Add("campaign-act4");
+            SettingsDefaultsService.EnsureStrongboxFiltersInitialized(settings);
+            settings.StrongboxClickIds.Should().NotContain("campaign-act4");
+            settings.StrongboxDontClickIds.Should().Contain("campaign-act4");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void StrongboxSections_AreHostAwareAndSearchable()
+        {
+            var settings = new ClickItSettings();
+            var renderer = new StrongboxFilterPanelRenderer(settings);
+            renderer.GetSharedSections().Should().Equal(HostGame.IsPoE2 ? ["Base", "Abyss", "Campaign"] : ["Base"]);
+            settings.UiState.StrongboxSearchFilter = "Campaign";
+            renderer.GetSharedSections().Should().Equal(HostGame.IsPoE2 ? ["Campaign"] : []);
+        }
+
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [TestCategory("Regression")]
+        public void ItemsRow_ReflectsVisibleCategoriesAndMovesThemWithoutLosingSubtypeSettings(bool isPoE2)
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            var categories = ItemCategoryCatalog.All.Where(category => category.IsAvailable(isPoE2)).Take(2).ToArray();
+            settings.ItemTypeWhitelistIds.Clear();
+            settings.ItemTypeBlacklistIds.Clear();
+            settings.ItemTypeWhitelistIds.Add(categories[0].Id);
+            settings.ItemTypeBlacklistIds.Add(categories[1].Id);
+            settings.ItemTypeBlacklistSubtypeIds[categories[1].Id] = new HashSet<string> { "saved-subtype" };
+            settings.ClickItems.Value = true;
+
+            MechanicSettingsVisibility.ShouldRenderItemsRow(settings, false, "", isPoE2).Should().BeTrue();
+            MechanicSettingsVisibility.ShouldRenderItemsRow(settings, true, "", isPoE2).Should().BeTrue();
+            MechanicSettingsVisibility.ShouldRenderItemsRow(settings, true, "unrelated", isPoE2).Should().BeFalse();
+            MechanicSettingsVisibility.MoveVisibleItemCategories(settings, true, isPoE2);
+            MechanicSettingsVisibility.ShouldRenderItemsRow(settings, true, "", isPoE2).Should().BeFalse();
+            settings.ItemTypeWhitelistSubtypeIds[categories[1].Id].Should().Contain("saved-subtype");
+            MechanicSettingsVisibility.MoveVisibleItemCategories(settings, false, isPoE2);
+            MechanicSettingsVisibility.ShouldRenderItemsRow(settings, false, "", isPoE2).Should().BeFalse();
+            settings.ItemTypeBlacklistSubtypeIds[categories[1].Id].Should().Contain("saved-subtype");
+            settings.ItemTypeBlacklistIds.Remove(categories[0].Id);
+            settings.ItemTypeWhitelistIds.Add(categories[0].Id);
+            MechanicSettingsVisibility.ShouldRenderItemsRow(settings, false, "", isPoE2).Should().BeTrue("enabled categories remain clickable when the item switch is off");
+            MechanicSettingsVisibility.ShouldRenderItemsRow(settings, true, "", isPoE2).Should().BeTrue();
+            MechanicSettingsVisibility.MoveVisibleItemCategories(settings, true, isPoE2);
+            settings.ClickItems.Value.Should().BeTrue();
+            settings.ItemTypeWhitelistIds.Should().Contain(categories[1].Id);
+        }
+
         [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow("items", "Items")]
         [DataRow("strongboxes", "Strongboxes")]
         [DataRow("league-chests", "League Mechanic Chests")]
-        [DataRow("basic-chests", "Basic Chests")]
+        [DataRow("basic-chests", "Basic & Campaign Chests")]
         public void SharedFilterVisibility_FollowsMainTableSearch(string rowId, string matchingFilter)
         {
             var entries = new ClickItSettings().GetMechanicTableEntries()
@@ -393,8 +470,8 @@ namespace ClickIt.Tests.UI
         public void PoE1_RetainsAllRows_AndPoE2HidesUnavailablePriorityRows()
         {
             var settings = new ClickItSettings();
-            var poe2OnlyIds = new[] { MechanicIds.FaridunWarCache, MechanicIds.ImpaledCorpse, MechanicIds.EffigyChest, MechanicIds.KethChest, MechanicIds.KethLowerChest, MechanicIds.UnrememberedChest, MechanicIds.DesharCorpseChest, MechanicIds.PathOfMourningChests, MechanicIds.SandsweptMarshBasket, MechanicIds.JungleRuinsChests, MechanicIds.VenomCryptsSarcophagi, MechanicIds.VenomCryptsVial, MechanicIds.ChimeralWetlandsChests, MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.TreasuryDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.SekhemasCaches, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.SanctumBasicChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon, MechanicIds.Conquerors };
-            settings.GetMechanicTableEntries().Where(entry => entry.Id != MechanicIds.KedgeBayDeadMansChest && entry.Id != MechanicIds.JourneysEndExplodingChests && entry.Id != MechanicIds.WhakapanuPetrifiedPirate && entry.Id != MechanicIds.SingingCavernsBeckoningClam && entry.Id != MechanicIds.HallsOfTheDeadTotem && entry.Id != MechanicIds.ArastasBells && entry.Id != MechanicIds.ExcavationChest && entry.Id != MechanicIds.OriathHarbourChest && entry.Id != MechanicIds.SlumsOfTheopolisChests && entry.Id != MechanicIds.CisternsChest && entry.Id != MechanicIds.HallowedTombs && entry.Id != MechanicIds.GardensOfCeciliaMazeChests && entry.Id != MechanicIds.FallenEstates && entry.Id != MechanicIds.HighTemplarGemChest && entry.Id != MechanicIds.HighTemplarCurrency && entry.Id != MechanicIds.CradleOfTheNineChests && entry.Id != MechanicIds.ProcessionHall && entry.Id != MechanicIds.NobleTerracesBell && entry.Id != MechanicIds.SquareOfTheSaviour && entry.Id != MechanicIds.AbandonedPrisonLever && entry.Id != MechanicIds.AbandonedPrisonRiotArmaments && entry.Id != MechanicIds.AbandonedPrisonStrongbox && entry.Id != MechanicIds.SolitaryConfinementStrongbox).Should().OnlyContain(entry =>
+            var poe2OnlyIds = new[] { MechanicIds.ExpeditionShatterRemnants, MechanicIds.FaridunWarCache, MechanicIds.ImpaledCorpse, MechanicIds.EffigyChest, MechanicIds.KethChest, MechanicIds.KethLowerChest, MechanicIds.UnrememberedChest, MechanicIds.DesharCorpseChest, MechanicIds.PathOfMourningChests, MechanicIds.SandsweptMarshBasket, MechanicIds.JungleRuinsChests, MechanicIds.VenomCryptsSarcophagi, MechanicIds.VenomCryptsVial, MechanicIds.ChimeralWetlandsChests, MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.TreasuryDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.SekhemasCaches, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.SanctumBasicChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon, MechanicIds.Conquerors };
+            settings.GetMechanicTableEntries().Where(entry => entry.Id != MechanicIds.KedgeBayDeadMansChest && entry.Id != MechanicIds.JourneysEndExplodingChests && entry.Id != MechanicIds.WhakapanuPetrifiedPirate && entry.Id != MechanicIds.SingingCavernsBeckoningClam && entry.Id != MechanicIds.HallsOfTheDeadTotem && entry.Id != MechanicIds.ArastasBells && entry.Id != MechanicIds.ExcavationChest && entry.Id != MechanicIds.OriathHarbourChest && entry.Id != MechanicIds.SlumsOfTheopolisChests && entry.Id != MechanicIds.CisternsChest && entry.Id != MechanicIds.HallowedTombs && entry.Id != MechanicIds.GardensOfCeciliaMazeChests && entry.Id != MechanicIds.FallenEstates && entry.Id != MechanicIds.HighTemplarGemChest && entry.Id != MechanicIds.HighTemplarCurrency && entry.Id != MechanicIds.CradleOfTheNineChests && entry.Id != MechanicIds.ProcessionHall && entry.Id != MechanicIds.NobleTerracesBell && entry.Id != MechanicIds.SquareOfTheSaviour && entry.Id != MechanicIds.LumeriusLoot && entry.Id != MechanicIds.TheBeastLoot && entry.Id != MechanicIds.AbandonedPrisonLever && entry.Id != MechanicIds.AbandonedPrisonRiotArmaments).Should().OnlyContain(entry =>
                 MechanicSettingsVisibility.IsVisible(entry, isPoE2: false) == (!poe2OnlyIds.Contains(entry.Id) && entry.Id != MechanicIds.OtherRareBasicChests && entry.Id != MechanicIds.OtherMagicBasicChests && entry.Id != MechanicIds.OtherNormalBasicChests && entry.Id != MechanicIds.IsleOfKinFossil && entry.Id != MechanicIds.IsleOfKinFlayedSailer && entry.Id != MechanicIds.IsleOfKinBeastPen && entry.Id != MechanicIds.IsleOfKinRhoaPen && entry.Id != MechanicIds.SetAblaze && entry.Id != MechanicIds.DrownedCityBarrels && entry.Id != MechanicIds.UtzaalGoldenIdol && entry.Id != MechanicIds.UtzaalGloriousIdol && entry.Id != MechanicIds.AggoratExceptionalIdol && entry.Id != MechanicIds.AggoratElegantIdol && entry.Id != MechanicIds.UtzaalChests && entry.Id != MechanicIds.UltimatumEntrancePedestal && entry.Id != MechanicIds.UltimatumCorruptionTrial && entry.Id != MechanicIds.UltimatumSoulCores && entry.Id != MechanicIds.UltimatumTrialRewards && entry.Id != MechanicIds.UltimatumWaveRewardChest && entry.Id != MechanicIds.ConquerorsCorpse && entry.Id != MechanicIds.ConquerorsWarProvisions));
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.Blight, isPoE2: true).Should().BeFalse();
             MechanicSettingsVisibility.IsVisible(settings.GetMechanicTableEntries().Single(entry => entry.Id == MechanicIds.KedgeBayDeadMansChest), isPoE2: false).Should().BeFalse();
@@ -416,10 +493,10 @@ namespace ClickIt.Tests.UI
             MechanicSettingsVisibility.IsVisible(settings.GetMechanicTableEntries().Single(entry => entry.Id == MechanicIds.ProcessionHall), isPoE2: false).Should().BeFalse();
             MechanicSettingsVisibility.IsVisible(settings.GetMechanicTableEntries().Single(entry => entry.Id == MechanicIds.NobleTerracesBell), isPoE2: false).Should().BeFalse();
             MechanicSettingsVisibility.IsVisible(settings.GetMechanicTableEntries().Single(entry => entry.Id == MechanicIds.SquareOfTheSaviour), isPoE2: false).Should().BeFalse();
+            MechanicSettingsVisibility.IsVisible(settings.GetMechanicTableEntries().Single(entry => entry.Id == MechanicIds.LumeriusLoot), isPoE2: false).Should().BeFalse();
+            MechanicSettingsVisibility.IsVisible(settings.GetMechanicTableEntries().Single(entry => entry.Id == MechanicIds.TheBeastLoot), isPoE2: false).Should().BeFalse();
             MechanicSettingsVisibility.IsVisible(settings.GetMechanicTableEntries().Single(entry => entry.Id == MechanicIds.AbandonedPrisonLever), isPoE2: false).Should().BeFalse();
             MechanicSettingsVisibility.IsVisible(settings.GetMechanicTableEntries().Single(entry => entry.Id == MechanicIds.AbandonedPrisonRiotArmaments), isPoE2: false).Should().BeFalse();
-            MechanicSettingsVisibility.IsVisible(settings.GetMechanicTableEntries().Single(entry => entry.Id == MechanicIds.AbandonedPrisonStrongbox), isPoE2: false).Should().BeFalse();
-            MechanicSettingsVisibility.IsVisible(settings.GetMechanicTableEntries().Single(entry => entry.Id == MechanicIds.SolitaryConfinementStrongbox), isPoE2: false).Should().BeFalse();
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.DelveAzuriteOnGround, isPoE2: true).Should().BeFalse();
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.Items, isPoE2: true).Should().BeTrue();
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.Blight, isPoE2: false).Should().BeTrue();

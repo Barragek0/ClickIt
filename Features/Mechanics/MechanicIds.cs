@@ -59,6 +59,11 @@ namespace ClickIt.Features.Mechanics
         public const string ProcessionHallPath = "5_14/Objects/CurrencyReliquary";
         public const string NobleTerracesBell = "noble-terraces-bell";
         public const string SquareOfTheSaviour = "square-of-the-saviour";
+        public const string LumeriusLoot = "lumerius-loot";
+        public const string LumeriusLootPath = "Four_Act5/LumeriusLootCache";
+        public const string TheBeastLoot = "the-beast-loot";
+        public const string TheBeastLootPath = "Four_Act6/BeastLootCache";
+        public const string NexusOfNightmareStrongboxPath = "StrongBoxes/LandmarkStrongbox/6_6_2LandmarkStrongbox";
         public const string SquareOfTheSaviourPath = "5_16/Objects/LanddmarkChest";
         public const string SquareOfTheSaviourAlternatePath = "5_16/Objects/LandmarkChest";
         public const string NobleTerracesBellPath = "5_15/Objects/BellChance";
@@ -69,9 +74,7 @@ namespace ClickIt.Features.Mechanics
         public const string AbandonedPrisonCellLeverPath = "4_5_1/Objects/PrisonLever";
         public const string AbandonedPrisonRiotArmaments = "abandoned-prison-riot-armaments";
         public const string AbandonedPrisonRiotArmamentsPath = "PrisonWeaponReack/ArmoryLandmarkWeaponRack";
-        public const string AbandonedPrisonStrongbox = "abandoned-prison-strongbox";
         public const string AbandonedPrisonStrongboxPath = "StrongBoxes/LandmarkStrongbox/4_5_1LandmarkStrongbox";
-        public const string SolitaryConfinementStrongbox = "solitary-confinement-strongbox";
         public const string SolitaryConfinementStrongboxPath = "LandmarkStrongbox/4_5_2LandmarkStrongbox";
         public const string JourneysEndExplodingChests = "journeys-end-exploding-chests";
         public const string JourneysEndExplodingChestsPath = "KedgeBayChests/ExplodingLandmarkChest";
@@ -110,6 +113,8 @@ namespace ClickIt.Features.Mechanics
         public const string AbyssJewelleryChests = "abyss-jewellery-chests";
         public const string BreachHands = "breach-hands";
         public const string ExpeditionChests = "expedition-chests";
+        public const string ExpeditionShatterRemnants = "expedition-shatter-remnants";
+        public const string ExpeditionEncounterPath = "Expedition2/Expedition2Encounter";
         public const string ExpeditionBetterCurrencyChests = "expedition-better-currency-chests";
         public const string ExpeditionCurrencyChests = "expedition-currency-chests";
         public const string ExpeditionUniqueChests = "expedition-unique-chests";

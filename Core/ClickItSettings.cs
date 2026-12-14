@@ -114,13 +114,13 @@ namespace ClickIt
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickSquareOfTheSaviour { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickLumeriusLoot { get; set; } = new ToggleNode(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickTheBeastLoot { get; set; } = new ToggleNode(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickAbandonedPrisonLever { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickAbandonedPrisonRiotArmaments { get; set; } = new ToggleNode(true);
-        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
-        public ToggleNode ClickAbandonedPrisonStrongbox { get; set; } = new ToggleNode(true);
-        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
-        public ToggleNode ClickSolitaryConfinementStrongbox { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickJourneysEndExplodingChests { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
@@ -174,6 +174,8 @@ namespace ClickIt
         public ToggleNode ClickBreachHands { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickExpeditionChests { get; set; } = new ToggleNode(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickExpeditionShatterRemnants { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickExpeditionBetterCurrencyChests { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]

@@ -31,6 +31,7 @@ namespace ClickIt.Core.Settings.Mechanics
 
         private static readonly HashSet<string> PoE2Only = new(StringComparer.OrdinalIgnoreCase)
         {
+            MechanicIds.ExpeditionShatterRemnants,
             MechanicIds.KedgeBayDeadMansChest,
             MechanicIds.JourneysEndExplodingChests,
             MechanicIds.WhakapanuPetrifiedPirate,
@@ -50,10 +51,10 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.ProcessionHall,
             MechanicIds.NobleTerracesBell,
             MechanicIds.SquareOfTheSaviour,
+            MechanicIds.LumeriusLoot,
+            MechanicIds.TheBeastLoot,
             MechanicIds.AbandonedPrisonLever,
             MechanicIds.AbandonedPrisonRiotArmaments,
-            MechanicIds.AbandonedPrisonStrongbox,
-            MechanicIds.SolitaryConfinementStrongbox,
             MechanicIds.ConquerorsCorpse, MechanicIds.ConquerorsWarProvisions,
             MechanicIds.SetAblaze, MechanicIds.DrownedCityBarrels, MechanicIds.IsleOfKinFossil, MechanicIds.IsleOfKinFlayedSailer, MechanicIds.IsleOfKinBeastPen, MechanicIds.IsleOfKinRhoaPen, MechanicIds.OtherRareBasicChests, MechanicIds.OtherMagicBasicChests, MechanicIds.OtherNormalBasicChests, MechanicIds.UtzaalGoldenIdol, MechanicIds.UtzaalGloriousIdol, MechanicIds.AggoratExceptionalIdol, MechanicIds.AggoratElegantIdol, MechanicIds.AggoratExquisiteIdol, MechanicIds.UtzaalChests, MechanicIds.UltimatumEntrancePedestal, MechanicIds.UltimatumCorruptionTrial, MechanicIds.UltimatumSoulCores, MechanicIds.UltimatumTrialRewards, MechanicIds.UltimatumWaveRewardChest,
             MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests,
@@ -86,7 +87,8 @@ namespace ClickIt.Core.Settings.Mechanics
             new(MechanicIds.Essences, "Essences"),
             new(MechanicIds.Items, "Items"),
             new(MechanicIds.Strongboxes, "Strongboxes"),
-            new(MechanicIds.BasicChests, "Basic Chests"),
+            new(MechanicIds.ExpeditionShatterRemnants, "Expedition: Shatter Remnants"),
+            new(MechanicIds.BasicChests, "Basic & Campaign Chests"),
             new(MechanicIds.LeagueChests, "League Mechanic Chests"),
             new(MechanicIds.Doors, "Doors"),
             new(MechanicIds.Levers, "Levers"),
@@ -132,6 +134,7 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.AltarsEaterOfWorlds,
             MechanicIds.Essences,
             MechanicIds.Strongboxes,
+            MechanicIds.ExpeditionShatterRemnants,
             MechanicIds.RitualInitiate,
             MechanicIds.RitualCompleted,
             MechanicIds.UltimatumInitialOverlay,

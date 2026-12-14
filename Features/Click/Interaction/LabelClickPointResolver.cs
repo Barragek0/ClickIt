@@ -29,18 +29,30 @@ namespace ClickIt.Features.Click.Interaction
         internal bool IsLabelFullyOverlapped(LabelOnGround label, IReadOnlyList<LabelOnGround>? allLabels, bool captureDetails, out string? details)
         {
             details = null;
-            if (!ShouldAvoidOverlaps())
+            if (!ShouldAvoidOverlaps() || allLabels == null || allLabels.Count <= 1)
                 return false;
 
             if (!TryResolveLabelRect(label, out RectangleF rect))
                 return false;
+
+            EntityType itemType = default;
+            string? itemPath = null;
+            string? renderName = null;
+            if (HostGame.IsPoE2)
+            {
+                ResolveLabelMetadataCached(label, out itemType, out itemPath, out renderName);
+                if (itemPath?.Contains(MechanicIds.ExpeditionEncounterPath, StringComparison.OrdinalIgnoreCase) == true
+                    && (!TryGetExpeditionActionElement(label, out Element? action) || !LabelGeometry.TryGetElementRect(action, out rect)))
+                    return false;
+            }
 
             List<OverlapBlockerDebug>? debugBlockers = captureDetails ? new(4) : null;
             List<RectangleF> potentialBlockers = CollectPotentialBlockingLabelRectsCached(label, rect, allLabels, debugBlockers);
             if (potentialBlockers.Count == 0)
                 return false;
 
-            ResolveLabelMetadataCached(label, out EntityType itemType, out string? itemPath, out string? renderName);
+            if (!HostGame.IsPoE2)
+                ResolveLabelMetadataCached(label, out itemType, out itemPath, out renderName);
             bool overlapped = IsLabelFullyOverlapped(rect, itemType, itemPath, renderName, potentialBlockers);
             if (overlapped && debugBlockers != null)
             {
@@ -100,6 +112,9 @@ namespace ClickIt.Features.Click.Interaction
                 return false;
 
             ResolveLabelMetadataCached(label, out EntityType itemType, out string? itemPath, out string? renderName);
+            if (HostGame.IsPoE2 && itemPath?.Contains(MechanicIds.ExpeditionEncounterPath, StringComparison.OrdinalIgnoreCase) == true
+                && (!TryGetExpeditionActionElement(label, out Element? action) || !LabelGeometry.TryGetElementRect(action, out rect)))
+                return false;
 
             bool avoidOverlapsEnabled = ShouldAvoidOverlaps();
             IReadOnlyList<RectangleF> blockedAreas = ResolveBlockedAreas(label, rect, allLabels, avoidOverlapsEnabled);
@@ -170,6 +185,20 @@ namespace ClickIt.Features.Click.Interaction
 
         private static bool TryResolveLabelRect(LabelOnGround label, out RectangleF rect)
             => LabelGeometry.TryGetLabelRect(label, out rect);
+
+        internal static bool TryGetExpeditionActionElement(LabelOnGround? label, out Element? element)
+        {
+            element = null;
+            if (!DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? root)
+                || !DynamicAccess.TryGetChildAtIndex(root, 2, out object? section)
+                || !DynamicAccess.TryGetChildAtIndex(section, 0, out object? action)
+                || action is not Element child
+                || !DynamicAccess.TryReadBool(child, DynamicAccessProfiles.IsValid, out bool valid) || !valid
+                || !DynamicAccess.TryReadBool(child, DynamicAccessProfiles.IsVisible, out bool visible) || !visible)
+                return false;
+            element = child;
+            return true;
+        }
 
         private List<RectangleF> ResolveBlockedAreas(
             LabelOnGround targetLabel,

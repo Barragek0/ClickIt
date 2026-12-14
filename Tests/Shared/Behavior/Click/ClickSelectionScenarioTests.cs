@@ -28,6 +28,23 @@ namespace ClickIt.Tests.Behavior.Click
                 address + 0x1000);
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void StaleRecentlyClickedLabel_IsSkippedForNextTargetWithinSameSnapshot()
+        {
+            var first = WorldItem(5, 1, new RectangleF(100, 100, 80, 20));
+            var second = WorldItem(10, 2, new RectangleF(250, 100, 80, 20));
+            var config = BaseConfig();
+            config.IsLabelVisibleFresh = label => !ReferenceEquals(label, first);
+            var harness = new ClickPipelineScenarioFactory.ScenarioHarness(config);
+            LabelOnGround[] labels = [first, second];
+            harness.ScanEngine.ResolveNextLabelCandidate(labels).Label.Should().BeSameAs(first);
+            harness.LabelInteraction.PerformResolvedLabelInteraction(new Vector2(120, 110), first, MechanicIds.Items, allLabels: labels).Should().BeTrue();
+            harness.ScanEngine.ResolveNextLabelCandidate(labels).Label.Should().BeSameAs(second);
+            harness.LabelInteraction.PerformResolvedLabelInteraction(new Vector2(270, 110), second, MechanicIds.Items, allLabels: labels).Should().BeTrue();
+            harness.InteractionsExecuted.Should().Be(2);
+        }
+
+        [TestMethod]
         [TestCategory("Scenario")]
         public void CrawlerAndVisibleChest_SelectsChestEvenWhenCrawlerIsCloser()
         {

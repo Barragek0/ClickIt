@@ -264,7 +264,8 @@ namespace ClickIt.Features.Click
             _gameController,
             _labelInteractionPort,
             PathfindingLabelSuppression,
-            _labelClickPointResolver));
+            _labelClickPointResolver,
+            LabelInteraction.IsRepeatLabelVisible));
 
         private ManualCursorVisibleMechanicSelector ManualCursorVisibleMechanics => field ??= new(new ManualCursorVisibleMechanicSelectorDependencies(
             _gameController,

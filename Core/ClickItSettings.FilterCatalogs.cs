@@ -137,7 +137,7 @@ namespace ClickIt
 
         internal sealed record StrongboxFilterEntry(string Id, string DisplayName, string[] MetadataIdentifiers,
             ItemCategoryCatalog.Game Availability = ItemCategoryCatalog.Game.Both,
-            string? PoE2DisplayName = null, string[]? PoE2MetadataIdentifiers = null)
+            string? PoE2DisplayName = null, string[]? PoE2MetadataIdentifiers = null, string Section = "Base")
         {
             internal bool IsAvailable(bool isPoE2) => ItemCategoryCatalog.IsAvailable(Availability, isPoE2)
                 && (!isPoE2 || PoE2MetadataIdentifiers is { Length: > 0 });
@@ -166,11 +166,13 @@ namespace ClickIt
             new("arcane", "Arcane Strongbox (caster weapons and foci)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Caster|Strongbox"]),
             new("researcher", "Researcher's Strongbox (currency)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Research|Strongbox"]),
             new("solidified-corruption", "Solidified Corruption", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Solidified|Corruption"]),
-            new("abyssal-trove", "Abyssal Trove Strongbox (mixed loot)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Trove"]),
-            new("abyssal-coffer", "Abyssal Coffer Strongbox (currency)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Coffer"]),
-            new("abyssal-arsenal", "Abyssal Arsenal Strongbox (weapons)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Arsenal"]),
-            new("abyssal-armoury", "Abyssal Armoury Strongbox (armour)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Armoury"]),
-            new("abyssal-cache", "Abyssal Cache Strongbox (jewellery and jewels)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Cache"])
+            new("abyssal-trove", "Trove Strongbox (mixed loot)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Trove"], Section: "Abyss"),
+            new("abyssal-coffer", "Coffer Strongbox (currency)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Coffer"], Section: "Abyss"),
+            new("abyssal-arsenal", "Arsenal Strongbox (weapons)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Arsenal"], Section: "Abyss"),
+            new("abyssal-armoury", "Armoury Strongbox (armour)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Armoury"], Section: "Abyss"),
+            new("abyssal-cache", "Cache Strongbox (jewellery and jewels)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Cache"], Section: "Abyss"),
+            new("campaign-act4", "Act 4 Strongboxes", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: [MechanicIds.AbandonedPrisonStrongboxPath, MechanicIds.SolitaryConfinementStrongboxPath], Section: "Campaign"),
+            new("campaign-act6", "Act 6 Strongboxes", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: [MechanicIds.NexusOfNightmareStrongboxPath], Section: "Campaign")
         ];
 
         internal static readonly Dictionary<string, StrongboxFilterEntry> StrongboxTableEntriesById =
@@ -190,7 +192,9 @@ namespace ClickIt
             "large",
             "ornate",
             "operative",
-            "opalescent"
+            "opalescent",
+            "campaign-act4",
+            "campaign-act6"
         ];
 
     }

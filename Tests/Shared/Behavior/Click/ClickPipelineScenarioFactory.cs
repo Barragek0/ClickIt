@@ -20,6 +20,7 @@ namespace ClickIt.Tests.Behavior.Click
             public bool ClickDelveRewardChests { get; set; }
             public bool WalkTowardOffscreenLabels { get; set; } = true;
             public bool CaptureClickDebug { get; set; }
+            public Func<LabelOnGround, bool>? IsLabelVisibleFresh { get; set; }
             public int MechanicPriorityDistancePenalty { get; set; }
             public Dictionary<string, int> MechanicPriorityIndexMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
             public List<RectangleF> BlockedRects { get; set; } = [];
@@ -297,7 +298,8 @@ namespace ClickIt.Tests.Behavior.Click
                     DebugLog: static _ => { },
                     GetDelveChart: () => new ScenarioDelveChart { IsVisible = config.DelveChartOpen },
                     CanStartSimulacrumRound: label => SettlementTracker.CanStartSimulacrumRound(
-                        label, Environment.TickCount64, out _, refreshDrops: true)));
+                        label, Environment.TickCount64, out _, refreshDrops: true),
+                    IsLabelVisibleFresh: config.IsLabelVisibleFresh));
 
                 var mechanicPriorityContextProvider = new MechanicPriorityContextProvider(
                     Settings,

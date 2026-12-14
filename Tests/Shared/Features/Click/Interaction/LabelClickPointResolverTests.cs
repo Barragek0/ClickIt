@@ -5,6 +5,35 @@ namespace ClickIt.Tests.Features.Click.Interaction
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void Expedition_UsesVisibleActionChildRatherThanParentBounds()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            var action = new ExpeditionElementProbe { Rect = new RectangleF(100, 120, 40, 20) };
+            var section = new ExpeditionElementProbe { Children = [action] };
+            var root = new ExpeditionElementProbe { Rect = new RectangleF(0, 0, 300, 300), Children = [null, null, section] };
+            var label = new LabelProbe { Label = root, ItemOnGround = EntityProbeFactory.Create(path: "Metadata/Terrain/Expedition2/Expedition2Encounter") };
+            var resolver = new LabelClickPointResolver(new ClickItSettings());
+            resolver.TryCalculateClickPosition(label, Vector2.Zero, [label], _ => true, out Vector2 point).Should().BeTrue();
+            LabelClickPointSearch.IsPointInsideRect(point, action.Rect).Should().BeTrue();
+            action.IsVisible = false;
+            resolver.TryCalculateClickPosition(label, Vector2.Zero, [label], _ => true, out _).Should().BeFalse();
+            root.Children = [];
+            resolver.TryCalculateClickPosition(label, Vector2.Zero, [label], _ => true, out _).Should().BeFalse();
+        }
+
+        public sealed class ExpeditionElementProbe : Element
+        {
+            public new bool IsVisible { get; set; } = true;
+            public new bool IsValid { get; set; } = true;
+            public RectangleF Rect { get; set; } = new(0, 0, 40, 20);
+            public new object?[] Children { get; set; } = [];
+            public new object? GetChildAtIndex(int index) => index >= 0 && index < Children.Length ? Children[index] : null;
+            public override RectangleF GetClientRect() => Rect;
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         [DataRow(true)]
         [DataRow(false)]
         public void RuntimeOverlap_RechecksBlockersWhenTheSameLabelListIsReused(bool hideBlocker)

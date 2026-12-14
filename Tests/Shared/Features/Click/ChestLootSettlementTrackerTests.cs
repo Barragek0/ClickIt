@@ -3,6 +3,38 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class ChestLootSettlementTrackerTests
     {
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [TestCategory("Regression")]
+        public void PendingConfirmation_HandlesStaleCachedLabelWithoutUnboundedRetry(bool unreadable)
+        {
+            var settings = new ClickItSettings();
+            var item = EntityProbeFactory.Create(path: "Metadata/Chests/Test", address: 42, type: EntityType.Chest);
+            var label = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(100, 100, 60, 20), item, 0x2001);
+            var port = new ChestMechanicPort(MechanicIds.BasicChests);
+            var interaction = ClickTestServiceFactory.CreateLabelInteractionService(labelInteractionPort: port,
+                executeInteraction: request => request.CanDispatchClick?.Invoke() != false,
+                isLabelVisibleFresh: _ => false);
+            interaction.PerformResolvedLabelInteraction(Vector2.Zero, label, MechanicIds.BasicChests).Should().BeTrue();
+            var state = new ChestLootSettlementState
+            {
+                PendingOpenConfirmationActive = true,
+                PendingOpenMechanicId = MechanicIds.BasicChests,
+                PendingOpenOriginalMechanicId = MechanicIds.BasicChests,
+                PendingOpenItemAddress = 42,
+                PendingOpenStartedAtMs = Environment.TickCount64 - (unreadable ? 2500 : 0)
+            };
+            var provider = new GroundLabelEntityAddressProvider(() => [], () => unreadable ? null : []);
+            var tracker = new ChestLootSettlementTracker(new ChestLootSettlementTrackerDependencies(
+                settings, state, provider, ClickTestDebugPublisherFactory.Create(), interaction));
+
+            bool handled = tracker.TryHandlePendingChestOpenConfirmation(Vector2.Zero, [label]);
+            state.PendingOpenConfirmationActive.Should().BeFalse();
+            state.IsWatcherActive.Should().Be(!unreadable);
+            handled.Should().Be(!unreadable);
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void PendingConfirmation_UsesManualRetryWithoutAutomaticClick()

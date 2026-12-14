@@ -27,6 +27,44 @@ namespace ClickIt.UI.Settings
         internal static bool IsItemCategoryVisible(string id, bool isPoE2)
             => ItemCategoryCatalog.TryGet(id, out ItemCategoryDefinition category) && category.IsAvailable(isPoE2);
 
+        internal static bool ShouldRenderItemsRow(ClickItSettings settings, bool moveToClick, string filter, bool isPoE2)
+        {
+            if (!SettingsUiRenderHelpers.MatchesSearch(filter, "Items"))
+                return false;
+            lock (settings.ItemFilterSync)
+            {
+                HashSet<string> source = moveToClick ? settings.ItemTypeBlacklistIds : settings.ItemTypeWhitelistIds;
+                if (moveToClick ? !settings.ClickItems.Value : settings.ClickItems.Value)
+                    return true;
+                foreach (ItemCategoryDefinition category in ItemCategoryCatalog.All)
+                    if (category.IsAvailable(isPoE2) && source.Contains(category.Id))
+                        return true;
+                return false;
+            }
+        }
+
+        internal static void MoveVisibleItemCategories(ClickItSettings settings, bool moveToClick, bool isPoE2)
+        {
+            lock (settings.ItemFilterSync)
+            {
+                HashSet<string> source = moveToClick ? settings.ItemTypeBlacklistIds : settings.ItemTypeWhitelistIds;
+                HashSet<string> target = moveToClick ? settings.ItemTypeWhitelistIds : settings.ItemTypeBlacklistIds;
+                Dictionary<string, HashSet<string>> sourceSubtypes = moveToClick ? settings.ItemTypeBlacklistSubtypeIds : settings.ItemTypeWhitelistSubtypeIds;
+                Dictionary<string, HashSet<string>> targetSubtypes = moveToClick ? settings.ItemTypeWhitelistSubtypeIds : settings.ItemTypeBlacklistSubtypeIds;
+                foreach (ItemCategoryDefinition category in ItemCategoryCatalog.All)
+                {
+                    if (!category.IsAvailable(isPoE2) || !source.Remove(category.Id))
+                        continue;
+                    target.Add(category.Id);
+                    if (sourceSubtypes.Remove(category.Id, out HashSet<string>? subtypes))
+                        targetSubtypes[category.Id] = subtypes;
+                    else
+                        targetSubtypes.Remove(category.Id);
+                }
+                settings.ClickItems.Value = moveToClick;
+            }
+        }
+
         internal static bool IsStrongboxTypeVisible(string id, bool isPoE2)
             => ClickItSettings.StrongboxTableEntriesById.TryGetValue(id, out var entry)
                 && entry.IsAvailable(isPoE2);

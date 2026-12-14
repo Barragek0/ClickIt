@@ -4,7 +4,8 @@ namespace ClickIt.Features.Click.Selection
         GameController GameController,
         ILabelInteractionPort LabelInteractionPort,
         PathfindingLabelSuppressionEvaluator PathfindingLabelSuppression,
-        LabelClickPointResolver LabelClickPointResolver);
+        LabelClickPointResolver LabelClickPointResolver,
+        Func<LabelOnGround, bool>? IsRepeatLabelVisible = null);
 
     internal readonly record struct ManualCursorEvaluatedCandidate(
         LabelOnGround? Label,
@@ -120,7 +121,7 @@ namespace ClickIt.Features.Click.Selection
 
             DynamicAccess.TryGetLabelItemOnGround(candidate, out Entity? candidateEntity);
             ManualCursorCandidateHoverState hoverState = ResolveCandidateHoverState(candidate, candidateEntity, cursorAbsolute, windowTopLeft);
-            if (!hoverState.IsHovered)
+            if (!hoverState.IsHovered || _dependencies.IsRepeatLabelVisible?.Invoke(candidate) == false)
                 return false;
 
             evaluatedCandidate = new ManualCursorEvaluatedCandidate(

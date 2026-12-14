@@ -329,6 +329,11 @@ namespace ClickIt.UI.Settings.Panels
                 _strongboxFilterPanelRenderer.PrepareSharedColumns();
         }
 
+        internal string[] GetStrongboxSections() => _strongboxFilterPanelRenderer.GetSharedSections();
+
+        internal void DrawStrongboxSection(string section, bool moveToClick)
+            => _strongboxFilterPanelRenderer.DrawSharedSection(section, moveToClick);
+
         private void DrawDelveSettings()
         {
             ImGui.Spacing();

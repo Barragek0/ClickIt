@@ -165,6 +165,10 @@ namespace ClickIt.Core.Settings.Defaults
                     return;
                 }
 
+                foreach (string id in new[] { "campaign-act4", "campaign-act6" })
+                    if (!settings.StrongboxClickIds.Contains(id) && !settings.StrongboxDontClickIds.Contains(id))
+                        settings.StrongboxClickIds.Add(id);
+
                 HashSet<string> allowed = new(ClickItSettings.StrongboxTableEntries.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
                 SanitizeMutuallyExclusiveSets(
                     settings.StrongboxClickIds,

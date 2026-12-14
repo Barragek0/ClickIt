@@ -244,18 +244,15 @@ namespace ClickIt.Features.Click.Runtime
             LabelOnGround? pendingChestLabel = ChestLootSettlementMath.FindPendingChestLabel(allLabels, state.PendingOpenItemAddress, state.PendingOpenLabelAddress);
             bool chestLabelVisible = pendingChestLabel != null;
             if (ChestLootSettlementMath.ShouldStartChestLootSettlementAfterClick(state.PendingOpenConfirmationActive, chestLabelVisible))
-            {
-                if (!_dependencies.GroundLabelEntityAddresses.TryCollectFresh(out HashSet<long> currentAddresses, visibleOnly: true)
-                        || (state.PendingOpenItemAddress != 0 && currentAddresses.Contains(state.PendingOpenItemAddress))
-                        || (state.PendingOpenItemAddress == 0 && currentAddresses.Count > 0))
-                    return WaitForChestConfirmationRecovery(state);
-                _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("PostChestOpenDetected", "Chest label disappeared; starting loot settle watch", state.PendingOpenMechanicId);
-                StartPostChestLootSettlementWatch(state.PendingOpenMechanicId);
-                return state.IsWatcherActive;
-            }
+                return ConfirmChestLabelDisappeared(state);
 
             if (!ChestLootSettlementMath.ShouldContinueChestOpenRetries(state.PendingOpenConfirmationActive, chestLabelVisible) || pendingChestLabel == null)
                 return false;
+
+            // The cached label can outlive its entry in the live collection. Confirm
+            // disappearance before entering the retry loop, or bound unreadable recovery.
+            if (!_dependencies.LabelInteraction.IsRepeatLabelVisible(pendingChestLabel))
+                return ConfirmChestLabelDisappeared(state);
 
             if (!_dependencies.LabelInteraction.IsTrackedLabelStillEligible(
                     pendingChestLabel, state.PendingOpenOriginalMechanicId, allLabels))
@@ -309,6 +306,17 @@ namespace ClickIt.Features.Click.Runtime
                 clicked ? "Chest label still visible; reattempted chest click" : "Chest label still visible; chest reclick was rejected",
                 state.PendingOpenMechanicId);
             return true;
+        }
+
+        private bool ConfirmChestLabelDisappeared(ChestLootSettlementState state)
+        {
+            if (!_dependencies.GroundLabelEntityAddresses.TryCollectFresh(out HashSet<long> currentAddresses, visibleOnly: true)
+                    || (state.PendingOpenItemAddress != 0 && currentAddresses.Contains(state.PendingOpenItemAddress))
+                    || (state.PendingOpenItemAddress == 0 && currentAddresses.Count > 0))
+                return WaitForChestConfirmationRecovery(state);
+            _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("PostChestOpenDetected", "Chest label disappeared; starting loot settle watch", state.PendingOpenMechanicId);
+            StartPostChestLootSettlementWatch(state.PendingOpenMechanicId);
+            return state.IsWatcherActive;
         }
 
         private bool WaitForChestConfirmationRecovery(ChestLootSettlementState state)

@@ -47,10 +47,11 @@ namespace ClickIt.Features.Labels
         public bool ClickProcessionHall { get; set; }
         public bool ClickNobleTerracesBell { get; set; }
         public bool ClickSquareOfTheSaviour { get; set; }
+        public bool ClickLumeriusLoot { get; set; }
+        public bool ClickExpeditionShatterRemnants { get; set; }
+        public bool ClickTheBeastLoot { get; set; }
         public bool ClickAbandonedPrisonLever { get; set; }
         public bool ClickAbandonedPrisonRiotArmaments { get; set; }
-        public bool ClickAbandonedPrisonStrongbox { get; set; }
-        public bool ClickSolitaryConfinementStrongbox { get; set; }
         public bool ClickJourneysEndExplodingChests { get; set; }
         public bool ClickIsleOfKinBeastPen { get; set; }
         public bool ClickIsleOfKinRhoaPen { get; set; }

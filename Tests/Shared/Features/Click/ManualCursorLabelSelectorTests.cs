@@ -4,6 +4,20 @@ namespace ClickIt.Tests.Features.Click
     public class ManualCursorLabelSelectorTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void TryResolveCandidate_SkipsAStaleRepeatedLabel()
+        {
+            Entity firstItem = EntityProbeFactory.Create(path: "Metadata/Items/First", isValid: true, type: EntityType.WorldItem);
+            Entity secondItem = EntityProbeFactory.Create(path: "Metadata/Items/Second", isValid: true, type: EntityType.WorldItem);
+            LabelOnGround first = CreateLabelWithRect(firstItem, new RectangleF(10, 20, 40, 20));
+            LabelOnGround second = CreateLabelWithRect(secondItem, new RectangleF(10, 20, 40, 20));
+            var selector = CreateSelector(getMechanicIdForLabel: _ => MechanicIds.Items,
+                isRepeatLabelVisible: label => !ReferenceEquals(label, first));
+            selector.TryResolveCandidate([first, second], new Vector2(30, 30), Vector2.Zero, out LabelOnGround? selected, out _).Should().BeTrue();
+            selected.Should().BeSameAs(second);
+        }
+
+        [TestMethod]
         public void TryResolveCandidate_ReturnsFalse_WhenLabelsMissing()
         {
             var selector = CreateSelector();
@@ -584,7 +598,8 @@ namespace ClickIt.Tests.Features.Click
 
         private static ManualCursorLabelSelector CreateSelector(
             GameController? gameController = null,
-            Func<LabelOnGround?, string?>? getMechanicIdForLabel = null)
+            Func<LabelOnGround?, string?>? getMechanicIdForLabel = null,
+            Func<LabelOnGround, bool>? isRepeatLabelVisible = null)
         {
             gameController ??= (GameController)RuntimeHelpers.GetUninitializedObject(typeof(GameController));
             var settings = new ClickItSettings();
@@ -601,7 +616,8 @@ namespace ClickIt.Tests.Features.Click
                 gameController,
                 port,
                 pathfindingLabelSuppression,
-                labelClickPointResolver));
+                labelClickPointResolver,
+                isRepeatLabelVisible));
         }
 
         private static bool InvokeTryGetGroundProjectionPoint(

@@ -3,6 +3,29 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class ClickLabelInteractionServiceTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ExpeditionManualClick_RechecksActionVisibilityBoundsAndSetting()
+        {
+            var action = new global::ClickIt.Tests.Features.Click.Interaction.LabelClickPointResolverTests.ExpeditionElementProbe { Rect = new RectangleF(100, 120, 40, 20) };
+            var section = new global::ClickIt.Tests.Features.Click.Interaction.LabelClickPointResolverTests.ExpeditionElementProbe { Children = [action] };
+            var root = new global::ClickIt.Tests.Features.Click.Interaction.LabelClickPointResolverTests.ExpeditionElementProbe { Children = [null, null, section] };
+            var label = new LabelProbe { Label = root, ItemOnGround = EntityProbeFactory.Create(path: "Metadata/Terrain/Expedition2/Expedition2Encounter") };
+            var settings = new ClickItSettings();
+            var service = CreateService(request => request.CanDispatchClick?.Invoke() != false,
+                labelInteractionPort: new MutableMechanicPort { MechanicId = MechanicIds.ExpeditionShatterRemnants }, settings: settings);
+
+            bool Click(Vector2 point) => service.PerformManualCursorInteraction(point, false, clientClickPosition: point,
+                label: label, mechanicId: MechanicIds.ExpeditionShatterRemnants);
+            Click(new Vector2(110, 130)).Should().BeTrue();
+            Click(new Vector2(10, 10)).Should().BeFalse();
+            action.IsVisible = false;
+            Click(new Vector2(110, 130)).Should().BeFalse();
+            action.IsVisible = true;
+            settings.ClickExpeditionShatterRemnants.Value = false;
+            Click(new Vector2(110, 130)).Should().BeFalse();
+        }
+
         [DataTestMethod]
         [DataRow(false)]
         [DataRow(true)]
@@ -26,7 +49,9 @@ namespace ClickIt.Tests.Features.Click
             visible = false;
             Click().Should().BeFalse();
             reads.Should().Be(1);
+            service.CanSelectLabel(label, MechanicIds.CraftingRecipes).Should().BeFalse();
             visible = true;
+            service.CanSelectLabel(label, MechanicIds.CraftingRecipes).Should().BeTrue();
             Click().Should().BeTrue("a still-visible target must remain retryable");
         }
 

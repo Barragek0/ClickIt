@@ -154,20 +154,30 @@ namespace ClickIt.Features.Labels.Classification
                 return settings.ClickSquareOfTheSaviour ? MechanicIds.BasicChests : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.LumeriusLootPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickLumeriusLoot ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.TheBeastLootPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickTheBeastLoot ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.ExpeditionEncounterPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickExpeditionShatterRemnants ? MechanicIds.ExpeditionShatterRemnants : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsCampaignStrongboxPath(path))
+                return !IsLockedChest(item)
+                    && !MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, settings.StrongboxDontClickMetadata ?? [])
+                    && MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, settings.StrongboxClickMetadata ?? [])
+                        ? MechanicIds.Strongboxes : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && IsAbandonedPrisonLeverPath(path))
                 return settings.ClickAbandonedPrisonLever ? MechanicIds.BasicChests : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && path.Contains(MechanicIds.AbandonedPrisonRiotArmamentsPath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickAbandonedPrisonRiotArmaments ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.AbandonedPrisonStrongboxPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickAbandonedPrisonStrongbox && !IsLockedChest(item) ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.SolitaryConfinementStrongboxPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickSolitaryConfinementStrongbox && !IsLockedChest(item) ? MechanicIds.BasicChests : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && path.Contains(MechanicIds.JourneysEndExplodingChestsPath, StringComparison.OrdinalIgnoreCase))
@@ -741,6 +751,11 @@ namespace ClickIt.Features.Labels.Classification
         internal static bool IsAbandonedPrisonLeverPath(string? path)
             => path?.Contains(MechanicIds.AbandonedPrisonLeverPath, StringComparison.OrdinalIgnoreCase) == true
                 || path?.Contains(MechanicIds.AbandonedPrisonCellLeverPath, StringComparison.OrdinalIgnoreCase) == true;
+
+        internal static bool IsCampaignStrongboxPath(string? path)
+            => path?.Contains(MechanicIds.AbandonedPrisonStrongboxPath, StringComparison.OrdinalIgnoreCase) == true
+                || path?.Contains(MechanicIds.SolitaryConfinementStrongboxPath, StringComparison.OrdinalIgnoreCase) == true
+                || path?.Contains(MechanicIds.NexusOfNightmareStrongboxPath, StringComparison.OrdinalIgnoreCase) == true;
 
         internal static bool IsSquareOfTheSaviourPath(string? path)
             => path?.Contains(MechanicIds.SquareOfTheSaviourPath, StringComparison.OrdinalIgnoreCase) == true

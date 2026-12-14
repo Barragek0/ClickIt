@@ -41,6 +41,21 @@ namespace ClickIt.UI.Settings.Panels
         internal void PrepareSharedColumns()
             => (_sharedClick, _sharedDontClick) = GetStrongboxSelectionSnapshot();
 
+        internal string[] GetSharedSections()
+            => [.. VisibleEntries.Where(entry => MatchesStrongboxSearch(entry, _settings.UiState.StrongboxSearchFilter))
+                .Select(entry => entry.Section).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+        internal void DrawSharedSection(string section, bool moveToClick)
+        {
+            HashSet<string> click = new(_sharedClick, StringComparer.OrdinalIgnoreCase);
+            HashSet<string> dontClick = new(_sharedDontClick, StringComparer.OrdinalIgnoreCase);
+            ClickItSettings.StrongboxFilterEntry[] entries = [.. VisibleEntries.Where(entry => entry.Section == section)];
+            DrawStrongboxFilterList(moveToClick ? "DontClick##Strongbox" : "Click##Strongbox",
+                moveToClick ? dontClick : click, moveToClick ? click : dontClick, moveToClick,
+                moveToClick ? SettingsUiPalette.BlacklistTextColor : SettingsUiPalette.WhitelistTextColor,
+                moveToClick ? ImGui.GetStyle().IndentSpacing : 0f, finishFrameOnMove: true, entries: entries);
+        }
+
         internal void DrawSharedColumn(bool moveToClick)
         {
             HashSet<string> click = new(_sharedClick, StringComparer.OrdinalIgnoreCase);
@@ -61,11 +76,11 @@ namespace ClickIt.UI.Settings.Panels
             }
         }
 
-        private void DrawStrongboxFilterList(string id, HashSet<string> sourceSet, HashSet<string> targetSet, bool moveToClick, Vector4 textColor, float rightInset = 0f, bool finishFrameOnMove = false)
+        private void DrawStrongboxFilterList(string id, HashSet<string> sourceSet, HashSet<string> targetSet, bool moveToClick, Vector4 textColor, float rightInset = 0f, bool finishFrameOnMove = false, ClickItSettings.StrongboxFilterEntry[]? entries = null)
         {
             SettingsUiRenderHelpers.DrawSimpleTransferList(
                 id,
-                VisibleEntries,
+                entries ?? VisibleEntries,
                 sourceSet,
                 targetSet,
                 _settings.UiState.StrongboxSearchFilter,
@@ -93,7 +108,7 @@ namespace ClickIt.UI.Settings.Panels
         {
             return SettingsUiRenderHelpers.MatchesSearch(
                 filter,
-                entry.GetMetadataIdentifiers(HostGame.IsPoE2).Prepend(entry.GetDisplayName(HostGame.IsPoE2)));
+                entry.GetMetadataIdentifiers(HostGame.IsPoE2).Prepend(entry.GetDisplayName(HostGame.IsPoE2)).Append(entry.Section));
         }
     }
 }

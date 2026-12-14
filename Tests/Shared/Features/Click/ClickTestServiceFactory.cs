@@ -30,7 +30,8 @@ namespace ClickIt.Tests.Features.Click
             Func<InteractionExecutionRequest, bool>? executeInteraction = null,
             Func<Vector2, string, bool>? isClickableInEitherSpace = null,
             Func<Vector2, bool>? isInsideWindowInEitherSpace = null,
-            Func<bool>? groundItemsVisible = null)
+            Func<bool>? groundItemsVisible = null,
+            Func<LabelOnGround, bool>? isLabelVisibleFresh = null)
         {
             return new ClickLabelInteractionService(new ClickLabelInteractionServiceDependencies(
                 Settings: new ClickItSettings(),
@@ -42,7 +43,8 @@ namespace ClickIt.Tests.Features.Click
                 ExecuteInteraction: executeInteraction ?? (static _ => false),
                 GroundItemsVisible: groundItemsVisible ?? (static () => false),
                 DebugLog: static _ => { },
-                GetDelveChart: static () => null));
+                GetDelveChart: static () => null,
+                IsLabelVisibleFresh: isLabelVisibleFresh));
         }
 
         internal static UltimatumAutomationService CreateUltimatumAutomationService(ClickItSettings settings)
