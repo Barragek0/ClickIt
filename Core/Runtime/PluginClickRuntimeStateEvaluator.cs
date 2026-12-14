@@ -38,6 +38,9 @@ namespace ClickIt.Core.Runtime
 
     internal static class PluginClickRuntimeStateEvaluator
     {
+        internal static bool ShouldPaceAfterClickAttempt(long dispatchBefore, long dispatchAfter)
+            => dispatchBefore == dispatchAfter;
+
         internal static bool ResolveHotkeyActive(PluginServices services)
             => ResolveHotkeyActive(services.InputHandler, services.CachedLabels, services.LazyModeBlockerService);
 

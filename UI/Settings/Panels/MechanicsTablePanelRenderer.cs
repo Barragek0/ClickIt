@@ -11,6 +11,7 @@ namespace ClickIt.UI.Settings.Panels
         private NumVector2 _basicChestOutlineMin;
         private NumVector2 _basicChestOutlineMax;
         private readonly List<float> _basicChestSeparators = [];
+        private string? _pendingExpandedMechanicsRowId;
 
         private const string ClickMechanicsListId = "Click##Mechanics";
         private const string DontClickMechanicsListId = "DontClick##Mechanics";
@@ -48,6 +49,7 @@ namespace ClickIt.UI.Settings.Panels
             MechanicIds.Harvest,
             MechanicIds.Simulacrum,
             MechanicIds.Conquerors,
+            MechanicIds.SummoningCircles,
             MechanicIds.Blight,
             "heist",
             "doors",
@@ -59,6 +61,11 @@ namespace ClickIt.UI.Settings.Panels
 
         public void Draw()
         {
+            if (_pendingExpandedMechanicsRowId != null)
+            {
+                _settings.UiState.ExpandedMechanicsTableRowId = _pendingExpandedMechanicsRowId;
+                _pendingExpandedMechanicsRowId = null;
+            }
             SettingsUiRenderHelpers.DrawInstructionText("Table rows with [v] next to them can be clicked to open submenus.");
 
             ImGui.Spacing();
@@ -267,8 +274,13 @@ namespace ClickIt.UI.Settings.Panels
                 SettingsUiRenderHelpers.ExpandableTransferRowState rowState = DrawMechanicGroupRow(listId, group, moveToClick, textColor);
                 if (rowState.ArrowClicked)
                 {
+                    bool wasExpanded = IsExpandedMechanicTableRow(listId, group.Id);
                     ClickItSettings.SetMechanicGroupState(group.Id, entries, moveToClick);
-                    _settings.UiState.ExpandedMechanicsTableRowId = string.Empty;
+                    if (wasExpanded)
+                        _pendingExpandedMechanicsRowId = SettingsUiRenderHelpers.BuildExpandedRowKey(
+                            moveToClick ? ClickMechanicsListId : DontClickMechanicsListId, group.Id);
+                    else
+                        _settings.UiState.ExpandedMechanicsTableRowId = string.Empty;
                     return new MechanicsListRenderProgress(hasEntries, ShouldStopRendering: true);
                 }
 
@@ -304,6 +316,8 @@ namespace ClickIt.UI.Settings.Panels
         private bool ShouldRenderStandaloneEntry(MechanicToggleTableEntry entry, bool moveToClick)
             => entry.Id == MechanicIds.Items
                 ? MechanicSettingsVisibility.ShouldRenderItemsRow(_settings, moveToClick, _settings.UiState.MechanicsSearchFilter, HostGame.IsPoE2)
+                : entry.Id == MechanicIds.Strongboxes
+                ? MechanicSettingsVisibility.ShouldRenderStrongboxesRow(_settings, moveToClick, _settings.UiState.MechanicsSearchFilter, HostGame.IsPoE2)
                 : ClickItSettings.ShouldRenderMechanicEntry(entry, moveToClick, _settings.UiState.MechanicsSearchFilter);
 
         internal static (MechanicsColumnLayout Click, MechanicsColumnLayout DontClick) PlanSharedMechanicLayout(
@@ -341,11 +355,18 @@ namespace ClickIt.UI.Settings.Panels
             SettingsUiRenderHelpers.ExpandableTransferRowState rowState = DrawMechanicEntryRow(listId, entry, moveToClick, textColor);
             if (rowState.ArrowClicked)
             {
+                bool wasExpanded = IsExpandedMechanicTableRow(listId, entry.Id);
                 if (entry.Id == MechanicIds.Items)
                     MechanicSettingsVisibility.MoveVisibleItemCategories(_settings, moveToClick, HostGame.IsPoE2);
+                else if (entry.Id == MechanicIds.Strongboxes)
+                    MechanicSettingsVisibility.MoveVisibleStrongboxTypes(_settings, moveToClick, HostGame.IsPoE2);
                 else
                     entry.Node.Value = moveToClick;
-                _settings.UiState.ExpandedMechanicsTableRowId = string.Empty;
+                if (wasExpanded)
+                    _pendingExpandedMechanicsRowId = SettingsUiRenderHelpers.BuildExpandedRowKey(
+                        moveToClick ? ClickMechanicsListId : DontClickMechanicsListId, entry.Id);
+                else
+                    _settings.UiState.ExpandedMechanicsTableRowId = string.Empty;
                 shouldStopRendering = true;
                 return true;
             }
@@ -355,7 +376,13 @@ namespace ClickIt.UI.Settings.Panels
 
 
             if (IsExpandedMechanicTableRow(listId, entry.Id) && entry.Id != MechanicIds.Items && entry.Id != MechanicIds.Strongboxes)
+            {
+                bool previousValue = entry.Node.Value;
                 DrawMechanicEntrySubmenu(entry.Id);
+                if (entry.Id == MechanicIds.SummoningCircles && previousValue != entry.Node.Value)
+                    _pendingExpandedMechanicsRowId = SettingsUiRenderHelpers.BuildExpandedRowKey(
+                        entry.Node.Value ? ClickMechanicsListId : DontClickMechanicsListId, entry.Id);
+            }
 
 
             return true;
@@ -392,6 +419,7 @@ namespace ClickIt.UI.Settings.Panels
             {
                 DrawGroupedMechanicSubmenu(listId, group, groupedEntries);
                 _embeddedSettingsPanelRenderer.DrawMechanicGroupExtraSettings(group.Id);
+                QueueExpandedGroupMoveIfNeeded(listId, group, entries);
                 ImGui.Unindent();
                 return;
             }
@@ -420,7 +448,28 @@ namespace ClickIt.UI.Settings.Panels
             if (group.Id is "harvest" or "simulacrum" or "blight" or "fates")
                 _embeddedSettingsPanelRenderer.DrawMechanicEntrySubmenu(group.Id);
 
+            QueueExpandedGroupMoveIfNeeded(listId, group, entries);
             ImGui.Unindent();
+        }
+
+        private void QueueExpandedGroupMoveIfNeeded(string listId, MechanicToggleGroupEntry group, IReadOnlyList<MechanicToggleTableEntry> entries)
+        {
+            bool sourceIsDontClick = string.Equals(listId, DontClickMechanicsListId, StringComparison.Ordinal);
+            string filter = _settings.UiState.MechanicsSearchFilter;
+            bool sourceVisible = ClickItSettings.ShouldRenderMechanicGroup(group, entries, sourceIsDontClick, filter);
+            bool destinationVisible = ClickItSettings.ShouldRenderMechanicGroup(group, entries, !sourceIsDontClick, filter);
+            _pendingExpandedMechanicsRowId = ResolveExpandedGroupMove(
+                _settings.UiState.ExpandedMechanicsTableRowId, listId, group.Id, sourceVisible, destinationVisible);
+        }
+
+        internal static string? ResolveExpandedGroupMove(string expandedKey, string sourceListId, string groupId, bool sourceVisible, bool destinationVisible)
+        {
+            if (sourceVisible || !destinationVisible
+                || !string.Equals(expandedKey, SettingsUiRenderHelpers.BuildExpandedRowKey(sourceListId, groupId), StringComparison.Ordinal))
+                return null;
+            string destination = string.Equals(sourceListId, ClickMechanicsListId, StringComparison.Ordinal)
+                ? DontClickMechanicsListId : ClickMechanicsListId;
+            return SettingsUiRenderHelpers.BuildExpandedRowKey(destination, groupId);
         }
 
         private bool IsSharedBasicChestsExpanded()
@@ -849,7 +898,8 @@ namespace ClickIt.UI.Settings.Panels
         private static bool HasMechanicEntrySubmenu(string entryId)
             => string.Equals(entryId, MechanicIds.Items, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(entryId, MechanicIds.Essences, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(entryId, MechanicIds.Strongboxes, StringComparison.OrdinalIgnoreCase);
+                || string.Equals(entryId, MechanicIds.Strongboxes, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(entryId, MechanicIds.SummoningCircles, StringComparison.OrdinalIgnoreCase);
 
         private void DrawMechanicEntrySubmenu(string entryId)
             => _embeddedSettingsPanelRenderer.DrawMechanicEntrySubmenu(entryId);
@@ -893,11 +943,14 @@ namespace ClickIt.UI.Settings.Panels
 
         private bool IsExpandedMechanicTableRow(string listId, string rowId)
             => string.Equals(_settings.UiState.ExpandedMechanicsTableRowId, SettingsUiRenderHelpers.BuildExpandedRowKey(listId, rowId), StringComparison.Ordinal)
-                || ((rowId == "league-chests" || (HostGame.IsPoE2 && rowId == "basic-chests")) && _settings.UiState.ExpandedMechanicsTableRowId.EndsWith(":" + rowId, StringComparison.Ordinal));
+                || (IsSharedExpandedRow(rowId) && _settings.UiState.ExpandedMechanicsTableRowId.EndsWith(":" + rowId, StringComparison.Ordinal));
+
+        private static bool IsSharedExpandedRow(string rowId)
+            => rowId is "items" or "strongboxes" or "league-chests" || (HostGame.IsPoE2 && rowId == "basic-chests");
 
         private void ToggleExpandedMechanicTableRow(string listId, string rowId)
         {
-            if ((rowId == "league-chests" || (HostGame.IsPoE2 && rowId == "basic-chests")) && IsExpandedMechanicTableRow(listId, rowId))
+            if (IsSharedExpandedRow(rowId) && IsExpandedMechanicTableRow(listId, rowId))
             {
                 _settings.UiState.ExpandedMechanicsTableRowId = string.Empty;
                 return;

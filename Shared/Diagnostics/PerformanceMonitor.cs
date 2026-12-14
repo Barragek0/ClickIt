@@ -112,6 +112,7 @@ namespace ClickIt.Shared.Diagnostics
 
         // Per-feature GC allocation-rate attribution: one bytes/sec buffer per ProcessingSection, sampled on the same 200ms cadence as the timing tables so the GC table's Last/Avg/Max matches the other tables exactly (10s expiry, full-window average). RecordAllocation accumulates per-section bytes; SampleGcAllocationRates converts the delta over the window into a bytes/sec rate.
         private readonly ExpiringSampleBuffer[] _gcSectionByteBuffers = CreateSectionBuffers();
+        private readonly ExpiringSampleBuffer _gcSectionSumBuffer = new(expiryMs: 10_000, maxSamples: 60);
         private readonly long[] _gcSectionCumulativeBytes = new long[DynamicAccess.DlrSectionCount];
         private readonly long[] _lastGcSectionCumulativeBytes = new long[DynamicAccess.DlrSectionCount];
         private long _lastGcSampleMs;
@@ -149,6 +150,9 @@ namespace ClickIt.Shared.Diagnostics
 
         public void StopCoroutineTiming(TimingChannel channel)
             => _timingTracker.StopCoroutineTiming(channel);
+
+        internal void RecordCoroutineTiming(TimingChannel channel, double elapsedMs)
+            => _timingTracker.RecordCoroutineTiming(channel, elapsedMs);
 
         public void StopCoroutineTiming(string coroutineName)
             => _timingTracker.StopCoroutineTiming(coroutineName);
@@ -189,7 +193,10 @@ namespace ClickIt.Shared.Diagnostics
             }
 
             TimingMetricsSnapshot MapTimingChannel(TimingChannel channel)
-                => new(GetLastTiming(channel), GetAverageTiming(channel), GetMaxTiming(channel), GetTimingSampleCount(channel), GetAveragePeriod(channel));
+            {
+                (double last, double average, double max, long count, double period) = _timingTracker.GetTimingStats(channel);
+                return new TimingMetricsSnapshot(last, average, max, count, period);
+            }
 
             TimingMetricsSnapshot MapProcessingSection(ProcessingSection section)
             {
@@ -372,8 +379,20 @@ namespace ClickIt.Shared.Diagnostics
             _lastTickTimer.Start();
         }
 
+        private double _activeClickTargetMs;
+        private long _activeClickTargetAtMs;
+
+        internal void RecordClickTargetInterval(double targetMs)
+        {
+            Volatile.Write(ref _activeClickTargetMs, targetMs);
+            Volatile.Write(ref _activeClickTargetAtMs, HighResNowMs());
+        }
+
         public double GetClickTargetInterval()
         {
+            long updatedAt = Volatile.Read(ref _activeClickTargetAtMs);
+            if (updatedAt > 0 && HighResNowMs() - updatedAt <= 1000)
+                return Volatile.Read(ref _activeClickTargetMs);
             return _settings.ClickFrequencyTarget.Value;
         }
 
@@ -467,6 +486,8 @@ namespace ClickIt.Shared.Diagnostics
         // LAST actual click, minus the average time a run needs before its click dispatches, so consecutive clicks
         // land ~frequencyTarget apart instead of being offset by the run's pre-click scan work.
         private long _lastClickAtMs;
+
+        internal long LastClickDispatchTimestampMs => Interlocked.Read(ref _lastClickAtMs);
         private long _lastClickRunStartAtMs;
         private long _lastDispatchedRunStartAtMs;
         private const long MaxTimeToClickMs = 1000;
@@ -478,7 +499,7 @@ namespace ClickIt.Shared.Diagnostics
         public void RecordClickDispatch()
         {
             long now = HighResNowMs();
-            _lastClickAtMs = now;
+            Interlocked.Exchange(ref _lastClickAtMs, now);
             // Record time-to-click only for the FIRST click of a run (a later click in the same run would inflate the average with a longer elapsed), and only when the run start is fresh (a click dispatched outside a run, e.g. manual hover, must not poison the compensation with a stale run start).
             if (_lastClickRunStartAtMs > 0 && _lastDispatchedRunStartAtMs != _lastClickRunStartAtMs)
             {
@@ -510,7 +531,8 @@ namespace ClickIt.Shared.Diagnostics
             _lastWorkingSetFetchMs = now;
             try
             {
-                _cachedWorkingSetMb = Process.GetCurrentProcess().WorkingSet64 / (1024.0 * 1024.0);
+                using Process process = Process.GetCurrentProcess();
+                _cachedWorkingSetMb = process.WorkingSet64 / (1024.0 * 1024.0);
             }
             catch
             {
@@ -581,13 +603,17 @@ namespace ClickIt.Shared.Diagnostics
                 return;
             _lastGcSampleMs = now;
 
+            long totalDelta = 0;
             for (int s = 1; s < DynamicAccess.DlrSectionCount; s++)
             {
                 long cumulative = Interlocked.Read(ref _gcSectionCumulativeBytes[s]);
                 long delta = cumulative - _lastGcSectionCumulativeBytes[s];
                 _lastGcSectionCumulativeBytes[s] = cumulative;
                 _gcSectionByteBuffers[s].Record(delta <= 0 ? 0 : delta * 1000.0 / elapsed);
+                if (delta > 0)
+                    totalDelta += delta;
             }
+            _gcSectionSumBuffer.Record(totalDelta * 1000.0 / elapsed);
         }
 
         // Snapshot of the per-feature GC allocation rates (bytes/sec, indexed by ProcessingSection value; the GC table renders rows 1..DlrSectionCount-1, 0 is the un-attributed Other bucket).
@@ -620,7 +646,7 @@ namespace ClickIt.Shared.Diagnostics
             GCMemoryInfo info = GC.GetGCMemoryInfo();
             double mb = 1024.0 * 1024.0;
             double loadPercent = info.TotalAvailableMemoryBytes > 0
-                ? info.TotalCommittedBytes * 100.0 / info.TotalAvailableMemoryBytes
+                ? info.MemoryLoadBytes * 100.0 / info.TotalAvailableMemoryBytes
                 : 0;
 
             // The runtime exposes only the most recent GC; avoid recording it repeatedly.
@@ -638,6 +664,7 @@ namespace ClickIt.Shared.Diagnostics
 
             (double dlrLast, double dlrAvg, double dlrMax, _) = _dlrReadRateBuffer.Stats;
             (double dlrMsLast, double dlrMsAvg, double dlrMsMax, _) = _dlrReadMsBuffer.Stats;
+            (double gcLast, double gcAvg, double gcMax, _) = _gcSectionSumBuffer.Stats;
             return new MemoryMetricsSnapshot(
                 GetProcessWorkingSetMb(),
                 GC.GetTotalMemory(false) / mb,
@@ -659,7 +686,8 @@ namespace ClickIt.Shared.Diagnostics
                 dlrMsAvg,
                 dlrMsMax,
                 GetDlrSectionSnapshot(),
-                GetGcSectionSnapshot());
+                GetGcSectionSnapshot(),
+                new GcSectionSnapshot(gcLast, gcAvg, gcMax));
         }
     }
 }

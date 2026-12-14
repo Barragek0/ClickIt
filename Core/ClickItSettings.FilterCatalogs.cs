@@ -116,11 +116,13 @@ namespace ClickIt
             {
                 $"Lesser Essence of {suffix}", $"Essence of {suffix}",
                 $"Greater Essence of {suffix}", $"Perfect Essence of {suffix}"
-            }), "Essence of Delirium", "Essence of Horror", "Essence of Hysteria", "Essence of Insanity",
-                "Essence of the Abyss", "Essence of the Breach"];
+            })];
 
         internal static readonly string[] PoE2EssenceTableNames =
-            [.. PoE2EssenceAllNames.Where(static name => !name.StartsWith("Lesser ", StringComparison.OrdinalIgnoreCase))];
+            [.. PoE2EssenceSuffixes.SelectMany(static suffix => new[]
+            {
+                $"Essence of {suffix}", $"Greater Essence of {suffix}", $"Perfect Essence of {suffix}"
+            })];
 
         // Editable Forbidden Rites snapshot: favour inexpensive essences and protect valuable ones.
         // Prices and corruption outcomes vary, especially when an encounter has several essences.

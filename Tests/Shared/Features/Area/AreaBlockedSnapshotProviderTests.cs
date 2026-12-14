@@ -184,6 +184,28 @@ namespace ClickIt.Tests.Features.Area
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void Buffs2_IsBlockedPublishedAndRetainedWhenUnreadable()
+        {
+            var state = new AreaBlockedState();
+            RectangleF buffs = new(1, 2, 30, 10);
+            RectangleF debuffs = new(1, 20, 30, 10);
+            RectangleF buffs2 = new(50, 2, 30, 10);
+            AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(state, buffs, debuffs, buffs2);
+            state.BuffsAndDebuffsRectangles.Should().Equal(buffs, debuffs, buffs2);
+            AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(state, null, null, null);
+            state.Buffs2Rectangle.Should().Be(buffs2);
+            var snapshot = state.CreateSnapshot();
+            snapshot.Buffs2Rectangle.Should().Be(buffs2);
+            var restored = new AreaBlockedState();
+            restored.ApplySnapshot(snapshot);
+            restored.Buffs2Rectangle.Should().Be(buffs2);
+            restored.BuffsAndDebuffsRectangles.Should().Contain(buffs2);
+            AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(restored, null, null, RectangleF.Empty);
+            restored.BuffsAndDebuffsRectangles.Should().NotContain(buffs2);
+        }
+
+        [TestMethod]
         public void ApplyBuffAndDebuffRectangles_ClearsAggregateRectangle_WhenInputIsEmpty()
         {
             var blockedState = new AreaBlockedState();

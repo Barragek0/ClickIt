@@ -11,6 +11,9 @@ public sealed class MonsterDistancePreviewOverlayTests
         settings.VaalMoltenShellMagicDistance.Value = 22;
         settings.VaalMoltenShellRareDistance.Value = 33;
         settings.VaalMoltenShellUniqueDistance.Value = 44;
+        settings.ContingencyPlanMagicDistance.Value = 21;
+        settings.ContingencyPlanRareDistance.Value = 32;
+        settings.ContingencyPlanUniqueDistance.Value = 43;
         settings.LazyModeNormalMonsterBlockDistance = 55;
         settings.LazyModeMagicMonsterBlockDistance = 66;
         settings.LazyModeRareMonsterBlockDistance = 77;
@@ -20,6 +23,9 @@ public sealed class MonsterDistancePreviewOverlayTests
         MonsterDistancePreviewOverlay.ResolveDistance(settings, "VaalMagic").Should().Be(22);
         MonsterDistancePreviewOverlay.ResolveDistance(settings, "VaalRare").Should().Be(33);
         MonsterDistancePreviewOverlay.ResolveDistance(settings, "VaalUnique").Should().Be(44);
+        MonsterDistancePreviewOverlay.ResolveDistance(settings, "ContingencyMagic").Should().Be(21);
+        MonsterDistancePreviewOverlay.ResolveDistance(settings, "ContingencyRare").Should().Be(32);
+        MonsterDistancePreviewOverlay.ResolveDistance(settings, "ContingencyUnique").Should().Be(43);
         MonsterDistancePreviewOverlay.ResolveDistance(settings, "LazyNormal").Should().Be(55);
         MonsterDistancePreviewOverlay.ResolveDistance(settings, "LazyMagic").Should().Be(66);
         MonsterDistancePreviewOverlay.ResolveDistance(settings, "LazyRare").Should().Be(77);

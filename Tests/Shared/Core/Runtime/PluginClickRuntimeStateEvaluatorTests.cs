@@ -3,6 +3,34 @@ namespace ClickIt.Tests.Core.Runtime
     [TestClass]
     public class PluginClickRuntimeStateEvaluatorTests
     {
+        [DataTestMethod]
+        [DataRow(0L, 0L, true)]
+        [DataRow(100L, 100L, true)]
+        [DataRow(100L, 180L, false)]
+        [TestCategory("Regression")]
+        public void NoDispatchAttemptsArePacedWithoutDelayingDispatchedClicks(long before, long after, bool expected)
+        {
+            PluginClickRuntimeStateEvaluator.ShouldPaceAfterClickAttempt(before, after).Should().Be(expected);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ResolveFrequencyTargetDecision_Uses80MsTargetWithoutChangingLazyModeTiming()
+        {
+            var settings = new ClickItSettings();
+            settings.ClickFrequencyTarget.Value.Should().Be(80);
+            settings.ClickFrequencyTarget.Value = 80;
+            settings.LazyModeClickLimiting.Value = 100;
+
+            PluginClickRuntimeStateSnapshot regular = PluginClickRuntimeStateEvaluator.BuildSnapshot(
+                false, false, false, false, true);
+            PluginClickRuntimeStateSnapshot lazy = PluginClickRuntimeStateEvaluator.BuildSnapshot(
+                true, false, false, false, true);
+
+            PluginClickRuntimeStateEvaluator.ResolveFrequencyTargetDecision(settings, regular).TargetIntervalMs.Should().Be(80);
+            PluginClickRuntimeStateEvaluator.ResolveFrequencyTargetDecision(settings, lazy).TargetIntervalMs.Should().Be(100);
+        }
+
         [TestMethod]
         public void BuildSnapshot_UsesRitualAndRestrictedItems_ForLazyTiming()
         {

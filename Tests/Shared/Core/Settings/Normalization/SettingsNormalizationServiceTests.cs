@@ -3,6 +3,21 @@ namespace ClickIt.Tests.Core.Settings.Normalization
     [TestClass]
     public class SettingsNormalizationServiceTests
     {
+        [DataTestMethod]
+        [DataRow(50, 80)]
+        [DataRow(79, 80)]
+        [DataRow(80, 80)]
+        [DataRow(125, 125)]
+        [TestCategory("Regression")]
+        public void Apply_NormalizesSavedClickFrequencyMinimum(int saved, int expected)
+        {
+            var settings = new ClickItSettings { ClickFrequencyTarget = new(saved, 50, 250) };
+
+            new SettingsNormalizationService().Apply(settings);
+
+            settings.ClickFrequencyTarget.Value.Should().Be(expected);
+        }
+
         [TestMethod]
         public void SanitizeLazyModeNearbyMonsterCount_ClampsToRange()
         {

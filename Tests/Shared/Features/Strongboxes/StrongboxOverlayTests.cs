@@ -3,6 +3,15 @@ namespace ClickIt.Tests.Features.Strongboxes
     [TestClass]
     public class StrongboxOverlayTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RefreshPolicy_UsesShortNonzeroInterval()
+        {
+            var policy = new StrongboxOverlay().RefreshPolicy;
+            policy.Mode.Should().Be(OverlayRefreshMode.Throttled);
+            policy.IntervalMs.Should().Be(6);
+        }
+
         private static string LargeStrongboxPath => HostGame.IsPoE2
             ? "Metadata/Chests/StrongBoxes/LargeStrongboxHigh"
             : "Metadata/Chests/StrongBoxes/Large";

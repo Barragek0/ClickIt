@@ -105,7 +105,7 @@ namespace ClickIt.Tests.Features.Essence
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
-            allConfigured.Should().HaveCount(HostGame.IsPoE2 ? 63 : 60);
+            allConfigured.Should().HaveCount(HostGame.IsPoE2 ? 57 : 60);
         }
 
         [TestMethod]

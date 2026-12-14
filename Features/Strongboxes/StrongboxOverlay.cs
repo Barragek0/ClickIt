@@ -1,7 +1,7 @@
 namespace ClickIt.Features.Strongboxes
 {
     /// <summary>
-    /// Owns the strongbox frame overlay end-to-end: every-frame refresh cadence (host coroutine)
+    /// Owns the strongbox frame overlay end-to-end: frequent refresh cadence (host coroutine)
     /// with a label-snapshot guard so the off-frame scan only runs when labels or settings change,
     /// and the per-frame draw of cached frames (green around the label's Child[0] text frame while
     /// unopened, red around the label element rect once opened). Decision helpers are
@@ -46,7 +46,7 @@ namespace ClickIt.Features.Strongboxes
 
         public RenderSection Section => RenderSection.StrongboxOverlay;
 
-        public OverlayRefreshPolicy RefreshPolicy => OverlayRefreshPolicy.Throttled(0);
+        public OverlayRefreshPolicy RefreshPolicy => OverlayRefreshPolicy.Throttled(6);
 
         public TimingChannel? RefreshTimingChannel => TimingChannel.LabelOverlay;
 

@@ -89,7 +89,8 @@ namespace ClickIt
                 () => Services.CachedLabels,
                 () => Services.ErrorHandler,
                 () => Services.LinkAutomationService,
-                () => Runtime.FlareDebug));
+                () => Runtime.FlareDebug,
+                () => Services.ContingencyPlanAutomationService));
 
         internal void InitializeCompositionRoot(ClickIt owner, ClickItSettings settings)
             => PluginCompositionBootstrapper.InitializeCompositionRoot(this, owner, settings);

@@ -296,6 +296,42 @@
             return Volatile.Read(ref _pendingCount);
         }
 
+        internal DeferredDrawItem[] SnapshotPendingItems()
+        {
+            lock (_queueLock)
+                return _items.ToArray();
+        }
+
+        internal void EnqueueCachedItems(ReadOnlySpan<DeferredDrawItem> items)
+        {
+            lock (_queueLock)
+            {
+                foreach (DeferredDrawItem item in items)
+                {
+                    ShedIfFull();
+                    _items.Add(item with { Section = CurrentSection });
+                }
+                _pendingCount = _items.Count;
+            }
+        }
+
+        internal (int Text, int Frames) GetPendingTextAndFrameCounts()
+        {
+            lock (_queueLock)
+            {
+                int text = 0;
+                int frames = 0;
+                foreach (DeferredDrawItem item in _items)
+                {
+                    if (item.Kind == DeferredDrawKind.Text)
+                        text++;
+                    else if (item.Kind == DeferredDrawKind.Frame)
+                        frames++;
+                }
+                return (text, frames);
+            }
+        }
+
         public void ClearPending()
         {
             lock (_queueLock)

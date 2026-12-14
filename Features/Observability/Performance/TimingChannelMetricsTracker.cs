@@ -14,7 +14,7 @@ namespace ClickIt.Features.Observability.Performance
             public readonly Stopwatch Timer = new();
             public readonly ExpiringSampleBuffer Timings = new();
             public readonly ExpiringSampleBuffer Periods = new();
-            public long LastStopTimestampMs;
+            public long LastStopTimestamp;
         }
 
         private readonly ChannelTiming[] _channels = CreateChannels();
@@ -74,12 +74,25 @@ namespace ClickIt.Features.Observability.Performance
             {
                 ChannelTiming channelTiming = _channels[(int)channel];
                 channelTiming.Timer.Stop();
-                channelTiming.Timings.Record(channelTiming.Timer.ElapsedMilliseconds);
-                long now = Environment.TickCount64;
-                if (channelTiming.LastStopTimestampMs != 0)
-                    channelTiming.Periods.Record(now - channelTiming.LastStopTimestampMs);
-                channelTiming.LastStopTimestampMs = now;
+                RecordCoroutineTimingCore(channelTiming, channelTiming.Timer.Elapsed.TotalMilliseconds);
             }
+        }
+
+        internal void RecordCoroutineTiming(TimingChannel channel, double elapsedMs)
+        {
+            if (!IsCoroutineChannel(channel))
+                return;
+            lock (_timerLock)
+                RecordCoroutineTimingCore(_channels[(int)channel], elapsedMs);
+        }
+
+        private static void RecordCoroutineTimingCore(ChannelTiming channelTiming, double elapsedMs)
+        {
+            channelTiming.Timings.Record(SystemMath.Max(0, elapsedMs));
+            long now = Stopwatch.GetTimestamp();
+            if (channelTiming.LastStopTimestamp != 0)
+                channelTiming.Periods.Record((now - channelTiming.LastStopTimestamp) * 1000.0 / Stopwatch.Frequency);
+            channelTiming.LastStopTimestamp = now;
         }
 
         public void StopCoroutineTiming(string coroutineName)
@@ -112,6 +125,15 @@ namespace ClickIt.Features.Observability.Performance
         public int GetTimingSampleCount(TimingChannel channel)
             => channel == TimingChannel.Unknown ? 0 : (int)TimingsFor(channel).LiveSampleCount();
 
+        internal (double Last, double Average, double Max, long Count, double PeriodMs) GetTimingStats(TimingChannel channel)
+        {
+            if (channel == TimingChannel.Unknown)
+                return default;
+            (double last, double average, double max, long count) = TimingsFor(channel).Stats;
+            double period = IsCoroutineChannel(channel) ? _channels[(int)channel].Periods.Stats.Average : 0;
+            return (last, average, max, count, period);
+        }
+
         public void RecordSuccessfulClickTiming(long duration)
             => _successfulClickTimings.Record(duration);
 
@@ -141,7 +163,7 @@ namespace ClickIt.Features.Observability.Performance
                 channelTiming.Timer.Stop();
                 channelTiming.Timings.Clear();
                 channelTiming.Periods.Clear();
-                channelTiming.LastStopTimestampMs = 0;
+                channelTiming.LastStopTimestamp = 0;
             }
         }
 

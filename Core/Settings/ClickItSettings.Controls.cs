@@ -126,6 +126,36 @@ namespace ClickIt
         [IgnoreMenu]
         public ToggleNode CastDestructiveLinkOnSpectres { get; set; } = new ToggleNode(false);
 
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ContingencyPlanEnabled { get; set; } = new ToggleNode(false);
+
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ContingencyPlanMagicEnabled { get; set; } = new ToggleNode(false);
+
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ContingencyPlanRareEnabled { get; set; } = new ToggleNode(true);
+
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ContingencyPlanUniqueEnabled { get; set; } = new ToggleNode(true);
+
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public RangeNode<int> ContingencyPlanMagicCount { get; set; } = new RangeNode<int>(1, 1, 9);
+
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public RangeNode<int> ContingencyPlanMagicDistance { get; set; } = new RangeNode<int>(90, 1, 99);
+
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public RangeNode<int> ContingencyPlanRareCount { get; set; } = new RangeNode<int>(1, 1, 9);
+
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public RangeNode<int> ContingencyPlanRareDistance { get; set; } = new RangeNode<int>(90, 1, 99);
+
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public RangeNode<int> ContingencyPlanUniqueCount { get; set; } = new RangeNode<int>(1, 1, 9);
+
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public RangeNode<int> ContingencyPlanUniqueDistance { get; set; } = new RangeNode<int>(90, 1, 99);
+
         [IgnoreMenu]
         public ToggleNode VaalMoltenShellAlways { get; set; } = new ToggleNode(false);
 

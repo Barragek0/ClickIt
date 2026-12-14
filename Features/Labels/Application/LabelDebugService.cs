@@ -50,7 +50,7 @@ namespace ClickIt.Features.Labels.Application
             int validVisibleLabels = 0;
             for (int i = 0; i < labels.Count; i++)
             {
-                if (labels[i]?.ItemOnGround?.Path != null)
+                if (!string.IsNullOrWhiteSpace(labels[i]?.ItemOnGround?.Path))
                     validVisibleLabels++;
             }
 

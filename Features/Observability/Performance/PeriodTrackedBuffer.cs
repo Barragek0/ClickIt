@@ -6,17 +6,17 @@ namespace ClickIt.Features.Observability.Performance
         private readonly RollingSampleBuffer _samples = new();
         private readonly ExpiringSampleBuffer _periods = new();
         private readonly object _lock = new();
-        private long _lastTimestampMs;
+        private long _lastTimestamp;
         private bool _hasPrevious;
 
         internal void Record(double ms)
         {
             lock (_lock)
             {
-                long now = Environment.TickCount64;
+                long now = Stopwatch.GetTimestamp();
                 if (_hasPrevious)
-                    _periods.Record(SystemMath.Max(1, now - _lastTimestampMs));
-                _lastTimestampMs = now;
+                    _periods.Record((now - _lastTimestamp) * 1000.0 / Stopwatch.Frequency);
+                _lastTimestamp = now;
                 _hasPrevious = true;
                 _samples.Record(ms);
             }

@@ -67,14 +67,18 @@ namespace ClickIt.Features.Area
             return rectangles;
         }
 
+        internal static readonly int[] PoE2BuffsPath = [1, 17, 6, 0];
+        internal static readonly int[] PoE2Buffs2Path = [1, 17, 2, 0];
+        internal static readonly int[] PoE2DebuffsPath = [1, 18, 1, 0];
+
         internal static (RectangleF Buffs, RectangleF Debuffs) ResolveBuffsAndDebuffsBlockedRectangles(GameController gameController)
             => ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(AreaUiSnapshotReader.TryGetIngameUiProperty(gameController, "Root"), HostGame.IsPoE2);
 
         internal static (RectangleF Buffs, RectangleF Debuffs) ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(object? root, bool isPoE2 = false)
         {
             if (isPoE2)
-                return (AreaUiNodeTraversal.ResolveVisibleRectangleFromNodePath(root, 1, 16, 6),
-                    AreaUiNodeTraversal.ResolveVisibleRectangleFromNodePath(root, 1, 17, 1));
+                return (AreaUiNodeTraversal.ResolveVisibleRectangleFromNodePath(root, PoE2BuffsPath),
+                    AreaUiNodeTraversal.ResolveVisibleRectangleFromNodePath(root, PoE2DebuffsPath));
 
             if (!AreaUiNodeTraversal.TryGetChildNode(root, 1, out object? child1) || child1 == null)
                 return (RectangleF.Empty, RectangleF.Empty);

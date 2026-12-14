@@ -117,6 +117,8 @@ namespace ClickIt.Features.Labels.Selection
                 ClickCrafting = _settings.ClickCraftingRecipes.Value,
                 ClickBreach = _settings.ClickBreachNodes.Value,
                 ClickVaalBeacon = HostGame.IsPoE2 && _settings.ClickVaalBeacon.Value,
+                ClickSummoningCircles = HostGame.IsPoE2 && _settings.ClickSummoningCircles.Value,
+                ClickSummoningCircleRunes = HostGame.IsPoE2 && _settings.ClickSummoningCircles.Value && _settings.ClickSummoningCircleRunes.Value,
                 ClickSetAblaze = HostGame.IsPoE2 && _settings.ClickSetAblaze.Value,
                 ClickUltimatumEntrancePedestal = HostGame.IsPoE2 && _settings.ClickUltimatumEntrancePedestal.Value,
                 ClickUltimatumCorruptionTrial = HostGame.IsPoE2 && _settings.ClickUltimatumCorruptionTrial.Value,

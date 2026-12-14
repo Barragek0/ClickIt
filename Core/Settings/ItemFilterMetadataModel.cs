@@ -58,6 +58,11 @@ namespace ClickIt
 
         internal static bool TryGetSubtypeDefinitions(string categoryId, out ItemSubtypeDefinition[] definitions)
         {
+            if (HostGame.IsPoE2 && string.Equals(categoryId, "jewels", StringComparison.OrdinalIgnoreCase))
+            {
+                definitions = [];
+                return false;
+            }
             return (HostGame.IsPoE2 ? PoE2ItemSubtypes : PoE1ItemSubtypes).TryGetValue(categoryId, out definitions!)
                 && definitions.Length > 0;
         }

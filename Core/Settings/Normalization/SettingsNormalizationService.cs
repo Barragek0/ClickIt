@@ -10,6 +10,7 @@ namespace ClickIt.Core.Settings.Normalization
         public void Apply(ClickItSettings settings)
         {
             ArgumentNullException.ThrowIfNull(settings);
+            settings.ClickFrequencyTarget.Value = SystemMath.Max(80, settings.ClickFrequencyTarget.Value);
             EnsureLazyModeNearbyMonsterFiltersInitialized(settings);
 
             // A saved file can enable both options. The explicit target wins.

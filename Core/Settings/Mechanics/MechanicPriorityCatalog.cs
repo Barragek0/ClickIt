@@ -32,6 +32,7 @@ namespace ClickIt.Core.Settings.Mechanics
         private static readonly HashSet<string> PoE2Only = new(StringComparer.OrdinalIgnoreCase)
         {
             MechanicIds.ExpeditionShatterRemnants,
+            MechanicIds.SummoningCircles,
             MechanicIds.KedgeBayDeadMansChest,
             MechanicIds.JourneysEndExplodingChests,
             MechanicIds.WhakapanuPetrifiedPirate,
@@ -101,6 +102,7 @@ namespace ClickIt.Core.Settings.Mechanics
             new(MechanicIds.Blight, "Blight"),
             new(MechanicIds.BreachNodes, "Breach Nodes"),
             new(MechanicIds.VaalBeacon, "Vaal Beacon"),
+            new(MechanicIds.SummoningCircles, "Summoning Circles"),
             new(MechanicIds.SetAblaze, "Set Ablaze"),
             new(MechanicIds.Conquerors, "Conquerors"),
             new(MechanicIds.LegionPillars, "Legion Pillars"),
@@ -157,6 +159,7 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.Blight,
             MechanicIds.BreachNodes,
             MechanicIds.VaalBeacon,
+            MechanicIds.SummoningCircles,
             MechanicIds.SetAblaze,
             MechanicIds.Conquerors,
             MechanicIds.LegionPillars,

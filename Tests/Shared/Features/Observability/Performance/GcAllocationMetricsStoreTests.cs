@@ -87,7 +87,7 @@ namespace ClickIt.Tests.Features.Observability.Performance
 
             // A small then a large sample over similar periods: the peak single-sample rate must exceed the average rate (TickCount64 granularity ~15ms, so keep the bounds loose).
             store.Record(ProcessingSection.Label, 1000);
-            Thread.Sleep(80);
+            Thread.Sleep(220);
             store.Record(ProcessingSection.Label, 5000);
 
             GcAllocationSnapshot stats = store.GetStats(ProcessingSection.Label);

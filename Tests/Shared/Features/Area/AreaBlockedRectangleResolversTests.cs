@@ -132,15 +132,19 @@ namespace ClickIt.Tests.Features.Area
         public void PoE2BuffsAndDebuffs_UseSuppliedPathsAndIndependentVisibility()
         {
             var root = new AreaUiNodeTraversalTests.FakeNode();
-            var buff = EnsurePath(root, [1, 16, 6]);
+            var buff = EnsurePath(root, [1, 17, 6, 0]);
             buff.ClientRect = new RectangleF(3, 4, 100, 20);
-            var debuff = EnsurePath(root, [1, 17, 1]);
+            var buff2 = EnsurePath(root, [1, 17, 2, 0]);
+            buff2.ClientRect = new RectangleF(5, 8, 60, 20);
+            var debuff = EnsurePath(root, [1, 18, 1, 0]);
             debuff.ClientRect = new RectangleF(10, 30, 90, 20);
             EnsurePath(root, [1, 24]).ClientRect = new RectangleF(20, 30, 50, 50);
             EnsurePath(root, [1, 25]).ClientRect = new RectangleF(50, 30, 50, 50);
 
             AreaBlockedRectangleCollectionResolver.ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(root, isPoE2: true)
                 .Should().Be((buff.ClientRect, debuff.ClientRect));
+            AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, AreaBlockedRectangleCollectionResolver.PoE2Buffs2Path)
+                .Should().Be(buff2.ClientRect);
             buff.IsVisible = false;
             AreaBlockedRectangleCollectionResolver.ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(root, isPoE2: true)
                 .Should().Be((RectangleF.Empty, debuff.ClientRect));

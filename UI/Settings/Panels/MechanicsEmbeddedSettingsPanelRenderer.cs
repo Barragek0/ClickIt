@@ -40,6 +40,22 @@ namespace ClickIt.UI.Settings.Panels
             if (string.Equals(entryId, MechanicIds.Items, StringComparison.OrdinalIgnoreCase))
                 _itemTypeFiltersPanelRenderer.DrawPanel();
 
+            else if (string.Equals(entryId, MechanicIds.SummoningCircles, StringComparison.OrdinalIgnoreCase))
+            {
+                SettingsUiRenderHelpers.DrawToggleNodeControl(
+                    "Rocks##SummoningCirclesRocks", _settings.ClickSummoningCircles,
+                    "Click Summoning Circle rocks.", GetSettingTextColor(_settings.ClickSummoningCircles.Value));
+                if (_settings.ClickSummoningCircles.Value)
+                {
+                    ImGui.Indent();
+                    SettingsUiRenderHelpers.DrawToggleNodeControl(
+                        "Runes##SummoningCirclesRunes", _settings.ClickSummoningCircleRunes,
+                        "Click runes that modify Summoning Circles, such as granting an additional use.",
+                        GetSettingTextColor(_settings.ClickSummoningCircleRunes.Value));
+                    ImGui.Unindent();
+                }
+            }
+
             else if (string.Equals(entryId, MechanicIds.Essences, StringComparison.OrdinalIgnoreCase))
             {
                 SettingsUiRenderHelpers.DrawToggleNodeControl(

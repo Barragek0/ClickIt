@@ -123,6 +123,57 @@ namespace ClickIt.Tests.Features.Skills
 
         [TestMethod]
         [TestCategory("Boundary")]
+        public void TryFindReadySkillBinding_FindsContingencyPlan()
+        {
+            var skillBar = new FakeSkillBar
+            {
+                Skills = new object?[] { new FakeSkillEntry { Skill = new FakeSkill { InternalName = "contingency_plan" }, KeyText = "Q" } }
+            };
+            SkillBarBindingResolver.TryFindReadySkillBinding(skillBar, "contingency_plan", out SkillBinding binding, out _).Should().BeTrue();
+            binding.BoundKey.Should().Be(Keys.Q);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TryFindReadySkillBinding_UsesProvidedSlotBindingInsteadOfSkillBarText()
+        {
+            var skillBar = new FakeSkillBar
+            {
+                Skills = new object?[] { new FakeSkillEntry { Skill = new FakeSkill { InternalName = "contingency_plan" }, KeyText = "Q" } }
+            };
+            SkillBarBindingResolver.TryFindReadySkillBinding(skillBar, "contingency_plan", out SkillBinding binding, out _,
+                (_, index) => (index == 0, Keys.D2, "WASD slot 1")).Should().BeTrue();
+            binding.BoundKey.Should().Be(Keys.D2);
+            SkillBarBindingResolver.TryFindReadySkillBinding(skillBar, "contingency_plan", out _, out string diagnostic,
+                (_, _) => (false, Keys.None, "binding unavailable")).Should().BeFalse();
+            diagnostic.Should().Contain("binding unavailable");
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("WASD_ACTION_KEYS", 4, 50)]
+        [DataRow("ACTION_KEYS", 4, 87)]
+        public void PoE2ActionBindings_UseTheActiveInputProfileAndZeroBasedSkillSlot(string section, int slot, int expectedKey)
+        {
+            string[] config = ["[ACTION_KEYS]", "use_bound_skill5=87", "[WASD_ACTION_KEYS]", "use_bound_skill5=50"];
+            PoE2SkillBindingConfig.TryResolveBinding(config, section, slot, out Keys key).Should().BeTrue();
+            ((int)key).Should().Be(expectedKey);
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void PoE2ActionBindings_SupportCtrlAndRejectMissingAmbiguousUnknownAndMouseBindings()
+        {
+            PoE2SkillBindingConfig.TryResolveBinding(["[ACTION_KEYS]", "use_bound_skill5=1"], "ACTION_KEYS", 4, out _).Should().BeFalse();
+            PoE2SkillBindingConfig.TryResolveBinding(["[ACTION_KEYS]", "use_bound_skill5=81 2"], "ACTION_KEYS", 4, out Keys modified).Should().BeTrue();
+            modified.Should().Be(Keys.Control | Keys.Q);
+            PoE2SkillBindingConfig.TryResolveBinding(["[ACTION_KEYS]", "use_bound_skill5=81 8"], "ACTION_KEYS", 4, out _).Should().BeFalse();
+            PoE2SkillBindingConfig.TryResolveBinding(["[ACTION_KEYS]", "use_bound_skill5=81", "use_bound_skill5=87"], "ACTION_KEYS", 4, out _).Should().BeFalse();
+            PoE2SkillBindingConfig.TryResolveBinding(["[ACTION_KEYS]", "use_bound_skill4=81"], "ACTION_KEYS", 4, out _).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
         public void TryMapKeyTextToKeys_PreservesSupportedModifiers()
         {
             SkillBarBindingResolver.TryMapKeyTextToKeys("Ctrl + Shift + Q", out Keys chord).Should().BeTrue();

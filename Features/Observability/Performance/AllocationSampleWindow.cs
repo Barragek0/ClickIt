@@ -5,24 +5,24 @@ internal sealed class AllocationSampleWindow
 {
     private const long ExpiryMs = 10_000;
     private const int MaxWindow = 10_000;
-    private const long MinSampleRatePeriodMs = 50;
+    private const double PeakWindowMs = 200;
 
-    private readonly Queue<(long TimestampMs, long Bytes)> _samples = new();
-    private long[] _tsScratch = new long[64];
+    private readonly Queue<(double TimestampMs, long Bytes)> _samples = new();
+    private double[] _tsScratch = new double[64];
     private long[] _bytesScratch = new long[64];
-    private readonly Func<long> _now;
+    private readonly Func<double> _now;
     private long _last;
 
     internal AllocationSampleWindow(Func<long>? nowProvider = null)
     {
-        _now = nowProvider ?? (static () => Environment.TickCount64);
+        _now = nowProvider != null ? () => nowProvider() : static () => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
     }
 
     internal void Record(long bytes)
     {
         if (bytes < 0)
             bytes = 0;
-        long now = _now();
+        double now = _now();
         Expire(now);
         _last = bytes;
         _samples.Enqueue((now, bytes));
@@ -34,7 +34,7 @@ internal sealed class AllocationSampleWindow
     {
         get
         {
-            long now = _now();
+            double now = _now();
             Expire(now);
             int count = _samples.Count;
             if (count == 0)
@@ -42,7 +42,7 @@ internal sealed class AllocationSampleWindow
 
             EnsureScratch(count);
             int i = 0;
-            foreach ((long timestampMs, long bytes) in _samples)
+            foreach ((double timestampMs, long bytes) in _samples)
             {
                 _tsScratch[i] = timestampMs;
                 _bytesScratch[i] = bytes;
@@ -51,25 +51,20 @@ internal sealed class AllocationSampleWindow
 
             long sum = 0;
             long max = 0;
-            long periodTotal = 0;
-            int periodCount = 0;
             for (int s = 0; s < count; s++)
             {
                 if (_bytesScratch[s] > max)
                     max = _bytesScratch[s];
                 sum += _bytesScratch[s];
-                if (s > 0)
-                {
-                    periodTotal += SystemMath.Max(1, _tsScratch[s] - _tsScratch[s - 1]);
-                    periodCount++;
-                }
             }
 
             double avgBytes = sum / (double)count;
-            double avgPeriodMs = periodCount > 0 ? periodTotal / (double)periodCount : 0;
-            double allocPerSecond = avgPeriodMs > 0 ? avgBytes * 1000.0 / avgPeriodMs : 0;
+            double avgPeriodMs = count > 1 ? (_tsScratch[count - 1] - _tsScratch[0]) / (count - 1) : 0;
+            double observationMs = count > 1 ? now - _tsScratch[0] : 0;
+            double allocPerSecond = observationMs > 0 ? (sum - _bytesScratch[0]) * 1000.0 / observationMs : 0;
             double maxAllocPerSecond = ComputeMaxSampleRate(count);
-            return new AllocationSampleStats(_last, allocPerSecond, avgBytes, max, count, avgPeriodMs, maxAllocPerSecond);
+            return new AllocationSampleStats(_last, allocPerSecond, avgBytes, max, count, avgPeriodMs, maxAllocPerSecond,
+                count > 1 && _tsScratch[count - 1] - _tsScratch[0] >= PeakWindowMs);
         }
     }
 
@@ -78,27 +73,28 @@ internal sealed class AllocationSampleWindow
         if (_tsScratch.Length >= count)
             return;
         int size = SystemMath.Max(count, _tsScratch.Length * 2);
-        _tsScratch = new long[size];
+        _tsScratch = new double[size];
         _bytesScratch = new long[size];
     }
 
-    // Highest per-sample allocation rate: each run's bytes divided by the period it was observed in, floored to MinSampleRatePeriodMs so a gap that is tiny or TickCount64-quantized cannot inflate a single run into an absurd rate. A run can therefore claim at most the rate it would have if it repeated every MinSampleRatePeriodMs.
+    // Highest observed allocation over a complete 200 ms window, expressed per second.
     private double ComputeMaxSampleRate(int count)
     {
         double best = 0;
-        for (int s = 1; s < count; s++)
+        long bytes = 0;
+        int first = 0;
+        for (int s = 0; s < count; s++)
         {
-            long period = _tsScratch[s] - _tsScratch[s - 1];
-            if (period < MinSampleRatePeriodMs)
-                period = MinSampleRatePeriodMs;
-            double rate = _bytesScratch[s] * 1000.0 / period;
-            if (rate > best)
-                best = rate;
+            bytes += _bytesScratch[s];
+            while (first <= s && _tsScratch[first] <= _tsScratch[s] - PeakWindowMs)
+                bytes -= _bytesScratch[first++];
+            if (_tsScratch[s] - _tsScratch[0] >= PeakWindowMs)
+                best = SystemMath.Max(best, bytes * 1000.0 / PeakWindowMs);
         }
         return best;
     }
 
-    private void Expire(long now)
+    private void Expire(double now)
     {
         while (_samples.Count > 0 && now - _samples.Peek().TimestampMs > ExpiryMs)
             _samples.Dequeue();
@@ -112,4 +108,5 @@ internal readonly record struct AllocationSampleStats(
     double MaxBytesPerRun,
     long SampleCount,
     double AvgPeriodMs,
-    double MaxAllocPerSecond);
+    double MaxAllocPerSecond,
+    bool PeakAvailable);

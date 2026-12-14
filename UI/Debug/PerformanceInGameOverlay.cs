@@ -23,6 +23,8 @@ namespace ClickIt.UI.Debug
         private const long SnapshotCacheIntervalMs = 200;
         private PerformanceMetricsSnapshot? _cachedSnapshot;
         private long _lastSnapshotAtMs;
+        private readonly DeferredDrawQueue _cachedTableQueue = new();
+        private DeferredDrawItem[] _cachedTableItems = [];
 
         public string Name => "Performance";
 
@@ -46,13 +48,16 @@ namespace ClickIt.UI.Debug
         public void Draw(OverlayRenderContext ctx)
         {
             long now = Environment.TickCount64;
-            PerformanceMetricsSnapshot perf = _cachedSnapshot ??= _getSnapshot();
-            if (now - _lastSnapshotAtMs >= SnapshotCacheIntervalMs)
+            bool rebuild = _cachedSnapshot == null || now - _lastSnapshotAtMs >= SnapshotCacheIntervalMs;
+            PerformanceMetricsSnapshot perf;
+            if (rebuild)
             {
                 perf = _getSnapshot();
                 _cachedSnapshot = perf;
                 _lastSnapshotAtMs = now;
             }
+            else
+                perf = _cachedSnapshot.GetValueOrDefault();
             if (perf.Fps.Max <= 0)
                 return;
 
@@ -65,12 +70,20 @@ namespace ClickIt.UI.Debug
                 ImGui.End();
             }
 
+            if (!rebuild)
+            {
+                ctx.DrawQueue.EnqueueCachedItems(_cachedTableItems);
+                return;
+            }
+
+            _cachedTableQueue.ClearPending();
+
             const float lineHeight = 15f;
             const float originX = 5f;
             const float originY = 100f;
             const float colWidth = 400f;
-            TextBlock left = new(ctx.DrawQueue, originX, originY, lineHeight);
-            TextBlock center = new(ctx.DrawQueue, originX + colWidth, originY, lineHeight);
+            TextBlock left = new(_cachedTableQueue, originX, originY, lineHeight);
+            TextBlock center = new(_cachedTableQueue, originX + colWidth, originY, lineHeight);
 
             // Column 1: render + coroutine + DLR + interval + memory.
             left.TitleHeader(FourCol, "Render ms/f", "Last", "Avg", "Max");
@@ -78,8 +91,8 @@ namespace ClickIt.UI.Debug
             RenderRenderTable(left, perf);
 
             left.Blank();
-            left.TitleHeader(FourCol, "Coroutine ms/f", "Last", "Avg", "Max");
-            RenderTotalRow(left, perf.CoroutinesTotalPerFrameSnapshot, FrameColor, "F2", "F2", "F2");
+            left.TitleHeader(FourCol, "Coroutine est. ms/f", "Last", "Avg", "Max");
+            RenderTotalRow(left, perf.CoroutinesTotalPerFrameSnapshot, FrameColor, "F2", "F2", "F2", "Sum (est.)");
             RenderFrameTable(left, perf);
 
             left.Blank();
@@ -93,12 +106,14 @@ namespace ClickIt.UI.Debug
             RenderMemoryTable(left, perf);
 
             // Column 2: processing + GC.
-            center.TitleHeader(FourCol, "Process ms/click", "Last", "Avg", "Max");
-            RenderTotalRow(center, perf.ProcessingTotal, ms => ClickTargetColor(ms, perf.ClickTargetIntervalMs), "F1", "F1", "F1");
+            center.TitleHeader(FourCol, "Process ms/run", "Last", "Avg", "Max");
+            RenderTotalRow(center, perf.ProcessingTotal, ms => ClickTargetColor(ms, perf.ClickTargetIntervalMs), "F1", "F1", "F1", "Sum / worst");
             RenderProcessingTable(center, perf);
 
             center.Blank();
             RenderGcTable(center, perf);
+            _cachedTableItems = _cachedTableQueue.SnapshotPendingItems();
+            ctx.DrawQueue.EnqueueCachedItems(_cachedTableItems);
         }
 
         // Per-feature DLR ms/f table; row order mirrors the GC table.
@@ -109,7 +124,7 @@ namespace ClickIt.UI.Debug
             if (fps <= 0 || m.DlrSections == null)
                 return;
 
-            b.TitleHeader(FourCol, "DLR ms/f", "Last", "Avg", "Max");
+            b.TitleHeader(FourCol, "DLR est. ms/f", "Last", "Avg", "Max");
             b.TotalRow3(FourCol, "Total",
                 FrameColor(m.DlrReadsMsLastPerSec / fps), FrameColor(m.DlrReadsMsAvgPerSec / fps), FrameColor(m.DlrReadsMsMaxPerSec / fps),
                 $"{m.DlrReadsMsLastPerSec / fps:F2}",
@@ -209,9 +224,9 @@ namespace ClickIt.UI.Debug
             : ms < expectedMs * 1.50 ? Color.Yellow
             : Color.Red;
 
-        private static void RenderTotalRow(TextBlock b, TimingMetricsSnapshot s, Func<double, Color> color, string fLast, string fAvg, string fMax)
+        private static void RenderTotalRow(TextBlock b, TimingMetricsSnapshot s, Func<double, Color> color, string fLast, string fAvg, string fMax, string label = "Total")
         {
-            b.TotalRow3(FourCol, "Total",
+            b.TotalRow3(FourCol, label,
                 color(s.LastMs), color(s.AverageMs), color(s.MaxMs),
                 s.LastMs.ToString(fLast), s.AverageMs.ToString(fAvg), s.MaxMs.ToString(fMax));
         }
@@ -317,16 +332,12 @@ namespace ClickIt.UI.Debug
             if (m.GcSections == null)
                 return;
 
-            double totalLast = 0, totalAvg = 0, totalMax = 0;
-            for (int s = 1; s < m.GcSections.Count; s++)
-            {
-                totalLast += m.GcSections[s].BytesLastPerSec;
-                totalAvg += m.GcSections[s].BytesAvgPerSec;
-                totalMax += m.GcSections[s].BytesMaxPerSec;
-            }
+            double totalLast = m.GcSectionSum.BytesLastPerSec;
+            double totalAvg = m.GcSectionSum.BytesAvgPerSec;
+            double totalMax = m.GcSectionSum.BytesMaxPerSec;
 
-            b.TitleHeader(FourCol, "GC byte/s", "Last", "Avg", "Max");
-            b.TotalRow3(FourCol, "Total",
+            b.TitleHeader(FourCol, "GC byte/s*", "Last", "Avg", "Max");
+            b.TotalRow3(FourCol, "Section sum*",
                 GcTotalColor(totalLast), GcTotalColor(totalAvg), GcTotalColor(totalMax),
                 ImGuiDebugOverlay.FormatBytes(totalLast), ImGuiDebugOverlay.FormatBytes(totalAvg), ImGuiDebugOverlay.FormatBytes(totalMax));
             foreach ((string label, ProcessingSection section, PerfBreakdownKind breakdown) in PerformanceTableRows.Gc)
@@ -339,6 +350,7 @@ namespace ClickIt.UI.Debug
                     case PerfBreakdownKind.LabelScan: RenderLabelScanBreakdown(b, perf); break;
                 }
             }
+            b.Header("* Stage last rates are estimates; scopes may overlap");
         }
 
         private static void RenderBreakdown(TextBlock b, PerformanceMetricsSnapshot perf, ProcessingSection section)
@@ -381,15 +393,15 @@ namespace ClickIt.UI.Debug
         {
             periodMs = s.SamplePeriodMs ?? periodMs;
             double lastPerSecond = periodMs > 0 ? s.LastBytesPerRun * 1000.0 / periodMs : 0;
-            double avgPerSecond = periodMs > 0 ? s.AvgBytesPerRun * 1000.0 / periodMs : 0;
+            double avgPerSecond = s.AllocPerSecond ?? (periodMs > 0 ? s.AvgBytesPerRun * 1000.0 / periodMs : 0);
             double maxPerSecond = s.MaxAllocPerSecond;
             if (s.MaxBytesPerRun <= 0)
                 return;
             b.SubRow3(FourCol, label,
                 GcColor(lastPerSecond), GcColor(avgPerSecond), GcColor(maxPerSecond),
-                ImGuiDebugOverlay.FormatBytes(lastPerSecond),
-                ImGuiDebugOverlay.FormatBytes(avgPerSecond),
-                ImGuiDebugOverlay.FormatBytes(maxPerSecond));
+                s.RateAvailable == false ? "-" : ImGuiDebugOverlay.FormatBytes(lastPerSecond),
+                s.RateAvailable == false ? "-" : ImGuiDebugOverlay.FormatBytes(avgPerSecond),
+                s.PeakAvailable == false ? "-" : ImGuiDebugOverlay.FormatBytes(maxPerSecond));
         }
 
         private static void GcRow(TextBlock b, string label, GcSectionSnapshot s)

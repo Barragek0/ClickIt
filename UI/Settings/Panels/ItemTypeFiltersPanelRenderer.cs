@@ -85,7 +85,7 @@ namespace ClickIt.UI.Settings.Panels
                     continue;
                 }
 
-                if (rowState.RowClicked)
+                if (rowState.RowClicked && ClickItSettings.TryGetSubtypeDefinitions(category.Id, out _))
                     ToggleExpandedRow(id, category.Id);
 
 
@@ -113,7 +113,7 @@ namespace ClickIt.UI.Settings.Panels
             return SettingsUiRenderHelpers.DrawExpandableTransferListRow(
                 $"Move_{id}_{category.Id}",
                 label,
-                IsExpandedRow(id, category.Id),
+                ClickItSettings.TryGetSubtypeDefinitions(category.Id, out _) && IsExpandedRow(id, category.Id),
                 moveToWhitelist,
                 textColor,
                 rightInset);

@@ -37,6 +37,7 @@ namespace ClickIt.Features.Area
         public RectangleF SkillsTertiaryRectangle => _blockedSnapshotProvider.CurrentSnapshot.SkillsTertiaryRectangle;
         public RectangleF ManaSquareRectangle => _blockedSnapshotProvider.CurrentSnapshot.ManaSquareRectangle;
         public RectangleF BuffsRectangle => _blockedSnapshotProvider.CurrentSnapshot.BuffsRectangle;
+        public RectangleF Buffs2Rectangle => _blockedSnapshotProvider.CurrentSnapshot.Buffs2Rectangle;
         public RectangleF DebuffsRectangle => _blockedSnapshotProvider.CurrentSnapshot.DebuffsRectangle;
         public RectangleF BuffsAndDebuffsRectangle => _blockedSnapshotProvider.CurrentSnapshot.BuffsAndDebuffsRectangle;
         public IReadOnlyList<RectangleF> BuffsAndDebuffsRectangles => _blockedSnapshotProvider.CurrentSnapshot.BuffsAndDebuffsRectangles;
@@ -66,6 +67,7 @@ namespace ClickIt.Features.Area
                 if (snapshot.NotificationRootUnavailable) return "Notification UI unavailable";
                 if (snapshot.QuestWithoutRectangle) return "Quest tracker rectangle unavailable";
                 if (snapshot.BuffsWithoutRectangle) return "Buff rectangle unavailable";
+                if (snapshot.Buffs2WithoutRectangle) return "Buffs 2 rectangle unavailable";
                 if (snapshot.DebuffsWithoutRectangle) return "Debuff rectangle unavailable";
                 if (snapshot.NotificationsWithoutRectangle) return "Notification rectangle unavailable";
                 if (snapshot.NotificationChildrenWithoutRectangle) return "Notification rectangle unavailable";

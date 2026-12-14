@@ -69,6 +69,33 @@ namespace ClickIt.UI.Settings
             => ClickItSettings.StrongboxTableEntriesById.TryGetValue(id, out var entry)
                 && entry.IsAvailable(isPoE2);
 
+        internal static bool ShouldRenderStrongboxesRow(ClickItSettings settings, bool moveToClick, string filter, bool isPoE2)
+        {
+            if (!SettingsUiRenderHelpers.MatchesSearch(filter, "Strongboxes"))
+                return false;
+            lock (settings.StrongboxFilterSync)
+            {
+                HashSet<string> source = moveToClick ? settings.StrongboxDontClickIds : settings.StrongboxClickIds;
+                foreach (ClickItSettings.StrongboxFilterEntry entry in ClickItSettings.StrongboxTableEntries)
+                    if (entry.IsAvailable(isPoE2) && source.Contains(entry.Id))
+                        return true;
+                return false;
+            }
+        }
+
+        internal static void MoveVisibleStrongboxTypes(ClickItSettings settings, bool moveToClick, bool isPoE2)
+        {
+            lock (settings.StrongboxFilterSync)
+            {
+                HashSet<string> source = moveToClick ? settings.StrongboxDontClickIds : settings.StrongboxClickIds;
+                HashSet<string> target = moveToClick ? settings.StrongboxClickIds : settings.StrongboxDontClickIds;
+                foreach (ClickItSettings.StrongboxFilterEntry entry in ClickItSettings.StrongboxTableEntries)
+                    if (entry.IsAvailable(isPoE2) && source.Remove(entry.Id))
+                        target.Add(entry.Id);
+                settings.ClickStrongboxes.Value = moveToClick;
+            }
+        }
+
         internal static void ResetVisibleMechanicGroup(IReadOnlyList<MechanicToggleTableEntry> entries, string groupId, bool isPoE2)
         {
             foreach (MechanicToggleTableEntry entry in entries)

@@ -5,7 +5,7 @@ namespace ClickIt.Features.Observability
         double Average,
         double Max);
 
-    // GC pressure per processing section: steady-state alloc/s (bytes per run / run period) plus per-run bytes, so the debug table can rank where allocations actually happen. LastBytesPerRun and AvgPeriodMs let the summary normalize per-run bytes to per-frame last/avg/max; MaxAllocPerSecond is the highest per-sample rate in the live window (a run's bytes / its observed period, floored to a 50ms observation window) — the Max KB/s column on every surface.
+    // GC pressure per processing section. Peak allocation is the highest observed rate over a complete 200 ms window.
     internal readonly record struct GcAllocationSnapshot(
         double AllocPerSecond,
         double AvgBytesPerRun,
@@ -23,13 +23,16 @@ namespace ClickIt.Features.Observability
         long SortBytes,
         long TotalBytes);
 
-    // Per-stage allocation snapshot over the same 10s rolling window as the main GC sections: MaxAllocPerSecond is the highest per-sample rate (a run's bytes / its observed period, floored to a 50ms observation window) — the Max KB/s column on every surface.
+    // Per-stage allocation snapshot; peak rates use complete 200 ms windows.
     public readonly record struct AllocationStageSnapshot(
         double LastBytesPerRun,
         double AvgBytesPerRun,
         double MaxBytesPerRun,
         double MaxAllocPerSecond = 0,
-        double? SamplePeriodMs = null);
+        double? SamplePeriodMs = null,
+        double? AllocPerSecond = null,
+        bool? PeakAvailable = null,
+        bool? RateAvailable = null);
 
     // Rolling per-stage label-scan allocation stats so the debug tables can show last/avg/max bytes-per-run for each stage instead of the whole scan's aggregate.
     public readonly record struct LabelScanAllocationStats(
@@ -110,7 +113,8 @@ namespace ClickIt.Features.Observability
         double DlrReadsMsAvgPerSec = 0,
         double DlrReadsMsMaxPerSec = 0,
         IReadOnlyList<DlrSectionSnapshot>? DlrSections = null,
-        IReadOnlyList<GcSectionSnapshot>? GcSections = null);
+        IReadOnlyList<GcSectionSnapshot>? GcSections = null,
+        GcSectionSnapshot GcSectionSum = default);
 
     // One feature's DLR-read attribution over the recent window: reads/sec plus the actual ms/sec spent inside the dynamic reads (last/avg/max). Indexed by ProcessingSection value; the DLR table maps each entry to a feature row so the per-feature dynamic-read pressure is visible.
     internal readonly record struct DlrSectionSnapshot(
@@ -351,42 +355,8 @@ namespace ClickIt.Features.Observability
             }
         }
 
-        // Render-table totals: last/avg/max summed across every render section with samples, so the totals row is the combination of all rows beneath it.
-        public TimingMetricsSnapshot RenderTableTotal
-        {
-            get
-            {
-                double last = 0, avg = 0, max = 0;
-                long sections = 0;
-                PerformanceMetricsSnapshot self = this;
-                Add(RenderSection.AltarOverlay);
-                Add(RenderSection.BlightOverlay);
-                Add(RenderSection.ClickHotkeyToggle);
-                Add(RenderSection.DebugOverlay);
-                Add(RenderSection.DelveRevealOverlay);
-                Add(RenderSection.FrameFlush);
-                Add(RenderSection.TextFlush);
-                Add(RenderSection.InventoryFullWarning);
-                Add(RenderSection.LazyMode);
-                Add(RenderSection.PathfindingOverlay);
-                Add(RenderSection.PerformanceOverlay);
-                Add(RenderSection.StrongboxOverlay);
-                Add(RenderSection.UiRegionRectangle);
-                Add(RenderSection.UltimatumOverlay);
-                return new TimingMetricsSnapshot(last, avg, max, sections);
-
-                void Add(RenderSection section)
-                {
-                    TimingMetricsSnapshot s = self.GetRenderSection(section);
-                    if (s.SampleCount == 0)
-                        return;
-                    last += s.LastMs;
-                    avg += s.AverageMs;
-                    max += s.MaxMs;
-                    sections++;
-                }
-            }
-        }
+        // The host measures the complete render frame directly; independently sampled section peaks cannot be summed into a frame peak.
+        public TimingMetricsSnapshot RenderTableTotal => Render;
 
         // GC-table totals matching the units of each row beneath: last rate normalized to bytes per frame, total average allocation per second, and total max bytes per single run.
         public (double LastBytesPerFrame, double TotalBytesPerSecond, double TotalMaxBytesPerRun) GcTableTotalBytesPerFrame
@@ -442,6 +412,7 @@ namespace ClickIt.Features.Observability
                 Aggregate(UltimatumProcessing);
                 Aggregate(AreaBlockedUiProcessing);
                 Aggregate(ManualUiHoverProcessing);
+                Aggregate(GameStateDumpProcessing);
                 return new TimingMetricsSnapshot(last, avg, max, sections);
 
                 void Aggregate(TimingMetricsSnapshot s)

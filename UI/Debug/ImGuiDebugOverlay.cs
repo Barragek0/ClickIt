@@ -10,7 +10,8 @@ internal sealed partial class ImGuiDebugOverlay(
     PerformanceMonitor? performanceMonitor = null,
     BlightService? blight = null,
     IDebugTelemetrySource? telemetrySource = null,
-    AreaService? areaService = null)
+    AreaService? areaService = null,
+    Func<bool>? isInMapProvider = null)
 {
     private const string WindowTitle = "ClickIt Debug Info";
     private const float WindowMinWidth = 1240f;
@@ -28,6 +29,7 @@ internal sealed partial class ImGuiDebugOverlay(
     private readonly BlightService? _blight = blight;
     private readonly IDebugTelemetrySource? _telemetrySource = telemetrySource;
     private readonly AreaService? _areaService = areaService;
+    private readonly Func<bool>? _isInMapProvider = isInMapProvider;
     private string? _lastBlockedUiReason;
     private DebugTelemetrySnapshot? _lastSnapshot;
     private PerformanceMetricsSnapshot _lastPerformance;
@@ -118,7 +120,7 @@ internal sealed partial class ImGuiDebugOverlay(
 
         // The performance snapshot recomputes every section's stats and allocates snapshot arrays/dictionaries on each call; rebuild it on a cadence instead of every frame (the underlying buffers change at 200ms anyway).
         long now = Environment.TickCount64;
-        if (_performanceMonitor != null && now - _lastPerformanceSnapshotMs >= DebugSnapshotIntervalMs)
+        if (_settings.DebugShowPerformance.Value && _performanceMonitor != null && now - _lastPerformanceSnapshotMs >= DebugSnapshotIntervalMs)
         {
             _lastPerformance = _performanceMonitor.GetDebugSnapshot();
             _lastPerformanceSnapshotMs = now;
@@ -363,7 +365,7 @@ internal sealed partial class ImGuiDebugOverlay(
         InlineRow(
             ("Player Valid", BoolStr(s.PlayerValid), BoolColor(s.PlayerValid)),
             ("Area", !string.IsNullOrEmpty(s.CurrentAreaName) && s.CurrentAreaName != "Unknown" ? s.CurrentAreaName : "--", CInfo),
-            ("Items", s.VisibleItemCount.ToString(), CWhite)
+            ("Visible Labels", s.VisibleItemsAvailable ? s.VisibleItemCount.ToString() : "N/A", CWhite)
         );
         if (s.PlayerPositionAvailable)
             InlineRow(
@@ -429,7 +431,7 @@ internal sealed partial class ImGuiDebugOverlay(
         DrawLiteralColored(GcPauseColor(mem.GcPauseMaxMs), $"  GC Pause: {mem.GcPauseLastMs:F0}/{mem.GcPauseAvgMs:F0}/{mem.GcPauseMaxMs:F0} ms");
 
         // When the in-game overlay is already rendering the same tables, they are redundant here - skip them to keep the debug box cheap while "Render in-game" is on.
-        if (renderInGame)
+        if (renderInGame && (!onlyInMap || (_isInMapProvider?.Invoke() ?? false)))
             return;
 
         RenderRenderTable(perf);
@@ -443,8 +445,8 @@ internal sealed partial class ImGuiDebugOverlay(
         ImGui.SetCursorPosY(renderBottom);
         ImGui.SetCursorPosX(0);
         double coroutineFps = perf.Fps.Current;
-        BeginFixedTable("CoroutinesPerFrame", "Coroutine ms/f", 175f, "Last", 38f, "Avg", 38f, "Max", 38f);
-        RenderTimingTotalRow("Total", perf.CoroutinesTotalPerFrameSnapshot, FrameColor, "F2", "F2", "F2");
+        BeginFixedTable("CoroutinesPerFrame", "Coroutine est. ms/f", 175f, "Last", 38f, "Avg", 38f, "Max", 38f);
+        RenderTimingTotalRow("Sum (est.)", perf.CoroutinesTotalPerFrameSnapshot, FrameColor, "F2", "F2", "F2");
         double clickScale = perf.ClickCoroutine.PerFrameScale(coroutineFps);
         foreach ((string label, Func<PerformanceMetricsSnapshot, TimingMetricsSnapshot> get, bool isSub) in PerformanceTableRows.Coroutine)
         {
@@ -520,9 +522,9 @@ internal sealed partial class ImGuiDebugOverlay(
     private static void RenderProcessingTable(PerformanceMetricsSnapshot perf)
     {
         double targetMs = perf.ClickTargetIntervalMs;
-        BeginFixedTable("ProcessingBreakdown", "Process ms/click", 130f, "Last", 58f, "Avg", 58f, "Max", 58f);
+        BeginFixedTable("ProcessingBreakdown", "Process ms/run", 130f, "Last", 58f, "Avg", 58f, "Max", 58f);
 
-        RenderTimingTotalRow("Total", perf.ProcessingTotal, ms => ClickTargetColor(ms, targetMs), "F1", "F1", "F1");
+        RenderTimingTotalRow("Sum / worst", perf.ProcessingTotal, ms => ClickTargetColor(ms, targetMs), "F1", "F1", "F1");
         foreach ((string label, ProcessingSection section, PerfBreakdownKind breakdown) in PerformanceTableRows.Processing)
         {
             if (breakdown == PerfBreakdownKind.Click)
@@ -623,7 +625,7 @@ internal sealed partial class ImGuiDebugOverlay(
         if (m.GcSections == null)
             return;
 
-        BeginFixedTable("GcBreakdown", "GC byte/s", 130f, "Last", 58f, "Avg", 58f, "Max", 58f);
+        BeginFixedTable("GcBreakdown", "GC byte/s*", 130f, "Last", 58f, "Avg", 58f, "Max", 58f);
         RenderGcTotalRow(m);
         foreach ((string label, ProcessingSection section, PerfBreakdownKind breakdown) in PerformanceTableRows.Gc)
         {
@@ -636,6 +638,7 @@ internal sealed partial class ImGuiDebugOverlay(
             }
         }
         ImGui.EndTable();
+        DrawLiteralColored(CMuted, "* Stage last rates are estimates; allocation scopes may overlap.");
     }
 
     // Per-feature DLR ms/f table; row order mirrors the GC table.
@@ -646,7 +649,7 @@ internal sealed partial class ImGuiDebugOverlay(
         if (fps <= 0 || mem.DlrSections == null)
             return;
 
-        BeginFixedTable("DlrBreakdown", "DLR ms/f", 175f, "Last", 38f, "Avg", 38f, "Max", 38f);
+        BeginFixedTable("DlrBreakdown", "DLR est. ms/f", 175f, "Last", 38f, "Avg", 38f, "Max", 38f);
         RenderDlrTotalRow(mem, fps);
         foreach ((string label, ProcessingSection section) in PerformanceTableRows.Dlr)
             RenderDlrRow(label, mem.DlrSections[(int)section], fps);
@@ -726,8 +729,16 @@ internal sealed partial class ImGuiDebugOverlay(
             return;
         periodMs = s.SamplePeriodMs ?? periodMs;
         double lastPerSecond = periodMs > 0 ? s.LastBytesPerRun * 1000.0 / periodMs : 0;
-        double avgPerSecond = periodMs > 0 ? s.AvgBytesPerRun * 1000.0 / periodMs : 0;
-        RenderValueRow(label, true, lastPerSecond, avgPerSecond, s.MaxAllocPerSecond, GcColor, FormatBytes);
+        double avgPerSecond = s.AllocPerSecond ?? (periodMs > 0 ? s.AvgBytesPerRun * 1000.0 / periodMs : 0);
+        ImGui.TableNextRow();
+        _ = ImGui.TableNextColumn(); ImGui.TextUnformatted(label);
+        _ = ImGui.TableNextColumn(); DrawLiteralColored(GcColor(lastPerSecond), s.RateAvailable == false ? "-" : FormatBytes(lastPerSecond));
+        _ = ImGui.TableNextColumn(); DrawLiteralColored(GcColor(avgPerSecond), s.RateAvailable == false ? "-" : FormatBytes(avgPerSecond));
+        _ = ImGui.TableNextColumn();
+        if (s.PeakAvailable == false)
+            ImGui.TextUnformatted("-");
+        else
+            DrawLiteralColored(GcColor(s.MaxAllocPerSecond), FormatBytes(s.MaxAllocPerSecond));
     }
 
     private static void RenderGcRow(string label, GcSectionSnapshot s)
@@ -759,18 +770,11 @@ internal sealed partial class ImGuiDebugOverlay(
     // Table-wide GC totals as the first data row: byte/s Last/Avg/Max summed across every row beneath.
     private static void RenderGcTotalRow(MemoryMetricsSnapshot m)
     {
-        double totalLast = 0, totalAvg = 0, totalMax = 0;
-        if (m.GcSections != null)
-        {
-            for (int s = 1; s < m.GcSections.Count; s++)
-            {
-                totalLast += m.GcSections[s].BytesLastPerSec;
-                totalAvg += m.GcSections[s].BytesAvgPerSec;
-                totalMax += m.GcSections[s].BytesMaxPerSec;
-            }
-        }
+        double totalLast = m.GcSectionSum.BytesLastPerSec;
+        double totalAvg = m.GcSectionSum.BytesAvgPerSec;
+        double totalMax = m.GcSectionSum.BytesMaxPerSec;
         ImGui.TableNextRow();
-        _ = ImGui.TableNextColumn(); DrawLiteralColored(CHeader, "Total");
+        _ = ImGui.TableNextColumn(); DrawLiteralColored(CHeader, "Section sum*");
         _ = ImGui.TableNextColumn(); DrawLiteralColored(GcTotalColor(totalLast), FormatBytes(totalLast));
         _ = ImGui.TableNextColumn(); DrawLiteralColored(GcTotalColor(totalAvg), FormatBytes(totalAvg));
         _ = ImGui.TableNextColumn(); DrawLiteralColored(GcTotalColor(totalMax), FormatBytes(totalMax));
@@ -861,7 +865,8 @@ internal sealed partial class ImGuiDebugOverlay(
         IReadOnlyList<string> errors = snap.Errors.RecentErrors;
         if (errors.Count == 0)
         {
-            DrawLiteralColored(CGreen, "No recent errors");
+            DrawLiteralColored(snap.Errors.ServiceAvailable ? CGreen : CMuted,
+                snap.Errors.ServiceAvailable ? "No recent errors" : "Error service unavailable");
             return;
         }
 
@@ -895,7 +900,7 @@ internal sealed partial class ImGuiDebugOverlay(
             ImGui.Spacing();
         }
 
-        RenderClickSettingsFull();
+        RenderClickSettingsFull(click.Settings);
 
         ImGui.Spacing();
         ImGui.Separator();
@@ -940,18 +945,11 @@ internal sealed partial class ImGuiDebugOverlay(
         RenderTrail("Recent Stages", click.ClickTrail, 10);
     }
 
-    private void RenderClickSettingsFull()
+    private static void RenderClickSettingsFull(ClickSettingsTelemetrySnapshot settings)
     {
-        ClickItSettings s = _settings;
-
-        static string Fmt(bool v) => BoolStr(v);
-
-        // Single-line settings (same data the clipboard dump shows), rendered as 2 text widgets instead of ~40 colored InlineRow widgets - ImGui is ~10x more expensive per widget than the in-game overlay's text.
         DrawLiteralColored(CHeader, "Settings:");
-        DrawLiteralColored(CWhite,
-            $"Toggle:HT={Fmt(s.ClickHotkeyToggleMode.Value)} MC={Fmt(s.ClickOnManualUiHoverOnly.Value)} LM={Fmt(s.LazyMode.Value)} LH={Fmt(s.LeftHanded.Value)}  Click:search=viewport f={s.ClickFrequencyTarget.Value}ms vW={Fmt(s.VerifyCursorInGameWindowBeforeClick.Value)} vH={Fmt(s.VerifyUIHoverWhenNotLazy.Value)} aO={Fmt(s.AvoidOverlappingLabelClickPoints.Value)}");
-        DrawLiteralColored(CWhite,
-            $"Safety:bP={Fmt(s.BlockOnOpenLeftRightPanel.Value)} tI={Fmt(s.ToggleItems.Value)} ti={s.ToggleItemsIntervalMs.Value} pT={s.ToggleItemsPostToggleClickBlockMs.Value}  Walk:wO={Fmt(s.WalkTowardOffscreenLabels.Value)} pO={Fmt(s.PrioritizeOnscreenClickableMechanicsOverPathfinding.Value)} pB={s.OffscreenPathfindingSearchBudget.Value}  Chest:bC={Fmt(s.PauseAfterOpeningBasicChests.Value)} aN={Fmt(s.AllowNearbyMechanicsWhileWaitingForChestDropsToSettle.Value)}");
+        foreach (string line in settings.SummaryLines)
+            DrawLiteralColored(CWhite, line);
     }
 
     private void RenderLabelsSection()
@@ -969,10 +967,13 @@ internal sealed partial class ImGuiDebugOverlay(
         }
 
         ImGui.Spacing();
-        InlineRow(
-            ("Total Visible", label.TotalVisibleLabels.ToString(), CWhite),
-            ("Valid Labels", label.ValidVisibleLabels.ToString(), label.ValidVisibleLabels > 0 ? CGreen : CMuted)
-        );
+        if (label.LabelsAvailable)
+            InlineRow(
+                ("Total Visible", label.TotalVisibleLabels.ToString(), CWhite),
+                ("With Entity Path", label.ValidVisibleLabels.ToString(), label.ValidVisibleLabels > 0 ? CGreen : CMuted)
+            );
+        else
+            DrawLiteralColored(CMuted, "Visible labels unavailable");
 
         LabelDebugSnapshot ld = label.Label;
         if (ld.HasData)
@@ -1106,6 +1107,21 @@ internal sealed partial class ImGuiDebugOverlay(
         if (!data.ServiceAvailable)
         {
             DrawLiteralColored(CMuted, data.Status);
+            return;
+        }
+
+        if (data.IsContingencyPlan)
+        {
+            DrawLiteralColored(data.AutomationAllowed ? CGreen : CMuted, $"Contingency Plan: {data.Status}");
+            DataRows(
+            [
+                ("Input Safety", data.AutomationAllowed ? "Allowed" : "Waiting", data.AutomationAllowed ? CGreen : CWarn),
+                ("Skill Binding", string.IsNullOrWhiteSpace(data.SkillBinding) ? "<unresolved>" : data.SkillBinding, CWhite),
+                ("Skill Runtime Flags", data.SkillRuntimeState, CWhite),
+                ("Monster Conditions", string.IsNullOrWhiteSpace(data.MonsterConditions) ? "<not checked>" : data.MonsterConditions, CWhite),
+                ("Buff", string.IsNullOrWhiteSpace(data.BuffState) ? "<not checked>" : data.BuffState, CWhite),
+                ("Last Action", string.IsNullOrWhiteSpace(data.LastAction) ? "<none>" : data.LastAction, CWhite),
+            ]);
             return;
         }
 
@@ -1435,9 +1451,14 @@ internal sealed partial class ImGuiDebugOverlay(
 
     private void RenderBlightSection()
     {
-        if (_blight == null) return;
         if (!ImGui.CollapsingHeader("Blight", ImGuiTreeNodeFlags.DefaultOpen))
             return;
+
+        if (_blight == null)
+        {
+            DrawLiteralColored(CMuted, "Blight service unavailable");
+            return;
+        }
 
         IReadOnlyList<string> stages = _blight.DebugStages;
 
@@ -1502,7 +1523,8 @@ internal sealed partial class ImGuiDebugOverlay(
             DrawLiteralColored(CMuted, "Plan not yet computed");
         }
 
-        if (_blight.TowerEntities.Count > 0)
+        IReadOnlyList<(Entity Entity, string TowerId)> towerEntities = _blight.TowerEntities;
+        if (towerEntities.Count > 0)
         {
             ImGui.Spacing();
             DrawLiteralColored(CHeader, "Towers:");
@@ -1514,9 +1536,9 @@ internal sealed partial class ImGuiDebugOverlay(
                 ImGui.TableSetupColumn("Level", ImGuiTableColumnFlags.WidthFixed, 55f);
                 ImGui.TableHeadersRow();
 
-                for (int t = 0; t < _blight.TowerEntities.Count; t++)
+                for (int t = 0; t < towerEntities.Count; t++)
                 {
-                    (Entity e, string tid) = _blight.TowerEntities[t];
+                    (Entity e, string tid) = towerEntities[t];
                     BlightTowerType? mapped = BlightService.MapTowerIdToType(tid);
                     if (mapped == null) continue;
                     int level = BlightHelpers.DetectUpgradeRankFromEntityPath(e);
@@ -1617,7 +1639,10 @@ internal sealed partial class ImGuiDebugOverlay(
                 RenderCoverageTree(coverage, _covTreePositions, _covTreeBranchData, _covTreeForests, _covTreeUnassigned);
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            DrawLiteralColored(CWarn, $"Coverage unavailable: {ex.GetType().Name}");
+        }
 
         ImGui.Spacing();
         if (ImGui.CollapsingHeader("Tower Dat (radius table)"))
@@ -1754,8 +1779,14 @@ internal sealed partial class ImGuiDebugOverlay(
         _lastBlockedUiReason = _areaService?.BlockedUiReadFailure;
         if (_performanceMonitor != null)
             _lastPerformance = _performanceMonitor.GetDebugSnapshot();
-        // Build + copy on a background task so a big blight web never freezes the render thread.
-        _ = System.Threading.Tasks.Task.Run(CopyAllToClipboardCore);
+        // Give each background report its own captured snapshots so later draws or copy requests cannot replace them mid-report.
+        var report = new ImGuiDebugOverlay(_settings, _performanceMonitor, _blight, _telemetrySource, _areaService, _isInMapProvider)
+        {
+            _lastSnapshot = _lastSnapshot,
+            _lastPerformance = _lastPerformance,
+            _lastBlockedUiReason = _lastBlockedUiReason,
+        };
+        _ = System.Threading.Tasks.Task.Run(report.CopyAllToClipboardCore);
     }
 
     private void CopyAllToClipboardCore()
@@ -1765,35 +1796,28 @@ internal sealed partial class ImGuiDebugOverlay(
         try
         {
             var sb = new System.Text.StringBuilder();
-            try
-            {
-                sb.AppendLine($"ClickIt Debug Information");
-                sb.AppendLine($"Generated: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-                sb.AppendLine();
+            sb.AppendLine($"ClickIt Debug Information");
+            sb.AppendLine($"Generated: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            sb.AppendLine();
 
-                // Copy All dumps every section regardless of which toggles are visible on screen, so the clipboard always carries a complete overview of the whole plugin state.
-                AppendStatus(sb);
-                AppendPerformance(sb);
-                AppendErrors(sb);
-                AppendClick(sb);
-                AppendCrafting(sb);
-                AppendLabels(sb);
-                AppendPathfinding(sb);
-                AppendSkillAutomation(sb);
-                sb.AppendLine("--- Delve Flare ---");
-                sb.AppendLine($"  {_lastSnapshot?.FlareDebug ?? "unavailable"}");
-                sb.AppendLine();
-                AppendUltimatum(sb);
-                AppendAltar(sb);
-                AppendHoveredItem(sb);
-                AppendInventory(sb);
-                AppendBlight(sb);
-                AppendDelve(sb);
-            }
-            catch
-            {
-                // One unreadable section (e.g. an entity streamed out mid-read) must not drop the whole report; copy whatever was built before the failure.
-            }
+            // Copy All includes every section regardless of the visible toggles.
+            AppendReportSection(sb, "Status", AppendStatus);
+            AppendReportSection(sb, "Performance", AppendPerformance);
+            AppendReportSection(sb, "Recent Errors", AppendErrors);
+            AppendReportSection(sb, "Click", AppendClick);
+            AppendReportSection(sb, "Crafting", AppendCrafting);
+            AppendReportSection(sb, "Labels", AppendLabels);
+            AppendReportSection(sb, "Pathfinding", AppendPathfinding);
+            AppendReportSection(sb, "Skill Automation", AppendSkillAutomation);
+            sb.AppendLine("--- Delve Flare ---");
+            sb.AppendLine($"  {_lastSnapshot?.FlareDebug ?? "unavailable"}");
+            sb.AppendLine();
+            AppendReportSection(sb, "Ultimatum", AppendUltimatum);
+            AppendReportSection(sb, "Altar", AppendAltar);
+            AppendReportSection(sb, "Hovered Item", AppendHoveredItem);
+            AppendReportSection(sb, "Inventory", AppendInventory);
+            AppendReportSection(sb, "Blight", AppendBlight);
+            AppendReportSection(sb, "Delve", AppendDelve);
 
             _ = ClipboardText.TryCopy(sb.ToString());
         }
@@ -1810,6 +1834,19 @@ internal sealed partial class ImGuiDebugOverlay(
         }
     }
 
+    internal static void AppendReportSection(StringBuilder sb, string name, Action<StringBuilder> append)
+    {
+        try
+        {
+            append(sb);
+        }
+        catch (Exception ex)
+        {
+            sb.AppendLine($"  {name} unavailable: {ex.GetType().Name}");
+            sb.AppendLine();
+        }
+    }
+
     private void AppendStatus(System.Text.StringBuilder sb)
     {
         sb.AppendLine("--- Status ---");
@@ -1820,7 +1857,7 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine($"  Entity List Valid: {s.EntityListValid}");
         sb.AppendLine($"  Player Valid: {s.PlayerValid}");
         sb.AppendLine($"  Area: {s.CurrentAreaName}");
-        sb.AppendLine($"  Items on Ground: {s.VisibleItemCount}");
+        sb.AppendLine($"  Visible Labels: {(s.VisibleItemsAvailable ? s.VisibleItemCount.ToString() : "N/A")}");
         sb.AppendLine($"  Cached Labels: {(s.CachedLabelsAvailable ? s.CachedLabelCount.ToString() : "N/A")}");
         if (_lastBlockedUiReason is string blockedUiReason)
             sb.AppendLine($"  Clicking Paused: {blockedUiReason}");
@@ -1848,9 +1885,23 @@ internal sealed partial class ImGuiDebugOverlay(
         RenderingTelemetrySnapshot? r = _lastSnapshot?.Rendering;
         if (r != null)
             sb.AppendLine($"  Queue: text={r.PendingTextCount}, frames={r.PendingFrameCount}");
+        if (fps > 0 && perf.Memory.DlrSections is { } dlrSections)
+        {
+            sb.AppendLine("  DLR (estimated ms/frame, last/avg/max):");
+            sb.AppendLine($"    Total: {perf.Memory.DlrReadsMsLastPerSec / fps:F2}/{perf.Memory.DlrReadsMsAvgPerSec / fps:F2}/{perf.Memory.DlrReadsMsMaxPerSec / fps:F2}");
+            foreach ((string label, ProcessingSection section) in PerformanceTableRows.Dlr)
+            {
+                int index = (int)section;
+                if (index < 0 || index >= dlrSections.Count)
+                    continue;
+                DlrSectionSnapshot dlr = dlrSections[index];
+                if (dlr.ReadsMaxPerSec > 0 || dlr.ReadsAvgPerSec > 0)
+                    sb.AppendLine($"    {label}: {dlr.MsLastPerSec / fps:F2}/{dlr.MsAvgPerSec / fps:F2}/{dlr.MsMaxPerSec / fps:F2}");
+            }
+        }
         if (perf.ProcessingTotal.SampleCount > 0)
         {
-            AppendTimingTotalLine(sb, "  Processing Total (ms/click)", perf.ProcessingTotal);
+            AppendTimingTotalLine(sb, "  Processing Sections (sum last/avg; worst max, ms/run)", perf.ProcessingTotal);
             foreach ((string label, ProcessingSection section, PerfBreakdownKind breakdown) in PerformanceTableRows.Processing)
             {
                 if (breakdown == PerfBreakdownKind.Click)
@@ -1876,7 +1927,9 @@ internal sealed partial class ImGuiDebugOverlay(
                 GcAllocationSnapshot stats = perf.GetAllocationSection(section);
                 if (stats.SampleCount > 0)
                 {
-                    AppendGcLine(sb, $"    {section}", stats, fps);
+                    GcSectionSnapshot rate = perf.Memory.GcSections is { } sections && (int)section < sections.Count
+                        ? sections[(int)section] : default;
+                    AppendGcLine(sb, $"    {section}", stats, rate, fps);
                     AppendBreakdownLines(sb, perf, section);
                 }
             }
@@ -1910,7 +1963,7 @@ internal sealed partial class ImGuiDebugOverlay(
         {
             TimingMetricsSnapshot frameTotal = perf.CoroutinesTotalPerFrameSnapshot;
             TimingMetricsSnapshot runTotal = perf.CoroutinesTotal;
-            sb.AppendLine($"  Coroutines: {frameTotal.LastMs:F2} ms/frame (avg: {frameTotal.AverageMs:F2}, max: {frameTotal.MaxMs:F2}) | ms/run: {runTotal.LastMs:F0} (avg: {runTotal.AverageMs:F1}, max: {runTotal.MaxMs:F0})");
+            sb.AppendLine($"  Coroutine section estimates: {frameTotal.LastMs:F2} ms/frame (avg sum: {frameTotal.AverageMs:F2}, sum of scaled run peaks: {frameTotal.MaxMs:F2}; not a measured frame peak) | ms/run: {runTotal.LastMs:F0} (avg sum: {runTotal.AverageMs:F1}, worst max: {runTotal.MaxMs:F0})");
         }
         double clickScale = perf.ClickCoroutine.PerFrameScale(perf.Fps.Current);
         foreach ((string label, Func<PerformanceMetricsSnapshot, TimingMetricsSnapshot> get, bool isSub) in PerformanceTableRows.Coroutine)
@@ -1929,7 +1982,7 @@ internal sealed partial class ImGuiDebugOverlay(
     {
         if (stats.SampleCount <= 0)
             return;
-        sb.AppendLine($"{label}: {stats.LastMs:F1}/{stats.AverageMs:F1}/{stats.MaxMs:F1} ms/click");
+        sb.AppendLine($"{label}: {stats.LastMs:F1}/{stats.AverageMs:F1}/{stats.MaxMs:F1} ms/run");
     }
 
     private static void AppendClickFrequencyTargetLines(StringBuilder sb, PerformanceMetricsSnapshot perf)
@@ -2039,32 +2092,34 @@ internal sealed partial class ImGuiDebugOverlay(
     private static void AppendGcStageLine(System.Text.StringBuilder sb, string label, AllocationStageSnapshot stats, double periodMs)
     {
         periodMs = stats.SamplePeriodMs ?? periodMs;
-        double allocPerSecond = periodMs > 0 ? stats.AvgBytesPerRun * 1000.0 / periodMs : 0;
-        sb.AppendLine($"{label}: {FormatAllocRate(allocPerSecond)} (avg {FormatBytes(stats.AvgBytesPerRun)}/run, last {FormatBytes(stats.LastBytesPerRun)}/run, max {FormatAllocRate(stats.MaxAllocPerSecond)}, max run {FormatBytes(stats.MaxBytesPerRun)})");
+        double allocPerSecond = stats.AllocPerSecond ?? (periodMs > 0 ? stats.AvgBytesPerRun * 1000.0 / periodMs : 0);
+        string peak = stats.PeakAvailable == false ? "unavailable" : FormatAllocRate(stats.MaxAllocPerSecond);
+        string averageRate = stats.RateAvailable == false ? "unavailable" : FormatAllocRate(allocPerSecond);
+        sb.AppendLine($"{label}: {averageRate} (avg {FormatBytes(stats.AvgBytesPerRun)}/run, last {FormatBytes(stats.LastBytesPerRun)}/run, max {peak}, max run {FormatBytes(stats.MaxBytesPerRun)})");
     }
 
     private static void AppendGcTotalLine(System.Text.StringBuilder sb, string label, PerformanceMetricsSnapshot perf)
     {
-        (_, double totalPerSecond, _) = perf.GcTableTotalBytesPerFrame;
+        double totalPerSecond = perf.Memory.GcSectionSum.BytesAvgPerSec;
         if (totalPerSecond <= 0)
             return;
         double fps = perf.Fps.Current;
-        sb.AppendLine($"{label}: {FormatBytes(totalPerSecond / fps)}/f | {FormatAllocRate(totalPerSecond)} | max {FormatAllocRate(perf.GcTableTotalMaxBytesPerSecond)}");
+        sb.AppendLine($"{label}: {FormatBytes(totalPerSecond / fps)}/f | {FormatAllocRate(totalPerSecond)} | max {FormatAllocRate(perf.Memory.GcSectionSum.BytesMaxPerSec)} (section sum; scopes may overlap)");
     }
 
-    private static void AppendGcLine(System.Text.StringBuilder sb, string label, GcAllocationSnapshot stats, double fps)
+    private static void AppendGcLine(System.Text.StringBuilder sb, string label, GcAllocationSnapshot stats, GcSectionSnapshot rate, double fps)
     {
         if (stats.SampleCount <= 0)
             return;
-        string perFrame = fps > 0 ? FormatBytes(stats.AllocPerSecond / fps) : "-";
-        sb.AppendLine($"{label}: {perFrame}/f | {FormatAllocRate(stats.AllocPerSecond)} | avg {FormatBytes(stats.AvgBytesPerRun)}/run | max {FormatAllocRate(stats.MaxAllocPerSecond)} | max run {FormatBytes(stats.MaxBytesPerRun)}");
+        string perFrame = fps > 0 ? FormatBytes(rate.BytesAvgPerSec / fps) : "-";
+        sb.AppendLine($"{label}: {perFrame}/f | {FormatAllocRate(rate.BytesAvgPerSec)} | avg {FormatBytes(stats.AvgBytesPerRun)}/run | max {FormatAllocRate(rate.BytesMaxPerSec)} | max run {FormatBytes(stats.MaxBytesPerRun)}");
     }
 
     private static void AppendCoroLine(System.Text.StringBuilder sb, string label, TimingMetricsSnapshot stats, double fps)
     {
         double scale = stats.PerFrameScale(fps);
         if (scale > 0)
-            sb.AppendLine($"{label}: {stats.LastMs * scale:F2}/{stats.AverageMs * scale:F2}/{stats.MaxMs * scale:F2} ms/frame | {stats.LastMs:F0}/{stats.AverageMs:F1}/{stats.MaxMs:F0} ms/run ({stats.DutyCyclePercent:F1}%)");
+            sb.AppendLine($"{label}: {stats.LastMs * scale:F2}/{stats.AverageMs * scale:F2}/{stats.MaxMs * scale:F2} estimated ms/frame (last/avg/scaled run peak) | {stats.LastMs:F1}/{stats.AverageMs:F1}/{stats.MaxMs:F1} ms/run ({stats.DutyCyclePercent:F1}%)");
         else
             sb.AppendLine($"{label}: {stats.LastMs:F0}/{stats.AverageMs:F1}/{stats.MaxMs:F0} ms/run");
     }
@@ -2074,7 +2129,7 @@ internal sealed partial class ImGuiDebugOverlay(
         if (stats.SampleCount <= 0)
             return;
         if (scale > 0)
-            sb.AppendLine($"{label}: {stats.LastMs * scale:F2}/{stats.AverageMs * scale:F2}/{stats.MaxMs * scale:F2} ms/frame | {stats.LastMs:F0}/{stats.AverageMs:F1}/{stats.MaxMs:F0} ms/run");
+            sb.AppendLine($"{label}: {stats.LastMs * scale:F2}/{stats.AverageMs * scale:F2}/{stats.MaxMs * scale:F2} estimated ms/frame (last/avg/scaled run peak) | {stats.LastMs:F1}/{stats.AverageMs:F1}/{stats.MaxMs:F1} ms/run");
         else
             sb.AppendLine($"{label}: {stats.LastMs:F0}/{stats.AverageMs:F1}/{stats.MaxMs:F0} ms/run");
     }
@@ -2101,7 +2156,7 @@ internal sealed partial class ImGuiDebugOverlay(
         IReadOnlyList<string>? errors = _lastSnapshot?.Errors.RecentErrors;
         if (errors == null || errors.Count == 0)
         {
-            sb.AppendLine("  No recent errors");
+            sb.AppendLine(_lastSnapshot?.Errors.ServiceAvailable == true ? "  No recent errors" : "  Error service unavailable");
         }
         else
         {
@@ -2179,8 +2234,12 @@ internal sealed partial class ImGuiDebugOverlay(
         {
             LabelTelemetrySnapshot label = _lastSnapshot.Label;
             sb.AppendLine($"  Service Available: {label.ServiceAvailable}");
-            sb.AppendLine($"  Total Visible: {label.TotalVisibleLabels}");
-            sb.AppendLine($"  Valid Labels: {label.ValidVisibleLabels}");
+            sb.AppendLine($"  Labels Available: {label.LabelsAvailable}");
+            if (label.LabelsAvailable)
+            {
+                sb.AppendLine($"  Total Visible: {label.TotalVisibleLabels}");
+                sb.AppendLine($"  With Entity Path: {label.ValidVisibleLabels}");
+            }
             LabelDebugSnapshot ld = label.Label;
             if (ld.HasData)
             {
@@ -2256,6 +2315,24 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine("--- Skill Automation ---");
         SkillAutomationTelemetrySnapshot data = (_lastSnapshot ?? DebugTelemetrySnapshot.Empty).SkillAutomation;
         sb.AppendLine($"  Service Available: {data.ServiceAvailable}");
+        if (!data.ServiceAvailable)
+        {
+            sb.AppendLine($"  Status: {data.Status}");
+            sb.AppendLine();
+            return;
+        }
+        if (data.IsContingencyPlan)
+        {
+            sb.AppendLine($"  Contingency Plan: {data.Status}");
+            sb.AppendLine($"  Automation Allowed: {data.AutomationAllowed}");
+            sb.AppendLine($"  Skill Binding: {data.SkillBinding}");
+            sb.AppendLine($"  Skill Runtime Flags: {data.SkillRuntimeState}");
+            sb.AppendLine($"  Monster Conditions: {data.MonsterConditions}");
+            sb.AppendLine($"  Buff: {data.BuffState}");
+            sb.AppendLine($"  Last Action: {data.LastAction}");
+            sb.AppendLine();
+            return;
+        }
         sb.AppendLine($"  Settings: castOnMercenaries={data.CastOnMercenaries} castOnAnimateGuardian={data.CastOnAnimateGuardian} castOnSpectres={data.CastOnSpectres}");
         sb.AppendLine($"  Automation Allowed: {data.AutomationAllowed}");
         sb.AppendLine($"  Status: {data.Status}");
@@ -2290,6 +2367,16 @@ internal sealed partial class ImGuiDebugOverlay(
                 sb.AppendLine($"  Clicked Choice/Confirm/Reward: {u.ClickedChoice}/{u.ClickedConfirm}/{u.ClickedTakeRewards}");
                 if (!string.IsNullOrEmpty(u.Notes))
                     sb.AppendLine($"  Note: {u.Notes}");
+            }
+            else
+                sb.AppendLine(click.UltimatumOptionPreview.Count > 0
+                    ? "  No click-flow snapshot yet; showing live panel preview."
+                    : "  No ultimatum debug data yet");
+            if (click.UltimatumOptionPreview.Count > 0)
+            {
+                sb.AppendLine($"  Visible Options: {click.UltimatumOptionPreview.Count}");
+                foreach (UltimatumOptionPreviewSnapshot option in click.UltimatumOptionPreview.Take(3))
+                    sb.AppendLine($"    {(option.IsSelected ? "*" : "-")} {option.ModifierName} priority={option.PriorityIndex} center=({option.Rect.Center.X:F0},{option.Rect.Center.Y:F0})");
             }
             AppendTrailSb(sb, "  Recent Stages", click.UltimatumTrail, 40);
         }
@@ -2406,6 +2493,8 @@ internal sealed partial class ImGuiDebugOverlay(
                 if (!string.IsNullOrEmpty(id.Notes))
                     sb.AppendLine($"  Note: {id.Notes}");
             }
+            else
+                sb.AppendLine("  No inventory debug data yet");
             AppendTrailSb(sb, "  Recent Stages", inv.InventoryTrail, 50);
         }
         sb.AppendLine();
@@ -2540,7 +2629,10 @@ internal sealed partial class ImGuiDebugOverlay(
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            sb.AppendLine($"Coverage unavailable: {ex.GetType().Name}");
+        }
 
         sb.Append(_blight.DumpBlightTowerDat());
         sb.AppendLine();

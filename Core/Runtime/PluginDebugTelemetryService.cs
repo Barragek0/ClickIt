@@ -16,7 +16,8 @@ namespace ClickIt.Core.Runtime
         Func<TimeCache<List<LabelOnGround>>?> GetCachedLabels,
         Func<ErrorHandler?> GetErrorHandler,
         Func<LinkAutomationService?>? GetSkillAutomationService = null,
-        Func<string>? GetFlareDebug = null);
+        Func<string>? GetFlareDebug = null,
+        Func<ContingencyPlanAutomationService?>? GetContingencyPlanAutomationService = null);
 
     internal sealed class PluginDebugTelemetryService(PluginDebugTelemetryProjectionSources projectionSources)
     {
@@ -52,7 +53,11 @@ namespace ClickIt.Core.Runtime
             => _freezeState.TryGetFreezeState(Environment.TickCount64, out remainingMs, out reason);
 
         internal void Clear()
-            => _freezeState.Clear();
+        {
+            _freezeState.Clear();
+            _cachedSnapshot = null;
+            _lastSnapshotBuildTimestampMs = 0;
+        }
 
         private DebugTelemetrySnapshot BuildCurrentSnapshot()
             => DebugTelemetryProjection.Build(
@@ -70,7 +75,8 @@ namespace ClickIt.Core.Runtime
                 _projectionSources.GetSettings(),
                 _projectionSources.GetCachedLabels(),
                 _projectionSources.GetErrorHandler(),
-                _projectionSources.GetSkillAutomationService?.Invoke()) with
+                _projectionSources.GetSkillAutomationService?.Invoke(),
+                _projectionSources.GetContingencyPlanAutomationService?.Invoke()) with
             { FlareDebug = _projectionSources.GetFlareDebug?.Invoke() ?? "unavailable" };
     }
 }

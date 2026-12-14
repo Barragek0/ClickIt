@@ -104,7 +104,7 @@ namespace ClickIt.Tests.Core.Settings
 
             var metadata = GetEffectiveMetadataIdentifiers(settings, "jewels", isWhitelist: true, includeOppositeSubtypeSelections: false);
 
-            metadata.Should().Contain("special:jewels-regular");
+            metadata.Should().Contain(HostGame.IsPoE2 ? "Items/Jewels/" : "special:jewels-regular");
             metadata.Should().NotContain("Items/Jewels/JewelAbyss");
             metadata.Should().NotContain("Items/Jewels/JewelPassiveTreeExpansion");
         }
@@ -161,7 +161,7 @@ namespace ClickIt.Tests.Core.Settings
 
             var metadata = settings.GetItemTypeWhitelistMetadataIdentifiers();
 
-            metadata.Should().Contain("special:jewels-regular");
+            metadata.Should().Contain(HostGame.IsPoE2 ? "Items/Jewels/" : "special:jewels-regular");
             metadata.Should().NotContain("Items/Jewels/JewelAbyss");
             metadata.Should().NotContain("Items/Jewels/JewelPassiveTreeExpansion");
         }

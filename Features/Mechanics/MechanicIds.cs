@@ -139,6 +139,9 @@ namespace ClickIt.Features.Mechanics
         public const string ConquerorsWarProvisionsPath = "Conquerors/ItemContainers/PickOne";
         public const string VaalBeacon = "vaal-beacon";
         public const string VaalBeaconPath = "LeagueIncursionNew/IncursionPedestalEncounter";
+        public const string SummoningCircles = "summoning-circles";
+        public const string SummoningCirclesPath = "StoneCircle/Objects/RuneRock";
+        public const string SummoningCircleRunesPath = "StoneCircle/Objects/RuneRockReactivator";
         public const string SetAblaze = "set-ablaze";
         public const string SetAblazePath = "Objects/BurningManEffigy";
         public const string UltimatumEntrancePedestal = "ultimatum-entrance-pedestal";

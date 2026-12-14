@@ -9,6 +9,36 @@ public class AllocationSampleWindowTests
     }
 
     [TestMethod]
+    [TestCategory("Regression")]
+    public void AllocPerSecond_CountsMultipleRunsAtTheSameTimestamp()
+    {
+        var clock = new FakeClock();
+        var window = new AllocationSampleWindow(nowProvider: () => clock.Now);
+        window.Record(1000);
+        window.Record(1000);
+        clock.Now = 1;
+        window.Record(1000);
+        window.Record(1000);
+
+        window.Stats.AvgPeriodMs.Should().BeApproximately(1.0 / 3, 0.0001);
+        window.Stats.AllocPerSecond.Should().BeApproximately(3_000_000, 1);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void AllocPerSecond_DecaysWhenTheSourceStopsRecording()
+    {
+        var clock = new FakeClock();
+        var window = new AllocationSampleWindow(nowProvider: () => clock.Now);
+        window.Record(1000);
+        clock.Now = 100;
+        window.Record(1000);
+        window.Stats.AllocPerSecond.Should().Be(10_000);
+        clock.Now = 1000;
+        window.Stats.AllocPerSecond.Should().Be(1000);
+    }
+
+    [TestMethod]
     public void Stats_Empty_ReturnsZeros()
     {
         var window = new AllocationSampleWindow(nowProvider: () => 0);
@@ -46,7 +76,7 @@ public class AllocationSampleWindowTests
     [TestMethod]
     public void MaxAllocPerSecond_DoesNotExplode_OnSubMillisecondGap()
     {
-        // A normal ~16ms cadence with one big 500KB rescan that lands 1ms after the previous run. The per-sample rate floors the observation period to 50ms, so the run claims at most 500KB / 50ms = 10MB/s instead of extrapolating 500KB / 1ms = 500MB/s.
+        // The peak is measured over a complete 200 ms window, even when a burst lands 1 ms after another run.
         var clock = new FakeClock { Now = 0 };
         var window = new AllocationSampleWindow(nowProvider: () => clock.Now);
 
@@ -59,14 +89,14 @@ public class AllocationSampleWindowTests
         window.Record(500 * 1024);
 
         AllocationSampleStats stats = window.Stats;
-        stats.MaxAllocPerSecond.Should().BeApproximately(500 * 1024 * 1000.0 / 50, 200_000);
+        stats.MaxAllocPerSecond.Should().BeApproximately((500 + 12 * 10) * 1024 * 1000.0 / 200, 200_000);
         stats.MaxAllocPerSecond.Should().BeLessThan(100 * 1024 * 1024, "must not extrapolate a near-1ms gap to ~500MB/s");
     }
 
     [TestMethod]
     public void MaxAllocPerSecond_IsTheHighestPerSampleRate()
     {
-        // Different-sized runs at the same cadence: the max is the fastest single run's rate.
+        // Different-sized runs at the same cadence: the peak covers both runs in a 200 ms window.
         var clock = new FakeClock { Now = 0 };
         var window = new AllocationSampleWindow(nowProvider: () => clock.Now);
 
@@ -79,8 +109,7 @@ public class AllocationSampleWindowTests
         window.Record(5000);
 
         AllocationSampleStats stats = window.Stats;
-        // 5000 bytes over a real 100ms period = 50,000 bytes/s peak.
-        stats.MaxAllocPerSecond.Should().BeApproximately(50_000, 1_000);
+        stats.MaxAllocPerSecond.Should().BeApproximately(30_000, 1_000);
     }
 
     [TestMethod]
@@ -90,6 +119,7 @@ public class AllocationSampleWindowTests
         window.Record(1024);
 
         window.Stats.MaxAllocPerSecond.Should().Be(0, "a single sample has no period to derive a rate from");
+        window.Stats.PeakAvailable.Should().BeFalse();
     }
 
     [TestMethod]

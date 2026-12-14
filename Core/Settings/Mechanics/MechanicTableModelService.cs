@@ -190,6 +190,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.BlightTowers, "Build Towers", settings.ClickBlightTowers, "blight", false, Tooltip: "Build towers during an active Blight encounter using the selected strategy."),
                 new(MechanicIds.BreachNodes, "Breach Nodes", settings.ClickBreachNodes, null, false),
                 new(MechanicIds.VaalBeacon, "Vaal Beacon", settings.ClickVaalBeacon, null, true),
+                new(MechanicIds.SummoningCircles, "Summoning Circles", settings.ClickSummoningCircles, null, true),
                 new(MechanicIds.ConquerorsCorpse, "Search Corpse", settings.ClickConquerorsCorpse, "conquerors", true),
                 new(MechanicIds.ExpeditionShatterRemnants, "Shatter Remnants", settings.ClickExpeditionShatterRemnants, "expedition", true),
                 new(MechanicIds.ConquerorsWarProvisions, "War Provisions", settings.ClickConquerorsWarProvisions, "conquerors", true),

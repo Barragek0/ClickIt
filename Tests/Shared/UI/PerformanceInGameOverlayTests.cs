@@ -3,6 +3,24 @@ namespace ClickIt.Tests.UI;
 [TestClass]
 public class PerformanceInGameOverlayTests
 {
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void Draw_ReusesFormattedTableUntilSnapshotRefresh()
+    {
+        var monitor = new PerformanceMonitor(new ClickItSettings());
+        monitor.RecordFpsSample(120);
+        int snapshots = 0;
+        var overlay = new PerformanceInGameOverlay(() => { snapshots++; return monitor.GetDebugSnapshot(); });
+        var first = new DeferredDrawQueue();
+        var second = new DeferredDrawQueue();
+
+        overlay.Draw(CreateContext(first));
+        overlay.Draw(CreateContext(second));
+
+        snapshots.Should().Be(1);
+        second.GetPendingTextSnapshot().Should().Equal(first.GetPendingTextSnapshot());
+    }
+
     private static OverlayRenderContext CreateContext(DeferredDrawQueue textQueue)
         => new(
             new ClickItSettings(),
@@ -65,8 +83,10 @@ public class PerformanceInGameOverlayTests
         overlay.Draw(CreateContext(textQueue));
 
         string[] lines = textQueue.GetPendingTextSnapshot();
-        // Render, coroutine, DLR, process and GC tables each render a "Total" row in the debug-box format, plus the click-frequency block's own indented Total (the interval table has no total).
-        lines.Count(l => l == "Total").Should().Be(6);
+        // GC uses a separately labeled sum because its measured scopes can overlap.
+        lines.Count(l => l == "Total").Should().Be(3);
+        lines.Should().Contain("Section sum*");
+        lines.Should().Contain("Sum (est.)").And.Contain("Sum / worst");
     }
 
     [TestMethod]
@@ -153,7 +173,7 @@ public class PerformanceInGameOverlayTests
         overlay.Draw(CreateContext(textQueue));
 
         string[] lines = textQueue.GetPendingTextSnapshot();
-        lines.Should().Contain("GC byte/s");
+        lines.Should().Contain("GC byte/s*");
         lines.Should().Contain("Scan");
         lines.Should().Contain("Events");
         // The process table keeps the Events TIME row; the GC table must skip the 0-byte stage, so "Events" appears exactly once instead of once per table.
@@ -172,7 +192,7 @@ public class PerformanceInGameOverlayTests
     }
 
     [TestMethod]
-    public void Draw_TotalsRow_CombinesAllSectionMaxes()
+    public void Draw_RenderTotalUsesMeasuredFrameInsteadOfSummingSectionPeaks()
     {
         var settings = new ClickItSettings();
         var monitor = new PerformanceMonitor(settings);
@@ -183,13 +203,17 @@ public class PerformanceInGameOverlayTests
         monitor.RecordRenderSectionTiming(RenderSection.DebugOverlay, 5.0);  // Debug max = 5.0
         monitor.RecordRenderSectionTiming(RenderSection.DelveRevealOverlay, 6.0);
 
-        var overlay = new PerformanceInGameOverlay(() => monitor.GetDebugSnapshot());
+        var overlay = new PerformanceInGameOverlay(() => monitor.GetDebugSnapshot() with
+        {
+            Render = new TimingMetricsSnapshot(7, 7, 7, 1),
+        });
         var textQueue = new DeferredDrawQueue();
 
         overlay.Draw(CreateContext(textQueue));
 
         string[] lines = textQueue.GetPendingTextSnapshot();
-        lines.Should().Contain("18.0");
+        lines.Should().Contain("7.0");
+        lines.Should().NotContain("18.0");
     }
 
     [TestMethod]

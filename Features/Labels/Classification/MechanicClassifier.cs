@@ -165,6 +165,14 @@ namespace ClickIt.Features.Labels.Classification
                 && path.Contains(MechanicIds.ExpeditionEncounterPath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickExpeditionShatterRemnants ? MechanicIds.ExpeditionShatterRemnants : null;
 
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.SummoningCircleRunesPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickSummoningCircles && settings.ClickSummoningCircleRunes ? MechanicIds.SummoningCircles : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.SummoningCirclesPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickSummoningCircles ? MechanicIds.SummoningCircles : null;
+
             if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsCampaignStrongboxPath(path))
                 return !IsLockedChest(item)
                     && !MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, settings.StrongboxDontClickMetadata ?? [])
@@ -746,7 +754,8 @@ namespace ClickIt.Features.Labels.Classification
         internal static bool IsPoE2AdditionalLeverPath(string? path)
             => path?.Contains("FlowingMetal_StartButton", StringComparison.OrdinalIgnoreCase) == true
                 || path?.Contains("VaalForgeMasterSluceLever", StringComparison.OrdinalIgnoreCase) == true
-                || path?.Contains("4_5_2/Objects/PrisonBossDoorLever", StringComparison.OrdinalIgnoreCase) == true;
+                || path?.Contains("4_5_2/Objects/PrisonBossDoorLever", StringComparison.OrdinalIgnoreCase) == true
+                || path?.Contains("UniqueReactor_02/Objects/BossPlatformLever", StringComparison.OrdinalIgnoreCase) == true;
 
         internal static bool IsAbandonedPrisonLeverPath(string? path)
             => path?.Contains(MechanicIds.AbandonedPrisonLeverPath, StringComparison.OrdinalIgnoreCase) == true

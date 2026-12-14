@@ -8,6 +8,34 @@ namespace ClickIt.Tests.Shared.Contract
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void BackgroundRunner_PreservesTimedNestedCoroutineAndDelay()
+        {
+            using var runner = new PoE2CoroutineRunner(TimeProvider.System);
+            using var completed = new ManualResetEventSlim();
+            var timer = new CoroutineStepTimer();
+            var order = new List<int>();
+            IEnumerator Child()
+            {
+                order.Add(1);
+                yield return new WaitTime(100);
+                order.Add(2);
+            }
+            IEnumerator Work()
+            {
+                yield return timer.Measure(Child());
+                order.Add(3);
+                completed.Set();
+            }
+
+            runner.StartBackground();
+            runner.Run(new PoE2Coroutine(Work(), this, "timed-nested"));
+            completed.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+            order.Should().Equal(1, 2, 3);
+            timer.ElapsedMs.Should().BeLessThan(80, "the scheduled wait is not iterator execution");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void BackgroundRunner_ExecutesIndependentCoroutinesConcurrentlyWithoutReenteringOne()
         {
             using var runner = new PoE2CoroutineRunner(TimeProvider.System);

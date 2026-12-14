@@ -23,6 +23,10 @@ internal sealed record SkillAutomationTelemetrySnapshot(
     Vector2 TargetScreenPosition,
     bool HasTargetPosition)
 {
+    public bool IsContingencyPlan { get; init; }
+    public string MonsterConditions { get; init; } = string.Empty;
+    public string BuffState { get; init; } = string.Empty;
+
     public static readonly SkillAutomationTelemetrySnapshot Empty = new(
         ServiceAvailable: false,
         CastOnMercenaries: false,

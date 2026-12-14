@@ -127,7 +127,7 @@ namespace ClickIt.Tests.Core.Settings
 
             whitelistMetadata.Any(x => x.Contains("Items/Jewels/JewelPassiveTreeExpansion", StringComparison.OrdinalIgnoreCase)).Should().Be(!HostGame.IsPoE2);
             blacklistMetadata.Any(x => x.Contains("Items/Jewels/JewelAbyss", StringComparison.OrdinalIgnoreCase)).Should().Be(!HostGame.IsPoE2);
-            blacklistMetadata.Should().Contain(x => x.Equals("special:jewels-regular", StringComparison.OrdinalIgnoreCase));
+            blacklistMetadata.Should().Contain(x => x.Equals(HostGame.IsPoE2 ? "Items/Jewels/" : "special:jewels-regular", StringComparison.OrdinalIgnoreCase));
         }
 
         [TestMethod]

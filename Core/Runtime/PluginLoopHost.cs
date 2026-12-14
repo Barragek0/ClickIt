@@ -16,6 +16,7 @@ namespace ClickIt.Core.Runtime
         private LinkAutomationService? _flameLinkAutomationService;
         private LinkAutomationService? _destructiveLinkAutomationService;
         private VaalMoltenShellAutomationService? _vaalMoltenShellAutomationService;
+        private ContingencyPlanAutomationService? _contingencyPlanAutomationService;
         private long _lastCanClickFailureLogTimestampMs;
 
         public PluginLoopHost(
@@ -35,6 +36,7 @@ namespace ClickIt.Core.Runtime
             _linkStep = ProcessLinkAutomation;
         }
         private const int ClickIdleWaitMs = 50;
+        private const int ClickNoDispatchWaitMs = 10;
         private const int ClickFrequencyWaitMaxMs = 100;
 
         // Delve-flare decision cache: per-player-address inputs (darkness-debuff charges, health/ES percent) refreshed at most every FlareCacheWindowMs to avoid re-materializing Player.Buffs.
@@ -88,10 +90,11 @@ namespace ClickIt.Core.Runtime
                 _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.DelveFlareCoroutine);
                 _state.Runtime.DelveFlareCoroutine.Priority = CoroutinePriority.Normal;
 
-                _state.Runtime.LinkAutomationCoroutine = new Coroutine(LinkAutomationCoroutine(), plugin, PluginCoroutineNames.LinkAutomation, true);
-                _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.LinkAutomationCoroutine);
-                _state.Runtime.LinkAutomationCoroutine.Priority = CoroutinePriority.Normal;
             }
+
+            _state.Runtime.LinkAutomationCoroutine = new Coroutine(LinkAutomationCoroutine(), plugin, PluginCoroutineNames.LinkAutomation, true);
+            _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.LinkAutomationCoroutine);
+            _state.Runtime.LinkAutomationCoroutine.Priority = CoroutinePriority.Normal;
 
             // Overlay API: owns the per-overlay refresh coroutines (cadence + timing + error routing).
             _state.Rendering.OverlayRenderHost?.StartAll(
@@ -307,6 +310,7 @@ namespace ClickIt.Core.Runtime
 
             PluginClickFrequencyTargetDecision frequencyTarget = PluginClickRuntimeStateEvaluator.ResolveFrequencyTargetDecision(_settings, runtimeState);
             double frequencyTargetMs = frequencyTarget.TargetIntervalMs;
+            _state.Services.PerformanceMonitor.RecordClickTargetInterval(frequencyTargetMs);
             double targetTime = ResolveClickTargetTime(frequencyTargetMs);
             long elapsedSinceClickMs = _state.Services.PerformanceMonitor.GetElapsedSinceLastClickMs();
             PluginClickGateDecision gateDecision = PluginClickRuntimeStateEvaluator.ResolveRegularClickGateDecision(
@@ -371,23 +375,37 @@ namespace ClickIt.Core.Runtime
                 yield break;
             }
 
-            _state.Services.PerformanceMonitor.StartCoroutineTiming(TimingChannel.Click);
             long clickStart = Stopwatch.GetTimestamp();
+            long lastDispatch = _state.Services.PerformanceMonitor.LastClickDispatchTimestampMs;
             _state.Services.PerformanceMonitor.MarkClickRunStart();
             ClickPipelineTiming.ResetSleepTime();
+            bool runRegularClick;
             using (new DlrReadScope(ProcessingSection.Click))
+                runRegularClick = !ultimatumHoverEnabled
+                    || !clickPort.TryProbeUltimatumHoverDuringClick(false, () => CanHoverWhileClicking(false));
+            var stepTimer = new CoroutineStepTimer();
+            _ = ClickPipelineTiming.ConsumeSleepTimeMs();
+            double beforeIteratorMs;
+            if (runRegularClick)
             {
-                if (!ultimatumHoverEnabled
-                    || !clickPort.TryProbeUltimatumHoverDuringClick(false, () => CanHoverWhileClicking(false)))
-                    yield return clickPort.ProcessRegularClick();
+                IEnumerator iterator = clickPort.ProcessRegularClick();
+                beforeIteratorMs = GetElapsedMs(clickStart);
+                yield return stepTimer.Measure(iterator);
             }
-            double clickSleepMs = ClickPipelineTiming.ConsumeSleepTimeMs();
+            else
+                beforeIteratorMs = GetElapsedMs(clickStart);
+            double clickSleepMs = stepTimer.SleepMs;
             _state.Services.PerformanceMonitor.RecordClickSleepTiming(clickSleepMs);
-            // ClickRuntimeEngine records allocation around active steps, excluding suspended time.
-            _state.Services.PerformanceMonitor.RecordProcessingTiming(ProcessingSection.Click, SystemMath.Max(0, GetElapsedMs(clickStart) - clickSleepMs));
-            _state.Services.PerformanceMonitor.StopCoroutineTiming(TimingChannel.Click);
+            double activeMs = beforeIteratorMs + stepTimer.ElapsedMs;
+            _state.Services.PerformanceMonitor.RecordProcessingTiming(ProcessingSection.Click, SystemMath.Max(0, activeMs - clickSleepMs));
+            _state.Services.PerformanceMonitor.RecordCoroutineTiming(TimingChannel.Click, activeMs);
 
             _state.Runtime.WorkFinished = true;
+            // A no-target scan does not advance the click-frequency gate. Yield briefly so
+            // it cannot spin while retaining prompt detection of newly visible targets.
+            if (PluginClickRuntimeStateEvaluator.ShouldPaceAfterClickAttempt(
+                lastDispatch, _state.Services.PerformanceMonitor.LastClickDispatchTimestampMs))
+                yield return new WaitTime(ClickNoDispatchWaitMs);
         }
 
         private IEnumerator MainManualUiHoverClickCoroutine()
@@ -409,6 +427,7 @@ namespace ClickIt.Core.Runtime
             if (runtimeState.IsRitualActive)
                 yield break;
 
+            _state.Services.PerformanceMonitor.RecordClickTargetInterval(_settings.ClickFrequencyTarget.Value);
             double targetTime = ResolveClickTargetTime(_settings.ClickFrequencyTarget.Value);
             long elapsedSinceClickMs = _state.Services.PerformanceMonitor.GetElapsedSinceLastClickMs();
             PluginClickReadinessDecision gateDecision = PluginClickRuntimeStateEvaluator.ResolveManualUiHoverGateDecision(
@@ -476,6 +495,17 @@ namespace ClickIt.Core.Runtime
             InputHandler? inputHandler = _state.Services.InputHandler;
             if (inputHandler == null)
                 yield break;
+
+            if (HostGame.IsPoE2)
+            {
+                _contingencyPlanAutomationService ??= new ContingencyPlanAutomationService(_settings, _gameController, inputHandler);
+                _state.Services.ContingencyPlanAutomationService = _contingencyPlanAutomationService;
+                PerformanceMonitor? monitor = _state.Services.PerformanceMonitor;
+                monitor?.StartCoroutineTiming(TimingChannel.SkillAutomation);
+                try { _contingencyPlanAutomationService.Update(); }
+                finally { monitor?.StopCoroutineTiming(TimingChannel.SkillAutomation); }
+                yield break;
+            }
 
             _flameLinkAutomationService ??= new LinkAutomationService(
                 _settings,

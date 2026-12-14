@@ -4,6 +4,21 @@ namespace ClickIt.Tests.Features.Observability
     public class DebugTelemetryProjectionTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void Build_ReportsASectionReadFailureWithoutDiscardingOtherSections()
+        {
+            var cachedLabels = new TimeCache<List<LabelOnGround>>(() => throw new InvalidOperationException("unreadable labels"), 50);
+            var snapshot = DebugTelemetryProjection.Build(
+                clickAutomationPort: null, clickAutomationSupport: null, labelDebugService: null,
+                lazyModeBlockerService: null, inventoryProbeService: null, pathfindingService: null,
+                altarService: null, weightCalculator: null, renderingState: null, gameController: null,
+                inputHandler: null, settings: new ClickItSettings(), cachedLabels: cachedLabels, errorHandler: null);
+
+            snapshot.Errors.RecentErrors.Should().Contain(error => error.Contains("unavailable: InvalidOperationException", StringComparison.Ordinal));
+            snapshot.HoveredItem.Should().Be(HoveredItemMetadataTelemetrySnapshot.Empty);
+        }
+
+        [TestMethod]
         public void Build_ProjectsClickTelemetry_FromSettingsInputs()
         {
             var settings = new ClickItSettings();

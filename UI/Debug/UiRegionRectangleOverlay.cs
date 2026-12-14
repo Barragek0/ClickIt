@@ -48,6 +48,7 @@ namespace ClickIt.UI.Debug
             DrawRects(draw, _areaService.ButtonRectangles, ButtonsColor, "Button");
 
             DrawRect(draw, _areaService.BuffsRectangle, BuffsColor, "Buffs");
+            DrawRect(draw, _areaService.Buffs2Rectangle, BuffsColor, "Buffs 2");
             DrawRect(draw, _areaService.DebuffsRectangle, DebuffsColor, "Debuffs");
             DrawRects(draw, _areaService.QuestTrackerBlockedRectangles, QuestTrackerColor, "Quest Tracker");
         }

@@ -92,6 +92,8 @@ namespace ClickIt.UI.Settings.Panels
 
             if (!HostGame.IsPoE2)
                 DrawVaalMoltenShellSettings();
+            else
+                DrawContingencyPlanSettings();
 
             ImGui.TreePop();
         }
@@ -171,6 +173,27 @@ namespace ClickIt.UI.Settings.Panels
             }
         }
 
+        private void DrawContingencyPlanSettings()
+        {
+            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.3f, 1.0f, 0.3f, 1.0f));
+            bool open = ImGui.TreeNodeEx("Contingency Plan##ControlsContingencyPlan", ImGuiTreeNodeFlags.DefaultOpen);
+            ImGui.PopStyleColor();
+            SettingsUiRenderHelpers.DrawInlineTooltip("Automatically uses Contingency Plan when any enabled monster condition is met. The skill must be assigned to a supported keyboard binding and ready to use.");
+            if (!open)
+                return;
+
+            SettingsUiRenderHelpers.DrawToggleNodeControl("Enable##ContingencyPlanEnabled", _settings.ContingencyPlanEnabled, "If no monster conditions are enabled, Contingency Plan will not be used.");
+            float indent = ImGui.CalcTextSize("OR").X + 24f;
+            ImGui.Indent(indent);
+            NumVector2 start = ImGui.GetCursorScreenPos();
+            DrawMonsterRule("Contingency", "Magic", _settings.ContingencyPlanMagicEnabled, _settings.ContingencyPlanMagicCount, _settings.ContingencyPlanMagicDistance);
+            DrawMonsterRule("Contingency", "Rare", _settings.ContingencyPlanRareEnabled, _settings.ContingencyPlanRareCount, _settings.ContingencyPlanRareDistance);
+            DrawMonsterRule("Contingency", "Unique", _settings.ContingencyPlanUniqueEnabled, _settings.ContingencyPlanUniqueCount, _settings.ContingencyPlanUniqueDistance);
+            SettingsUiRenderHelpers.DrawConditionBracket(start.X - 12f, start.Y, ImGui.GetItemRectMax().Y, "OR");
+            ImGui.Unindent(indent);
+            ImGui.TreePop();
+        }
+
         private static void DrawVaalPercent(string label, ToggleNode enabled, RangeNode<int> threshold)
         {
             bool value = enabled.Value;
@@ -187,26 +210,29 @@ namespace ClickIt.UI.Settings.Panels
         }
 
         private void DrawVaalMonsterRule(string rarity, ToggleNode enabled, RangeNode<int> countNode, RangeNode<int> distanceNode)
+            => DrawMonsterRule("Vaal", rarity, enabled, countNode, distanceNode);
+
+        private void DrawMonsterRule(string prefix, string rarity, ToggleNode enabled, RangeNode<int> countNode, RangeNode<int> distanceNode)
         {
             bool value = enabled.Value;
-            if (ImGui.Checkbox($"When##Vaal{rarity}Enabled", ref value))
+            if (ImGui.Checkbox($"When##{prefix}{rarity}Enabled", ref value))
                 enabled.Value = value;
             ImGui.SameLine();
             ImGui.SetNextItemWidth(78f);
             int count = countNode.Value;
-            if (ImGui.InputInt($"##Vaal{rarity}Count", ref count))
+            if (ImGui.InputInt($"##{prefix}{rarity}Count", ref count))
                 countNode.Value = SystemMath.Clamp(count, 1, 9);
             ImGui.SameLine();
             ImGui.TextUnformatted($"{rarity} Monsters are within");
             ImGui.SameLine();
             ImGui.SetNextItemWidth(88f);
             int distance = distanceNode.Value;
-            if (ImGui.InputInt($"##Vaal{rarity}Distance", ref distance))
+            if (ImGui.InputInt($"##{prefix}{rarity}Distance", ref distance))
                 distanceNode.Value = SystemMath.Clamp(distance, 1, 99);
             ImGui.SameLine();
             ImGui.TextUnformatted("Distance");
             ImGui.SameLine();
-            SettingsUiRenderHelpers.DrawDistancePreviewButton(_settings, $"Vaal{rarity}");
+            SettingsUiRenderHelpers.DrawDistancePreviewButton(_settings, $"{prefix}{rarity}");
         }
         private static void DrawSkillAutomationToggle(string id, string label, ToggleNode node, ToggleNode other)
         {

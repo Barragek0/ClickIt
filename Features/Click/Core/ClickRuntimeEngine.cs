@@ -76,6 +76,7 @@ namespace ClickIt.Features.Click.Core
                 IEnumerator altar = altarAutomation.ProcessAltarClicking();
                 long otherBytes = altarSample.StartBytes - runStart;
                 long altarBytes = altarSample.ReadBytes();
+                double suspendedMs = 0;
                 while (true)
                 {
                     long stepStart = GC.GetAllocatedBytesForCurrentThread();
@@ -83,10 +84,12 @@ namespace ClickIt.Features.Click.Core
                     altarBytes += GC.GetAllocatedBytesForCurrentThread() - stepStart;
                     if (!hasNext)
                         break;
+                    long suspendedAt = Stopwatch.GetTimestamp();
                     yield return altar.Current;
+                    suspendedMs += GetElapsedMs(suspendedAt);
                 }
-                double altarMs = altarSample.ReadMilliseconds();
-                double totalMs = GetElapsedMs(runTimestamp) - ClickPipelineTiming.ReadSleepTimeMs();
+                double altarMs = SystemMath.Max(0, altarSample.ReadMilliseconds() - suspendedMs);
+                double totalMs = SystemMath.Max(0, GetElapsedMs(runTimestamp) - ClickPipelineTiming.ReadSleepTimeMs() - suspendedMs);
                 // The altar branch replaces the whole click path; its processing time is its own stage and the remainder (run prelude / iterator overhead) lands in Other so the click table accounts for the entire run even when an altar consumes it. Both exclude the intentional safety sleeps.
                 _dependencies.Telemetry.RecordAllocationBreakdown?.Invoke(new ClickAllocationBreakdown(
                     ContextBytes: 0, AcquireBytes: 0, RankBytes: 0, ExecuteBytes: 0, PostBytes: 0,
@@ -139,6 +142,7 @@ namespace ClickIt.Features.Click.Core
 
             long postBytes = 0;
             double postMs = 0;
+            double suspendedMs = 0;
             long bytesBeforePost = GC.GetAllocatedBytesForCurrentThread() - runStart;
             if (executionResult.ShouldRunPostActions)
             {
@@ -152,15 +156,17 @@ namespace ClickIt.Features.Click.Core
                     postBytes += GC.GetAllocatedBytesForCurrentThread() - stepStart;
                     if (!hasNext)
                         break;
+                    long suspendedAt = Stopwatch.GetTimestamp();
                     yield return postActions.Current;
+                    suspendedMs += GetElapsedMs(suspendedAt);
                 }
-                postMs = postSample.ReadMilliseconds();
+                postMs = SystemMath.Max(0, postSample.ReadMilliseconds() - suspendedMs);
                 _dependencies.Telemetry.RecordBreakdownStage?.Invoke(PerformanceMonitor.ClickPostStageIndex, postBytes, postMs);
             }
 
             long total = bytesBeforePost + postBytes;
             long stageSum = ctxBytes + acquireBytes + rankBytes + executeBytes + postBytes;
-            double totalMs = GetElapsedMs(runTimestamp) - ClickPipelineTiming.ReadSleepTimeMs();
+            double totalMs = SystemMath.Max(0, GetElapsedMs(runTimestamp) - ClickPipelineTiming.ReadSleepTimeMs() - suspendedMs);
             double stageMsSum = ctxMs + acquireMs + rankMs + executeMs + postMs;
             // OtherMs captures the processing outside the named stages (run prelude, debug-stage publishing, iterator machinery, coroutine yields between stages) so the stage timings account for the whole run; both total and stages exclude the intentional safety sleeps.
             _dependencies.Telemetry.RecordAllocationBreakdown?.Invoke(new ClickAllocationBreakdown(

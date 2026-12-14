@@ -66,5 +66,5 @@ internal sealed class ClickAllocationStore
     }
 
     private static AllocationStageSnapshot ToStage(AllocationSampleStats s)
-        => new(s.LastBytesPerRun, s.AvgBytesPerRun, s.MaxBytesPerRun, s.MaxAllocPerSecond);
+        => new(s.LastBytesPerRun, s.AvgBytesPerRun, s.MaxBytesPerRun, s.MaxAllocPerSecond, AllocPerSecond: s.AllocPerSecond, PeakAvailable: s.PeakAvailable, RateAvailable: s.AvgPeriodMs > 0);
 }

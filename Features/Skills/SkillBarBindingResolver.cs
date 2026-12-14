@@ -9,10 +9,10 @@ namespace ClickIt.Features.Skills
         [ThreadStatic]
         private static List<object?>? _threadSkillBarEntriesBuffer;
 
-        internal static bool TryFindReadyMovementSkillBinding(object? skillBar, out SkillBinding binding, out string diagnostic)
-            => TryFindReadySkillBindingCore(skillBar, null, MovementSkillMath.IsMovementSkillInternalName, "movement skill", out binding, out diagnostic);
+        internal static bool TryFindReadyMovementSkillBinding(object? skillBar, out SkillBinding binding, out string diagnostic, Func<object, int, (bool Success, Keys Key, string Detail)>? resolveSlotBinding = null)
+            => TryFindReadySkillBindingCore(skillBar, null, MovementSkillMath.IsMovementSkillInternalName, "movement skill", out binding, out diagnostic, resolveSlotBinding);
 
-        internal static bool TryFindReadySkillBinding(object? skillBar, string skillInternalName, out SkillBinding binding, out string diagnostic)
+        internal static bool TryFindReadySkillBinding(object? skillBar, string skillInternalName, out SkillBinding binding, out string diagnostic, Func<object, int, (bool Success, Keys Key, string Detail)>? resolveSlotBinding = null)
         {
             if (string.IsNullOrWhiteSpace(skillInternalName))
             {
@@ -27,7 +27,8 @@ namespace ClickIt.Features.Skills
                 null,
                 skillInternalName,
                 out binding,
-                out diagnostic);
+                out diagnostic,
+                resolveSlotBinding);
         }
 
         private static bool TryFindReadySkillBindingCore(
@@ -36,7 +37,8 @@ namespace ClickIt.Features.Skills
             Func<string, bool>? isWantedSkill,
             string skillDescription,
             out SkillBinding binding,
-            out string diagnostic)
+            out string diagnostic,
+            Func<object, int, (bool Success, Keys Key, string Detail)>? resolveSlotBinding)
         {
             binding = default;
 
@@ -59,6 +61,7 @@ namespace ClickIt.Features.Skills
                 int cooldownEntries = 0;
                 int missingKeyEntries = 0;
                 int unsupportedKeyEntries = 0;
+                string? slotFailure = null;
 
                 for (int i = 0; i < skillEntries.Count; i++)
                 {
@@ -81,6 +84,19 @@ namespace ClickIt.Features.Skills
                         continue;
                     }
 
+                    if (resolveSlotBinding != null)
+                    {
+                        (bool success, Keys key, string detail) = resolveSlotBinding(entry, i);
+                        if (!success)
+                        {
+                            slotFailure = detail;
+                            continue;
+                        }
+                        binding = new SkillBinding(key, internalName, entry);
+                        diagnostic = $"Matched {skillDescription} '{internalName}' using {detail}.";
+                        return true;
+                    }
+
                     if (!TryResolveSkillKeyText(entry, out string keyText))
                     {
                         missingKeyEntries++;
@@ -99,6 +115,8 @@ namespace ClickIt.Features.Skills
                 }
 
                 diagnostic = $"entries={skillEntries.Count}, null={nullEntries}, nonMatching={nonMatchingEntries}, onCooldown={cooldownEntries}, missingKeyText={missingKeyEntries}, unsupportedOrMouseKey={unsupportedKeyEntries}";
+                if (slotFailure != null)
+                    diagnostic += $", slotBinding={slotFailure}";
                 return false;
             }
             finally

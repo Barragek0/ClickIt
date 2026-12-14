@@ -17,7 +17,7 @@ namespace ClickIt.Features.Observability.TelemetryProjection
         private static HoveredItemMetadataTelemetrySnapshot BuildHoveredItemMetadataTelemetry(GameController? gameController)
         {
             IList<LabelOnGround>? visibleLabels = gameController?.IngameState?.IngameUi?.ItemsOnGroundLabelsVisible;
-            if (visibleLabels == null || visibleLabels.Count == 0)
+            if (visibleLabels == null)
                 return HoveredItemMetadataTelemetrySnapshot.Empty;
 
             RectangleF windowRect = GameWindowRectResolver.Resolve(gameController);
@@ -64,20 +64,22 @@ namespace ClickIt.Features.Observability.TelemetryProjection
 
             IList<LabelOnGround>? visibleLabels = gameController?.IngameState?.IngameUi?.ItemsOnGroundLabelsVisible;
             Entity? player = gameController?.Player;
+            bool playerValid = player?.IsValid == true;
+            NumVector2 playerPosition = playerValid ? player!.GetClickItGridPosition() : default;
 
             return new StatusTelemetrySnapshot(
                 GameControllerAvailable: gameController != null,
                 InGame: gameController?.InGame == true,
                 EntityListValid: gameController?.EntityListWrapper?.ValidEntitiesByType != null,
-                PlayerValid: player != null,
+                PlayerValid: playerValid,
                 CurrentAreaName: gameController?.Area?.CurrentArea?.DisplayName ?? "Unknown",
                 VisibleItemsAvailable: visibleLabels != null,
                 VisibleItemCount: visibleLabels?.Count ?? 0,
                 CachedLabelsAvailable: cachedLabels != null,
                 CachedLabelCount: cachedLabels?.Value?.Count ?? 0,
-                PlayerPositionAvailable: player != null,
-                PlayerPositionX: player?.GetClickItGridPosition().X ?? 0,
-                PlayerPositionY: player?.GetClickItGridPosition().Y ?? 0);
+                PlayerPositionAvailable: playerValid,
+                PlayerPositionX: playerPosition.X,
+                PlayerPositionY: playerPosition.Y);
         }
 
         private static ErrorTelemetrySnapshot BuildErrorTelemetry(ErrorHandler? errorHandler)

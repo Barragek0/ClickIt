@@ -40,6 +40,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             result.ClickUltimatumCursedCurrency.Should().Be(!HostGame.IsPoE2);
             result.ClickInitialUltimatum.Should().BeTrue();
             result.ClickAreaTransitions.Should().BeTrue();
+            result.ClickSummoningCircles.Should().Be(HostGame.IsPoE2);
             settings.ClickHeistDoors.Value.Should().BeTrue();
             settings.ClickLabyrinthTrials.Value.Should().BeTrue();
             settings.ClickHarvest.Value.Should().BeTrue();

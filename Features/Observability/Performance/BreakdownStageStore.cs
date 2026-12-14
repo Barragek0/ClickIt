@@ -63,7 +63,7 @@ internal sealed class BreakdownStageStore
                 stages[i] = new BreakdownStageSnapshot(
                     _stageNames[i],
                     new AllocationStageSnapshot(a.LastBytesPerRun, a.AvgBytesPerRun, a.MaxBytesPerRun,
-                        a.MaxAllocPerSecond, a.AvgPeriodMs > 0 ? a.AvgPeriodMs : null),
+                        a.MaxAllocPerSecond, a.AvgPeriodMs > 0 ? a.AvgPeriodMs : null, a.AllocPerSecond, a.PeakAvailable, a.AvgPeriodMs > 0),
                     _times != null ? _times[i].Stats : default);
             }
             return new BreakdownStats(stages, _sampleCount);

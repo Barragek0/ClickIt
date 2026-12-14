@@ -44,4 +44,73 @@ public sealed class VaalMoltenShellPolicyTests
         VaalMoltenShellPolicy.AnyMonsterConditionMet(rules, new NearbyMonsterCounts(0, 0, 0, 1)).Should().BeTrue();
         VaalMoltenShellPolicy.AnyMonsterConditionMet(rules, new NearbyMonsterCounts(0, 0, 0, 0)).Should().BeFalse();
     }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ContingencyPlan_UsesEnabledMonsterRulesAsAlternatives()
+    {
+        var settings = new ClickItSettings();
+        settings.ContingencyPlanEnabled.Value.Should().BeFalse();
+        settings.ContingencyPlanMagicEnabled.Value.Should().BeFalse();
+        settings.ContingencyPlanRareEnabled.Value.Should().BeTrue();
+        settings.ContingencyPlanUniqueEnabled.Value.Should().BeTrue();
+        settings.ContingencyPlanMagicDistance.Value.Should().Be(90);
+        settings.ContingencyPlanRareDistance.Value.Should().Be(90);
+        settings.ContingencyPlanUniqueDistance.Value.Should().Be(90);
+        settings.ContingencyPlanMagicEnabled.Value = true;
+        settings.ContingencyPlanMagicCount.Value = 2;
+        settings.ContingencyPlanMagicDistance.Value = 30;
+        settings.ContingencyPlanRareDistance.Value = 40;
+        settings.ContingencyPlanUniqueDistance.Value = 50;
+        var rules = ContingencyPlanAutomationService.BuildMonsterRules(settings);
+        var monsters = new[]
+        {
+            new NearbyMonsterCandidate(true, EntityType.Monster, 20f, MonsterRarity.Magic, true, true),
+            new NearbyMonsterCandidate(true, EntityType.Monster, 31f, MonsterRarity.Magic, true, true),
+            new NearbyMonsterCandidate(true, EntityType.Monster, 41f, MonsterRarity.Rare, true, true),
+            new NearbyMonsterCandidate(true, EntityType.Monster, 50f, MonsterRarity.Unique, true, true)
+        };
+        var counts = LazyModeBlockerService.CountNearbyMonsters(monsters, rules);
+        VaalMoltenShellPolicy.AnyMonsterConditionMet(rules, counts).Should().BeTrue();
+        settings.ContingencyPlanUniqueEnabled.Value = false;
+        rules = ContingencyPlanAutomationService.BuildMonsterRules(settings);
+        VaalMoltenShellPolicy.AnyMonsterConditionMet(rules, LazyModeBlockerService.CountNearbyMonsters(monsters, rules)).Should().BeFalse();
+        settings.ContingencyPlanMagicEnabled.Value = false;
+        settings.ContingencyPlanRareEnabled.Value = false;
+        ContingencyPlanAutomationService.BuildMonsterRules(settings).HasEnabledRestrictions.Should().BeFalse();
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ContingencyPlan_BuffMustBeAbsentAndReadable()
+    {
+        ContingencyPlanAutomationService.IsBuffAbsent([]).Should().BeTrue();
+        ContingencyPlanAutomationService.IsBuffAbsent(["other_buff", "CONTINGENCY_PLAN"]).Should().BeFalse();
+        ContingencyPlanAutomationService.IsBuffAbsent(["other_buff"]).Should().BeTrue();
+        ContingencyPlanAutomationService.IsBuffAbsent([null]).Should().BeFalse();
+    }
+
+    [DataTestMethod]
+    [TestCategory("Boundary")]
+    [DataRow(false, 1000L, 6000L, true)]
+    [DataRow(false, 1000L, 6001L, false)]
+    [DataRow(true, 1000L, 1500L, false)]
+    [DataRow(false, 0L, 1000L, false)]
+    [DataRow(false, 1000L, 999L, false)]
+    public void ContingencyPlan_RetainsDiagnosticBrieflyOnlyAfterFocusLoss(bool focused, long previous, long now, bool expected)
+        => ContingencyPlanAutomationService.ShouldRetainFocusedDiagnostic(focused, previous, now).Should().Be(expected);
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ContingencyPlan_DisabledStateIsReportedByItsService()
+    {
+        var settings = new ClickItSettings();
+        var controller = (GameController)RuntimeHelpers.GetUninitializedObject(typeof(GameController));
+        var service = new ContingencyPlanAutomationService(settings, controller, new InputHandler(settings));
+        service.Update();
+        var snapshot = service.GetDebugSnapshot();
+        snapshot.ServiceAvailable.Should().BeTrue();
+        snapshot.IsContingencyPlan.Should().BeTrue();
+        snapshot.Status.Should().Be("Disabled");
+    }
 }

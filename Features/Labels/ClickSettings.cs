@@ -98,6 +98,8 @@ namespace ClickIt.Features.Labels
         public bool ClickCrafting { get; set; }
         public bool ClickBreach { get; set; }
         public bool ClickVaalBeacon { get; set; }
+        public bool ClickSummoningCircles { get; set; }
+        public bool ClickSummoningCircleRunes { get; set; }
         public bool ClickSetAblaze { get; set; }
         public bool ClickUltimatumEntrancePedestal { get; set; }
         public bool ClickUltimatumCorruptionTrial { get; set; }

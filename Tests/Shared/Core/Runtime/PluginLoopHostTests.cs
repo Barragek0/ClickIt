@@ -4,6 +4,90 @@ namespace ClickIt.Tests.Core.Runtime
     public class PluginLoopHostTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void CoroutineStepTimer_ExcludesSuspensionAndPreservesNestedYields()
+        {
+            static IEnumerator Child()
+            {
+                Thread.Sleep(10);
+                yield return "child";
+            }
+
+            static IEnumerator Parent()
+            {
+                yield return Child();
+                yield return "parent";
+            }
+
+            var timer = new CoroutineStepTimer();
+            IEnumerator parent = timer.Measure(Parent());
+            parent.MoveNext().Should().BeTrue();
+            var child = (IEnumerator)parent.Current;
+            child.MoveNext().Should().BeTrue();
+            child.Current.Should().Be("child");
+            double measured = timer.ElapsedMs;
+            Thread.Sleep(40);
+            child.MoveNext().Should().BeFalse();
+            parent.MoveNext().Should().BeTrue();
+            parent.Current.Should().Be("parent");
+            parent.MoveNext().Should().BeFalse();
+
+            measured.Should().BeGreaterThanOrEqualTo(5);
+            (timer.ElapsedMs - measured).Should().BeLessThan(25, "time between scheduler steps is not active work");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CoroutineStepTimer_PreservesSleepAccountingAcrossSteps()
+        {
+            static IEnumerator Work()
+            {
+                ClickPipelineTiming.Sleep(1);
+                yield return null;
+                ClickPipelineTiming.Sleep(1);
+            }
+
+            ClickPipelineTiming.ResetSleepTime();
+            var timer = new CoroutineStepTimer();
+            IEnumerator work = timer.Measure(Work());
+            work.MoveNext().Should().BeTrue();
+            ClickPipelineTiming.ReadSleepTimeMs().Should().Be(0);
+            work.MoveNext().Should().BeFalse();
+            timer.SleepMs.Should().Be(2);
+            ClickPipelineTiming.ReadSleepTimeMs().Should().Be(0);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CoroutineStepTimer_RestoresDynamicReadScopeBetweenSteps()
+        {
+            int seen = -1;
+            IEnumerator Work()
+            {
+                seen = DynamicAccess.CurrentDlrSection;
+                yield return null;
+                seen = DynamicAccess.CurrentDlrSection;
+            }
+
+            int previous = DynamicAccess.CurrentDlrSection;
+            try
+            {
+                DynamicAccess.CurrentDlrSection = (int)ProcessingSection.Blight;
+                IEnumerator work = new CoroutineStepTimer().Measure(Work());
+                work.MoveNext().Should().BeTrue();
+                seen.Should().Be((int)ProcessingSection.Click);
+                DynamicAccess.CurrentDlrSection.Should().Be((int)ProcessingSection.Blight);
+                work.MoveNext().Should().BeFalse();
+                seen.Should().Be((int)ProcessingSection.Click);
+                DynamicAccess.CurrentDlrSection.Should().Be((int)ProcessingSection.Blight);
+            }
+            finally
+            {
+                DynamicAccess.CurrentDlrSection = previous;
+            }
+        }
+
+        [TestMethod]
         public void Constructor_Throws_OnNullArgs()
         {
             var settings = new ClickItSettings();

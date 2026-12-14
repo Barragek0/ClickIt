@@ -242,6 +242,20 @@
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void RenderTableTotal_UsesMeasuredFrameInsteadOfSummingIndependentPeaks()
+        {
+            var monitor = new PerformanceMonitor(new ClickItSettings());
+            monitor.StartRenderTiming();
+            monitor.StopRenderTiming();
+            monitor.RecordRenderSectionTiming(RenderSection.AltarOverlay, 100);
+            monitor.RecordRenderSectionTiming(RenderSection.BlightOverlay, 200);
+
+            PerformanceMetricsSnapshot snapshot = monitor.GetDebugSnapshot();
+            snapshot.RenderTableTotal.Should().Be(snapshot.Render);
+        }
+
+        [TestMethod]
         public void ProcessingTotal_AggregatesLastAndAverageSumsAndMaxOfMaxes()
         {
             var monitor = new PerformanceMonitor(new ClickItSettings());
@@ -262,6 +276,32 @@
                 + snapshot.GetProcessingSection(ProcessingSection.Click).AverageMs
                 + snapshot.GetProcessingSection(ProcessingSection.Ultimatum).AverageMs, 0.01);
             snapshot.ProcessingTotal.MaxMs.Should().Be(15.0);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ClickTargetInterval_UsesTheRecentRuntimeTarget()
+        {
+            var settings = new ClickItSettings();
+            settings.ClickFrequencyTarget.Value = 80;
+            var monitor = new PerformanceMonitor(settings);
+            monitor.GetClickTargetInterval().Should().Be(80);
+
+            monitor.RecordClickTargetInterval(125);
+            monitor.GetDebugSnapshot().ClickTargetIntervalMs.Should().Be(125);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ProcessingTotal_IncludesGameStateDump()
+        {
+            var monitor = new PerformanceMonitor(new ClickItSettings());
+            monitor.RecordProcessingTiming(ProcessingSection.GameStateDump, 3.0);
+
+            PerformanceMetricsSnapshot snapshot = monitor.GetDebugSnapshot();
+            snapshot.ProcessingTotal.LastMs.Should().Be(3.0);
+            snapshot.ProcessingTotal.AverageMs.Should().Be(3.0);
+            snapshot.ProcessingTotal.MaxMs.Should().Be(3.0);
         }
 
         [TestMethod]
@@ -500,6 +540,22 @@
             // Sections that never recorded an allocation stay at zero.
             snapshot.Memory.GcSections[(int)ProcessingSection.Altar].BytesLastPerSec.Should().Be(0);
             snapshot.Memory.GcSections[(int)ProcessingSection.Click].BytesLastPerSec.Should().Be(0);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SampleGcAllocationRates_SectionSumPeakUsesTheSameSamplingWindow()
+        {
+            var monitor = new PerformanceMonitor(new ClickItSettings());
+            monitor.SampleGcAllocationRates(nowMs: 1000);
+            monitor.RecordAllocation(ProcessingSection.Blight, 1000);
+            monitor.SampleGcAllocationRates(nowMs: 2000);
+            monitor.RecordAllocation(ProcessingSection.Click, 2000);
+            monitor.SampleGcAllocationRates(nowMs: 3000);
+
+            MemoryMetricsSnapshot memory = monitor.GetDebugSnapshot().Memory;
+            memory.GcSectionSum.BytesLastPerSec.Should().Be(2000);
+            memory.GcSectionSum.BytesMaxPerSec.Should().Be(2000, "the section peaks happened in different windows");
         }
 
         [TestMethod]

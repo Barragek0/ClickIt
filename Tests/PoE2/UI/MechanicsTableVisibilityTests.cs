@@ -1377,6 +1377,52 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void SummoningCircles_UsesItsOwnEnabledSettingAndMetadata()
+        {
+            const string path = "Metadata/Terrain/StoneCircle/Objects/RuneRock";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.SummoningCircles);
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            entry.Node.Value.Should().BeTrue();
+            entry.GroupId.Should().BeNull();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!)
+                .Should().Be(MechanicIds.SummoningCircles);
+            settings.ClickSummoningCircles.Value = false;
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/StoneCircle/Objects/OtherRune").Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(false, false, false)]
+        [DataRow(false, true, false)]
+        [DataRow(true, false, false)]
+        [DataRow(true, true, true)]
+        public void SummoningCircleRunes_RequireRocksAndTheirOwnSetting(bool rocks, bool runes, bool expected)
+        {
+            const string path = "Metadata/Terrain/StoneCircle/Objects/RuneRockReactivator";
+            var settings = new ClickItSettings();
+            settings.ClickSummoningCircles.Value = rocks;
+            settings.ClickSummoningCircleRunes.Value = runes;
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.SummoningCircles);
+            ClickItSettings.ShouldRenderMechanicEntry(entry, false, "").Should().Be(rocks);
+            ClickItSettings.ShouldRenderMechanicEntry(entry, true, "").Should().Be(!rocks);
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!)
+                .Should().Be(expected ? MechanicIds.SummoningCircles : null);
+            settings.ClickSummoningCircleRunes.Value.Should().Be(runes);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ExpeditionShatterRemnants_UsesEncounterMetadataAndSetting()
         {
             const string path = "Metadata/Terrain/Expedition2/Expedition2Encounter";
@@ -1738,6 +1784,7 @@ namespace ClickIt.Tests.UI
         [DataRow("Metadata/Objects/FlowingMetal_StartButton", MechanicIds.Levers)]
         [DataRow("Metadata/Objects/VaalForgeMasterSluceLever", MechanicIds.Levers)]
         [DataRow("Metadata/Terrain/4_5_2/Objects/PrisonBossDoorLever", MechanicIds.Levers)]
+        [DataRow("Metadata/Terrain/UniqueReactor_02/Objects/BossPlatformLever", MechanicIds.Levers)]
         [DataRow("Metadata/Doors/BrutalistDoor", MechanicIds.Doors)]
         public void NewInteractables_UseTheirGenericSettings(string path, string expected)
         {
@@ -2328,6 +2375,26 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void SpecialEssences_AreRemovedFromSavedPoE2CorruptionSelections()
+        {
+            string[] special = ["Essence of Delirium", "Essence of Horror", "Essence of Hysteria",
+                "Essence of Insanity", "Essence of the Abyss", "Essence of the Breach"];
+            ClickItSettings.PoE2EssenceTableNames.Should().NotContain(special);
+            ClickItSettings.GetEssenceTableNames(false).Should().Equal(ClickItSettings.EssenceAllTableNames)
+                .And.Contain("Screaming Essence of Misery");
+            var settings = new ClickItSettings();
+            settings.EssenceCorruptNames.UnionWith(special.Take(3));
+            settings.EssenceDontCorruptNames.UnionWith(special.Skip(3));
+            settings.GetCorruptEssenceNames().Should().NotContain(special);
+            settings.EssenceCorruptNames.Should().NotContain(special);
+            settings.EssenceDontCorruptNames.Should().NotContain(special);
+            SettingsDefaultsService.ResetEssenceCorruptionDefaults(settings);
+            settings.EssenceCorruptNames.Should().NotContain(special);
+            settings.EssenceDontCorruptNames.Should().NotContain(special);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void LesserEssences_RemainLootButAreNotCorruptionChoices()
         {
             ClickItSettings.PoE2EssenceTableNames.Should().NotContain(name => name.StartsWith("Lesser ", StringComparison.OrdinalIgnoreCase));
@@ -2419,8 +2486,8 @@ namespace ClickIt.Tests.UI
             SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
             ClickItSettings.TryGetSubtypeDefinitions("weapons", out var weapons).Should().BeTrue();
             weapons.Select(type => type.Id).Should().Contain("talisman-weapons").And.NotContain("one-hand-axes").And.NotContain("flails");
-            ClickItSettings.TryGetSubtypeDefinitions("jewels", out var jewels).Should().BeTrue();
-            jewels.Select(type => type.Id).Should().NotContain("abyss-jewels").And.NotContain("cluster-jewels");
+            ClickItSettings.TryGetSubtypeDefinitions("jewels", out var jewels).Should().BeFalse();
+            jewels.Should().BeEmpty();
             settings.ItemTypeBlacklistSubtypeIds["weapons"].Should().Contain("one-hand-axes");
             settings.ItemTypeBlacklistSubtypeIds["jewels"].Should().Contain("abyss-jewels");
         }

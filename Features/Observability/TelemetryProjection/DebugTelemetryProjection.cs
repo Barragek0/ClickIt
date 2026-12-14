@@ -17,26 +17,45 @@ namespace ClickIt.Features.Observability.TelemetryProjection
             ClickItSettings? settings,
             TimeCache<List<LabelOnGround>>? cachedLabels,
             ErrorHandler? errorHandler,
-            LinkAutomationService? skillAutomationService = null)
+            LinkAutomationService? skillAutomationService = null,
+            ContingencyPlanAutomationService? contingencyPlanAutomationService = null)
         {
-            ClickTelemetrySnapshot clickTelemetry = BuildClickTelemetry(
+            List<string> projectionErrors = [];
+            T Capture<T>(string section, Func<T> read, T fallback)
+            {
+                try { return read(); }
+                catch (Exception ex)
+                {
+                    projectionErrors.Add($"Debug {section} unavailable: {ex.GetType().Name}");
+                    return fallback;
+                }
+            }
+
+            ClickTelemetrySnapshot clickTelemetry = Capture("Click", () => BuildClickTelemetry(
                 clickAutomationPort,
                 clickAutomationSupport,
                 lazyModeBlockerService,
                 gameController,
                 inputHandler,
                 settings,
-                cachedLabels);
-            LabelTelemetrySnapshot labelTelemetry = BuildLabelTelemetry(labelDebugService);
-            PathfindingTelemetrySnapshot pathfindingTelemetry = BuildPathfindingTelemetry(pathfindingService);
-            RenderingTelemetrySnapshot renderingTelemetry = BuildRenderingTelemetry(renderingState);
-            StatusTelemetrySnapshot statusTelemetry = BuildStatusTelemetry(gameController, cachedLabels);
-            ErrorTelemetrySnapshot errorTelemetry = BuildErrorTelemetry(errorHandler);
-            InventoryTelemetrySnapshot inventoryTelemetry = BuildInventoryTelemetry(inventoryProbeService);
-            AltarTelemetrySnapshot altarTelemetry = BuildAltarTelemetry(altarService, weightCalculator, settings, gameController);
-            HoveredItemMetadataTelemetrySnapshot hoveredItemTelemetry = BuildHoveredItemMetadataTelemetry(gameController);
-            SkillAutomationTelemetrySnapshot skillAutomationTelemetry = skillAutomationService?.GetDebugSnapshot()
-                ?? SkillAutomationTelemetrySnapshot.Empty;
+                cachedLabels), ClickTelemetrySnapshot.Empty);
+            LabelTelemetrySnapshot labelTelemetry = Capture("Labels", () => BuildLabelTelemetry(labelDebugService), LabelTelemetrySnapshot.Empty);
+            PathfindingTelemetrySnapshot pathfindingTelemetry = Capture("Pathfinding", () => BuildPathfindingTelemetry(pathfindingService), PathfindingTelemetrySnapshot.Empty);
+            RenderingTelemetrySnapshot renderingTelemetry = Capture("Rendering", () => BuildRenderingTelemetry(renderingState), RenderingTelemetrySnapshot.Empty);
+            StatusTelemetrySnapshot statusTelemetry = Capture("Status", () => BuildStatusTelemetry(gameController, cachedLabels), StatusTelemetrySnapshot.Empty);
+            ErrorTelemetrySnapshot errorTelemetry = Capture("Errors", () => BuildErrorTelemetry(errorHandler), ErrorTelemetrySnapshot.Empty);
+            InventoryTelemetrySnapshot inventoryTelemetry = Capture("Inventory", () => BuildInventoryTelemetry(inventoryProbeService), InventoryTelemetrySnapshot.Empty);
+            AltarTelemetrySnapshot altarTelemetry = Capture("Altar", () => BuildAltarTelemetry(altarService, weightCalculator, settings, gameController), AltarTelemetrySnapshot.Empty);
+            HoveredItemMetadataTelemetrySnapshot hoveredItemTelemetry = Capture("Hovered Item", () => BuildHoveredItemMetadataTelemetry(gameController), HoveredItemMetadataTelemetrySnapshot.Empty);
+            SkillAutomationTelemetrySnapshot skillAutomationTelemetry = Capture("Skill Automation", () => contingencyPlanAutomationService?.GetDebugSnapshot()
+                ?? skillAutomationService?.GetDebugSnapshot()
+                ?? SkillAutomationTelemetrySnapshot.Empty, SkillAutomationTelemetrySnapshot.Empty);
+            IReadOnlyList<string> craftingTrail = Capture("Crafting", () => clickAutomationSupport?.GetCraftingTrail() ?? [], (IReadOnlyList<string>)[]);
+            DelveTelemetrySnapshot delveTelemetry = Capture("Delve", () => renderingState?.DelveRevealOverlay is { } delve
+                ? settings?.Enable.Value == true ? delve.GetTelemetry() : DelveTelemetrySnapshot.Inactive
+                : DelveTelemetrySnapshot.Empty, DelveTelemetrySnapshot.Empty);
+            if (projectionErrors.Count > 0)
+                errorTelemetry = errorTelemetry with { RecentErrors = errorTelemetry.RecentErrors.Concat(projectionErrors).ToArray() };
 
             return new DebugTelemetrySnapshot(
                 Click: clickTelemetry,
@@ -50,10 +69,8 @@ namespace ClickIt.Features.Observability.TelemetryProjection
                 HoveredItem: hoveredItemTelemetry,
                 SkillAutomation: skillAutomationTelemetry)
             {
-                CraftingTrail = clickAutomationSupport?.GetCraftingTrail() ?? [],
-                Delve = renderingState?.DelveRevealOverlay is { } delve
-                    ? settings?.Enable.Value == true ? delve.GetTelemetry() : DelveTelemetrySnapshot.Inactive
-                    : DelveTelemetrySnapshot.Empty
+                CraftingTrail = craftingTrail,
+                Delve = delveTelemetry
             };
         }
 
@@ -91,10 +108,11 @@ namespace ClickIt.Features.Observability.TelemetryProjection
             if (renderingState == null)
                 return RenderingTelemetrySnapshot.Empty;
 
+            (int text, int frames) = renderingState.DeferredDrawQueue?.GetPendingTextAndFrameCounts() ?? (0, 0);
             return new RenderingTelemetrySnapshot(
                 ServiceAvailable: true,
-                PendingTextCount: renderingState.DeferredDrawQueue?.GetPendingCount() ?? 0,
-                PendingFrameCount: renderingState.DeferredDrawQueue?.GetPendingCount() ?? 0);
+                PendingTextCount: text,
+                PendingFrameCount: frames);
         }
     }
 }

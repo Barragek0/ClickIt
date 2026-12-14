@@ -55,6 +55,7 @@ namespace ClickIt.Features.Area
                 _blockedState.XpBarBlockedRectangle = RectangleF.Empty;
                 _blockedState.MapPanelBlockedRectangle = RectangleF.Empty;
                 _blockedState.BuffsWithoutRectangle = false;
+                _blockedState.Buffs2WithoutRectangle = false;
                 _blockedState.DebuffsWithoutRectangle = false;
                 _blockedState.NotificationsWithoutRectangle = false;
                 _blockedState.QuestWithoutRectangle = false;
@@ -163,6 +164,7 @@ namespace ClickIt.Features.Area
                 _blockedState.XpBarBlockedRectangle = RectangleF.Empty;
                 _blockedState.MapPanelBlockedRectangle = RectangleF.Empty;
                 _blockedState.BuffsWithoutRectangle = false;
+                _blockedState.Buffs2WithoutRectangle = false;
                 _blockedState.DebuffsWithoutRectangle = false;
                 _blockedState.NotificationsWithoutRectangle = false;
                 _blockedState.QuestWithoutRectangle = false;
@@ -314,11 +316,13 @@ namespace ClickIt.Features.Area
             {
                 object? root = AreaUiSnapshotReader.TryGetIngameUiPropertySafely(gameController, "Root");
                 _blockedState.BuffRootUnavailable = root == null;
-                RectangleF? knownBuffs = AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missingBuffs, 1, 16, 6);
-                RectangleF? knownDebuffs = AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missingDebuffs, 1, 17, 1);
+                RectangleF? knownBuffs = AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missingBuffs, AreaBlockedRectangleCollectionResolver.PoE2BuffsPath);
+                RectangleF? knownBuffs2 = AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missingBuffs2, AreaBlockedRectangleCollectionResolver.PoE2Buffs2Path);
+                RectangleF? knownDebuffs = AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missingDebuffs, AreaBlockedRectangleCollectionResolver.PoE2DebuffsPath);
                 _blockedState.BuffsWithoutRectangle = knownBuffs.HasValue ? false : missingBuffs || _blockedState.BuffsWithoutRectangle;
+                _blockedState.Buffs2WithoutRectangle = knownBuffs2.HasValue ? false : missingBuffs2 || _blockedState.Buffs2WithoutRectangle;
                 _blockedState.DebuffsWithoutRectangle = knownDebuffs.HasValue ? false : missingDebuffs || _blockedState.DebuffsWithoutRectangle;
-                ApplyKnownBuffAndDebuffRectangles(_blockedState, knownBuffs, knownDebuffs);
+                ApplyKnownBuffAndDebuffRectangles(_blockedState, knownBuffs, knownDebuffs, knownBuffs2);
                 return;
             }
             (RectangleF buffs, RectangleF debuffs) = AreaBlockedRectangleCollectionResolver.ResolveBuffsAndDebuffsBlockedRectangles(gameController);
@@ -345,22 +349,25 @@ namespace ClickIt.Features.Area
             }
         }
 
-        internal static void ApplyBuffAndDebuffRectangles(AreaBlockedState blockedState, RectangleF buffs, RectangleF debuffs)
+        internal static void ApplyBuffAndDebuffRectangles(AreaBlockedState blockedState, RectangleF buffs, RectangleF debuffs, RectangleF buffs2 = default)
         {
             blockedState.BuffsRectangle = buffs;
+            blockedState.Buffs2Rectangle = buffs2;
             blockedState.DebuffsRectangle = debuffs;
             blockedState.BuffsAndDebuffsRectangles.Clear();
             if (buffs.Width > 1f && buffs.Height > 1f)
                 blockedState.BuffsAndDebuffsRectangles.Add(buffs);
             if (debuffs.Width > 1f && debuffs.Height > 1f)
                 blockedState.BuffsAndDebuffsRectangles.Add(debuffs);
+            if (buffs2.Width > 1f && buffs2.Height > 1f)
+                blockedState.BuffsAndDebuffsRectangles.Add(buffs2);
             blockedState.BuffsAndDebuffsRectangle = blockedState.BuffsAndDebuffsRectangles.Count > 0
                 ? blockedState.BuffsAndDebuffsRectangles[0]
                 : RectangleF.Empty;
         }
 
-        internal static void ApplyKnownBuffAndDebuffRectangles(AreaBlockedState state, RectangleF? buffs, RectangleF? debuffs)
-            => ApplyBuffAndDebuffRectangles(state, buffs ?? state.BuffsRectangle, debuffs ?? state.DebuffsRectangle);
+        internal static void ApplyKnownBuffAndDebuffRectangles(AreaBlockedState state, RectangleF? buffs, RectangleF? debuffs, RectangleF? buffs2 = null)
+            => ApplyBuffAndDebuffRectangles(state, buffs ?? state.BuffsRectangle, debuffs ?? state.DebuffsRectangle, buffs2 ?? state.Buffs2Rectangle);
 
         private static RectangleF BuildLinkedBottomRectangle(
             RectangleF source,

@@ -5,6 +5,57 @@ public class ImGuiDebugOverlayHelperTests
 {
     [TestMethod]
     [TestCategory("Regression")]
+    public void CopySections_DescribeUnavailableDataInsteadOfPresentingEmptyValuesAsLive()
+    {
+        var overlay = new ImGuiDebugOverlay(new ClickItSettings());
+        RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", DebugTelemetrySnapshot.Empty);
+        var buffer = new System.Text.StringBuilder();
+        foreach (string method in new[] { "AppendErrors", "AppendLabels", "AppendInventory", "AppendSkillAutomation" })
+            typeof(ImGuiDebugOverlay).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(overlay, [buffer]);
+
+        buffer.ToString().Should().Contain("Error service unavailable")
+            .And.Contain("Labels Available: False")
+            .And.Contain("No inventory debug data yet")
+            .And.Contain("Status: Service has not started");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void AppendPerformance_IncludesDlrTableFromTheCapturedSnapshot()
+    {
+        var monitor = new PerformanceMonitor(new ClickItSettings());
+        monitor.RecordFpsSample(100);
+        var sections = new DlrSectionSnapshot[12];
+        sections[(int)ProcessingSection.Click] = new DlrSectionSnapshot(1, 1, 1, 100, 200, 300);
+        PerformanceMetricsSnapshot snapshot = monitor.GetDebugSnapshot() with
+        {
+            Memory = new MemoryMetricsSnapshot(0, 0, 0, 0, 0, 0, 0, 0,
+                DlrReadsMsLastPerSec: 100, DlrReadsMsAvgPerSec: 200, DlrReadsMsMaxPerSec: 300, DlrSections: sections),
+        };
+        var overlay = new ImGuiDebugOverlay(new ClickItSettings());
+        RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastPerformance", snapshot);
+        var buffer = new System.Text.StringBuilder();
+        typeof(ImGuiDebugOverlay).GetMethod("AppendPerformance", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(overlay, [buffer]);
+
+        buffer.ToString().Should().Contain("DLR (estimated ms/frame, last/avg/max):")
+            .And.Contain("Click: 1.00/2.00/3.00");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void AppendReportSection_ContinuesAfterAnUnreadableSection()
+    {
+        var buffer = new System.Text.StringBuilder();
+        ImGuiDebugOverlay.AppendReportSection(buffer, "Blight", _ => throw new InvalidOperationException());
+        ImGuiDebugOverlay.AppendReportSection(buffer, "Delve", sb => sb.AppendLine("Delve data"));
+
+        buffer.ToString().Should().Contain("Blight unavailable: InvalidOperationException");
+        buffer.ToString().Should().Contain("Delve data");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void AppendStatus_ReportsUnreadableBlockedUiOnPoE2()
     {
         var area = new AreaService();
@@ -18,6 +69,25 @@ public class ImGuiDebugOverlayHelperTests
             buffer.ToString().Should().Contain("Clicking Paused: Quest tracker unavailable");
         else
             buffer.ToString().Should().NotContain("Clicking Paused:");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void CopyAllUltimatum_IncludesVisibleOptionsWithoutAClickSnapshot()
+    {
+        var overlay = new ImGuiDebugOverlay(new ClickItSettings());
+        RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", DebugTelemetrySnapshot.Empty with
+        {
+            Click = ClickTelemetrySnapshot.Empty with
+            {
+                UltimatumOptionPreview = [new UltimatumOptionPreviewSnapshot(new RectangleF(10, 20, 20, 10), "Ruin", 2, true)],
+            },
+        });
+        var buffer = new System.Text.StringBuilder();
+        typeof(ImGuiDebugOverlay).GetMethod("AppendUltimatum", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(overlay, [buffer]);
+
+        buffer.ToString().Should().Contain("Visible Options: 1").And.Contain("* Ruin priority=2 center=(20,25)");
     }
 
     [TestMethod]

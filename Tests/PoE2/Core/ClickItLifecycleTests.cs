@@ -59,13 +59,13 @@ namespace ClickIt.Tests.Core
                 new PluginLoopHost(plugin.State, settings, controller, errors).StartCoroutines(plugin);
                 plugin.State.Runtime.DelveFlareCoroutine.Should().BeNull();
                 plugin.State.Runtime.AltarCoroutine.Should().BeNull();
-                plugin.State.Runtime.LinkAutomationCoroutine.Should().BeNull();
+                plugin.State.Runtime.LinkAutomationCoroutine.Should().NotBeNull();
                 global::ClickIt.Core.Runtime.Scheduling.PoE2CoroutineRuntime.ParallelRunner.Coroutines
                     .Should().NotContain(coroutine => coroutine.Name == PluginCoroutineNames.DelveFlare);
                 global::ClickIt.Core.Runtime.Scheduling.PoE2CoroutineRuntime.ParallelRunner.Coroutines
                     .Should().NotContain(coroutine => coroutine.Name == PluginCoroutineNames.AltarScan);
                 global::ClickIt.Core.Runtime.Scheduling.PoE2CoroutineRuntime.ParallelRunner.Coroutines
-                    .Should().NotContain(coroutine => coroutine.Name == PluginCoroutineNames.LinkAutomation);
+                    .Should().Contain(coroutine => coroutine.Name == PluginCoroutineNames.LinkAutomation);
             }
             finally { CloseAndWait(plugin); }
         }

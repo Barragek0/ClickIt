@@ -5,6 +5,24 @@ namespace ClickIt.Tests.Core.Runtime
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void GetSnapshot_ReportsContingencyPlanServiceInsteadOfMissingLinkService()
+        {
+            var settings = new ClickItSettings();
+            var controller = (GameController)RuntimeHelpers.GetUninitializedObject(typeof(GameController));
+            var automation = new ContingencyPlanAutomationService(settings, controller, new InputHandler(settings));
+            automation.Update();
+            var service = new PluginDebugTelemetryService(new PluginDebugTelemetryProjectionSources(
+                () => null, () => null, () => null, () => null, () => null, () => null, () => null,
+                () => null, () => null, () => null, () => null, () => null, () => null, () => null,
+                GetContingencyPlanAutomationService: () => automation));
+            var snapshot = service.GetSnapshot().SkillAutomation;
+            snapshot.ServiceAvailable.Should().BeTrue();
+            snapshot.IsContingencyPlan.Should().BeTrue();
+            snapshot.Status.Should().Be("Disabled");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void GetSnapshot_RefreshesFlareDecisionWhileClickSnapshotIsFrozen()
         {
             string flare = "before";
@@ -93,6 +111,7 @@ namespace ClickIt.Tests.Core.Runtime
                 () => shouldThrow ? throw new InvalidOperationException("cached labels provider should run after clear") : null,
                 () => shouldThrow ? throw new InvalidOperationException("error provider should run after clear") : null));
 
+            _ = service.GetSnapshot();
             service.FreezeSnapshot("hold", holdDurationMs: 100);
             shouldThrow = true;
 
@@ -220,6 +239,7 @@ namespace ClickIt.Tests.Core.Runtime
             var rendering = new PluginContext().Rendering;
             rendering.DeferredDrawQueue = new DeferredDrawQueue();
             rendering.DeferredDrawQueue.EnqueueText("queued", new Vector2(1, 2), Color.White, 14);
+            rendering.DeferredDrawQueue.EnqueueText("another", new Vector2(1, 3), Color.White, 14);
             rendering.DeferredDrawQueue.EnqueueFrame(new RectangleF(1, 2, 3, 4), Color.White, 1);
 
             var service = new PluginDebugTelemetryService(new PluginDebugTelemetryProjectionSources(
@@ -242,7 +262,7 @@ namespace ClickIt.Tests.Core.Runtime
 
             snapshot.Rendering.ServiceAvailable.Should().BeTrue();
             snapshot.Rendering.PendingTextCount.Should().Be(2);
-            snapshot.Rendering.PendingFrameCount.Should().Be(2);
+            snapshot.Rendering.PendingFrameCount.Should().Be(1);
         }
 
         [TestMethod]
