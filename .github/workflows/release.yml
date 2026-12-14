@@ -1,34 +1,14 @@
-name: Publish release
+name: Publish draft release
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: New release tag, for example v3.31.0
-        required: true
-        type: string
-      target:
-        description: Branch or commit to release
-        required: true
-        type: string
-      title:
-        description: Release title
-        required: true
-        type: string
-      notes:
-        description: Release notes in GitHub Markdown
-        required: true
-        type: string
-      release_type:
-        description: Release type
-        required: true
-        type: choice
-        options:
-          - latest
-          - prerelease
 
 permissions:
   contents: write
+
+concurrency:
+  group: publish-draft-release
+  cancel-in-progress: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -37,19 +17,58 @@ jobs:
   build-test-release:
     runs-on: windows-latest
     steps:
-      - name: Validate release inputs
-        shell: pwsh
-        env:
-          RELEASE_VERSION: ${{ inputs.version }}
-          RELEASE_TYPE: ${{ inputs.release_type }}
-        run: |
-          if ($env:RELEASE_VERSION -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?$') { throw 'Enter a version tag such as v3.31.0.' }
-          if ($env:RELEASE_TYPE -notin @('latest', 'prerelease')) { throw 'Select latest or prerelease.' }
+      - name: Find draft release and resolve target
+        id: draft
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.CLICKIT_RELEASE_TOKEN || github.token }}
+          debug: false
+          script: |
+            const { owner, repo } = context.repo;
+            const safeCall = async (operation, call) => {
+              try { return await call(); }
+              catch (error) {
+                const status = Number.isInteger(error?.status) ? error.status : undefined;
+                const clean = new Error(`${operation} failed${status === undefined ? '' : ` (HTTP ${status})`}.`);
+                clean.status = status;
+                throw clean;
+              }
+            };
+            const releases = await safeCall('Listing releases', () => github.paginate(github.rest.repos.listReleases, { owner, repo, per_page: 100 }));
+            const drafts = releases.filter(release => release.draft);
+            if (drafts.length !== 1) {
+              throw new Error(drafts.length === 0
+                ? 'Create a draft release before running this workflow.'
+                : 'More than one draft release exists. Keep exactly one draft before running this workflow.');
+            }
+            const draft = drafts[0];
+            if (!draft.tag_name || !draft.target_commitish) {
+              throw new Error('The draft release must have a tag and target branch or commit.');
+            }
+            let tagObject;
+            try {
+              ({ data: { object: tagObject } } = await safeCall('Reading tag', () => github.rest.git.getRef({ owner, repo, ref: `tags/${draft.tag_name}` })));
+            } catch (error) {
+              if (error.status !== 404) throw error;
+            }
+            // GitHub ignores target_commitish when the tag already exists.
+            for (let depth = 0; tagObject?.type === 'tag'; depth++) {
+              if (depth >= 8) throw new Error('Too many nested annotated tags.');
+              ({ data: { object: tagObject } } = await safeCall('Reading annotated tag', () => github.rest.git.getTag({ owner, repo, tag_sha: tagObject.sha })));
+            }
+            if (tagObject && tagObject.type !== 'commit') throw new Error('The release tag does not point to a commit.');
+            const ref = tagObject ? tagObject.sha : draft.target_commitish;
+            const { data: commit } = await safeCall('Reading target commit', () => github.rest.repos.getCommit({ owner, repo, ref }));
+            if (!/^[0-9a-f]{40}$/i.test(commit.sha)) throw new Error('Could not resolve the draft target to a commit.');
+            core.setOutput('id', String(draft.id));
+            core.setOutput('tag', draft.tag_name);
+            core.setOutput('target', draft.target_commitish);
+            core.setOutput('sha', commit.sha);
 
-      - name: Checkout selected target
+      - name: Checkout draft target
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.target }}
+          ref: ${{ steps.draft.outputs.sha }}
           fetch-depth: 0
 
       - name: Setup .NET SDK
@@ -74,26 +93,88 @@ jobs:
           & ./Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE2 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Publish release with both DLLs
-        shell: pwsh
+      - name: Attach DLLs and publish draft release
+        uses: actions/github-script@v7
         env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.version }}
-          RELEASE_TITLE: ${{ inputs.title }}
-          RELEASE_NOTES: ${{ inputs.notes }}
-          RELEASE_TYPE: ${{ inputs.release_type }}
-        run: |
-          $poe1 = 'artifacts/Plugins/Compiled/ClickIt/ClickIt-PoE1.dll'
-          $poe2 = 'artifacts/Plugins/Compiled/ClickIt/ClickIt-PoE2.dll'
-          foreach ($dll in @($poe1, $poe2)) { if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) { throw "Missing build output: $dll" } }
-          $sha = (git rev-parse HEAD).Trim()
-          if ($LASTEXITCODE -ne 0 -or $sha -notmatch '^[0-9a-f]{40}$') { throw 'Could not resolve target commit.' }
-          $existingTag = git rev-parse --verify --quiet "refs/tags/$($env:RELEASE_VERSION)^{commit}"
-          if ($LASTEXITCODE -eq 0 -and $existingTag.Trim() -ne $sha) { throw 'The existing release tag points to a different commit.' }
-          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 1) { throw 'Unable to check the release tag.' }
-          $notesPath = Join-Path $env:RUNNER_TEMP 'clickit-release-notes.md'
-          [IO.File]::WriteAllText($notesPath, $env:RELEASE_NOTES, [Text.UTF8Encoding]::new($false))
-          $releaseArgs = @('release', 'create', $env:RELEASE_VERSION, $poe1, $poe2, '--target', $sha, '--title', $env:RELEASE_TITLE, '--notes-file', $notesPath, '--generate-notes')
-          if ($env:RELEASE_TYPE -eq 'prerelease') { $releaseArgs += @('--prerelease', '--latest=false') } else { $releaseArgs += '--latest' }
-          & gh @releaseArgs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          RELEASE_ID: ${{ steps.draft.outputs.id }}
+          RELEASE_TAG: ${{ steps.draft.outputs.tag }}
+          RELEASE_TARGET: ${{ steps.draft.outputs.target }}
+          RELEASE_SHA: ${{ steps.draft.outputs.sha }}
+        with:
+          github-token: ${{ secrets.CLICKIT_RELEASE_TOKEN || github.token }}
+          debug: false
+          script: |
+            const fs = require('fs');
+            const crypto = require('crypto');
+            const { owner, repo } = context.repo;
+            const release_id = Number(process.env.RELEASE_ID);
+            const tag = process.env.RELEASE_TAG;
+            const target = process.env.RELEASE_TARGET;
+            const sha = process.env.RELEASE_SHA;
+            const safeCall = async (operation, call) => {
+              try { return await call(); }
+              catch (error) {
+                const status = Number.isInteger(error?.status) ? error.status : undefined;
+                const clean = new Error(`${operation} failed${status === undefined ? '' : ` (HTTP ${status})`}.`);
+                clean.status = status;
+                throw clean;
+              }
+            };
+            const paths = ['artifacts/Plugins/Compiled/ClickIt/ClickIt-PoE1.dll', 'artifacts/Plugins/Compiled/ClickIt/ClickIt-PoE2.dll'];
+            const artifacts = paths.map(path => ({ path, name: path.split('/').pop(), data: fs.readFileSync(path) }));
+            for (const artifact of artifacts) {
+              artifact.digest = 'sha256:' + crypto.createHash('sha256').update(artifact.data).digest('hex');
+            }
+            async function checkedDraft() {
+              const { data: draft } = await safeCall('Reading draft release', () => github.rest.repos.getRelease({ owner, repo, release_id }));
+              if (!draft.draft || draft.tag_name !== tag || draft.target_commitish !== target) {
+                throw new Error('The release is no longer the original draft with the same tag and target.');
+              }
+              let tagObject;
+              try {
+                ({ data: { object: tagObject } } = await safeCall('Reading tag', () => github.rest.git.getRef({ owner, repo, ref: `tags/${tag}` })));
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+              const tagExists = !!tagObject;
+              for (let depth = 0; tagObject?.type === 'tag'; depth++) {
+                if (depth >= 8) throw new Error('Too many nested annotated tags.');
+                ({ data: { object: tagObject } } = await safeCall('Reading annotated tag', () => github.rest.git.getTag({ owner, repo, tag_sha: tagObject.sha })));
+              }
+              if (tagObject && tagObject.type !== 'commit') throw new Error('The release tag does not point to a commit.');
+              const ref = tagObject ? tagObject.sha : target;
+              const { data: commit } = await safeCall('Reading target commit', () => github.rest.repos.getCommit({ owner, repo, ref }));
+              if (commit.sha.toLowerCase() !== sha.toLowerCase()) {
+                throw new Error('The draft target or tag moved after the build started. Run the workflow again.');
+              }
+              return { draft, tagExists };
+            }
+            const initial = await checkedDraft();
+            const { data: generated } = await safeCall('Generating changelog', () => github.rest.repos.generateReleaseNotes({ owner, repo, tag_name: tag, target_commitish: sha }));
+            const changelog = generated.body?.match(/^\*\*Full Changelog\*\*:\s*\S+\s*$/m)?.[0].trim();
+            if (!changelog) throw new Error('GitHub did not generate a Full Changelog link; the draft was not published.');
+            const existingAssets = await safeCall('Listing release assets', () => github.paginate(github.rest.repos.listReleaseAssets, { owner, repo, release_id, per_page: 100 }));
+            for (const artifact of artifacts) {
+              const existing = existingAssets.filter(asset => asset.name === artifact.name);
+              if (existing.length > 1 || (existing.length === 1 && existing[0].digest !== artifact.digest)) {
+                throw new Error(`Draft already contains a different or unverifiable ${artifact.name}; remove it before retrying.`);
+              }
+              artifact.upload = existing.length === 0;
+            }
+            const previousLink = initial.draft.body?.match(/^\*\*Full Changelog\*\*:\s*\S+\s*$/m)?.[0].trim();
+            if (previousLink && previousLink !== changelog) throw new Error('The draft already contains a different Full Changelog link.');
+            for (const artifact of artifacts) {
+              if (artifact.upload) {
+                await safeCall('Uploading release asset', () => github.rest.repos.uploadReleaseAsset({ owner, repo, release_id, name: artifact.name, data: artifact.data,
+                  headers: { 'content-type': 'application/octet-stream', 'content-length': artifact.data.length } }));
+              }
+            }
+            const current = await checkedDraft();
+            const body = current.draft.body || '';
+            const currentLink = body.match(/^\*\*Full Changelog\*\*:\s*\S+\s*$/m)?.[0].trim();
+            if (currentLink && currentLink !== changelog) throw new Error('The draft Full Changelog link changed during the build.');
+            const updatedBody = currentLink ? body : body + (body ? '\n\n' : '') + changelog;
+            // Pin a new tag to the exact tested commit, even if its target branch moves during publication.
+            const update = { owner, repo, release_id, body: updatedBody, draft: false };
+            if (!current.tagExists) update.target_commitish = sha;
+            await safeCall('Publishing release', () => github.rest.repos.updateRelease(update));

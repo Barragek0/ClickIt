@@ -7,7 +7,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if (-not $env:CLICKIT_POE2_REFERENCE_KEY) { throw 'The CLICKIT_POE2_REFERENCE_KEY secret is required.' }
-$key = [Convert]::FromBase64String($env:CLICKIT_POE2_REFERENCE_KEY)
+try { $key = [Convert]::FromBase64String($env:CLICKIT_POE2_REFERENCE_KEY) }
+catch { throw 'The host reference key is not valid Base64.' }
 if ($key.Length -ne 64) { throw 'The host reference key must contain 64 bytes.' }
 $data = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $BundlePath).Path)
 if ($data.Length -lt 64) { throw 'The host reference bundle is invalid.' }
