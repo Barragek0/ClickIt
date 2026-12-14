@@ -122,6 +122,18 @@ namespace ClickIt.Tests.Core.Settings
         }
 
         [TestMethod]
+        [TestCategory("Settings")]
+        public void ChestSettlementDistance_DefaultsToSeventy_AndPreservesSavedValue()
+        {
+            var settings = new ClickItSettings();
+            settings.AllowNearbyMechanicsWhileWaitingForChestDropsToSettleDistance.Value = 35;
+            string json = JsonConvert.SerializeObject(settings);
+
+            JsonConvert.DeserializeObject<ClickItSettings>("{}")!.AllowNearbyMechanicsWhileWaitingForChestDropsToSettleDistance.Value.Should().Be(70);
+            JsonConvert.DeserializeObject<ClickItSettings>(json)!.AllowNearbyMechanicsWhileWaitingForChestDropsToSettleDistance.Value.Should().Be(35);
+        }
+
+        [TestMethod]
         public void NearbyMonsterDistances_DefaultToFifty_AndPreserveSavedValues()
         {
             var settings = JsonConvert.DeserializeObject<ClickItSettings>("{\"LazyModeNormalMonsterBlockDistance\":17}");

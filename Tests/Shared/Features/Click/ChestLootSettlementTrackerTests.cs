@@ -453,6 +453,21 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void NearbySettlementBypass_DefaultDistanceAllowsUpToSeventy()
+        {
+            var settings = new ClickItSettings();
+            var state = new ChestLootSettlementState { IsWatcherActive = true, SourceGridValid = true, SourceGrid = new Vector2(0, 0) };
+            var tracker = CreateTracker(settings, state);
+
+            settings.AllowNearbyMechanicsWhileWaitingForChestDropsToSettleDistance.Value.Should().Be(70);
+            tracker.ShouldAllowMechanicInteractionDuringPostChestLootSettlement(
+                MechanicIds.LeagueChests, true, new Vector2(70, 0), out _).Should().BeTrue();
+            tracker.ShouldAllowMechanicInteractionDuringPostChestLootSettlement(
+                MechanicIds.LeagueChests, true, new Vector2(71, 0), out _).Should().BeFalse();
+        }
+
+        [TestMethod]
         public void ShouldAllowMechanicInteractionDuringPostChestLootSettlement_ReturnsFalse_WhenSourceGridUnavailable()
         {
             var settings = new ClickItSettings();

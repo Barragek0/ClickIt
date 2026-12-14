@@ -533,21 +533,48 @@ namespace ClickIt.Tests.UI
             MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
             var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
             factory.Create(null).ClickEffigyChest.Should().BeTrue();
-            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, path.ToLowerInvariant(), "", clickEffigyChest: true)
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, path.ToLowerInvariant(), "", clickEffigyChest: true, areaLevel: 50)
                 .Should().Be(MechanicIds.BasicChests);
-            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, path, "", clickEffigyChest: false)
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, path, "", clickEffigyChest: false, areaLevel: 50)
                 .Should().BeNull();
-            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, "Metadata/Chests/Effigy", "", clickEffigyChest: true)
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, "Metadata/Chests/Effigy", "", clickEffigyChest: true, areaLevel: 50)
                 .Should().Be(MechanicIds.BasicChests);
-            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, "Metadata/Chests/Effigy", "", clickEffigyChest: false)
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, "Metadata/Chests/Effigy", "", clickEffigyChest: false, areaLevel: 50)
                 .Should().BeNull();
-            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, true, null, EntityType.Chest, "Metadata/Other/Effigy", "Effigy", clickEffigyChest: true)
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, true, null, EntityType.Chest, "Metadata/Other/Effigy", "Effigy", clickEffigyChest: true, areaLevel: 50)
                 .Should().BeNull();
-            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, true, null, EntityType.Monster, path, "", clickEffigyChest: true)
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, true, null, EntityType.Monster, path, "", clickEffigyChest: true, areaLevel: 50)
                 .Should().BeNull();
             settings.ClickEffigyChest.Value = false;
             factory.Create(null).ClickEffigyChest.Should().BeFalse();
             factory.Create(null).ClickImpaledCorpse.Should().BeTrue();
+        }
+
+        [DataTestMethod]
+        [DataRow(1, true)]
+        [DataRow(50, true)]
+        [DataRow(51, false)]
+        [DataRow(83, false)]
+        [DataRow(0, false)]
+        [TestCategory("Regression")]
+        public void EffigyChest_UsesCampaignSettingOnlyThroughAreaLevelFifty(int areaLevel, bool campaignRule)
+        {
+            const string path = "Metadata/Chests/EffigyRewardChest";
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, path, "",
+                clickEffigyChest: true, areaLevel: areaLevel).Should().Be(campaignRule ? MechanicIds.BasicChests : null);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, false, false, null, EntityType.Chest, path, "",
+                clickEffigyChest: false, areaLevel: areaLevel).Should().Be(campaignRule ? null : MechanicIds.BasicChests);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void EffigyChest_UnknownAreaUsesOrdinaryChestRules()
+        {
+            const string path = "Metadata/Chests/Effigy";
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, false, false, null, EntityType.Chest, path, "",
+                clickEffigyChest: false, areaLevel: null).Should().Be(MechanicIds.BasicChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, false, false, null, EntityType.Chest, path, "",
+                clickEffigyChest: true, areaLevel: 83, usePoE2ChestRarity: true, clickOtherRareBasicChests: true).Should().BeNull();
         }
 
         [TestMethod]

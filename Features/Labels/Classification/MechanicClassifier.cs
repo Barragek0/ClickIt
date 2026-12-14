@@ -277,7 +277,7 @@ namespace ClickIt.Features.Labels.Classification
                     return MechanicIds.Items;
             }
 
-            return ResolveFallbackMechanicId(settings, type, path, label, item);
+            return ResolveFallbackMechanicId(settings, type, path, label, item, gameController);
         }
 
         internal static bool CanClickGroundAzurite(Entity? item)
@@ -360,7 +360,8 @@ namespace ClickIt.Features.Labels.Classification
             bool clickOtherRareBasicChests = false,
             bool clickOtherMagicBasicChests = false,
             bool clickOtherNormalBasicChests = false,
-            bool clickIsleOfKinFossil = false)
+            bool clickIsleOfKinFossil = false,
+            int? areaLevel = null)
         {
             if (MechanicIds.IsTangledFossilInitiatorPath(path))
                 return null;
@@ -393,7 +394,7 @@ namespace ClickIt.Features.Labels.Classification
                     return clickFaridunWarCache ? MechanicIds.BasicChests : null;
                 if (path?.Contains("Chests/ImpaledGuardBodyLandmark", StringComparison.OrdinalIgnoreCase) == true)
                     return clickImpaledCorpse ? MechanicIds.BasicChests : null;
-                if (path?.Contains("Chests/Effigy", StringComparison.OrdinalIgnoreCase) == true)
+                if (areaLevel is > 0 and <= 50 && path?.Contains("Chests/Effigy", StringComparison.OrdinalIgnoreCase) == true)
                     return clickEffigyChest ? MechanicIds.BasicChests : null;
                 if (path?.Contains("LandmarkSkeletonChest", StringComparison.OrdinalIgnoreCase) == true)
                     return clickUnrememberedChest ? MechanicIds.BasicChests : null;
@@ -539,9 +540,16 @@ namespace ClickIt.Features.Labels.Classification
             return GetRitualMechanicId(settings.ClickRitualInitiate, settings.ClickRitualCompleted, path, label);
         }
 
-        private static string? ResolveFallbackMechanicId(ClickSettings settings, EntityType type, string path, LabelOnGround label, Entity item)
+        private static string? ResolveFallbackMechanicId(ClickSettings settings, EntityType type, string path, LabelOnGround label, Entity item, GameController? gameController)
         {
             LabelItemMetadata metadata = ResolveLabelItemMetadata(label);
+
+            int? areaLevel = null;
+            if (HostGame.IsPoE2 && type == EntityType.Chest && metadata.Path.Contains("Chests/Effigy", StringComparison.OrdinalIgnoreCase))
+            {
+                try { areaLevel = gameController?.Area?.CurrentArea?.RealLevel; }
+                catch { /* An unreadable area falls through to the ordinary chest rules. */ }
+            }
 
             bool brinerotPlunderOpened = IsAllflameBrinerotPlunderPath(path)
                 && DynamicAccess.TryGetLabelItemOnGround(label, out Entity? brinerotItem)
@@ -575,7 +583,8 @@ namespace ClickIt.Features.Labels.Classification
                 clickOtherRareBasicChests: settings.ClickOtherRareBasicChests,
                 clickOtherMagicBasicChests: settings.ClickOtherMagicBasicChests,
                 clickOtherNormalBasicChests: settings.ClickOtherNormalBasicChests,
-                clickIsleOfKinFossil: settings.ClickIsleOfKinFossil);
+                clickIsleOfKinFossil: settings.ClickIsleOfKinFossil,
+                areaLevel: areaLevel);
             if (!string.IsNullOrWhiteSpace(chest))
                 return chest;
 
