@@ -4,6 +4,16 @@ namespace ClickIt.Tests.Core.Bootstrap
     public class PluginCompositionBootstrapperTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void PluginAssembly_ContainsEmbeddedZLinqAssembly()
+        {
+            using Stream? resource = typeof(PluginCompositionBootstrapper).Assembly.GetManifestResourceStream("ClickIt.Dependencies.ZLinq.dll");
+            resource.Should().NotBeNull();
+            resource!.ReadByte().Should().Be((int)'M');
+            resource.ReadByte().Should().Be((int)'Z');
+        }
+
+        [TestMethod]
         public void ApplyPorts_PublishesCurrentDirectServices_AndRenderingSlots()
         {
             var settings = new ClickItSettings();
