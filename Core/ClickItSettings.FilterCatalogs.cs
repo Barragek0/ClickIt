@@ -79,7 +79,7 @@ namespace ClickIt
 
         private static Dictionary<string, ItemSubtypeDefinition[]> BuildItemSubtypes(bool isPoE2)
             => ItemSubtypeCatalog.ToDictionary(static entry => entry.Key,
-                entry => entry.Value.Where(subtype => ItemCategoryCatalog.IsAvailable(subtype.Availability, isPoE2)).ToArray(),
+                entry => entry.Value.AsValueEnumerable().Where(subtype => ItemCategoryCatalog.IsAvailable(subtype.Availability, isPoE2)).ToArray(),
                 StringComparer.OrdinalIgnoreCase);
 
         private static readonly string[] EssenceSuffixes =

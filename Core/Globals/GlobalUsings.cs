@@ -3,6 +3,7 @@
 global using Hexa.NET.ImGui;
 global using Microsoft.CSharp.RuntimeBinder;
 global using Newtonsoft.Json;
+global using ZLinq;
 global using System;
 global using System.Buffers;
 global using System.Collections;

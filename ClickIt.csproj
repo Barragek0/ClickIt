@@ -64,6 +64,7 @@
   <!-- Restore NuGet packages. -->
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="ZLinq" Version="1.6.1" GeneratePathProperty="true" />
     <PackageReference Include="Serilog" Version="4.4.0" Condition="'$(ClickItHost)' == 'PoE1'" />
     <PackageReference Include="Serilog" Version="4.3.0" Condition="'$(ClickItHost)' == 'PoE2'" />
     <PackageReference Include="SharpDX" Version="4.2.0" Condition="'$(ClickItHost)' == 'PoE1'" />
@@ -83,6 +84,7 @@
 
   <!-- Embed plugin resources. -->
   <ItemGroup>
+    <EmbeddedResource Include="$(PkgZLinq)\lib\net10.0\ZLinq.dll" LogicalName="ClickIt.Dependencies.ZLinq.dll" />
     <EmbeddedResource Include="Features\Delve\Textures\*.webp" LogicalName="ClickIt.Delve.Textures.%(Filename)%(Extension)" />
   </ItemGroup>
 
