@@ -217,7 +217,7 @@ namespace ClickIt.Features.Click.Runtime
             state.QuietWindowMs = timing.QuietWindowMs;
             state.SourceGridValid = hadSourceGrid;
             state.SourceGrid = sourceGrid;
-            if (_dependencies.GroundLabelEntityAddresses.TryCollectFresh(out HashSet<long> baseline))
+            if (TryCollectChestDropAddresses(out HashSet<long> baseline))
                 ChestLootSettlementMath.SeedKnownGroundItemAddresses(state.KnownGroundItemAddresses, baseline);
             else
                 state.UnreadableSampleSinceTimestampMs = now;
@@ -411,7 +411,7 @@ namespace ClickIt.Features.Click.Runtime
                 now, state.LastNewItemTimestampMs, state.QuietWindowMs, out _);
             if (now >= state.NextPollTimestampMs || quietWindowElapsed)
             {
-                if (!_dependencies.GroundLabelEntityAddresses.TryCollectFresh(out HashSet<long> sample))
+                if (!TryCollectChestDropAddresses(out HashSet<long> sample))
                 {
                     if (state.UnreadableSampleSinceTimestampMs == 0)
                         state.UnreadableSampleSinceTimestampMs = now;
@@ -452,6 +452,11 @@ namespace ClickIt.Features.Click.Runtime
             reason = $"waiting for chest loot to settle ({quietWindowRemainingMs}ms quiet window remaining)";
             return true;
         }
+
+        private bool TryCollectChestDropAddresses(out HashSet<long> addresses)
+            => HostGame.IsPoE2
+                ? _dependencies.GroundLabelEntityAddresses.TryCollectFreshWorldItems(out addresses)
+                : _dependencies.GroundLabelEntityAddresses.TryCollectFresh(out addresses);
 
         public void ClearPostChestLootSettlementWatch()
         {

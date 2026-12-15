@@ -6,7 +6,7 @@ namespace ClickIt.UI.Settings.Panels
         private static readonly Func<ClickItSettings.StrongboxFilterEntry, string> s_getDisplayName = static entry => entry.GetDisplayName(HostGame.IsPoE2);
         private static readonly Func<ClickItSettings.StrongboxFilterEntry, string, bool> s_matchesSearch = static (entry, filter) => MatchesStrongboxSearch(entry, filter);
         internal static readonly ClickItSettings.StrongboxFilterEntry[] VisibleEntries =
-            [.. ClickItSettings.StrongboxTableEntries.Where(static entry => MechanicSettingsVisibility.IsStrongboxTypeVisible(entry.Id, HostGame.IsPoE2))];
+            ClickItSettings.StrongboxTableEntries.AsValueEnumerable().Where(static entry => MechanicSettingsVisibility.IsStrongboxTypeVisible(entry.Id, HostGame.IsPoE2)).ToArray();
 
         private readonly ClickItSettings _settings = settings;
         private HashSet<string> _sharedClick = new(StringComparer.OrdinalIgnoreCase);
@@ -42,19 +42,22 @@ namespace ClickIt.UI.Settings.Panels
             => (_sharedClick, _sharedDontClick) = GetStrongboxSelectionSnapshot();
 
         internal string[] GetSharedSections()
-            => [.. VisibleEntries.Where(entry => MatchesStrongboxSearch(entry, _settings.UiState.StrongboxSearchFilter))
-                .Select(entry => entry.Section).Distinct(StringComparer.OrdinalIgnoreCase)];
+            => VisibleEntries.AsValueEnumerable().Where(entry => MatchesStrongboxSearch(entry, _settings.UiState.StrongboxSearchFilter))
+                .Select(static entry => entry.Section).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
         internal void DrawSharedSection(string section, bool moveToClick)
         {
             HashSet<string> click = new(_sharedClick, StringComparer.OrdinalIgnoreCase);
             HashSet<string> dontClick = new(_sharedDontClick, StringComparer.OrdinalIgnoreCase);
-            ClickItSettings.StrongboxFilterEntry[] entries = [.. VisibleEntries.Where(entry => entry.Section == section)];
+            ClickItSettings.StrongboxFilterEntry[] entries = GetSharedSectionEntries(section);
             DrawStrongboxFilterList(moveToClick ? "DontClick##Strongbox" : "Click##Strongbox",
                 moveToClick ? dontClick : click, moveToClick ? click : dontClick, moveToClick,
                 moveToClick ? SettingsUiPalette.BlacklistTextColor : SettingsUiPalette.WhitelistTextColor,
                 moveToClick ? ImGui.GetStyle().IndentSpacing : 0f, finishFrameOnMove: true, entries: entries);
         }
+
+        internal static ClickItSettings.StrongboxFilterEntry[] GetSharedSectionEntries(string section)
+            => VisibleEntries.AsValueEnumerable().Where(entry => entry.Section == section).ToArray();
 
         internal void DrawSharedColumn(bool moveToClick)
         {
@@ -108,7 +111,9 @@ namespace ClickIt.UI.Settings.Panels
         {
             return SettingsUiRenderHelpers.MatchesSearch(
                 filter,
-                entry.GetMetadataIdentifiers(HostGame.IsPoE2).Prepend(entry.GetDisplayName(HostGame.IsPoE2)).Append(entry.Section));
+                entry.GetDisplayName(HostGame.IsPoE2),
+                entry.GetMetadataIdentifiers(HostGame.IsPoE2),
+                entry.Section);
         }
     }
 }

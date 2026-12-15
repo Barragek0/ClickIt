@@ -4,6 +4,53 @@
     public class PerformanceMonitorTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void SectionBuffers_AreIndependentAndUseTheConfiguredCapacity()
+        {
+            var method = typeof(PerformanceMonitor).GetMethod("CreateSectionBuffers", BindingFlags.Static | BindingFlags.NonPublic)!;
+            var buffers = (global::ClickIt.Features.Observability.Performance.ExpiringSampleBuffer[])method.Invoke(null, null)!;
+            buffers.Should().HaveCount(global::ClickIt.Shared.Game.DynamicAccess.DlrSectionCount);
+            for (int i = 0; i < 61; i++)
+                buffers[1].Record(i);
+
+            buffers[1].Stats.SampleCount.Should().Be(60);
+            buffers[2].Stats.SampleCount.Should().Be(0);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ClickIntervalAverage_UsesOnlyRecordedValidIntervalsAndResets()
+        {
+            var tracker = new global::ClickIt.Features.Observability.Performance.ClickActivityTracker();
+            tracker.GetAverageClickInterval().Should().Be(0);
+            tracker.RecordClickInterval(100);
+            tracker.RecordClickInterval(200);
+            tracker.RecordClickInterval(300);
+            tracker.RecordClickInterval(400);
+            tracker.RecordClickInterval(600);
+            tracker.GetAverageClickInterval().Should().Be(150);
+            tracker.Clear();
+            tracker.GetAverageClickInterval().Should().Be(0);
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void ClickIntervalAverage_ExcludesLimitAndKeepsOnlyLastTenValidSamples()
+        {
+            var tracker = new global::ClickIt.Features.Observability.Performance.ClickActivityTracker();
+            long time = 1;
+            tracker.RecordClickInterval(time);
+            for (int i = 0; i < 13; i++)
+                tracker.RecordClickInterval(time += 9999);
+
+            tracker.GetAverageClickInterval().Should().Be(9999);
+            tracker.RecordClickInterval(time += 10000);
+            tracker.GetAverageClickInterval().Should().Be(9999);
+            tracker.RecordClickInterval(time + 1);
+            tracker.GetAverageClickInterval().Should().Be(8999.2);
+        }
+
+        [TestMethod]
         public void StopwatchMath_ElapsedMilliseconds_UsesDotNetMonotonicFrequency()
         {
             long start = Stopwatch.GetTimestamp() - Stopwatch.Frequency;
@@ -355,6 +402,23 @@
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void AllocationSnapshot_ExcludesUnknownAndUnsampledSections()
+        {
+            ProcessingSection[] sections = Enum.GetValues<ProcessingSection>();
+            sections.Distinct().Should().HaveCount(sections.Length, "allocation snapshot keys must be unique");
+            var monitor = new PerformanceMonitor(new ClickItSettings());
+            monitor.RecordAllocation(ProcessingSection.Unknown, 999);
+            monitor.RecordAllocation(ProcessingSection.Label, 128);
+            monitor.RecordAllocation(ProcessingSection.Click, 512);
+
+            var allocations = monitor.GetDebugSnapshot().Allocations!;
+            allocations.Keys.Should().BeEquivalentTo(new[] { ProcessingSection.Label, ProcessingSection.Click });
+            allocations[ProcessingSection.Label].AvgBytesPerRun.Should().Be(128);
+            allocations[ProcessingSection.Click].AvgBytesPerRun.Should().Be(512);
+        }
+
+        [TestMethod]
         public void LabelScanAllocation_FlowsThroughStoreAndSnapshot()
         {
             var monitor = new PerformanceMonitor(new ClickItSettings());
@@ -665,6 +729,22 @@
             stats.Stages[5].Allocation.AvgBytesPerRun.Should().Be(512);
             stats.Stages[5].Time.AvgMs.Should().Be(1.0);
             stats.Stages[6].Name.Should().Be("Post");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void BreakdownStats_ContainsOnlySampledSectionsAndKeepsEachSectionIndependent()
+        {
+            var monitor = new PerformanceMonitor(new ClickItSettings());
+            monitor.GetBreakdownStats().Should().BeEmpty();
+
+            monitor.RecordBreakdownStage(ProcessingSection.Click, PerformanceMonitor.ClickContextStageIndex, 128, 1.5);
+            monitor.RecordBreakdownStage(ProcessingSection.Blight, PerformanceMonitor.BlightEventsStageIndex, 512, 2.5);
+
+            IReadOnlyDictionary<ProcessingSection, BreakdownStats> stats = monitor.GetBreakdownStats();
+            stats.Keys.Should().BeEquivalentTo(new[] { ProcessingSection.Click, ProcessingSection.Blight });
+            stats[ProcessingSection.Click].Stages[PerformanceMonitor.ClickContextStageIndex].Allocation.AvgBytesPerRun.Should().Be(128);
+            stats[ProcessingSection.Blight].Stages[PerformanceMonitor.BlightEventsStageIndex].Allocation.AvgBytesPerRun.Should().Be(512);
         }
 
         [TestMethod]

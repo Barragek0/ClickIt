@@ -77,7 +77,7 @@ internal sealed class BlightChestTransitionSuppression(Func<long?>? getAreaHash 
 
     private void PruneStaleEntries(long now)
     {
-        foreach (long key in _noClickUntilMs.Where(entry => entry.Value <= now).Select(entry => entry.Key).ToArray())
+        foreach (long key in _noClickUntilMs.AsValueEnumerable().Where(entry => entry.Value <= now).Select(static entry => entry.Key).ToArray())
             _noClickUntilMs.Remove(key);
 
         while (_noClickUntilMs.Count > MaxTrackedEntities)

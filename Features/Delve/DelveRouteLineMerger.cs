@@ -2,6 +2,9 @@ namespace ClickIt.Features.Delve;
 
 internal static class DelveRouteLineMerger
 {
+    internal static ScreenLine[][] MergeLegs(ScreenLine[][] legs)
+        => legs.AsValueEnumerable().Select(static lines => MergeStraightRuns(lines)).ToArray();
+
     // Combine collinear segments once per capture so panning and drawing process one line per straight run.
     internal static ScreenLine[] MergeStraightRuns(ScreenLine[] lines)
     {

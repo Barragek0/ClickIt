@@ -48,7 +48,7 @@ namespace ClickIt.Core.Settings.Runtime
                 }
 
                 SettingsDefaultsService.EnsureMechanicPrioritiesInitialized(settings);
-                runtimeCache.MechanicIgnoreDistanceSnapshot = [.. (settings.MechanicPriorityIgnoreDistanceIds ?? []).OrderBy(static x => x, ClickItSettings.PriorityComparer)];
+                runtimeCache.MechanicIgnoreDistanceSnapshot = (settings.MechanicPriorityIgnoreDistanceIds ?? []).AsValueEnumerable().OrderBy(static x => x, ClickItSettings.PriorityComparer).ToArray();
                 return runtimeCache.MechanicIgnoreDistanceSnapshot;
             }
         }
@@ -66,10 +66,9 @@ namespace ClickIt.Core.Settings.Runtime
                 }
 
                 SettingsDefaultsService.EnsureMechanicPrioritiesInitialized(settings);
-                runtimeCache.MechanicIgnoreDistanceWithinSnapshot = [.. (settings.MechanicPriorityIgnoreDistanceWithinById ?? []).OrderBy(static x => x.Key, ClickItSettings.PriorityComparer)];
-                runtimeCache.MechanicIgnoreDistanceWithinMapSnapshot = new Dictionary<string, int>(
-                    runtimeCache.MechanicIgnoreDistanceWithinSnapshot.ToDictionary(static x => x.Key, static x => x.Value, ClickItSettings.PriorityComparer),
-                    ClickItSettings.PriorityComparer);
+                runtimeCache.MechanicIgnoreDistanceWithinSnapshot = (settings.MechanicPriorityIgnoreDistanceWithinById ?? []).AsValueEnumerable().OrderBy(static x => x.Key, ClickItSettings.PriorityComparer).ToArray();
+                runtimeCache.MechanicIgnoreDistanceWithinMapSnapshot = runtimeCache.MechanicIgnoreDistanceWithinSnapshot.AsValueEnumerable()
+                    .ToDictionary(static x => x.Key, static x => x.Value, ClickItSettings.PriorityComparer);
                 return runtimeCache.MechanicIgnoreDistanceWithinMapSnapshot;
             }
         }
@@ -77,16 +76,8 @@ namespace ClickIt.Core.Settings.Runtime
         private static bool HasMatchingMechanicPrioritySnapshot(ClickItSettings settings)
         {
             string[] snapshot = settings.TransientState.RuntimeCache.MechanicPrioritySnapshot;
-            if (snapshot.Length != settings.MechanicPriorityOrder.Count)
-                return false;
-
-            for (int i = 0; i < settings.MechanicPriorityOrder.Count; i++)
-            {
-                if (!string.Equals(snapshot[i], settings.MechanicPriorityOrder[i], StringComparison.OrdinalIgnoreCase))
-                    return false;
-            }
-
-            return true;
+            return snapshot.AsValueEnumerable().SequenceEqual(
+                settings.MechanicPriorityOrder.AsValueEnumerable(), StringComparer.OrdinalIgnoreCase);
         }
 
         private static bool HasMatchingMechanicIgnoreDistanceSnapshot(ClickItSettings settings)

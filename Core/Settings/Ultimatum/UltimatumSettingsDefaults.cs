@@ -32,16 +32,16 @@ namespace ClickIt
                     {
                         // Older PoE2 settings automatically saved this mixed host default even though the priority UI was unavailable.
                         var previousDefaults = UltimatumModifiersConstants.AllModifierNames
-                            .Where(static name => !name.StartsWith("Wager of ", StringComparison.OrdinalIgnoreCase));
-                        if (UltimatumModifierPriority.SequenceEqual(previousDefaults, StringComparer.OrdinalIgnoreCase))
+                            .AsValueEnumerable().Where(static name => !name.StartsWith("Wager of ", StringComparison.OrdinalIgnoreCase));
+                        if (UltimatumModifierPriority.AsValueEnumerable().SequenceEqual(previousDefaults, StringComparer.OrdinalIgnoreCase))
                         {
                             ResetUltimatumModifierPriorityDefaults();
                             return;
                         }
                         HashSet<string> available = new(UltimatumModifiersConstants.PoE2DefaultPriority, StringComparer.OrdinalIgnoreCase);
-                        ActiveUltimatumModifierPriority = [.. UltimatumModifierPriority.Where(available.Contains).Distinct(StringComparer.OrdinalIgnoreCase)];
+                        ActiveUltimatumModifierPriority = UltimatumModifierPriority.AsValueEnumerable().Where(available.Contains).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                         foreach (string modifier in UltimatumModifiersConstants.PoE2DefaultPriority)
-                            if (!ActiveUltimatumModifierPriority.Contains(modifier, StringComparer.OrdinalIgnoreCase))
+                            if (!ActiveUltimatumModifierPriority.AsValueEnumerable().Contains(modifier, StringComparer.OrdinalIgnoreCase))
                                 ActiveUltimatumModifierPriority.Add(modifier);
                         return;
                     }
@@ -53,18 +53,9 @@ namespace ClickIt
                 HashSet<string> valid = new(defaults, StringComparer.OrdinalIgnoreCase);
                 HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
 
-                List<string> sanitized = new(ActiveUltimatumModifierPriority.Count);
-                foreach (string modifier in ActiveUltimatumModifierPriority)
-                {
-                    if (string.IsNullOrWhiteSpace(modifier))
-                        continue;
-                    if (!valid.Contains(modifier))
-                        continue;
-                    if (!seen.Add(modifier))
-                        continue;
-
-                    sanitized.Add(modifier);
-                }
+                List<string> sanitized = ActiveUltimatumModifierPriority.AsValueEnumerable()
+                    .Where(modifier => !string.IsNullOrWhiteSpace(modifier) && valid.Contains(modifier) && seen.Add(modifier))
+                    .ToList();
 
                 foreach (string modifier in defaults)
                     if (seen.Add(modifier))

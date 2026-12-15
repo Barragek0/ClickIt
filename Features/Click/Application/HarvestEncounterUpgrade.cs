@@ -284,7 +284,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
             }
             bool matched = MatchesConfiguredTarget(text);
             if (pending.LastClick is UpgradeStep.Chaos or UpgradeStep.Alchemy)
-                interaction.LogLabelAction(() => $"[Harvest] Tree {treeId}: modifiers={DescribeModifiers(text)}, matched={matched}, AND=[{(settings.HarvestRerollAndTargets is { Count: > 0 } andTargets ? string.Join(", ", andTargets.OrderBy(static id => id, StringComparer.OrdinalIgnoreCase)) : "none")}], all other targets in OR; targets: decks={settings.HarvestTargetStackedDecks.Value}/{settings.HarvestMinStackedDecks.Value}, threads={settings.HarvestTargetThreads.Value}/{settings.HarvestMinThreads.Value}, currency={settings.HarvestTargetCurrencyItems.Value}/{settings.HarvestMinCurrencyItems.Value}, unique={settings.HarvestTargetUniqueItems.Value}, duplicated={settings.HarvestTargetDuplicatedItems.Value}, lifeforce={settings.HarvestTargetLifeforceQuantity.Value}/{settings.HarvestMinLifeforceQuantity.Value}, rareT3Fauna={settings.HarvestTargetAdditionalRareTier3SacredFauna.Value}/{settings.HarvestMinAdditionalRareTier3SacredFauna.Value}, rareChance={settings.HarvestTargetRareFaunaChance.Value}/{settings.HarvestMinRareFaunaChance.Value}");
+                interaction.LogLabelAction(() => $"[Harvest] Tree {treeId}: modifiers={DescribeModifiers(text)}, matched={matched}, AND=[{DescribeAndTargets(settings.HarvestRerollAndTargets)}], all other targets in OR; targets: decks={settings.HarvestTargetStackedDecks.Value}/{settings.HarvestMinStackedDecks.Value}, threads={settings.HarvestTargetThreads.Value}/{settings.HarvestMinThreads.Value}, currency={settings.HarvestTargetCurrencyItems.Value}/{settings.HarvestMinCurrencyItems.Value}, unique={settings.HarvestTargetUniqueItems.Value}, duplicated={settings.HarvestTargetDuplicatedItems.Value}, lifeforce={settings.HarvestTargetLifeforceQuantity.Value}/{settings.HarvestMinLifeforceQuantity.Value}, rareT3Fauna={settings.HarvestTargetAdditionalRareTier3SacredFauna.Value}/{settings.HarvestMinAdditionalRareTier3SacredFauna.Value}, rareChance={settings.HarvestTargetRareFaunaChance.Value}/{settings.HarvestMinRareFaunaChance.Value}");
             if (matched)
             {
                 _rerolls.Remove(treeId);
@@ -405,6 +405,11 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
             && baseline is { } then
             && MathF.Abs(now.X - then.X) <= PlayerStillThreshold
             && MathF.Abs(now.Y - then.Y) <= PlayerStillThreshold;
+
+    private static string DescribeAndTargets(IReadOnlyCollection<string>? targets)
+        => targets is { Count: > 0 }
+            ? string.Join(", ", targets.OrderBy(static id => id, StringComparer.OrdinalIgnoreCase).ToArray())
+            : "none";
 
     private static string DescribeModifiers(string? text)
     {

@@ -46,6 +46,8 @@ namespace ClickIt.Tests.Features.Click
             coordinator.TryUseMovementSkillForOffscreenPathing("target", new Vector2(50, 50), true, out _, out string reason)
                 .Should().BeFalse();
             reason.Should().Contain("input is unavailable");
+            typeof(MovementSkillCoordinator).GetField("_poe2SkillBindings", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(coordinator).Should().BeNull("an aborted attempt must not initialize PoE2 bindings");
         }
 
         [TestMethod]

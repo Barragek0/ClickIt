@@ -125,7 +125,7 @@ namespace ClickIt.Core.Settings.Mechanics
         ];
 
         public static readonly IReadOnlyDictionary<string, MechanicPriorityEntry> EntriesById =
-            new Dictionary<string, MechanicPriorityEntry>(Entries.ToDictionary(static x => x.Id, static x => x, StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
+            Entries.AsValueEnumerable().ToDictionary(static x => x.Id, static x => x, StringComparer.OrdinalIgnoreCase);
 
         public static readonly string[] DefaultOrderIds =
         [
@@ -179,6 +179,6 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.DelveEncounterInitiators
         ];
 
-        public static readonly IReadOnlySet<string> Ids = new HashSet<string>(Entries.Select(static x => x.Id), StringComparer.OrdinalIgnoreCase);
+        public static readonly IReadOnlySet<string> Ids = Entries.AsValueEnumerable().Select(static x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 }

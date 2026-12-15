@@ -97,6 +97,26 @@ public class ExpiringSampleBufferTests
     }
 
     [TestMethod]
+    [TestCategory("Regression")]
+    public void ValuesSnapshot_PreservesLiveOrderAndDoesNotAliasFutureChanges()
+    {
+        var clock = new FakeClock();
+        var buffer = new ExpiringSampleBuffer(expiryMs: 10, nowProvider: () => clock.Now);
+        buffer.Record(1);
+        clock.Now = 5;
+        buffer.Record(2);
+        clock.Now = 11;
+
+        double[] snapshot = buffer.ValuesSnapshot();
+        snapshot.Should().Equal(2d);
+        buffer.Record(3);
+        snapshot.Should().Equal(2d);
+        buffer.ValuesSnapshot().Should().Equal(2d, 3d);
+        clock.Now = 22;
+        buffer.ValuesSnapshot().Should().BeEmpty();
+    }
+
+    [TestMethod]
     public void Clear_ResetsEverything()
     {
         var buffer = new ExpiringSampleBuffer(nowProvider: () => 0);

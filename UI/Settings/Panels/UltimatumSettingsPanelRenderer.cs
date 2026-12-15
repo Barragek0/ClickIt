@@ -318,7 +318,7 @@ namespace ClickIt.UI.Settings.Panels
         }
 
         private bool ShouldRenderUltimatumGroupSubmenuModifier(UltimatumModifierGroupEntry group, string modifier)
-            => group.Members.Contains(modifier, StringComparer.OrdinalIgnoreCase)
+            => group.Members.AsValueEnumerable().Contains(modifier, StringComparer.OrdinalIgnoreCase)
                 && SettingsUiRenderHelpers.MatchesSearch(_settings.UiState.UltimatumTakeRewardSearchFilter, modifier);
 
         private void DrawUltimatumGroupSubmenuModifierRow(string listId, string groupId, string modifier, bool moveToTakeReward)

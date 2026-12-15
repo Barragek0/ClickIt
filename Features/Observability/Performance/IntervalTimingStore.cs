@@ -38,14 +38,11 @@ internal sealed class IntervalTimingStore
     {
         lock (_lock)
         {
-            Dictionary<IntervalKind, IntervalTimingSnapshot> result = [];
-            foreach ((IntervalKind kind, ExpiringSampleBuffer buffer) in _buffers)
-            {
-                (double last, double avg, double max, long count) = buffer.Stats;
-                if (count > 0)
-                    result[kind] = new IntervalTimingSnapshot(last, avg, max, count);
-            }
-            return result;
+            return _buffers.AsValueEnumerable()
+                .Select(static entry => (entry.Key, Stats: entry.Value.Stats))
+                .Where(static entry => entry.Stats.SampleCount > 0)
+                .ToDictionary(static entry => entry.Key, static entry => new IntervalTimingSnapshot(
+                    entry.Stats.Last, entry.Stats.Average, entry.Stats.Max, entry.Stats.SampleCount));
         }
     }
 

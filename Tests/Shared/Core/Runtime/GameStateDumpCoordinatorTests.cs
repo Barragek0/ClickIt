@@ -5,6 +5,20 @@ namespace ClickIt.Tests.Core.Runtime
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void DumpAllTargets_PrioritizesHoverDataAndIncludesEveryTargetOnce()
+        {
+            var field = typeof(GameStateDumpCoordinator).GetField("AllDumpTargets", BindingFlags.NonPublic | BindingFlags.Static)!;
+            var targets = (GameStateDumpTarget[])field.GetValue(null)!;
+            targets.Take(6).Should().Equal(
+                GameStateDumpTarget.UiHoverImageDetails, GameStateDumpTarget.UiHoverGlobalTooltipText,
+                GameStateDumpTarget.UiHoverGlobalTooltip, GameStateDumpTarget.UiHoverTooltipTitle,
+                GameStateDumpTarget.UiHoverTooltip, GameStateDumpTarget.UiHover);
+            targets.Should().OnlyHaveUniqueItems().And.BeEquivalentTo(Enum.GetValues<GameStateDumpTarget>());
+            targets.Skip(6).Should().Equal(Enum.GetValues<GameStateDumpTarget>().Where(target => !targets.Take(6).Contains(target)));
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void DumpOptions_ListsRawTerrainGridsWithoutReadingTheirContents()
         {
             var probe = new RawTerrainProbe();
@@ -47,6 +61,24 @@ namespace ClickIt.Tests.Core.Runtime
                 && Equals(child.Value, "Component type expanded earlier in GameController"));
             children.Should().Contain(child => child.Name == "Component UnknownComponent (0x5678)"
                 && Equals(child.Value, "Component unavailable"));
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ElementTreeComponentSampling_UsesOrdinalNameOrder()
+        {
+            var entity = (DumpComponentProbe)RuntimeHelpers.GetUninitializedObject(typeof(DumpComponentProbe));
+            entity.CacheComp = new Dictionary<string, long> { ["zUnknown"] = 0, ["aUnknown"] = 0, ["AUnknown"] = 0 };
+            Type dumper = typeof(global::ClickIt.Shared.Diagnostics.ElementTree.ElementTreeDumper);
+            Type budgetType = dumper.GetNestedType("NodeBudget", BindingFlags.NonPublic)!;
+            object budget = Activator.CreateInstance(budgetType, nonPublic: true)!;
+            var nodes = new List<global::ClickIt.Shared.Diagnostics.ElementTree.ElementNodeSnapshot>();
+            dumper.GetMethod("AddEntityComponents", BindingFlags.Static | BindingFlags.NonPublic)!
+                .Invoke(null, ["root", entity, 0, budget, nodes]);
+
+            nodes.Should().ContainSingle();
+            nodes[0].Nodes.Select(static node => node.Name).Should().Equal("AUnknown", "aUnknown", "zUnknown");
+            nodes[0].Nodes.Should().OnlyContain(node => node.Properties.Any(property => property.IsError));
         }
 
         public sealed class DumpComponentProbe : Entity
@@ -97,6 +129,18 @@ namespace ClickIt.Tests.Core.Runtime
             string report = RuntimeObjectIntrospection.BuildReport(probe, GameStateDumpCoordinator.DelveDumpOptions);
 
             report.Should().Contain("Root.GridElement.Cells[0].Connections[0]: String = west");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UltimatumDump_PreservesTooltipAndSkipsModifierCollections()
+        {
+            var probe = new { Tooltip = "visible tooltip", Modifiers = "hidden modifier", ChoicesElements = "hidden choices" };
+
+            string report = RuntimeObjectIntrospection.BuildReport(probe, GameStateDumpCoordinator.UltimatumDumpOptions);
+
+            report.Should().Contain("Root.Tooltip").And.Contain("visible tooltip");
+            report.Should().NotContain("hidden modifier").And.NotContain("hidden choices");
         }
 
         [TestMethod]

@@ -4,6 +4,21 @@ namespace ClickIt.Tests.Features.Click
     public class UltimatumUiTreeResolverTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void KnownModifierNames_ContainsBothCatalogsWithCaseInsensitiveLookup()
+        {
+            var field = typeof(UltimatumUiTreeResolver).GetField("KnownModifierNames", BindingFlags.NonPublic | BindingFlags.Static)!;
+            var names = (HashSet<string>)field.GetValue(null)!;
+            var expected = UltimatumModifiersConstants.AllModifierNames
+                .Concat(UltimatumModifiersConstants.AllModifierNamesWithStages)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            names.Should().BeEquivalentTo(expected);
+            foreach (string name in expected)
+                names.Contains(name.ToUpperInvariant()).Should().BeTrue(name);
+        }
+
+        [TestMethod]
         public void GetUltimatumOptions_ReturnsEmptyAndLogs_WhenLabelIsNull()
         {
             List<string> diagnostics = [];

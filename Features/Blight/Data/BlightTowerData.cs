@@ -190,16 +190,9 @@ internal static class BlightTowerData
 
     private static (string Prefix, BlightTowerType Type)[] BuildFoundationPrefixes()
     {
-        List<(string, BlightTowerType)> result = [];
-        for (int i = 0; i < Catalog.Length; i++)
-        {
-            BlightTowerInfo e = Catalog[i];
-            if (e.Specialization != TowerSpecialization.None || e.Id == BlightTowerId.EmptyNode)
-                continue;
-            if (!e.DatId.EndsWith("Tower1", StringComparison.Ordinal))
-                continue;
-            result.Add((e.DatId[..^"Tower1".Length], e.Type)); // "ChillingTower1" → "Chilling"
-        }
-        return [.. result];
+        return Catalog.AsValueEnumerable()
+            .Where(static entry => entry.Specialization == TowerSpecialization.None && entry.Id != BlightTowerId.EmptyNode
+                && entry.DatId.EndsWith("Tower1", StringComparison.Ordinal))
+            .Select(static entry => (entry.DatId[..^"Tower1".Length], entry.Type)).ToArray();
     }
 }

@@ -6,6 +6,28 @@ public class BlightChestTransitionSuppressionTests
     private const string BlightChestPath = "Metadata/Chests/BlightChestObject";
 
     [TestMethod]
+    [TestCategory("Regression")]
+    public void PruneStaleEntries_RemovesExpiredAtBoundaryBeforeOldestOverflow()
+    {
+        var suppression = new BlightChestTransitionSuppression();
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var entries = (Dictionary<long, long>)typeof(BlightChestTransitionSuppression).GetField("_noClickUntilMs", flags)!.GetValue(suppression)!;
+        MethodInfo prune = typeof(BlightChestTransitionSuppression).GetMethod("PruneStaleEntries", flags)!;
+        entries[1] = 999;
+        entries[2] = 1000;
+        for (int i = 3; i <= 258; i++)
+            entries[i] = 2000 + i;
+
+        prune.Invoke(suppression, [1000L]);
+        entries.Should().HaveCount(256).And.NotContainKey(1).And.NotContainKey(2);
+        entries.Should().ContainKey(3);
+
+        entries[259] = 2259;
+        prune.Invoke(suppression, [1000L]);
+        entries.Should().HaveCount(256).And.NotContainKey(3).And.ContainKey(259);
+    }
+
+    [TestMethod]
     public void ShouldSuppressBlightChestClick_ReturnsFalse_ForNullLabel()
     {
         var suppression = new BlightChestTransitionSuppression();

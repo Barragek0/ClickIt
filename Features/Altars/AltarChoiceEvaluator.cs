@@ -230,13 +230,7 @@ namespace ClickIt.Features.Altars
                 ? (isUpside ? weights.GetTopUpsideWeights() : weights.GetTopDownsideWeights())
                 : (isUpside ? weights.GetBottomUpsideWeights() : weights.GetBottomDownsideWeights());
 
-            for (int i = 0; i < values.Length; i++)
-            {
-                if (predicate(values[i]))
-                    return true;
-            }
-
-            return false;
+            return values.AsValueEnumerable().Any(predicate);
         }
     }
 }

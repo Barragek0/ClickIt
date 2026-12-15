@@ -158,29 +158,30 @@ internal static class BlightLockdownPlanner
 
         List<BlightPlanStep> steps = [];
         HashSet<BlightCachedTower> reserved = [];
-        BlightCachedTower[] ordered = [.. towers
+        BlightCachedTower[] ordered = towers
             .OrderBy(tower => NumVector2.DistanceSquared(tower.WorldPosition, player))
             .ThenBy(tower => tower.WorldPosition.X)
-            .ThenBy(tower => tower.WorldPosition.Y)];
-        Lane[] needsChilling = [.. lanes.Where(lane => !lane.IsCold || lane.IsPhysical)];
-        Lane[] needsSeismic = [.. lanes.Where(lane => !lane.IsPhysical || lane.IsCold)];
-        Lane[] coldLanes = [.. lanes.Where(lane => lane.IsCold)];
-        Lane[] physicalLanes = [.. lanes.Where(lane => lane.IsPhysical)];
+            .ThenBy(tower => tower.WorldPosition.Y).ToArray();
+        Lane[] needsChilling = lanes.Where(static lane => !lane.IsCold || lane.IsPhysical).ToArray();
+        Lane[] needsSeismic = lanes.Where(static lane => !lane.IsPhysical || lane.IsCold).ToArray();
+        Lane[] coldLanes = lanes.Where(static lane => lane.IsCold).ToArray();
+        Lane[] physicalLanes = lanes.Where(static lane => lane.IsPhysical).ToArray();
         int seismicRadius = BlightService.GetCoverageRadiusForLevel(BlightTowerType.Seismic, 1);
         float seismicRadiusSq = seismicRadius * seismicRadius;
         HashSet<BlightCachedTower> uniqueSeismicSites = [];
         foreach (Lane lane in needsSeismic)
         {
-            if (ordered.Any(tower => tower.UpgradeLevel > 0 && tower.TowerType == BlightTowerType.Seismic && Covers(tower, lane, seismicRadiusSq)))
+            if (ordered.AsValueEnumerable().Any(tower => tower.UpgradeLevel > 0 && tower.TowerType == BlightTowerType.Seismic && Covers(tower, lane, seismicRadiusSq)))
                 continue;
-            BlightCachedTower[] sites = [.. ordered.Where(tower => tower.UpgradeLevel == 0
-                && Covers(tower, lane, seismicRadiusSq)).Take(2)];
+            BlightCachedTower[] sites = ordered.AsValueEnumerable().Where(tower => tower.UpgradeLevel == 0
+                && Covers(tower, lane, seismicRadiusSq)).Take(2).ToArray();
             if (sites.Length == 1)
                 uniqueSeismicSites.Add(sites[0]);
         }
         var chilling = Assign(BlightTowerType.Chilling, needsChilling, defer: uniqueSeismicSites);
         var seismic = Assign(BlightTowerType.Seismic, needsSeismic);
-        Lane[] supportTargets = [.. chilling.Concat(seismic).Select(tower => new Lane([tower.WorldPosition], false))];
+        Lane[] supportTargets = chilling.AsValueEnumerable().Concat(seismic.AsValueEnumerable())
+            .Select(static tower => new Lane([tower.WorldPosition], false)).ToArray();
         var empowering = Assign(BlightTowerType.Empowering, supportTargets);
 
         // Give every route its initial control towers before rushing the towers on
@@ -189,28 +190,35 @@ internal static class BlightLockdownPlanner
         BuildTierOne(seismic, BlightTowerType.Seismic);
 
         int chillingRadius = BlightService.GetCoverageRadiusForLevel(BlightTowerType.Chilling, 1);
-        var urgentChilling = chilling.Where(tower => physicalLanes.Any(lane => Covers(tower, lane, chillingRadius * chillingRadius))).ToHashSet();
-        var urgentSeismic = seismic.Where(tower => coldLanes.Any(lane => Covers(tower, lane, seismicRadiusSq))).ToHashSet();
-        var urgentControl = urgentChilling.Concat(urgentSeismic).ToArray();
-        var urgentEmpowering = empowering.Where(tower =>
+        var urgentChilling = chilling.AsValueEnumerable().Where(tower => physicalLanes.AsValueEnumerable().Any(lane => Covers(tower, lane, chillingRadius * chillingRadius))).ToHashSet();
+        var urgentSeismic = seismic.AsValueEnumerable().Where(tower => coldLanes.AsValueEnumerable().Any(lane => Covers(tower, lane, seismicRadiusSq))).ToHashSet();
+        var urgentControl = urgentChilling.AsValueEnumerable().Concat(urgentSeismic.AsValueEnumerable()).ToArray();
+        var urgentEmpowering = empowering.AsValueEnumerable().Where(tower =>
         {
             int radius = BlightService.GetCoverageRadiusForLevel(BlightTowerType.Empowering, Math.Clamp(tower.UpgradeLevel, 1, 3));
-            return urgentControl.Any(control => NumVector2.DistanceSquared(tower.WorldPosition, control.WorldPosition) <= radius * radius);
+            return urgentControl.AsValueEnumerable().Any(control => NumVector2.DistanceSquared(tower.WorldPosition, control.WorldPosition) <= radius * radius);
         }).ToHashSet();
 
-        BuildTierOne(empowering.Where(urgentEmpowering.Contains), BlightTowerType.Empowering);
-        Upgrade(chilling.Where(urgentChilling.Contains), BlightTowerType.Chilling, 3);
-        Upgrade(seismic.Where(urgentSeismic.Contains), BlightTowerType.Seismic, 3);
-        Upgrade(empowering.Where(urgentEmpowering.Contains), BlightTowerType.Empowering, 3);
-        Upgrade(chilling.Where(tower => !urgentChilling.Contains(tower)), BlightTowerType.Chilling, 3);
-        Upgrade(seismic.Where(tower => !urgentSeismic.Contains(tower)), BlightTowerType.Seismic, 3);
-        BuildTierOne(empowering.Where(tower => !urgentEmpowering.Contains(tower)), BlightTowerType.Empowering);
+        BlightCachedTower[] urgentEmpoweringTowers = empowering.AsValueEnumerable().Where(urgentEmpowering.Contains).ToArray();
+        BlightCachedTower[] ordinaryEmpoweringTowers = empowering.AsValueEnumerable().Where(tower => !urgentEmpowering.Contains(tower)).ToArray();
+        BlightCachedTower[] urgentChillingTowers = chilling.AsValueEnumerable().Where(urgentChilling.Contains).ToArray();
+        BlightCachedTower[] ordinaryChillingTowers = chilling.AsValueEnumerable().Where(tower => !urgentChilling.Contains(tower)).ToArray();
+        BlightCachedTower[] urgentSeismicTowers = seismic.AsValueEnumerable().Where(urgentSeismic.Contains).ToArray();
+        BlightCachedTower[] ordinarySeismicTowers = seismic.AsValueEnumerable().Where(tower => !urgentSeismic.Contains(tower)).ToArray();
+
+        BuildTierOne(urgentEmpoweringTowers, BlightTowerType.Empowering);
+        Upgrade(urgentChillingTowers, BlightTowerType.Chilling, 3);
+        Upgrade(urgentSeismicTowers, BlightTowerType.Seismic, 3);
+        Upgrade(urgentEmpoweringTowers, BlightTowerType.Empowering, 3);
+        Upgrade(ordinaryChillingTowers, BlightTowerType.Chilling, 3);
+        Upgrade(ordinarySeismicTowers, BlightTowerType.Seismic, 3);
+        BuildTierOne(ordinaryEmpoweringTowers, BlightTowerType.Empowering);
 
         List<BlightPlanStep> damageSteps = [];
         (int coveredSegments, int totalSegments) = AssignDamage(damageSteps);
         int nextDamageStep = 0;
         if (urgentControl.Length > 0 && damageSteps.Count > 0
-            && !ordered.Any(tower => tower.TowerType == damage.TowerType && tower.UpgradeLevel >= damage.MaxUpgradeLevel))
+            && !ordered.AsValueEnumerable().Any(tower => tower.TowerType == damage.TowerType && tower.UpgradeLevel >= damage.MaxUpgradeLevel))
         {
             // Get damage going early while every route already has its planned control
             // and support placements. Follow the same damage priority as the rest of the plan.
@@ -218,7 +226,7 @@ internal static class BlightLockdownPlanner
             while (nextDamageStep < damageSteps.Count && damageSteps[nextDamageStep].FoundationPosition == firstDamageTower)
                 steps.Add(damageSteps[nextDamageStep++]);
         }
-        Upgrade(empowering.Where(tower => !urgentEmpowering.Contains(tower)), BlightTowerType.Empowering, 3);
+        Upgrade(ordinaryEmpoweringTowers, BlightTowerType.Empowering, 3);
         for (; nextDamageStep < damageSteps.Count; nextDamageStep++)
             steps.Add(damageSteps[nextDamageStep]);
 
@@ -254,7 +262,7 @@ internal static class BlightLockdownPlanner
                 {
                     if (tower.UpgradeLevel != 0 || reserved.Contains(tower))
                         continue;
-                    int count = uncovered.Count(lane => Covers(tower, lane, radiusSq));
+                    int count = uncovered.AsValueEnumerable().Count(lane => Covers(tower, lane, radiusSq));
                     bool deferred = defer?.Contains(tower) == true;
                     if (count == 0 || (best != null && (deferred == bestDeferred ? count <= bestCount : deferred)))
                         continue;
@@ -275,18 +283,18 @@ internal static class BlightLockdownPlanner
         {
             HashSet<NumVector2> uncovered = damageSegments != null
                 ? [.. damageSegments]
-                : [.. lanes.SelectMany(lane => lane.Segments)];
+                : lanes.SelectMany(static lane => lane.Segments).ToHashSet();
             int total = uncovered.Count;
             int finalRadius = damage.Specialization >= 0
                 ? BlightService.GetCoverageRadius(BlightTowerData.FindRadius(
                     BlightTowerData.GetSpecializationTowerId(damage.TowerType, (TowerSpecialization)damage.Specialization)))
                 : BlightService.GetCoverageRadiusForLevel(damage.TowerType, damage.MaxUpgradeLevel);
             NumVector2 origin = pump ?? player;
-            BlightCachedTower[] byPriority = [.. ordered
+            BlightCachedTower[] byPriority = ordered.AsValueEnumerable()
                 .OrderBy(ControlDistance)
                 .ThenBy(tower => NumVector2.DistanceSquared(tower.WorldPosition, origin))
                 .ThenBy(tower => tower.WorldPosition.X)
-                .ThenBy(tower => tower.WorldPosition.Y)];
+                .ThenBy(tower => tower.WorldPosition.Y).ToArray();
 
             // Use existing damage towers first. Account for queued upgrades at their
             // final range so a foundation is only taken for a remaining coverage gap.
@@ -321,10 +329,10 @@ internal static class BlightLockdownPlanner
 
             float ControlDistance(BlightCachedTower tower)
             {
-                float chill = chilling.Count == 0 ? 0f : chilling.Min(control =>
+                float chill = chilling.Count == 0 ? 0f : chilling.AsValueEnumerable().Min(control =>
                     NumVector2.DistanceSquared(tower.WorldPosition, control.WorldPosition)) /
                     MathF.Pow(BlightService.GetCoverageRadiusForLevel(BlightTowerType.Chilling, 3), 2);
-                float stun = seismic.Count == 0 ? 0f : seismic.Min(control =>
+                float stun = seismic.Count == 0 ? 0f : seismic.AsValueEnumerable().Min(control =>
                     NumVector2.DistanceSquared(tower.WorldPosition, control.WorldPosition)) /
                     MathF.Pow(BlightService.GetCoverageRadiusForLevel(BlightTowerType.Seismic, 3), 2);
                 return Math.Max(chill, stun);
@@ -352,8 +360,8 @@ internal static class BlightLockdownPlanner
 
     private static List<BlightPlanStep> RushControlTowers(List<BlightPlanStep> steps, BlightTowerType damageType)
     {
-        var towerSteps = steps.Where(step => step.TowerType != damageType)
-            .ToLookup(step => step.FoundationPosition);
+        var towerSteps = steps.AsValueEnumerable().Where(step => step.TowerType != damageType)
+            .ToLookup(static step => step.FoundationPosition);
         HashSet<NumVector2> emitted = [];
         List<BlightPlanStep> ordered = new(steps.Count);
 
@@ -361,7 +369,7 @@ internal static class BlightLockdownPlanner
         // already under construction before placing new foundations.
         foreach (var group in towerSteps)
         {
-            if (group.First().Action == BlightPlanAction.Upgrade)
+            if (group.AsValueEnumerable().First().Action == BlightPlanAction.Upgrade)
             {
                 emitted.Add(group.Key);
                 ordered.AddRange(group);

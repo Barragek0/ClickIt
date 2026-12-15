@@ -166,6 +166,9 @@ namespace ClickIt.Tests.Features.Labels.Classification
         [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow("Metadata/Chests/StrongBoxes/Arcanist", true)]
+        [DataRow("Metadata/Chests/StrongBoxes/ArcanistExpedition", false)]
+        [DataRow("Metadata/Chests/StrongBoxes/Arcanist/expedition", false)]
+        [DataRow("Metadata/Chests/StrongBoxes/ArcanistExpeditionExtra", true)]
         [DataRow("Metadata/Monsters/ExampleUnique", false)]
         public void ShouldClickStrongbox_RequiresStrongboxPath_ForUniqueIdentifier(string path, bool expected)
         {

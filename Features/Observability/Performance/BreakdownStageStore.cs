@@ -12,15 +12,9 @@ internal sealed class BreakdownStageStore
     internal BreakdownStageStore(bool trackTiming, params string[] stageNames)
     {
         _stageNames = stageNames;
-        _bytes = new AllocationSampleWindow[stageNames.Length];
-        for (int i = 0; i < _bytes.Length; i++)
-            _bytes[i] = new AllocationSampleWindow();
+        _bytes = ValueEnumerable.Range(0, stageNames.Length).Select(static _ => new AllocationSampleWindow()).ToArray();
         if (trackTiming)
-        {
-            _times = new StageTimingSamples[stageNames.Length];
-            for (int i = 0; i < _times.Length; i++)
-                _times[i] = new StageTimingSamples();
-        }
+            _times = ValueEnumerable.Range(0, stageNames.Length).Select(static _ => new StageTimingSamples()).ToArray();
     }
 
     internal void Record(ReadOnlySpan<long> stageBytes, ReadOnlySpan<double> stageMs)

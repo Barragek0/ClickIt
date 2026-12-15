@@ -36,10 +36,7 @@ namespace ClickIt.UI.Settings
                 HashSet<string> source = moveToClick ? settings.ItemTypeBlacklistIds : settings.ItemTypeWhitelistIds;
                 if (moveToClick ? !settings.ClickItems.Value : settings.ClickItems.Value)
                     return true;
-                foreach (ItemCategoryDefinition category in ItemCategoryCatalog.All)
-                    if (category.IsAvailable(isPoE2) && source.Contains(category.Id))
-                        return true;
-                return false;
+                return ItemCategoryCatalog.All.AsValueEnumerable().Any(category => category.IsAvailable(isPoE2) && source.Contains(category.Id));
             }
         }
 
@@ -76,10 +73,7 @@ namespace ClickIt.UI.Settings
             lock (settings.StrongboxFilterSync)
             {
                 HashSet<string> source = moveToClick ? settings.StrongboxDontClickIds : settings.StrongboxClickIds;
-                foreach (ClickItSettings.StrongboxFilterEntry entry in ClickItSettings.StrongboxTableEntries)
-                    if (entry.IsAvailable(isPoE2) && source.Contains(entry.Id))
-                        return true;
-                return false;
+                return ClickItSettings.StrongboxTableEntries.AsValueEnumerable().Any(entry => entry.IsAvailable(isPoE2) && source.Contains(entry.Id));
             }
         }
 
@@ -113,7 +107,7 @@ namespace ClickIt.UI.Settings
                         continue;
                     settings.StrongboxClickIds.Remove(entry.Id);
                     settings.StrongboxDontClickIds.Remove(entry.Id);
-                    (ClickItSettings.StrongboxDefaultClickIds.Contains(entry.Id, StringComparer.OrdinalIgnoreCase)
+                    (ClickItSettings.StrongboxDefaultClickIds.AsValueEnumerable().Contains(entry.Id, StringComparer.OrdinalIgnoreCase)
                         ? settings.StrongboxClickIds : settings.StrongboxDontClickIds).Add(entry.Id);
                 }
             }
@@ -148,7 +142,7 @@ namespace ClickIt.UI.Settings
                 }
 
                 string[] visibleDefaults = MechanicPriorityCatalog.DefaultOrderIds
-                    .Where(static id => IsPriorityVisible(id, isPoE2: true)).ToArray();
+                    .AsValueEnumerable().Where(static id => IsPriorityVisible(id, isPoE2: true)).ToArray();
                 int next = 0;
                 for (int i = 0; i < settings.MechanicPriorityOrder.Count; i++)
                     if (IsPriorityVisible(settings.MechanicPriorityOrder[i], isPoE2: true))

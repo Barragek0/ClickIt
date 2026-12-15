@@ -207,7 +207,7 @@ namespace ClickIt.UI.Settings.Panels
             if (!ReferenceEquals(entries, _cachedEntries))
             {
                 _cachedEntries = entries;
-                _visibleEntries = entries.Where(static entry => MechanicSettingsVisibility.IsVisible(entry, MechanicSettingsVisibility.IsPoE2)).ToArray();
+                _visibleEntries = entries.AsValueEnumerable().Where(static entry => MechanicSettingsVisibility.IsVisible(entry, MechanicSettingsVisibility.IsPoE2)).ToArray();
             }
             return _visibleEntries!;
         }
@@ -490,7 +490,7 @@ namespace ClickIt.UI.Settings.Panels
 
         internal static bool IsSharedFilterVisible(IReadOnlyList<MechanicToggleTableEntry> entries, string rowId, string filter)
         {
-            MechanicToggleGroupEntry? group = MechanicToggleGroups.FirstOrDefault(item => item.Id == rowId);
+            MechanicToggleGroupEntry? group = MechanicToggleGroups.AsValueEnumerable().FirstOrDefault(item => item.Id == rowId);
             if (group is not null)
                 return ClickItSettings.ShouldRenderMechanicGroup(group, entries, false, filter)
                     || ClickItSettings.ShouldRenderMechanicGroup(group, entries, true, filter);
@@ -607,19 +607,13 @@ namespace ClickIt.UI.Settings.Panels
 
             string filter = _settings.UiState.MechanicsSearchFilter;
             string chestFilter = basic ? _settings.UiState.BasicChestSearchFilter : _settings.UiState.LeagueChestSearchFilter;
-            string[] subgroups = [.. GetOrderedSubgroupNames(groupEntries), otherName];
-            var sections = subgroups.Select(name => (Name: name, Entries: groupEntries.Where(entry =>
-                (name == otherName ? string.IsNullOrWhiteSpace(entry.Subgroup) : string.Equals(entry.Subgroup, name, StringComparison.OrdinalIgnoreCase))
-                && SettingsUiRenderHelpers.MatchesSearch(filter, groupName, name, entry.DisplayName)
-                && SettingsUiRenderHelpers.MatchesSearch(chestFilter, groupName, name, entry.DisplayName)).ToArray()))
-                .Where(section => section.Entries.Length > 0).ToArray();
+            var sections = BuildChestSections(groupEntries, otherName, groupName, filter, chestFilter);
 
             bool firstSection = true;
             foreach (var section in sections)
             {
                 // Capture both sides before drawing either column so a transferred entry appears once per frame.
-                MechanicToggleTableEntry[] click = section.Entries.Where(entry => entry.Node.Value).ToArray();
-                MechanicToggleTableEntry[] dontClick = section.Entries.Where(entry => !entry.Node.Value).ToArray();
+                (MechanicToggleTableEntry[] click, MechanicToggleTableEntry[] dontClick) = SplitChestSectionEntries(section.Entries);
                 ImGui.TableNextRow();
                 if (ImGui.TableSetColumnIndex(0))
                 {
@@ -651,6 +645,22 @@ namespace ClickIt.UI.Settings.Panels
                 ImGui.Unindent();
             }
         }
+
+        internal static (string Name, MechanicToggleTableEntry[] Entries)[] BuildChestSections(
+            List<MechanicToggleTableEntry> groupEntries, string otherName, string groupName, string filter, string chestFilter)
+        {
+            string[] subgroups = [.. GetOrderedSubgroupNames(groupEntries), otherName];
+            return subgroups.AsValueEnumerable().Select(name => (Name: name, Entries: groupEntries.AsValueEnumerable().Where(entry =>
+                (name == otherName ? string.IsNullOrWhiteSpace(entry.Subgroup) : string.Equals(entry.Subgroup, name, StringComparison.OrdinalIgnoreCase))
+                && SettingsUiRenderHelpers.MatchesSearch(filter, groupName, name, entry.DisplayName)
+                && SettingsUiRenderHelpers.MatchesSearch(chestFilter, groupName, name, entry.DisplayName)).ToArray()))
+                .Where(static section => section.Entries.Length > 0).ToArray();
+        }
+
+        internal static (MechanicToggleTableEntry[] Click, MechanicToggleTableEntry[] DontClick) SplitChestSectionEntries(
+            MechanicToggleTableEntry[] entries)
+            => (entries.AsValueEnumerable().Where(static entry => entry.Node.Value).ToArray(),
+                entries.AsValueEnumerable().Where(static entry => !entry.Node.Value).ToArray());
 
         private void DrawChestFilterControls(string groupId, ref string filter)
         {
@@ -698,7 +708,7 @@ namespace ClickIt.UI.Settings.Panels
             }
         }
 
-        private void DrawGroupedMechanicSubmenu(string listId, MechanicToggleGroupEntry group, IReadOnlyList<MechanicToggleTableEntry> entries)
+        private void DrawGroupedMechanicSubmenu(string listId, MechanicToggleGroupEntry group, List<MechanicToggleTableEntry> entries)
         {
             DrawMechanicSubgroups(
                 listId,
@@ -712,7 +722,7 @@ namespace ClickIt.UI.Settings.Panels
             string listId,
             string groupId,
             string groupDisplayName,
-            IReadOnlyList<MechanicToggleTableEntry> entries,
+            List<MechanicToggleTableEntry> entries,
             Action<string>? drawSubgroupExtraSettings = null)
         {
             string[] subgroupNames = GetOrderedSubgroupNames(entries);
@@ -754,37 +764,15 @@ namespace ClickIt.UI.Settings.Panels
             return groupedEntries;
         }
 
-        private static string[] GetOrderedSubgroupNames(IReadOnlyList<MechanicToggleTableEntry> entries)
-        {
-            List<string> subgroupNames = [];
-            HashSet<string> seenNames = new(StringComparer.OrdinalIgnoreCase);
+        private static string[] GetOrderedSubgroupNames(List<MechanicToggleTableEntry> entries)
+            => entries.AsValueEnumerable().Select(static entry => entry.Subgroup)
+                .Where(static name => !string.IsNullOrWhiteSpace(name))
+                .Select(static name => name!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(static name => name, StringComparer.OrdinalIgnoreCase).ToArray();
 
-            for (int i = 0; i < entries.Count; i++)
-            {
-                string? subgroupName = entries[i].Subgroup;
-                if (string.IsNullOrWhiteSpace(subgroupName) || !seenNames.Add(subgroupName))
-                    continue;
-
-                subgroupNames.Add(subgroupName);
-            }
-
-            subgroupNames.Sort(StringComparer.OrdinalIgnoreCase);
-            return [.. subgroupNames];
-        }
-
-        private static MechanicToggleTableEntry[] GetSubgroupEntries(IReadOnlyList<MechanicToggleTableEntry> entries, string subgroupName)
-        {
-            List<MechanicToggleTableEntry> subgroupEntries = [];
-
-            for (int i = 0; i < entries.Count; i++)
-            {
-                MechanicToggleTableEntry entry = entries[i];
-                if (string.Equals(entry.Subgroup, subgroupName, StringComparison.OrdinalIgnoreCase))
-                    subgroupEntries.Add(entry);
-            }
-
-            return [.. subgroupEntries];
-        }
+        private static MechanicToggleTableEntry[] GetSubgroupEntries(List<MechanicToggleTableEntry> entries, string subgroupName)
+            => entries.AsValueEnumerable().Where(entry => string.Equals(entry.Subgroup, subgroupName, StringComparison.OrdinalIgnoreCase)).ToArray();
 
         private bool TryBeginMechanicSubgroupTree(
             string listId,

@@ -3,6 +3,29 @@ namespace ClickIt.Tests.Features.Blight;
 [TestClass]
 public class BlightEntityCachePerformanceTests
 {
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(1, 0f, true)]
+    [DataRow(1, 10000f, false)]
+    [DataRow(4, 0f, false)]
+    public void CoverageProbe_OnlyEmpowersWhenEligibleSupportReachesTower(int supportLevel, float supportX, bool expected)
+    {
+        var service = new BlightService(new ClickItSettings());
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var cache = (BlightEntityCache)typeof(BlightService).GetField("_cache", flags)!.GetValue(service)!;
+        var towers = (List<BlightCachedTower>)typeof(BlightEntityCache).GetField("_knownTowers", flags)!.GetValue(cache)!;
+        towers.Add(new BlightCachedTower(NumVector2.Zero, BlightTowerType.Chilling, 1) { Radius = 100 });
+        towers.Add(new BlightCachedTower(new NumVector2(supportX, 0), BlightTowerType.Empowering, supportLevel) { Radius = 100 });
+        var probe = (Func<NumVector2, (bool chilling, bool seismic, bool fireball, bool empowering, bool shockNova, bool summoning,
+            bool empoweredChilling, bool empoweredSummoning, bool empoweredSeismic)>)typeof(BlightEntityCache)
+            .GetMethod("BuildCoverageProbe", flags)!.Invoke(cache, null)!;
+
+        var coverage = probe(NumVector2.Zero);
+
+        coverage.chilling.Should().BeTrue();
+        coverage.empoweredChilling.Should().Be(expected);
+    }
+
     [TestMethod]
     public void ComputeCoverageDataSignature_IsDeterministic_ForIdenticalData()
     {

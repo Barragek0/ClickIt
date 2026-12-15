@@ -72,6 +72,32 @@ namespace ClickIt.Tests.Features.Click.Interaction
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void RuntimeOverlap_LargeBlockerRemainsEffectiveAndRechecksVisibility()
+        {
+            var resolver = new LabelClickPointResolver(new ClickItSettings());
+            var target = new LabelProbe { Label = new OverlapFrameProbe { Rect = new RectangleF(100, 100, 80, 20) } };
+            var largeFrame = new OverlapFrameProbe { Rect = new RectangleF(-10000, -10000, 20000, 20000) };
+            var blocker = new LabelProbe { Label = largeFrame, ItemOnGround = EntityProbeFactory.Create(path: "Metadata/MiscellaneousObjects/Expedition2/Expedition2Encounter") };
+            LabelOnGround[] labels = [target, blocker];
+
+            resolver.IsLabelFullyOverlapped(target, labels).Should().BeTrue();
+            largeFrame.IsVisible = false;
+            resolver.IsLabelFullyOverlapped(target, labels).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RuntimeOverlap_LargeTargetStillChecksNormalBlockers()
+        {
+            var resolver = new LabelClickPointResolver(new ClickItSettings());
+            var target = new LabelProbe { Label = new OverlapFrameProbe { Rect = new RectangleF(-10000, -10000, 20000, 20000) } };
+            var blocker = new LabelProbe { Label = new OverlapFrameProbe { Rect = new RectangleF(-10000, -10000, 20000, 20000) } };
+
+            resolver.IsLabelFullyOverlapped(target, [target, blocker]).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void RuntimeOverlap_IgnoresCompletedUltimatumRootWhilePreservingActiveOverlay()
         {
             var resolver = new LabelClickPointResolver(new ClickItSettings());

@@ -37,7 +37,7 @@ namespace ClickIt.Features.Click.Runtime
         internal static PathMovementMode ResolveBindings(IReadOnlyList<MovementShortcut> shortcuts, out MovementBindings bindings)
         {
             bindings = default;
-            if (!shortcuts.Any(s => s.Usage == 0))
+            if (!shortcuts.Any(static s => s.Usage == 0))
                 return PathMovementMode.Click;
             MovementShortcut[] selected = new MovementShortcut[4];
             for (int i = 0; i < selected.Length; i++)
@@ -47,7 +47,7 @@ namespace ClickIt.Features.Click.Runtime
                     return PathMovementMode.Unreadable;
                 selected[i] = matches[0];
             }
-            if (selected.Select(s => (s.Key, s.Modifier)).Distinct().Count() != 4)
+            if (selected.AsValueEnumerable().Select(static s => (s.Key, s.Modifier)).Distinct().Count() != 4)
                 return PathMovementMode.Unreadable;
             bindings = new(selected[0], selected[1], selected[2], selected[3]);
             return PathMovementMode.Keyboard;

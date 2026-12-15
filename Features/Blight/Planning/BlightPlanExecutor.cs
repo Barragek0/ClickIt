@@ -843,16 +843,10 @@ internal sealed class BlightPlanExecutor
         if (datId.Equals(targetId, StringComparison.OrdinalIgnoreCase))
             return false; // the chosen spec — correct
 
-        for (int i = 0; i < BlightTowerData.Catalog.Length; i++)
-        {
-            BlightTowerInfo info = BlightTowerData.Catalog[i];
-            if (info.Type == type
+        return BlightTowerData.Catalog.AsValueEnumerable().Any(info => info.Type == type
                 && info.Specialization != TowerSpecialization.None
                 && info.Specialization != spec
-                && datId.Equals(info.DatId, StringComparison.OrdinalIgnoreCase))
-                return true; // dat id names a DIFFERENT spec tower — wrong click
-        }
-        return false;
+                && datId.Equals(info.DatId, StringComparison.OrdinalIgnoreCase));
     }
 
     internal static bool PathShowsOtherSpecialization(string path, BlightTowerType type, TowerSpecialization spec)
@@ -863,16 +857,10 @@ internal sealed class BlightPlanExecutor
         if (targetId.Length > 0 && path.Contains(targetId, StringComparison.OrdinalIgnoreCase))
             return false; // the chosen spec — correct
 
-        for (int i = 0; i < BlightTowerData.Catalog.Length; i++)
-        {
-            BlightTowerInfo info = BlightTowerData.Catalog[i];
-            if (info.Type == type
+        return BlightTowerData.Catalog.AsValueEnumerable().Any(info => info.Type == type
                 && info.Specialization != TowerSpecialization.None
                 && info.Specialization != spec
-                && path.Contains(info.DatId, StringComparison.OrdinalIgnoreCase))
-                return true; // path names a DIFFERENT spec tower — wrong click
-        }
-        return false;
+                && path.Contains(info.DatId, StringComparison.OrdinalIgnoreCase));
     }
 
     // A plain upgrade must never click a spec button — that button means the tower is already at max plain, so the step is complete and clicking would over-upgrade it.

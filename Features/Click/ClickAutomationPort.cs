@@ -111,7 +111,15 @@ namespace ClickIt.Features.Click
                 PointIsInClickableArea: pointIsInClickableArea,
                 LogMessage: message => errorHandler.LogMessage(message),
                 FreezeDebugTelemetrySnapshot: freezeDebugTelemetrySnapshot));
-            _interactionExecutor = new InteractionExecutor(settings, performanceMonitor, inputHandler.IsClickHotkeyActiveForCurrentInputState, GameWindowRectResolver.Resolve, errorHandler, () => inputHandler.IsInputAvailable, inputHandler.TryDispatchInput);
+            _interactionExecutor = new InteractionExecutor(settings, performanceMonitor, inputHandler.IsClickHotkeyActiveForCurrentInputState, GameWindowRectResolver.Resolve, errorHandler, () => inputHandler.IsInputAvailable, inputHandler.TryDispatchInput,
+                (notes, timestamp) => ClickAutomationSupport.PublishClickSnapshot(ClickDebugSnapshot.Empty with
+                {
+                    HasData = true,
+                    Stage = "InputSent",
+                    Notes = notes,
+                    TimestampMs = Environment.TickCount64,
+                    MonotonicTimestamp = timestamp
+                }), ClickAutomationSupport.ShouldCaptureClickDebug);
             _inputHandler.IsPortalScrollWaiting = IsPortalScrollWaiting;
             LockedInteractionDispatcher = new LockedInteractionDispatcher(_interactionExecutor, InputHandler.IsPOEActive, IsPortalScrollWaiting,
                 () => inputHandler.IsInputAvailable && settings.Enable.Value, _isAutomaticInputActive,
@@ -162,7 +170,10 @@ namespace ClickIt.Features.Click
         }
 
         internal void ObserveSimulacrumRound()
-            => ChestLootSettlement.ObserveSimulacrumRound(Environment.TickCount64);
+        {
+            if (!HostGame.IsPoE2)
+                ChestLootSettlement.ObserveSimulacrumRound(Environment.TickCount64);
+        }
 
         internal bool TryClickManualUiHoverLabel(IReadOnlyList<LabelOnGround>? allLabels)
         {

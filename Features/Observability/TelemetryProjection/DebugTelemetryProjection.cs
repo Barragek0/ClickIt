@@ -55,7 +55,7 @@ namespace ClickIt.Features.Observability.TelemetryProjection
                 ? settings?.Enable.Value == true ? delve.GetTelemetry() : DelveTelemetrySnapshot.Inactive
                 : DelveTelemetrySnapshot.Empty, DelveTelemetrySnapshot.Empty);
             if (projectionErrors.Count > 0)
-                errorTelemetry = errorTelemetry with { RecentErrors = errorTelemetry.RecentErrors.Concat(projectionErrors).ToArray() };
+                errorTelemetry = errorTelemetry with { RecentErrors = errorTelemetry.RecentErrors.AsValueEnumerable().Concat(projectionErrors.AsValueEnumerable()).ToArray() };
 
             return new DebugTelemetrySnapshot(
                 Click: clickTelemetry,

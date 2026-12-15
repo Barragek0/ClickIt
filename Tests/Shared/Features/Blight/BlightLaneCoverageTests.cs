@@ -4,6 +4,36 @@ namespace ClickIt.Tests.Features.Blight;
 public class BlightLaneCoverageTests
 {
     [TestMethod]
+    [TestCategory("Regression")]
+    public void ForStrategy_PreservesIndexedRuleReadBehavior()
+    {
+        var rules = new ChangingCoverageRuleList();
+
+        BlightCoverageFlags.ForStrategy(new CustomRuleStrategy(rules))
+            .Should().ContainSingle().Which.Should().Be(BlightTowerType.Seismic);
+        rules.ReadCount.Should().Be(2);
+    }
+
+    private sealed class CustomRuleStrategy(IReadOnlyList<TowerBuildRule> rules) : IBlightTowerStrategy
+    {
+        public string Name => "Custom";
+        public string Description => string.Empty;
+        public IReadOnlyList<TowerBuildRule> Rules => rules;
+        public TowerBuildRule? GetRule(BlightTowerType type) => null;
+    }
+
+    private sealed class ChangingCoverageRuleList : IReadOnlyList<TowerBuildRule>
+    {
+        public int ReadCount { get; private set; }
+        public int Count => 1;
+        public TowerBuildRule this[int index] => new(
+            ++ReadCount == 1 ? BlightTowerType.Chilling : BlightTowerType.Seismic,
+            TowerBuildPriority.High, 3, IsCoverageTower: true);
+        public IEnumerator<TowerBuildRule> GetEnumerator() => throw new InvalidOperationException("The source must be indexed.");
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [TestMethod]
     public void SimpleBranch_OneChillingTower_CoversEntireBranch()
     {
         var positions = CreateBranchPositions(5, spacing: 10);
@@ -413,6 +443,14 @@ public class BlightLaneCoverageTests
 
         BlightCoverageFlags.Format(allCovered, chillingSeismic).Should().Be("C S P");
         BlightCoverageFlags.Format(none, chillingSeismic).Should().Be("- - -");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ForStrategy_ContainsOnlyCoverageTowerTypes()
+    {
+        BlightCoverageFlags.ForStrategy(new ChillingSeismicMeteorStrategy())
+            .Should().BeEquivalentTo(new[] { BlightTowerType.Chilling, BlightTowerType.Seismic });
     }
 
     [TestMethod]

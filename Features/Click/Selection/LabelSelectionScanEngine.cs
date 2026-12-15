@@ -287,13 +287,18 @@ namespace ClickIt.Features.Click.Selection
                 if (useUncachedSelection && additionalEligibility != null && !additionalEligibility(result.Item, result.MechanicId))
                     return false;
 
+                bool captureTiming = _dependencies.ClickDebugPublisher.ShouldCaptureClickDebug();
+                long timingStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
                 string? entityPath = result.EntityPath;
                 bool suppressLever = _dependencies.ShouldSuppressLeverClick(label, entityPath);
                 bool suppressUltimatum = _dependencies.ShouldSuppressInactiveUltimatumLabel(label, entityPath);
+                double preliminaryMs = captureTiming ? Stopwatch.GetElapsedTime(timingStart).TotalMilliseconds : 0;
+                long overlapStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
                 long now = Environment.TickCount64;
                 bool captureOverlap = now - _lastOverlapDetailsMs >= 500
                     && _dependencies.ClickDebugPublisher.ShouldCaptureClickDebug();
                 bool fullyOverlapped = _dependencies.LabelClickPointResolver.IsLabelFullyOverlapped(label, allLabels, captureOverlap, out string? overlapDetails);
+                double overlapMs = captureTiming ? Stopwatch.GetElapsedTime(overlapStart).TotalMilliseconds : 0;
                 if (overlapDetails != null)
                 {
                     _lastOverlapDetailsMs = now;
@@ -327,8 +332,18 @@ namespace ClickIt.Features.Click.Selection
                 if (!useUncachedSelection && additionalEligibility != null && !additionalEligibility(result.Item, result.MechanicId))
                     return false;
 
-                if (!_dependencies.LabelInteraction.CanSelectLabel(label, result.MechanicId)
-                    || !CanResolveClickableLabelPoint(label, result.MechanicId, allLabels))
+                long canSelectStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
+                bool canSelect = _dependencies.LabelInteraction.CanSelectLabel(label, result.MechanicId);
+                double canSelectMs = captureTiming ? Stopwatch.GetElapsedTime(canSelectStart).TotalMilliseconds : 0;
+                long pointStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
+                bool canResolve = canSelect && CanResolveClickableLabelPoint(label, result.MechanicId, allLabels);
+                double pointMs = captureTiming ? Stopwatch.GetElapsedTime(pointStart).TotalMilliseconds : 0;
+                double totalMs = captureTiming ? Stopwatch.GetElapsedTime(timingStart).TotalMilliseconds : 0;
+                if (captureTiming && totalMs >= 20)
+                    _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("LabelAcceptTiming",
+                        $"path={entityPath ?? "unavailable"} total={totalMs:0.00}ms preliminary={preliminaryMs:0.00}ms overlap={overlapMs:0.00}ms canSelect={canSelectMs:0.00}ms point={pointMs:0.00}ms allowed={canSelect && canResolve}", result.MechanicId);
+
+                if (!canSelect || !canResolve)
                 {
                     notClickableNow++;
                     return false;

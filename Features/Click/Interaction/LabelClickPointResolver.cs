@@ -11,10 +11,11 @@ namespace ClickIt.Features.Click.Interaction
 
         // Cache the broad-phase grid, then verify nearby blockers against live UI state.
         private IReadOnlyList<LabelOnGround>? _gridLabelsRef;
-        private Dictionary<long, List<LabelBlocker>>? _gridCells;
+        private BlockerGrid? _gridCells;
         private long _gridBuiltAtMs;
         private const long BlockerGridWindowMs = 250;
         private const float BlockerGridCellSize = 64f;
+        private const long MaxBlockerGridCells = 1024;
 
         // The click coroutine and manual-hover coroutine can run on different threads (CoroutineMultiThreading); both caches are mutated from those paths, so guard them with a lock.
         private readonly Lock _cacheLock = new();
@@ -215,6 +216,7 @@ namespace ClickIt.Features.Click.Interaction
                 CollectPotentialBlockingLabelRectsCached(targetLabel, targetRect, allLabels));
 
         private readonly record struct LabelBlocker(LabelOnGround Label, Element Element, RectangleF Rect);
+        private sealed record BlockerGrid(Dictionary<long, List<LabelBlocker>> Cells, List<LabelBlocker> Large, List<LabelBlocker> All);
 
         private List<RectangleF> CollectPotentialBlockingLabelRectsCached(
             LabelOnGround targetLabel,
@@ -233,41 +235,44 @@ namespace ClickIt.Features.Click.Interaction
             HashSet<LabelOnGround> examined = s_examinedBlockers ??= new(ReferenceEqualityComparer.Instance);
             examined.Clear();
 
-            Dictionary<long, List<LabelBlocker>> grid = GetOrBuildBlockerGrid(allLabels);
+            BlockerGrid grid = GetOrBuildBlockerGrid(allLabels);
             int minX = CellIndex(targetRect.Left);
             int maxX = CellIndex(targetRect.Right);
             int minY = CellIndex(targetRect.Top);
             int maxY = CellIndex(targetRect.Bottom);
             try
             {
-                for (int y = minY; y <= maxY; y++)
-                    for (int x = minX; x <= maxX; x++)
+                if (ExceedsGridCellLimit(minX, maxX, minY, maxY))
+                {
+                    foreach (LabelBlocker blocker in grid.All) Consider(blocker);
+                }
+                else
+                {
+                    foreach (LabelBlocker blocker in grid.Large) Consider(blocker);
+                    for (long y = minY; y <= maxY; y++)
+                        for (long x = minX; x <= maxX; x++)
+                            if (grid.Cells.TryGetValue(CellKey((int)x, (int)y), out List<LabelBlocker>? cell))
+                                foreach (LabelBlocker blocker in cell) Consider(blocker);
+                }
+
+                void Consider(LabelBlocker blocker)
+                {
+                    if (ReferenceEquals(blocker.Label, targetLabel)
+                        || (targetAddress != 0 && blocker.Label.Address == targetAddress)
+                        || ReferenceEquals(blocker.Element, targetElement)
+                        || (targetElementAddress != 0 && blocker.Element.Address == targetElementAddress)
+                        || !examined.Add(blocker.Label)
+                        || IsHiddenOrInvalid(blocker.Element))
+                        return;
+                    bool live = LabelGeometry.TryGetElementRect(blocker.Element, out RectangleF current);
+                    RectangleF rect = live ? current : blocker.Rect;
+                    if (rect.Intersects(targetRect) && !UltimatumLabelMath.ShouldSuppressInactiveUltimatumLabel(blocker.Label))
                     {
-                        if (!grid.TryGetValue(CellKey(x, y), out List<LabelBlocker>? cell))
-                            continue;
-
-                        foreach (LabelBlocker blocker in cell)
-                        {
-                            if (ReferenceEquals(blocker.Label, targetLabel)
-                                || (targetAddress != 0 && blocker.Label.Address == targetAddress)
-                                || ReferenceEquals(blocker.Element, targetElement)
-                                || (targetElementAddress != 0 && blocker.Element.Address == targetElementAddress)
-                                || !examined.Add(blocker.Label)
-                                || IsHiddenOrInvalid(blocker.Element))
-                                continue;
-
-                            // The host may keep a valid label wrapper while it hides or repositions its frame.
-                            bool live = LabelGeometry.TryGetElementRect(blocker.Element, out RectangleF current);
-                            RectangleF rect = live ? current : blocker.Rect;
-                            // The Ultimatum root keeps its bounds and visibility after the challenge overlay closes.
-                            if (rect.Intersects(targetRect) && !UltimatumLabelMath.ShouldSuppressInactiveUltimatumLabel(blocker.Label))
-                            {
-                                potentialBlockers.Add(rect);
-                                if (debugBlockers is { Count: < 8 })
-                                    debugBlockers.Add(new(blocker, rect, live));
-                            }
-                        }
+                        potentialBlockers.Add(rect);
+                        if (debugBlockers is { Count: < 8 })
+                            debugBlockers.Add(new(blocker, rect, live));
                     }
+                }
             }
             finally
             {
@@ -276,7 +281,7 @@ namespace ClickIt.Features.Click.Interaction
             return potentialBlockers;
         }
 
-        private Dictionary<long, List<LabelBlocker>> GetOrBuildBlockerGrid(IReadOnlyList<LabelOnGround> allLabels)
+        private BlockerGrid GetOrBuildBlockerGrid(IReadOnlyList<LabelOnGround> allLabels)
         {
             long now = Environment.TickCount64;
             lock (_cacheLock)
@@ -287,6 +292,8 @@ namespace ClickIt.Features.Click.Interaction
                     return _gridCells;
 
                 Dictionary<long, List<LabelBlocker>> cells = [];
+                List<LabelBlocker> large = [];
+                List<LabelBlocker> all = [];
                 for (int i = 0; i < allLabels.Count; i++)
                 {
                     LabelOnGround? label = allLabels[i];
@@ -297,24 +304,30 @@ namespace ClickIt.Features.Click.Interaction
                         continue;
 
                     LabelBlocker blocker = new(label, element, rect);
+                    all.Add(blocker);
                     int minX = CellIndex(rect.Left);
                     int maxX = CellIndex(rect.Right);
                     int minY = CellIndex(rect.Top);
                     int maxY = CellIndex(rect.Bottom);
-                    for (int y = minY; y <= maxY; y++)
-                        for (int x = minX; x <= maxX; x++)
+                    if (ExceedsGridCellLimit(minX, maxX, minY, maxY))
+                    {
+                        large.Add(blocker);
+                        continue;
+                    }
+                    for (long y = minY; y <= maxY; y++)
+                        for (long x = minX; x <= maxX; x++)
                         {
-                            long key = CellKey(x, y);
+                            long key = CellKey((int)x, (int)y);
                             if (!cells.TryGetValue(key, out List<LabelBlocker>? cell))
                                 cells[key] = cell = [];
                             cell.Add(blocker);
                         }
                 }
 
-                _gridCells = cells;
+                _gridCells = new BlockerGrid(cells, large, all);
                 _gridLabelsRef = allLabels;
                 _gridBuiltAtMs = now;
-                return cells;
+                return _gridCells;
             }
         }
 
@@ -330,6 +343,14 @@ namespace ClickIt.Features.Click.Interaction
 
         private static int CellIndex(float value)
             => (int)MathF.Floor(value / BlockerGridCellSize);
+
+        private static bool ExceedsGridCellLimit(int minX, int maxX, int minY, int maxY)
+        {
+            long width = (long)maxX - minX + 1;
+            long height = (long)maxY - minY + 1;
+            return width <= 0 || height <= 0 || width > MaxBlockerGridCells
+                || height > MaxBlockerGridCells || width * height > MaxBlockerGridCells;
+        }
 
         private static long CellKey(int cellX, int cellY)
             => ((long)cellX << 32) | (uint)cellY;

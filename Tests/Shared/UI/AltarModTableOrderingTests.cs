@@ -4,6 +4,36 @@ namespace ClickIt.Tests.UI;
 public class AltarModTableOrderingTests
 {
     [TestMethod]
+    [TestCategory("Regression")]
+    public void RowsUseEnumeratorForCustomReadOnlyLists()
+    {
+        var rows = new EnumeratorOnlyReadOnlyList<(string id, string name, string type, int defaultWeight)>(
+            ("boss", "Boss", ClickItSettings.AltarTypeBoss, 50),
+            ("minion", "Minion", ClickItSettings.AltarTypeMinion, 50));
+
+        SettingsUiRenderHelpers.OrderAltarModRows(rows, true).Select(static row => row.id)
+            .Should().Equal("minion", "boss");
+    }
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void RowsAreOrderedLazilyAndPreserveEqualKeyOrder(bool isUpside)
+    {
+        var mods = new List<(string id, string name, string type, int defaultWeight)>
+        {
+            ("first", "First", ClickItSettings.AltarTypeBoss, 50),
+            ("second", "Second", ClickItSettings.AltarTypeBoss, 50)
+        };
+        var ordered = SettingsUiRenderHelpers.OrderAltarModRows(mods, isUpside);
+        mods.Insert(0, ("inserted", "Inserted", ClickItSettings.AltarTypeBoss, 50));
+
+        ordered.Select(static row => row.id).Should().Equal("inserted", "first", "second");
+        mods.Add(("last", "Last", ClickItSettings.AltarTypeBoss, 50));
+        ordered.Select(static row => row.id).Should().Equal("inserted", "first", "second", "last");
+    }
+
+    [TestMethod]
     public void UpsideRowsAreGroupedMinionsThenBossesThenPlayerBonuses()
     {
         (string id, string name, string type, int defaultWeight)[] mods =

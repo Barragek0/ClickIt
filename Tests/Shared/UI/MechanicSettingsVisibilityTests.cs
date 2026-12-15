@@ -3,6 +3,26 @@ namespace ClickIt.Tests.UI
     [TestClass]
     public class MechanicSettingsVisibilityTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void HarvestTargetPolicy_PreventsDisablingLastEnabledTarget()
+        {
+            var first = new ToggleNode(true);
+            var second = new ToggleNode(false);
+            MechanicsEmbeddedSettingsPanelRenderer.HarvestTarget[] targets =
+            [
+                new("first", "First", first, null, 0, 0, false),
+                new("second", "Second", second, null, 0, 0, false)
+            ];
+
+            MechanicsEmbeddedSettingsPanelRenderer.CanSetHarvestTarget(targets, "first", false).Should().BeFalse();
+            MechanicsEmbeddedSettingsPanelRenderer.CanSetHarvestTarget(targets, "second", true).Should().BeTrue();
+            second.Value = true;
+            MechanicsEmbeddedSettingsPanelRenderer.CanSetHarvestTarget(targets, "first", false).Should().BeTrue();
+            first.Value = false;
+            MechanicsEmbeddedSettingsPanelRenderer.CanSetHarvestTarget(targets, "second", false).Should().BeFalse();
+        }
+
         [DataTestMethod]
         [DataRow("items")]
         [DataRow("strongboxes")]
@@ -115,6 +135,79 @@ namespace ClickIt.Tests.UI
             renderer.GetSharedSections().Should().Equal(HostGame.IsPoE2 ? ["Campaign"] : []);
         }
 
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ItemAndStrongboxSearch_MatchDisplayMetadataAndIdOrSection()
+        {
+            ItemCategoryDefinition category = ItemCategoryCatalog.All.First(item => item.IsAvailable(HostGame.IsPoE2));
+            MethodInfo itemMatch = typeof(ItemTypeFiltersPanelRenderer).GetMethod("MatchesItemTypeSearch", BindingFlags.Static | BindingFlags.NonPublic)!;
+            foreach (string term in new[] { category.GetDisplayName(HostGame.IsPoE2), category.GetMetadataIdentifiers(HostGame.IsPoE2)[0], category.Id })
+                ((bool)itemMatch.Invoke(null, [category, term])!).Should().BeTrue(term);
+
+            ClickItSettings.StrongboxFilterEntry entry = StrongboxFilterPanelRenderer.VisibleEntries[0];
+            MethodInfo boxMatch = typeof(StrongboxFilterPanelRenderer).GetMethod("MatchesStrongboxSearch", BindingFlags.Static | BindingFlags.NonPublic)!;
+            foreach (string term in new[] { entry.GetDisplayName(HostGame.IsPoE2), entry.GetMetadataIdentifiers(HostGame.IsPoE2).First(), entry.Section })
+                ((bool)boxMatch.Invoke(null, [entry, term])!).Should().BeTrue(term);
+        }
+
+        [DataTestMethod]
+        [DataRow("Base")]
+        [DataRow("Campaign")]
+        [DataRow("base")]
+        [DataRow("Missing")]
+        [TestCategory("Regression")]
+        public void StrongboxSectionEntries_PreserveCatalogOrderAndExactSectionMatch(string section)
+        {
+            var expected = StrongboxFilterPanelRenderer.VisibleEntries.Where(entry => entry.Section == section).ToArray();
+            StrongboxFilterPanelRenderer.GetSharedSectionEntries(section).Should().Equal(expected);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ChestSections_PreserveGroupOrderFiltersAndColumnSnapshots()
+        {
+            List<MechanicToggleTableEntry> entries =
+            [
+                new("first", "Alpha", new ToggleNode(true), Subgroup: "Act 3"),
+                new("second", "Beta", new ToggleNode(false), Subgroup: "act 2"),
+                new("third", "Gamma", new ToggleNode(false), Subgroup: "ACT 3"),
+                new("other", "Other", new ToggleNode(true))
+            ];
+            var sections = MechanicsTablePanelRenderer.BuildChestSections(entries, "Other Basic Chests", "Basic & Campaign Chests", "", "");
+            sections.Select(section => section.Name).Should().Equal("act 2", "Act 3", "Other Basic Chests");
+            sections[1].Entries.Select(entry => entry.Id).Should().Equal("first", "third");
+            var (click, dontClick) = MechanicsTablePanelRenderer.SplitChestSectionEntries(sections[1].Entries);
+            click.Select(entry => entry.Id).Should().Equal("first");
+            dontClick.Select(entry => entry.Id).Should().Equal("third");
+
+            entries[0].Node.Value = false;
+            click.Should().ContainSingle("the existing column snapshot is kept during a transfer");
+            MechanicsTablePanelRenderer.SplitChestSectionEntries(sections[1].Entries).DontClick
+                .Select(entry => entry.Id).Should().Equal("first", "third");
+            MechanicsTablePanelRenderer.BuildChestSections(entries, "Other Basic Chests", "Basic & Campaign Chests", "act 3", "gamma")
+                .Should().ContainSingle().Which.Entries.Select(entry => entry.Id).Should().Equal("third");
+            MechanicsTablePanelRenderer.BuildChestSections(entries, "Other Basic Chests", "Basic & Campaign Chests", "missing", "")
+                .Should().BeEmpty();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ChestSubgroupNames_PreserveOriginalDeduplicationAndOrdering()
+        {
+            List<MechanicToggleTableEntry> entries =
+            [
+                new("one", "One", new ToggleNode(true), Subgroup: "Zeta"),
+                new("two", "Two", new ToggleNode(true), Subgroup: "act 3"),
+                new("three", "Three", new ToggleNode(true), Subgroup: "ACT 3"),
+                new("four", "Four", new ToggleNode(true), Subgroup: "  "),
+                new("five", "Five", new ToggleNode(true)),
+                new("six", "Six", new ToggleNode(true), Subgroup: "Act 2")
+            ];
+            var method = typeof(MechanicsTablePanelRenderer).GetMethod("GetOrderedSubgroupNames", BindingFlags.Static | BindingFlags.NonPublic)!;
+
+            ((string[])method.Invoke(null, [entries])!).Should().Equal("Act 2", "act 3", "Zeta");
+        }
+
         [DataTestMethod]
         [DataRow(false)]
         [DataRow(true)]
@@ -161,6 +254,34 @@ namespace ClickIt.Tests.UI
                 .Where(entry => MechanicSettingsVisibility.IsVisible(entry, HostGame.IsPoE2)).ToArray();
             MechanicsTablePanelRenderer.IsSharedFilterVisible(entries, rowId, matchingFilter).Should().BeTrue();
             MechanicsTablePanelRenderer.IsSharedFilterVisible(entries, rowId, "no matching mechanic xyz").Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SharedFilterVisibility_EnumeratesReadOnlyEntries()
+        {
+            var entry = new MechanicToggleTableEntry("test-entry", "Test Entry", new ToggleNode(true));
+            var entries = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<MechanicToggleTableEntry>(entry);
+
+            MechanicsTablePanelRenderer.IsSharedFilterVisible(entries, "test-entry", "test").Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void MechanicSubgroupEntries_PreserveOrderAndMatchCaseInsensitively()
+        {
+            List<MechanicToggleTableEntry> entries =
+            [
+                new("first", "First", new ToggleNode(true), Subgroup: "Delve"),
+                new("other", "Other", new ToggleNode(true), Subgroup: "Abyss"),
+                new("second", "Second", new ToggleNode(false), Subgroup: "DELVE"),
+                new("none", "None", new ToggleNode(true))
+            ];
+            MethodInfo method = typeof(MechanicsTablePanelRenderer).GetMethod("GetSubgroupEntries", BindingFlags.Static | BindingFlags.NonPublic)!;
+
+            ((MechanicToggleTableEntry[])method.Invoke(null, [entries, "delve"])!).Select(entry => entry.Id)
+                .Should().Equal("first", "second");
+            ((MechanicToggleTableEntry[])method.Invoke(null, [entries, "missing"])!).Should().BeEmpty();
         }
 
         [TestMethod]
@@ -390,8 +511,9 @@ namespace ClickIt.Tests.UI
             var method = typeof(MechanicsTablePanelRenderer).GetMethod("GetVisibleEntries", BindingFlags.Instance | BindingFlags.NonPublic)!;
             var entries = (IReadOnlyList<MechanicToggleTableEntry>)method.Invoke(renderer, null)!;
 
-            entries.Should().BeEquivalentTo(settings.GetMechanicTableEntries()
+            entries.Should().Equal(settings.GetMechanicTableEntries()
                 .Where(entry => MechanicSettingsVisibility.IsVisible(entry, HostGame.IsPoE2)));
+            method.Invoke(renderer, null).Should().BeSameAs(entries);
             entries.Any(entry => entry.Id == MechanicIds.AbyssChests).Should().Be(HostGame.IsPoE2);
             settings.GetMechanicTableEntries().Should().Contain(entry => entry.Id == MechanicIds.AbyssChests);
         }

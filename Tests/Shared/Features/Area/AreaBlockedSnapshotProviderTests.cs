@@ -36,6 +36,21 @@ namespace ClickIt.Tests.Features.Area
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void IncompleteQuestTrackerRead_AddsEachNewRectangleOnlyOnce()
+        {
+            var state = new AreaBlockedState { LastQuestTrackerRectanglesSuccessTimestampMs = 1000 };
+            RectangleF retained = new(1, 2, 30, 40);
+            RectangleF added = new(50, 60, 70, 80);
+            state.QuestTrackerBlockedRectangles.Add(retained);
+
+            AreaBlockedSnapshotProvider.ApplyPoE2QuestTrackerRectangles(state, [retained, added, added], false, 1500);
+
+            state.QuestTrackerBlockedRectangles.Should().Equal(retained, added);
+            state.LastQuestTrackerRectanglesSuccessTimestampMs.Should().Be(1000);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void KnownBuffAndDebuffRectangles_RetainUnavailableAndClearHiddenIndependently()
         {
             var state = new AreaBlockedState();

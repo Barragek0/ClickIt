@@ -91,14 +91,16 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
 
         lock (_stateLock)
         {
-            if (_count != 3 || _nextProbe >= _count || _lastManuallyHoveredAddress != 0
+            if ((HostGame.IsPoE2 && !dependencies.Settings.IsInitialUltimatumClickEnabled())
+                || _count != 3 || _nextProbe >= _count || _lastManuallyHoveredAddress != 0
                 || (allowWhenPaused && _panelAddress == 0 && !HostGame.IsPoE2)
                 || !Monitor.TryEnter(inputLock))
                 return false;
 
             try
             {
-                if (!canClick())
+                bool CanProbe() => (!HostGame.IsPoE2 || dependencies.Settings.IsInitialUltimatumClickEnabled()) && canClick();
+                if (!CanProbe())
                     return false;
 
                 UltimatumPanel? panel = null;
@@ -121,7 +123,7 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
                     for (int slot = 0; slot < _count; slot++)
                     {
                         _names[slot] = null;
-                        if (!Probe(_choices[slot], slot, window, ref current, canClick))
+                        if (!Probe(_choices[slot], slot, window, ref current, CanProbe))
                             return true;
                         publish(ApplyNames(_choices, _names, dependencies.Settings.GetUltimatumModifierPriority(), _preserveSelection));
                     }
@@ -130,14 +132,13 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
                     {
                         if (_names[slot] is string name && UltimatumModifierPriorityMatcher.GetModifierPriorityIndex(name, priorities) != int.MaxValue)
                             continue;
-                        if (!Probe(_choices[slot], slot, window, ref current, canClick))
+                        if (!Probe(_choices[slot], slot, window, ref current, CanProbe))
                             return true;
                         publish(ApplyNames(_choices, _names, priorities, _preserveSelection));
                     }
-                    bool allResolved = _names.Take(_count).All(name => name != null
-                        && UltimatumModifierPriorityMatcher.GetModifierPriorityIndex(name, priorities) != int.MaxValue);
+                    bool allResolved = AreProbedNamesResolved(_names, _count, priorities);
                     _nextProbe = allResolved && !HostGame.IsPoE2 ? _count : 0;
-                    if (allResolved && canClick() && CursorStillAt(current.X, current.Y))
+                    if (allResolved && CanProbe() && CursorStillAt(current.X, current.Y))
                     {
                         _dispatchingFreshProbe = true;
                         try
@@ -175,6 +176,10 @@ internal sealed class UltimatumHoverPreview(UltimatumAutomationServiceDependenci
             }
         }
     }
+
+    internal static bool AreProbedNamesResolved(string?[] names, int count, IReadOnlyList<string> priorities)
+        => names.AsValueEnumerable().Take(count).All(name => name != null
+            && UltimatumModifierPriorityMatcher.GetModifierPriorityIndex(name, priorities) != int.MaxValue);
 
     internal string ReadProbedModifier(long panelAddress, Element element)
     {

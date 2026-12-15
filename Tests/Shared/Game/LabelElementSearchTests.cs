@@ -108,6 +108,24 @@ namespace ClickIt.Tests.Shared.Game
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ElementContainsAnyStringsCore_InvokesMatcherInOrderAndStopsAtFirstMatch()
+        {
+            var root = new ElementAdapterStub("root");
+            root.AddChild(new ElementAdapterStub("child"));
+            List<string> calls = [];
+            bool result = LabelElementSearch.ElementContainsAnyStringsCore(root, ["first", "second", "third"],
+                (text, pattern) =>
+                {
+                    calls.Add(text + ":" + pattern);
+                    return pattern == "second";
+                });
+
+            result.Should().BeTrue();
+            calls.Should().Equal("root:first", "root:second");
+        }
+
+        [TestMethod]
         public void ClearThreadLocalStorage_RemovesPreviouslyTrackedElements()
         {
             LabelElementSearch.ClearThreadLocalStorage();

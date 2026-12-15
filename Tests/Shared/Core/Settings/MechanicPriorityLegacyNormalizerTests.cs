@@ -4,6 +4,61 @@ namespace ClickIt.Tests.Core.Settings
     public class MechanicPriorityLegacyNormalizerTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void Normalize_ExpandsLegacyIdsAndDeduplicatesCaseInsensitively()
+        {
+            var settings = new ClickItSettings
+            {
+                MechanicPriorityIgnoreDistanceIds = new HashSet<string>(StringComparer.Ordinal)
+                {
+                    "ultimatum", "ULTIMATUM", MechanicIds.UltimatumWindow, " ", "shrines"
+                }
+            };
+
+            MechanicPriorityLegacyNormalizer.Normalize(settings);
+
+            settings.MechanicPriorityIgnoreDistanceIds.Should().BeEquivalentTo(new[]
+            {
+                MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumWindow,
+                MechanicIds.UltimatumCursedCurrency, "shrines"
+            });
+            settings.MechanicPriorityIgnoreDistanceIds.Contains("SHRINES").Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void Normalize_MatchesOriginalSetConstructionForLegacyAndInvalidIds()
+        {
+            string[][] cases =
+            [
+                [],
+                [null!, "", "  "],
+                ["altars", "ULTIMATUM", "sulphite-veins", "azurite-veins", "delve-spawners", "settlers-ore"],
+                ["shrines", "SHRINES", MechanicIds.HeistDoors, MechanicIds.Doors, "unknown"]
+            ];
+            foreach (string[] input in cases)
+            {
+                HashSet<string> original = new(input, StringComparer.Ordinal);
+                HashSet<string> expected = new(StringComparer.OrdinalIgnoreCase);
+                foreach (string id in original)
+                    foreach (string expanded in MechanicPriorityLegacyNormalizer.ExpandLegacyMechanicId(id))
+                        if (!string.IsNullOrWhiteSpace(expanded))
+                            expected.Add(expanded);
+
+                var settings = new ClickItSettings { MechanicPriorityIgnoreDistanceIds = original };
+                MechanicPriorityLegacyNormalizer.Normalize(settings);
+
+                if (expected.Count == 0)
+                    settings.MechanicPriorityIgnoreDistanceIds.Should().BeSameAs(original);
+                else
+                {
+                    settings.MechanicPriorityIgnoreDistanceIds.Should().BeEquivalentTo(expected);
+                    settings.MechanicPriorityIgnoreDistanceIds.Comparer.Should().BeSameAs(StringComparer.OrdinalIgnoreCase);
+                }
+            }
+        }
+
+        [TestMethod]
         public void ExpandLegacyMechanicId_CollapsesDoorVariantsIntoDoors()
         {
             MechanicPriorityLegacyNormalizer.ExpandLegacyMechanicId(MechanicIds.HeistDoors)

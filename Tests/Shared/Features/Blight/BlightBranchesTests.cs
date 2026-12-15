@@ -24,6 +24,10 @@ public class BlightBranchesTests
         BlightBranches.AttachBeamEndpointGaps((LaneCoverageResult[])coverage.Clone(), alreadyLinked, starts, branches, pump)
             .Should().BeFalse("a raw link to another beam must not be replaced by a guessed connection");
 
+        var alternateEnumeration = new AlternateIconList(icons, alreadyLinked);
+        BlightBranches.AttachBeamEndpointGaps((LaneCoverageResult[])coverage.Clone(), alternateEnumeration, starts, branches, pump)
+            .Should().BeFalse("the raw-link scan must use the input list's enumerator");
+
         BlightBranches.AttachBeamEndpointGaps(coverage, icons, starts, branches, pump).Should().BeTrue();
         coverage[3].ParentIndex.Should().Be(2);
         var lanes = BlightLockdownPlanner.FindLanes(icons, new Dictionary<NumVector2, string>(), coverage, out _);
@@ -362,5 +366,13 @@ public class BlightBranchesTests
         coverage[1].ParentIndex.Should().Be(0);
         coverage[2].ParentIndex.Should().Be(1);
         coverage[3].ParentIndex.Should().Be(2);
+    }
+
+    private sealed class AlternateIconList(BlightPathwayIcon[] indexed, BlightPathwayIcon[] enumerated) : IReadOnlyList<BlightPathwayIcon>
+    {
+        public int Count => indexed.Length;
+        public BlightPathwayIcon this[int index] => indexed[index];
+        public IEnumerator<BlightPathwayIcon> GetEnumerator() => ((IEnumerable<BlightPathwayIcon>)enumerated).GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

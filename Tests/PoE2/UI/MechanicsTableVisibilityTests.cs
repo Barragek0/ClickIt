@@ -1867,6 +1867,11 @@ namespace ClickIt.Tests.UI
             MechanicClassifier.GetClickableMechanicId(label, entity, settings, null, policy,
                 InteractionRuleTestFactory.CreateInventoryInteractionPolicy(false)).Should().BeNull();
             policy.FilterCalled.Should().BeTrue();
+            settings.ClickSanctum.Should().BeTrue("classifying an item must not change the settings used for later labels");
+
+            var fountain = EntityProbeFactory.Create(path: "Metadata/Terrain/Sanctum/Objects/SanctumMinorWaterFountain", type: EntityType.Monster);
+            MechanicClassifier.GetClickableMechanicId(label, fountain, settings, null, policy,
+                InteractionRuleTestFactory.CreateInventoryInteractionPolicy(false)).Should().Be(MechanicIds.Sanctum);
         }
 
         private sealed class BlockedSanctumWorldItemPolicy : IWorldItemMetadataPolicy
@@ -2377,6 +2382,19 @@ namespace ClickIt.Tests.UI
             SettingsDefaultsService.ResetEssenceCorruptionDefaults(settings);
             settings.EssenceCorruptNames.Should().Contain("Screaming Essence of Misery").And.Contain("Greater Essence of Flames");
             settings.EssenceDontCorruptNames.Should().NotContain("Greater Essence of Flames");
+            EssenceService.HasCorruptionSelection(settings).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void EssenceCorruptionSelection_MatchesPoE2NamesIgnoringCase()
+        {
+            var settings = new ClickItSettings();
+            settings.CorruptAllEssences.Value = false;
+            settings.EssenceCorruptNames.Clear();
+            settings.EssenceCorruptNames.Add("not a PoE2 essence");
+            EssenceService.HasCorruptionSelection(settings).Should().BeFalse();
+            settings.EssenceCorruptNames.Add(ClickItSettings.PoE2EssenceTableNames[0].ToUpperInvariant());
             EssenceService.HasCorruptionSelection(settings).Should().BeTrue();
         }
 

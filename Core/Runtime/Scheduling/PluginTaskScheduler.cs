@@ -357,6 +357,25 @@ namespace ClickIt.Core.Runtime.Scheduling
             }
         }
 
+        internal bool ResumeImmediately(IPluginTaskHandle handle, bool allowScheduled = false)
+        {
+            lock (_gate)
+            {
+                if (handle is not WorkItem task || !ReferenceEquals(task.Scheduler, this)
+                    || (task.StateUnsafe != PluginTaskState.Paused
+                        && !(allowScheduled && task.StateUnsafe == PluginTaskState.Scheduled && !task.Executing)))
+                    return false;
+
+                // A running iterator may still yield an input-safety delay; preserve it.
+                if (!task.Executing)
+                    task.Delay = TimeSpan.Zero;
+                task.DelayStarted = _time.GetTimestamp();
+                task.StateUnsafe = PluginTaskState.Scheduled;
+                task.EarliestPump = _pumpNumber + 1;
+                return true;
+            }
+        }
+
         private bool Cancel(WorkItem task)
         {
             PendingCleanup cleanup = default;

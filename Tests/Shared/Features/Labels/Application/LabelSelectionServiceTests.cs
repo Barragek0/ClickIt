@@ -6,6 +6,110 @@ namespace ClickIt.Tests.Features.Labels.Application
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void SlowSelection_ReportsSpecificRejectionAndCandidateTiming()
+        {
+            LabelOnGround label = CreateOpaqueLabel(address: 0x1234);
+            var itemProbe = (PathReadProbe)RuntimeHelpers.GetUninitializedObject(typeof(PathReadProbe));
+            List<LabelDebugEvent> events = [];
+            var service = new LabelSelectionService(new LabelSelectionServiceDependencies(
+                GameController: null,
+                CreateClickSettings: static _ => TestClickSettings(),
+                ShouldCaptureLabelDebug: static () => true,
+                PublishLabelDebugStage: events.Add,
+                TryBuildLabelCandidate: (LabelOnGround _, ClickSettings _, out Entity? item, out string? mechanicId, out LabelCandidateRejectReason rejectReason) =>
+                {
+                    Thread.Sleep(15);
+                    item = itemProbe;
+                    mechanicId = null;
+                    rejectReason = LabelCandidateRejectReason.LockedChest;
+                    return false;
+                },
+                GetMechanicIdForLabelCore: static _ => null));
+
+            service.GetNextLabelToClick([label], 0, 1, null).Should().BeNull();
+
+            LabelDebugEvent timing = events.Single(entry => entry.Stage == "SelectionTiming");
+            timing.Notes.Should().Contain("result=LockedChest").And.Contain("path=Metadata/Test/Target")
+                .And.Contain("rect=").And.Contain("build=").And.Contain("acceptable=");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void GetNextLabelToClick_DoesNotReadPathOrDistanceForRejectedCandidate()
+        {
+            LabelOnGround rejected = CreateOpaqueLabel(address: 0x1000);
+            LabelOnGround selected = CreateOpaqueLabel(address: 0x2000);
+            var rejectedItem = (PathReadProbe)RuntimeHelpers.GetUninitializedObject(typeof(PathReadProbe));
+            var selectedItem = (PathReadProbe)RuntimeHelpers.GetUninitializedObject(typeof(PathReadProbe));
+            int rejectedCalls = 0;
+            string? selectedPath = null;
+            var service = new LabelSelectionService(new LabelSelectionServiceDependencies(
+                GameController: null,
+                CreateClickSettings: static _ => TestClickSettings(),
+                ShouldCaptureLabelDebug: static () => false,
+                PublishLabelDebugStage: static _ => { },
+                TryBuildLabelCandidate: (LabelOnGround label, ClickSettings _, out Entity? item, out string? mechanicId, out LabelCandidateRejectReason rejectReason) =>
+                {
+                    bool accepted = ReferenceEquals(label, selected);
+                    if (!accepted) rejectedCalls++;
+                    item = accepted ? selectedItem : rejectedItem;
+                    mechanicId = accepted ? MechanicIds.Items : null;
+                    rejectReason = accepted ? LabelCandidateRejectReason.None : LabelCandidateRejectReason.Untargetable;
+                    return accepted;
+                },
+                GetMechanicIdForLabelCore: static _ => null));
+
+            service.GetNextLabelToClick([rejected, selected], 0, 2, (_, candidate) =>
+            {
+                selectedPath = candidate.EntityPath;
+                return true;
+            }).Should().BeSameAs(selected);
+
+            rejectedCalls.Should().Be(2, "transient rejection retries must be preserved");
+            rejectedItem.PathReads.Should().Be(0);
+            rejectedItem.DistanceReads.Should().Be(0);
+            selectedItem.PathReads.Should().BeGreaterThan(0);
+            selectedItem.DistanceReads.Should().BeGreaterThan(0);
+            selectedPath.Should().Be("Metadata/Test/Target");
+        }
+
+        public sealed class PathReadProbe : Entity
+        {
+            public int PathReads { get; private set; }
+            public int DistanceReads { get; private set; }
+            public new string Path { get { PathReads++; return "Metadata/Test/Target"; } }
+            public new float DistancePlayer { get { DistanceReads++; return 1f; } }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SelectionDebug_ReportsSelectedCandidateWithoutResolvingItAgain()
+        {
+            LabelOnGround label = CreateOpaqueLabel(address: 0x1234);
+            Entity item = EntityProbeFactory.Create();
+            List<LabelDebugEvent> events = [];
+            int extraResolutions = 0;
+            var service = new LabelSelectionService(new LabelSelectionServiceDependencies(
+                GameController: null,
+                CreateClickSettings: static _ => TestClickSettings(),
+                ShouldCaptureLabelDebug: static () => true,
+                PublishLabelDebugStage: events.Add,
+                TryBuildLabelCandidate: (LabelOnGround _, ClickSettings _, out Entity? candidate, out string? mechanicId, out LabelCandidateRejectReason reason) =>
+                {
+                    candidate = item;
+                    mechanicId = MechanicIds.Items;
+                    reason = LabelCandidateRejectReason.None;
+                    return true;
+                },
+                GetMechanicIdForLabelCore: _ => { extraResolutions++; return MechanicIds.Items; }));
+
+            service.GetNextLabelToClick([label], 0, 1, null).Should().BeSameAs(label);
+            extraResolutions.Should().Be(0);
+            events.Should().Contain(e => e.Stage == "SelectionReturned" && e.SelectedMechanicId == MechanicIds.Items);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void UncachedFilteredSelection_PreservesFullContextAndDoesNotCacheItsEmptyResult()
         {
             LabelOnGround label = CreateOpaqueLabel(address: 0x1234);

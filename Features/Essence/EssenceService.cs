@@ -20,10 +20,9 @@ namespace ClickIt.Features.Essence
                 if (!HostGame.IsPoE2)
                     return (settings.EssenceCorruptNames?.Count ?? 0) > 0
                         || ((settings.EssenceDontCorruptNames?.Count ?? 0) == 0 && settings.GetCorruptEssenceNames().Count > 0);
-                if (settings.EssenceCorruptNames != null)
-                    foreach (string name in settings.EssenceCorruptNames)
-                        if (ClickItSettings.PoE2EssenceTableNames.Contains(name, StringComparer.OrdinalIgnoreCase))
-                            return true;
+                if (settings.EssenceCorruptNames is { } names && names.AsValueEnumerable().Any(static name =>
+                    ClickItSettings.PoE2EssenceTableNames.AsValueEnumerable().Contains(name, StringComparer.OrdinalIgnoreCase)))
+                    return true;
                 return (settings.EssenceCorruptNames?.Count ?? 0) == 0
                     && (settings.EssenceDontCorruptNames?.Count ?? 0) == 0
                     && settings.GetCorruptEssenceNames().Count > 0;

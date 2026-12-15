@@ -41,10 +41,6 @@ internal sealed class EmpoweredScoutsStrategy : IBlightTowerStrategy
     public IReadOnlyList<TowerBuildRule> Rules => s_rules;
 
     public TowerBuildRule? GetRule(BlightTowerType type)
-    {
-        for (int i = 0; i < s_rules.Length; i++)
-            if (s_rules[i].TowerType == type)
-                return s_rules[i];
-        return null;
-    }
+        => s_rules.AsValueEnumerable().Where(rule => rule.TowerType == type)
+            .Select(static rule => (TowerBuildRule?)rule).FirstOrDefault();
 }

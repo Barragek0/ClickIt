@@ -13,6 +13,7 @@ namespace ClickIt.Core.Runtime.Scheduling
 
         public IPluginTaskHandle Schedule(Func<IEnumerator<TimeSpan>> work) => _scheduler.Schedule(work);
         internal void SetHighPriority(IPluginTaskHandle handle, bool high) => _scheduler.SetHighPriority(handle, high);
+        internal bool ResumeImmediately(IPluginTaskHandle handle, bool allowScheduled = false) => _scheduler.ResumeImmediately(handle, allowScheduled);
         internal IPluginTaskHandle ScheduleNested(Func<IEnumerator> work, Func<bool>? shouldYield = null,
             Func<IEnumerator<TimeSpan>, IEnumerator<TimeSpan>>? wrap = null, Action? onAbandoned = null)
         {
@@ -40,7 +41,7 @@ namespace ClickIt.Core.Runtime.Scheduling
 
                 if (_namedTasks.Count >= 64 && !_namedTasks.ContainsKey(name))
                 {
-                    foreach (string finished in _namedTasks.Where(pair => !IsActive(pair.Value)).Select(pair => pair.Key).ToArray())
+                    foreach (string finished in _namedTasks.AsValueEnumerable().Where(static pair => !IsActive(pair.Value)).Select(static pair => pair.Key).ToArray())
                         _namedTasks.Remove(finished);
                     if (_namedTasks.Count >= 64)
                         throw new InvalidOperationException("The named task limit has been reached.");

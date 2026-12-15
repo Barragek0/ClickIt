@@ -488,6 +488,25 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void TryClickPanelChoice_DoesNotClickWhenAnyCandidateHasNoName()
+        {
+            UltimatumPanel panel = (UltimatumPanel)RuntimeHelpers.GetUninitializedObject(typeof(UltimatumPanel));
+            Element choice = (Element)RuntimeHelpers.GetUninitializedObject(typeof(Element));
+            bool clickInvoked = false;
+            UltimatumPanelAutomationService service = CreateService(
+                tryClickElement: (_, _, _, _, _, _) => { clickInvoked = true; return true; },
+                panelRuntimeSeam: new StubUltimatumPanelRuntimeSeam
+                {
+                    ChoiceCandidates = [new UltimatumPanelChoiceCandidate(choice, "Safe Mod", 0, false),
+                        new UltimatumPanelChoiceCandidate(choice, string.Empty, int.MaxValue, false)]
+                });
+
+            InvokePrivate<bool>(service, "TryClickPanelChoice", panel, Vector2.Zero).Should().BeFalse();
+            clickInvoked.Should().BeFalse();
+        }
+
+        [TestMethod]
         public void TryClickPanelTakeRewards_ReturnsFalse_WhenTakeRewardsButtonCannotBeResolved()
         {
             UltimatumPanel panel = (UltimatumPanel)RuntimeHelpers.GetUninitializedObject(typeof(UltimatumPanel));

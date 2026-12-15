@@ -53,6 +53,24 @@
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void DeferredDrawQueue_FrameSnapshotIncludesAllItemsAndIsIndependentOfLaterChanges()
+        {
+            var queue = new DeferredDrawQueue();
+            var rect = new RectangleF(5, 6, 7, 8);
+            queue.EnqueueText("first", new Vector2(1, 2), Color.White, 12);
+            queue.EnqueueFrame(rect, Color.Red, 3);
+
+            var snapshot = queue.GetPendingFrameSnapshot();
+            queue.ClearPending();
+            queue.EnqueueFrame(new RectangleF(10, 11, 12, 13), Color.Blue, 1);
+
+            snapshot.Should().HaveCount(2);
+            snapshot[0].Rectangle.Should().Be(default(RectangleF));
+            snapshot[1].Should().Be((rect, Color.Red, 3));
+        }
+
+        [TestMethod]
         public void DeferredDrawQueue_EnqueueFrame_DoesNotDuplicateConsecutiveIdenticalFrames()
         {
             var queue = new DeferredDrawQueue();

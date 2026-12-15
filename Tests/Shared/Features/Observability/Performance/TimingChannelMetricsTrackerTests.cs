@@ -4,6 +4,23 @@ namespace ClickIt.Tests.Features.Observability.Performance
     public class TimingChannelMetricsTrackerTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void CoroutineChannels_KeepIndependentSamplesForEveryChannel()
+        {
+            var tracker = new TimingChannelMetricsTracker();
+            TimingChannel[] channels = [TimingChannel.Click, TimingChannel.Altar, TimingChannel.Flare,
+                TimingChannel.Blight, TimingChannel.Ultimatum, TimingChannel.LabelOverlay, TimingChannel.SkillAutomation];
+            foreach (TimingChannel channel in channels)
+            {
+                tracker.StartCoroutineTiming(channel);
+                tracker.StopCoroutineTiming(channel);
+            }
+
+            foreach (TimingChannel channel in channels)
+                tracker.GetTimingSampleCount(channel).Should().Be(1, "each channel owns its own timing buffer");
+        }
+
+        [TestMethod]
         public void RenderTimingRecordsSnapshotAndStats()
         {
             var tracker = new TimingChannelMetricsTracker();

@@ -143,6 +143,20 @@ namespace ClickIt.Core.Runtime.Scheduling
             wake?.Invoke();
         }
 
+        // Only callers at a completed step boundary may discard its pending wait.
+        internal void ResumeImmediately(bool allowScheduled = false)
+        {
+            Action? wake;
+            lock (_gate)
+            {
+                _running = true;
+                if (_handle != null)
+                    _scheduler?.ResumeImmediately(_handle, allowScheduled);
+                wake = _wake;
+            }
+            wake?.Invoke();
+        }
+
         public bool Done()
         {
             IPluginTaskHandle? handle;

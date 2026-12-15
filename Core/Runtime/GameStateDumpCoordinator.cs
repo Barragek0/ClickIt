@@ -32,6 +32,12 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
     private const int MaxSteps = 64;
     private const long StallMs = 15000;
     private const long DumpTimeLimitMs = 600000;
+    private static readonly GameStateDumpTarget[] AllDumpTargets =
+    [
+        GameStateDumpTarget.UiHoverImageDetails, GameStateDumpTarget.UiHoverGlobalTooltipText, GameStateDumpTarget.UiHoverGlobalTooltip,
+        GameStateDumpTarget.UiHoverTooltipTitle, GameStateDumpTarget.UiHoverTooltip, GameStateDumpTarget.UiHover,
+        .. Enum.GetValues<GameStateDumpTarget>().AsValueEnumerable().Where(static target => target is not (GameStateDumpTarget.UiHoverImageDetails or GameStateDumpTarget.UiHoverGlobalTooltipText or GameStateDumpTarget.UiHoverGlobalTooltip or GameStateDumpTarget.UiHoverTooltipTitle or GameStateDumpTarget.UiHoverTooltip or GameStateDumpTarget.UiHover)).ToArray()
+    ];
 
     // Comprehensive dump profile: the game object graph contains multi-MB members whose reflection reads would otherwise be staged and retained by the traversal — those are skipped outright (pathfinding grids, dat files, label lists: data we don't need for a state overview). Entity lists ARE walked, and every entity node additionally dumps its game components (Beam, Positioned, Render, ...) via ExtractEntityComponents, like the old EntityListWrapper dump. Back-references (element parent/root chains, game/player singletons, hovered/owned targets) point at already-walked parts of the graph and are skipped so the walk terminates. The node and elapsed bounds turn an unbounded game graph into a dump that always finishes. The general profile omits the large Actor component; GameController instead records every component address and expands one readable example of each type, including Actor. Gameplay-relevant components (Render, Positioned, Stats, Life, Monster, BlightTower, Beam, Pathfinding, ...) are still included.
     private static readonly HashSet<string> SkippedComponentTypes = new(StringComparer.Ordinal)
@@ -109,7 +115,7 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
         PriorityMembers = ["GridElement", "Cells", "GridPosition", "IconPos", "GameDraws", "IsVisited",
             "IsBehindWall", "Feature", "Biome", "SulphiteCost", "Mods", "Connections", "IsLinked", "DelveCell",
             "IsVisible", "GetClientRectCache", "Children"],
-        SkipMemberNames = [.. DumpOptions.SkipMemberNames!.Where(static name => name != "Connections")],
+        SkipMemberNames = DumpOptions.SkipMemberNames!.AsValueEnumerable().Where(static name => name != "Connections").ToArray(),
         ExtraChildrenProvider = null
     };
     internal static readonly RuntimeObjectIntrospectionOptions UltimatumDumpOptions = DumpOptions with
@@ -121,7 +127,8 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
         MaxTotalNodes = 3000,
         ProgressNodeTotal = 3000,
         PriorityMembers = ["ChoicesPanel", "ChoiceElements", "Address", "IsVisible", "Text", "Children", "Tooltip"],
-        SkipMemberNames = [.. DumpOptions.SkipMemberNames!.Where(static name => name is not "Tooltip"), "Modifiers", "ChoicesElements"],
+        SkipMemberNames = DumpOptions.SkipMemberNames!.AsValueEnumerable().Where(static name => name is not "Tooltip")
+            .Concat(new[] { "Modifiers", "ChoicesElements" }).ToArray(),
         ExtraChildrenProvider = null
     };
     private static Func<GameStateDumpCoordinator?>? s_source;
@@ -150,9 +157,7 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
         => QueueDumpCore([target]);
 
     internal void QueueDumpAll()
-        => QueueDumpCore([GameStateDumpTarget.UiHoverImageDetails, GameStateDumpTarget.UiHoverGlobalTooltipText, GameStateDumpTarget.UiHoverGlobalTooltip,
-            GameStateDumpTarget.UiHoverTooltipTitle, GameStateDumpTarget.UiHoverTooltip, GameStateDumpTarget.UiHover,
-            .. Enum.GetValues<GameStateDumpTarget>().Where(static target => target is not (GameStateDumpTarget.UiHoverImageDetails or GameStateDumpTarget.UiHoverGlobalTooltipText or GameStateDumpTarget.UiHoverGlobalTooltip or GameStateDumpTarget.UiHoverTooltipTitle or GameStateDumpTarget.UiHoverTooltip or GameStateDumpTarget.UiHover))]);
+        => QueueDumpCore(AllDumpTargets);
 
     internal void CancelDump()
     {

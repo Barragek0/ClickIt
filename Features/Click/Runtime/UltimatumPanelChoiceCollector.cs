@@ -44,12 +44,7 @@ namespace ClickIt.Features.Click.Runtime
             out bool shouldTakeReward,
             out int saturatedCount)
         {
-            saturatedCount = 0;
-            for (int i = 0; i < candidates.Count; i++)
-            {
-                if (candidates[i].IsSaturated)
-                    saturatedCount++;
-            }
+            saturatedCount = candidates.AsValueEnumerable().Count(static candidate => candidate.IsSaturated);
 
             hasSaturatedChoice = UltimatumChoiceSelector<UltimatumPanelChoiceCandidate>.TryGetFirstSaturated(candidates, out UltimatumPanelChoiceCandidate saturatedChoice);
             saturatedModifier = hasSaturatedChoice ? saturatedChoice.ModifierName : string.Empty;

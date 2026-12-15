@@ -4,6 +4,20 @@ namespace ClickIt.Tests.Features.Blight;
 public class BlightTowerDataTests
 {
     [TestMethod]
+    [TestCategory("Regression")]
+    public void FoundationPrefixes_PreserveCatalogOrderAndExcludeSpecializations()
+    {
+        var field = typeof(BlightTowerData).GetField("FoundationPrefixes", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        var prefixes = ((string Prefix, BlightTowerType Type)[])field.GetValue(null)!;
+        prefixes.Should().Equal(new[]
+        {
+            ("Chilling", BlightTowerType.Chilling), ("Shocking", BlightTowerType.ShockNova),
+            ("Buff", BlightTowerType.Empowering), ("Stunning", BlightTowerType.Seismic),
+            ("Minion", BlightTowerType.Summoning), ("Flame", BlightTowerType.Fireball)
+        });
+    }
+
+    [TestMethod]
     [DataRow((int)BlightTowerType.Fireball, (int)TowerSpecialization.Meteor, "MeteorTower")]
     [DataRow((int)BlightTowerType.Fireball, (int)TowerSpecialization.Flamethrower, "FlamethrowerTower")]
     [DataRow((int)BlightTowerType.Chilling, (int)TowerSpecialization.GlacialCage, "IcePrisonTower")]

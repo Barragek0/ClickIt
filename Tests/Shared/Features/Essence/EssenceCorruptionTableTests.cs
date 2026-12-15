@@ -5,6 +5,18 @@ namespace ClickIt.Tests.Features.Essence
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void EssenceCatalogs_PreserveTierOrderWithinEachEssence()
+        {
+            ClickItSettings.EssenceAllTableNames.Take(3).Should().Equal(
+                "Screaming Essence of Greed", "Shrieking Essence of Greed", "Deafening Essence of Greed");
+            ClickItSettings.PoE2EssenceAllNames.Take(4).Should().Equal(
+                "Lesser Essence of Abrasion", "Essence of Abrasion", "Greater Essence of Abrasion", "Perfect Essence of Abrasion");
+            ClickItSettings.PoE2EssenceTableNames.Take(3).Should().Equal(
+                "Essence of Abrasion", "Greater Essence of Abrasion", "Perfect Essence of Abrasion");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void CorruptionSelectionPair_RemainsCoherentWhileEssencesMove()
         {
             var settings = new ClickItSettings();

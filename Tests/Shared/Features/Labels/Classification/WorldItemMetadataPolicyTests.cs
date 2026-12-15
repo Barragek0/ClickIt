@@ -3,6 +3,50 @@ namespace ClickIt.Tests.Features.Labels.Classification
     [TestClass]
     public class WorldItemMetadataPolicyTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UniqueSelection_EnumeratesReadOnlyFilterLists()
+        {
+            var allow = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>("SPECIAL:UNIQUE-ITEMS");
+            var block = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>();
+
+            WorldItemMetadataPolicy.AllowsItemByCategory("Metadata/Items/Armours/Gloves/Gloves1", "", null, "", allow, block, true, true)
+                .Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void QuestSelection_EnumeratesReadOnlyFilterLists()
+        {
+            var allow = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>("items/questitems");
+            var block = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>("ITEMS/QUESTITEMS");
+
+            WorldItemMetadataPolicy.AllowsItemByCategory("Metadata/Items/QuestItems/Test", "", null, "", allow, block, false, true)
+                .Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UniqueSpecialCategory_EnumeratesReadOnlyWhitelist()
+        {
+            var allow = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>("Items/Maps/MapKey");
+            var block = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>("special:unique-items");
+
+            WorldItemMetadataPolicy.AllowsItemByCategory("Metadata/Items/Maps/MapKeyTier1", "", null, "", allow, block, true, true)
+                .Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UniqueSelection_MatchesSpecialIdentifierIgnoringCase()
+        {
+            const string path = "Metadata/Items/Armours/Gloves/Gloves1";
+            WorldItemMetadataPolicy.AllowsItemByCategory(path, "", null, "", ["SPECIAL:UNIQUE-ITEMS"], [], true, true)
+                .Should().BeTrue();
+            WorldItemMetadataPolicy.AllowsItemByCategory(path, "", null, "", [], ["SPECIAL:UNIQUE-ITEMS"], true, true)
+                .Should().BeFalse();
+        }
+
         [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow(true, true, false, true)]
@@ -40,6 +84,18 @@ namespace ClickIt.Tests.Features.Labels.Classification
             string[] block = questAllowed ? ["Items/Currency/"] : ["Items/QuestItems"];
             WorldItemMetadataPolicy.AllowsItemByCategory("Metadata/Items/QuestItems/Test", "", null, "", allow, block, true, true)
                 .Should().Be(expected);
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void QuestSelection_UsesCaseInsensitiveRulesAndBlockWins(bool blocked)
+        {
+            string[] allow = ["items/questitems"];
+            string[] block = blocked ? ["ITEMS/QUESTITEMS"] : [];
+            WorldItemMetadataPolicy.AllowsItemByCategory("Metadata/Items/QuestItems/Test", "", null, "", allow, block, false, true)
+                .Should().Be(!blocked);
         }
 
         [DataTestMethod]

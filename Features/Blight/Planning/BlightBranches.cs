@@ -441,7 +441,7 @@ internal static class BlightBranches
                 continue;
             // Do not guess a connection when the raw graph has another route,
             // even if that link was not selected as a coverage-tree parent.
-            if (icons[root].Parents.Length != 0 || icons.Any(icon => icon.Parents.Contains(root)))
+            if (icons[root].Parents.Length != 0 || icons.Any(icon => icon.Parents.AsValueEnumerable().Contains(root)))
                 continue;
             NumVector2 start = positions[root];
             NumVector2 direction = BlightHelpers.WorldToGrid(icons[root].BeamEnd) - start;
@@ -490,7 +490,7 @@ internal static class BlightBranches
             if (heading.LengthSquared() < 1f)
                 continue;
             heading = NumVector2.Normalize(heading);
-            bool hasDuplicate = roots.Any(other => other != root &&
+            bool hasDuplicate = roots.AsValueEnumerable().Any(other => other != root &&
                 icons[other].BeamStart != default && icons[other].BeamEnd != default &&
                 SqDist(start, positions[other]) <= 1f &&
                 SqDist(end, BlightHelpers.WorldToGrid(icons[other].BeamEnd)) <= 1f);
@@ -511,7 +511,7 @@ internal static class BlightBranches
                     continue;
                 // A connected continuation identifies a real junction rather
                 // than an arbitrary beam endpoint near an unrelated lane.
-                if (!children[candidate].Any(child => junctionCandidates[child] &&
+                if (!children[candidate].AsValueEnumerable().Any(child => junctionCandidates[child] &&
                     SqDist(positions[child], junction) <= 1f))
                     continue;
                 best = candidate;

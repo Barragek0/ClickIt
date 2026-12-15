@@ -136,11 +136,8 @@ namespace ClickIt.Features.Altars
             string[] bottomUpside = GetAltarModStrings(component.BottomMods, false);
             string[] bottomDownside = GetAltarModStrings(component.BottomMods, true);
 
-            IEnumerable<string> allMods = topUpside.Concat(topDownside)
-                .Concat(bottomUpside)
-                .Concat(bottomDownside);
-
-            return string.Join("|", allMods);
+            return string.Join("|", topUpside.AsValueEnumerable().Concat(topDownside.AsValueEnumerable())
+                .Concat(bottomUpside.AsValueEnumerable()).Concat(bottomDownside.AsValueEnumerable()).ToArray());
         }
 
         private static string[] GetAltarModStrings(SecondaryAltarComponent? component, bool isDownside)

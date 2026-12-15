@@ -174,7 +174,7 @@ namespace ClickIt.Features.Click.Application
             }
 
             ApplyProbedModifiers(panelObj, candidates);
-            if (candidates.Any(static candidate => candidate.ModifierName.Length == 0)
+            if (candidates.AsValueEnumerable().Any(static candidate => candidate.ModifierName.Length == 0)
                 || !UltimatumChoiceSelector<UltimatumPanelChoiceCandidate>.TryGetSelected(candidates, isGruelingGauntletActive, out UltimatumPanelChoiceCandidate best))
             {
                 automation.DebugLog(() => "[TryClickUltimatumPanelChoice] No ranked choice found.");

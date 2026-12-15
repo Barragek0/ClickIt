@@ -221,9 +221,8 @@ namespace ClickIt.Features.Pathfinding.Terrain
                 return false;
 
             int expectedWidth = converted[0].Length;
-            for (int i = 1; i < converted.Count; i++)
-                if (converted[i].Length != expectedWidth)
-                    return false;
+            if (converted.AsValueEnumerable().Skip(1).Any(row => row.Length != expectedWidth))
+                return false;
 
 
             grid = [.. converted];

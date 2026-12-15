@@ -62,13 +62,27 @@ namespace ClickIt.UI.Settings
 
             string term = filter.Trim();
             foreach (string? value in values)
-            {
-                if (!string.IsNullOrEmpty(value) && value.Contains(term, StringComparison.OrdinalIgnoreCase))
+                if (MatchesSearchValue(value, term))
                     return true;
-            }
-
             return false;
         }
+
+        internal static bool MatchesSearch(string filter, string? first, IEnumerable<string?> values, string? last)
+        {
+            if (string.IsNullOrWhiteSpace(filter))
+                return true;
+
+            string term = filter.Trim();
+            if (MatchesSearchValue(first, term))
+                return true;
+            foreach (string? value in values)
+                if (MatchesSearchValue(value, term))
+                    return true;
+            return MatchesSearchValue(last, term);
+        }
+
+        private static bool MatchesSearchValue(string? value, string term)
+            => !string.IsNullOrEmpty(value) && value.Contains(term, StringComparison.OrdinalIgnoreCase);
 
         internal static string BuildExpandedRowKey(string listId, string rowId)
             => $"{listId}:{rowId}";

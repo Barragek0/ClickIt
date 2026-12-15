@@ -141,6 +141,152 @@ namespace ClickIt.Tests.PoE2.Contract
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ClickHotkeyResume_DiscardsWaitFromCompletedStep()
+        {
+            var time = new ManualTimeProvider();
+            using var scheduler = new PoE2PluginTaskScheduler(time);
+            var state = new PluginContext();
+            int steps = 0;
+            IEnumerator Work()
+            {
+                steps++;
+                state.Runtime.WorkFinished = true;
+                yield return new PoE2WaitTime(50);
+                steps++;
+            }
+
+            var coroutine = new PoE2Coroutine(Work(), state, "click-boundary", true);
+            coroutine.Attach(scheduler);
+            state.Runtime.ClickLabelCoroutine = coroutine;
+            scheduler.Advance().Should().Be(1);
+            time.Advance(TimeSpan.FromMilliseconds(5));
+            PluginInputHost.HandleHotkeyReleased(state, new ClickItSettings());
+            time.Advance(TimeSpan.FromSeconds(2));
+
+            PluginInputHost.HandleHotkeyPressed(state);
+            scheduler.Advance().Should().Be(1);
+            steps.Should().Be(2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ClickHotkeyResume_DiscardsCompletedWaitWhenReleaseRacedWithStepCompletion()
+        {
+            var time = new ManualTimeProvider();
+            using var scheduler = new PoE2PluginTaskScheduler(time);
+            var state = new PluginContext();
+            int steps = 0;
+            IEnumerator Work()
+            {
+                steps++;
+                state.Runtime.WorkFinished = true;
+                yield return new PoE2WaitTime(50);
+                steps++;
+            }
+
+            var coroutine = new PoE2Coroutine(Work(), state, "click-release-race", true);
+            coroutine.Attach(scheduler);
+            state.Runtime.ClickLabelCoroutine = coroutine;
+            state.Runtime.WorkFinished = false;
+            PluginInputHost.HandleHotkeyReleased(state, new ClickItSettings());
+            scheduler.Advance().Should().Be(1);
+            PluginInputHost.HandleHotkeyPressed(state, freshActivation: true);
+            scheduler.Advance().Should().Be(1);
+            steps.Should().Be(2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ImmediateResume_DoesNotShortenAnActiveWait()
+        {
+            var time = new ManualTimeProvider();
+            using var scheduler = new PoE2PluginTaskScheduler(time);
+            int steps = 0;
+            IEnumerable<TimeSpan> Work()
+            {
+                steps++;
+                yield return TimeSpan.FromMilliseconds(50);
+                steps++;
+            }
+
+            IPluginTaskHandle handle = scheduler.Schedule(() => Work().GetEnumerator());
+            scheduler.Advance().Should().Be(1);
+            scheduler.ResumeImmediately(handle).Should().BeFalse();
+            time.Advance(TimeSpan.FromMilliseconds(49));
+            scheduler.Advance().Should().Be(0);
+            time.Advance(TimeSpan.FromMilliseconds(1));
+            scheduler.Advance().Should().Be(1);
+            steps.Should().Be(2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ClickHotkeyResume_PreservesAnUnfinishedStepWait()
+        {
+            var time = new ManualTimeProvider();
+            using var scheduler = new PoE2PluginTaskScheduler(time);
+            var state = new PluginContext();
+            int steps = 0;
+            IEnumerator Work()
+            {
+                steps++;
+                yield return new PoE2WaitTime(50);
+                steps++;
+            }
+
+            var coroutine = new PoE2Coroutine(Work(), state, "click-unfinished", true);
+            coroutine.Attach(scheduler);
+            state.Runtime.ClickLabelCoroutine = coroutine;
+            scheduler.Advance().Should().Be(1);
+            coroutine.Pause();
+            state.Runtime.WorkFinished = false;
+
+            PluginInputHost.HandleHotkeyPressed(state);
+            scheduler.Advance().Should().Be(0);
+            time.Advance(TimeSpan.FromMilliseconds(50));
+            scheduler.Advance().Should().Be(1);
+            steps.Should().Be(2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ImmediateResume_DuringRunningStepPreservesItsNextYield()
+        {
+            var time = new ManualTimeProvider();
+            using var scheduler = new PoE2PluginTaskScheduler(time);
+            using var started = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            int steps = 0;
+            IEnumerable<TimeSpan> Work()
+            {
+                Interlocked.Increment(ref steps);
+                started.Set();
+                release.Wait();
+                yield return TimeSpan.FromMilliseconds(50);
+                Interlocked.Increment(ref steps);
+            }
+
+            IPluginTaskHandle handle = scheduler.Schedule(() => Work().GetEnumerator());
+            scheduler.AdvanceConcurrent(1).Should().Be(1);
+            try
+            {
+                started.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+                handle.Pause().Should().BeTrue();
+                scheduler.ResumeImmediately(handle).Should().BeTrue();
+            }
+            finally
+            {
+                release.Set();
+            }
+            scheduler.WaitForBackgroundWorkers(TimeSpan.FromSeconds(5)).Should().BeTrue();
+            scheduler.Advance().Should().Be(0);
+            time.Advance(TimeSpan.FromMilliseconds(50));
+            scheduler.Advance().Should().Be(1);
+            steps.Should().Be(2);
+        }
+
+        [TestMethod]
         public void Cancellation_BeforeStartAndDuringWait_ReleasesOnlyStartedWork()
         {
             using var scheduler = new PoE2PluginTaskScheduler(new ManualTimeProvider());

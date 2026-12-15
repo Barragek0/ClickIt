@@ -295,13 +295,7 @@ internal sealed class LinkAutomationService(
     }
 
     private int CountLocallyOwnedTargets(List<Entity> targets)
-    {
-        int count = 0;
-        for (int i = 0; i < targets.Count; i++)
-            if (IsLocallyOwnedCompanion(targets[i]))
-                count++;
-        return count;
-    }
+        => targets.AsValueEnumerable().Count(IsLocallyOwnedCompanion);
 
     private bool IsLocallyOwnedCompanion(Entity entity)
         => DynamicAccess.TryReadEntityAddress(entity, out long address)

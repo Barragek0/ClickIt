@@ -5,7 +5,8 @@ namespace ClickIt.Features.Mechanics.Rules
         string Path,
         LabelOnGround Label,
         GameController? GameController,
-        InventoryInteractionPolicy InventoryInteractionPolicy);
+        InventoryInteractionPolicy InventoryInteractionPolicy,
+        bool SuppressSanctum = false);
 
     internal static class InteractionMechanicRuleCatalog
     {
@@ -22,7 +23,7 @@ namespace ClickIt.Features.Mechanics.Rules
                     ? MechanicIds.Strongboxes : null,
             static ctx => HostGame.IsPoE2 && ctx.Settings.ClickLevers && MechanicClassifier.IsSanctumLeverPath(ctx.Path)
                 ? MechanicIds.Levers : null,
-            static ctx => ctx.Settings.ClickSanctum && ctx.Path.Contains("Sanctum", StringComparison.OrdinalIgnoreCase)
+            static ctx => !ctx.SuppressSanctum && ctx.Settings.ClickSanctum && ctx.Path.Contains("Sanctum", StringComparison.OrdinalIgnoreCase)
                 && (!HostGame.IsPoE2 || !MechanicClassifier.IsSanctumLeverPath(ctx.Path))
                 ? MechanicIds.Sanctum : null,
             static ctx => (ctx.Path.Contains(MechanicIds.BetrayalCorpseSculpturePath, StringComparison.OrdinalIgnoreCase)
@@ -91,12 +92,13 @@ namespace ClickIt.Features.Mechanics.Rules
             string path,
             LabelOnGround label,
             GameController? gameController,
-            InventoryInteractionPolicy inventoryInteractionPolicy)
+            InventoryInteractionPolicy inventoryInteractionPolicy,
+            bool suppressSanctum = false)
         {
             if (MechanicIds.IsSimulacrumPath(path))
                 return settings.ClickSimulacrum ? MechanicIds.Simulacrum : null;
 
-            InteractionRuleContext context = new(settings, path, label, gameController, inventoryInteractionPolicy);
+            InteractionRuleContext context = new(settings, path, label, gameController, inventoryInteractionPolicy, suppressSanctum);
             for (int i = 0; i < OrderedRules.Length; i++)
             {
                 string? mechanicId = OrderedRules[i](context);

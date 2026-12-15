@@ -265,6 +265,23 @@
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void TryConvertPathfindingData_SkipsInvalidRowsBeforeCheckingShape()
+        {
+            object[] source = [null!, new object[] { 1, 2 }, new object[] { "bad" }, Array.Empty<int>(), new object[] { 3, 4 }];
+            PathTerrainSnapshotProvider.TryConvertPathfindingData(source, out int[][]? grid).Should().BeTrue();
+            grid.Should().HaveCount(2);
+            grid![0].Should().Equal(1, 2);
+            grid[1].Should().Equal(3, 4);
+
+            object[] allInvalid = [null!, Array.Empty<int>(), new object[] { "bad" }];
+            PathTerrainSnapshotProvider.TryConvertPathfindingData(allInvalid, out _).Should().BeFalse();
+            int[][] direct = [[1, 2], [3]];
+            PathTerrainSnapshotProvider.TryConvertPathfindingData(direct, out int[][]? directResult).Should().BeTrue();
+            directResult.Should().BeSameAs(direct);
+        }
+
+        [TestMethod]
         public void TryConvertRow_ParsesNumericArrays_AndRejectsInvalidValues()
         {
             bool intRowOk = PathTerrainSnapshotProvider.TryConvertRow(new[] { 1, 2, 3 }, out int[]? intRow);

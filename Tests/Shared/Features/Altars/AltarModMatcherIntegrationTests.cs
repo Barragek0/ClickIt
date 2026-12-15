@@ -55,6 +55,17 @@ namespace ClickIt.Tests.Features.Altars
             matched.Should().Be("Player|Threads dropped by slain Enemies have #% chance to be Duplicated");
         }
 
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("[Threads dropped by slain Enemies have 15% chance to be Duplicated|Basic Currency Items dropped by slain Enemies have 12% chance to be Duplicated]", "Player|Threads dropped by slain Enemies have #% chance to be Duplicated")]
+        [DataRow("[Basic Currency Items dropped by slain Enemies have 12% chance to be Duplicated|Threads dropped by slain Enemies have 15% chance to be Duplicated]", "Player|Basic Currency Items dropped by slain Enemies have #% chance to be Duplicated (10-15)")]
+        public void TryMatchMod_BracketAlternativesPreserveFirstMatchingCatalogEntry(string text, string expectedId)
+        {
+            AltarModMatcher.TryMatchMod(text, "Player gains:", out bool isUpside, out string matched).Should().BeTrue();
+            isUpside.Should().BeTrue();
+            matched.Should().Be(expectedId);
+        }
+
         [TestMethod]
         public void TryMatchMod_BasicCurrencyDuplicateChance_UsesTheDisplayedRange()
         {
@@ -73,6 +84,20 @@ namespace ClickIt.Tests.Features.Altars
             lowRangeId.Should().Be("Player|Basic Currency Items dropped by slain Enemies have #% chance to be Duplicated (10-15)");
             highRangeMatched.Should().BeTrue();
             highRangeId.Should().Be("Player|Basic Currency Items dropped by slain Enemies have #% chance to be Duplicated (15-30)");
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(15)]
+        [DataRow(30)]
+        public void TryMatchMod_BasicCurrencyDuplicateChance_PreservesRangeBoundaries(int value)
+        {
+            bool matched = AltarModMatcher.TryMatchMod(
+                $"Basic Currency Items dropped by slain Enemies have {value}% chance to be Duplicated",
+                "Player gains:", out _, out string id);
+
+            matched.Should().BeTrue();
+            id.Should().Be("Player|Basic Currency Items dropped by slain Enemies have #% chance to be Duplicated (15-30)");
         }
 
         [TestMethod]

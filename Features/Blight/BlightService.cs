@@ -422,7 +422,7 @@ public sealed class BlightService
         {
             var lanes = BlightLockdownPlanner.FindLanes(_cache.IconPathwaySnapshot, _cache.GetPortalIcons(),
                 coverage, out HashSet<NumVector2> damageSegments, layoutOffset);
-            plan = BlightLockdownPlanner.Build(towerSnapshot, lanes, strategy.Rules.First(rule => rule.Specialization >= 0),
+            plan = BlightLockdownPlanner.Build(towerSnapshot, lanes, strategy.Rules.AsValueEnumerable().First(static rule => rule.Specialization >= 0),
                 _planVersion, playerPos ?? pumpPos ?? default, pumpPos, damageSegments,
                 freeConstruction: _encounter.HasFreeTowerConstruction);
         }

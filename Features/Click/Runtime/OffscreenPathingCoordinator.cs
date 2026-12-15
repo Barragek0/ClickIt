@@ -96,6 +96,17 @@ namespace ClickIt.Features.Click.Runtime
 
         private void AddPathfindingStage(string message) => _dependencies.PathfindingService.AddDebugStage(message);
 
+        private void ExpireUnreachableCurrency(long now, int retryMs)
+        {
+            if (_unreachableCurrency.Count == 0)
+                return;
+
+            long[] expired = _unreachableCurrency.AsValueEnumerable()
+                .Where(pair => now - pair.Value >= retryMs).Select(static pair => pair.Key).ToArray();
+            foreach (long address in expired)
+                _unreachableCurrency.Remove(address);
+        }
+
         public bool TryWalkTowardOffscreenTarget(Entity? preferredTarget = null, bool walkingToBlightTower = false, RectangleF? blightRegion = null)
         {
             bool requiresGeneralWalkSetting = preferredTarget == null;
@@ -140,12 +151,10 @@ namespace ClickIt.Features.Click.Runtime
                 // Allow the next candidate time to pass the 50 ms confirmation on a subsequent click tick.
                 int retryMs = SystemMath.Max(250, 3 * OffscreenPathingMath.ResolveNoRouteRetryIntervalMs(
                     _dependencies.Settings.ClickFrequencyTarget?.Value ?? 80) + 100);
-                if (_unreachableCurrency.Count > 0)
-                    foreach (long address in _unreachableCurrency.Where(pair => currencyNow - pair.Value >= retryMs).Select(pair => pair.Key).ToArray())
-                        _unreachableCurrency.Remove(address);
+                ExpireUnreachableCurrency(currencyNow, retryMs);
 
                 Entity? currency = _dependencies.TraversalTargetResolver.ResolveCursedCurrencyWalkTarget(
-                    _unreachableCurrency.Count == 0 ? null : _unreachableCurrency.Keys.ToHashSet());
+                    _unreachableCurrency.Count == 0 ? null : _unreachableCurrency.Keys.AsValueEnumerable().ToHashSet());
                 if (currency != null)
                     preferredTarget = currency;
                 else if (_unreachableCurrency.Count > 0

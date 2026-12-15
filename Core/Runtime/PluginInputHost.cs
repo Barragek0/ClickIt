@@ -24,8 +24,19 @@ namespace ClickIt.Core.Runtime
 
             bool hotkeyPressed = IsClickHotkeyPressed(state);
 
+            bool freshClickActivation = hotkeyPressed && !runtime.ClickInputWasActive;
+            if (freshClickActivation)
+                state.Services.ClickAutomationSupport?.PublishClickSnapshot(ClickDebugSnapshot.Empty with
+                {
+                    HasData = true,
+                    Stage = "ClickInputActive",
+                    Notes = "Click input observed on host tick",
+                    TimestampMs = Environment.TickCount64
+                });
+            runtime.ClickInputWasActive = hotkeyPressed;
+
             if (hotkeyPressed)
-                HandleHotkeyPressed(state);
+                HandleHotkeyPressed(state, freshClickActivation);
 
             else
                 HandleHotkeyReleased(state, settings);
@@ -45,7 +56,7 @@ namespace ClickIt.Core.Runtime
         internal static bool IsClickHotkeyPressed(PluginContext state)
             => PluginClickRuntimeStateEvaluator.ResolveHotkeyActive(state.Services);
 
-        internal static void HandleHotkeyPressed(PluginContext state)
+        internal static void HandleHotkeyPressed(PluginContext state, bool freshActivation = false)
         {
             PluginRuntimeState runtime = state.Runtime;
             if (runtime.IsShuttingDown)
@@ -64,8 +75,17 @@ namespace ClickIt.Core.Runtime
                 runtime.ClickLabelCoroutine = PluginCoroutineRegistry.FindClickLogicCoroutine();
 
 
+#if CLICKIT_POE2
+            bool completedStep = runtime.WorkFinished;
+            runtime.WorkFinished = false;
+            if (completedStep)
+                runtime.ClickLabelCoroutine?.ResumeImmediately(allowScheduled: freshActivation);
+            else
+                runtime.ClickLabelCoroutine?.Resume();
+#else
             runtime.WorkFinished = false;
             runtime.ClickLabelCoroutine?.Resume();
+#endif
         }
 
         internal static void HandleHotkeyReleased(PluginContext state, ClickItSettings? settings)

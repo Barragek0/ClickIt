@@ -99,9 +99,9 @@ internal static class BlightPlanner
             }
         }
 
-        List<IGrouping<TowerBuildPriority, TowerBuildRule>> priorityGroups = [.. rules
-            .GroupBy(r => r.Priority)
-            .OrderBy(g => g.Key)];
+        List<IGrouping<TowerBuildPriority, TowerBuildRule>> priorityGroups = rules
+            .GroupBy(static rule => rule.Priority)
+            .OrderBy(static group => group.Key).ToList();
 
         // A zero branch count does NOT mean coverage is complete — fill only activates after all branches have full coverage of every coverage type the strategy declares.
         bool hasCoverageRules = coverageTypes.Count > 0;
@@ -110,7 +110,7 @@ internal static class BlightPlanner
         foreach (IGrouping<TowerBuildPriority, TowerBuildRule> group in priorityGroups)
         {
             List<TowerBuildRule> tierRules = [.. group];
-            if (!tierRules.Any(r => r.IsCoverageTower))
+            if (!tierRules.AsValueEnumerable().Any(static r => r.IsCoverageTower))
                 continue;
 
             AssignCoverage(
@@ -338,16 +338,7 @@ internal static class BlightPlanner
         float RequiredRadiusSq);
 
     private static bool AllBranchesCovered(Dictionary<BlightTowerType, bool[]> planned)
-    {
-        foreach (KeyValuePair<BlightTowerType, bool[]> entry in planned)
-        {
-            bool[] arr = entry.Value;
-            for (int b = 0; b < arr.Length; b++)
-                if (!arr[b])
-                    return false;
-        }
-        return true;
-    }
+        => planned.AsValueEnumerable().All(static entry => entry.Value.AsValueEnumerable().All(static covered => covered));
 
     private static bool SubtreeHasReachableFoundation(
         LaneCoverageResult[] coverage,

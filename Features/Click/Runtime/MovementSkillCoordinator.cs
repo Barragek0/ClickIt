@@ -18,7 +18,7 @@ namespace ClickIt.Features.Click.Runtime
     internal sealed class MovementSkillCoordinator(MovementSkillCoordinatorDependencies dependencies)
     {
         private readonly MovementSkillCoordinatorDependencies _dependencies = dependencies;
-        private readonly PoE2SkillBindingConfig _poe2SkillBindings = new(dependencies.GameController);
+        private PoE2SkillBindingConfig? _poe2SkillBindings;
         private readonly Func<long> _getTimestampMs = dependencies.GetTimestampMs ?? (static () => Environment.TickCount64);
 
         // The skill may not be cast until ~200ms have elapsed since pathfinding to the CURRENT target started (so the mouse moves to the correct direction first). Pathfinding and walk clicks continue during the delay - only the cast is gated. A new target restarts the clock.
@@ -78,7 +78,7 @@ namespace ClickIt.Features.Click.Runtime
 
             object? skillBar = _dependencies.GameController?.IngameState?.IngameUi?.SkillBar;
             if (!SkillBarBindingResolver.TryFindReadyMovementSkillBinding(skillBar, out SkillBinding binding, out string skillSearchDebug,
-                HostGame.IsPoE2 ? _poe2SkillBindings.Resolve : null))
+                HostGame.IsPoE2 ? (_poe2SkillBindings ??= new(_dependencies.GameController)).Resolve : null))
             {
                 debugReason = $"Skipped: no ready movement skill key found. {skillSearchDebug}";
                 return false;

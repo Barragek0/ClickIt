@@ -18,6 +18,8 @@ namespace ClickIt.Features.Observability
         long Sequence,
         long TimestampMs)
     {
+        public long MonotonicTimestamp { get; init; }
+
         public static readonly ClickDebugSnapshot Empty = new(
             HasData: false,
             Stage: string.Empty,

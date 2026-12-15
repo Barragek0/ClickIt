@@ -130,10 +130,10 @@ namespace ClickIt.Features.Labels.Inventory
         ];
 
         private static readonly string[] PoE2CurrencyExceptions =
-            [.. All.Where(static category => category.Id != "currency" && category.IsAvailable(isPoE2: true))
+            All.AsValueEnumerable().Where(static category => category.Id != "currency" && category.IsAvailable(isPoE2: true))
                 .SelectMany(static category => category.GetMetadataIdentifiers(isPoE2: true))
                 .Where(static identifier => identifier.Contains("Items/Currency/", StringComparison.OrdinalIgnoreCase))
-                .Distinct(StringComparer.OrdinalIgnoreCase)];
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
         internal static bool IsPoE2GeneralCurrency(string metadataPath)
         {
@@ -146,17 +146,17 @@ namespace ClickIt.Features.Labels.Inventory
         }
 
         public static readonly HashSet<string> DefaultWhitelistIds =
-            new(All.Where(x => x.DefaultList == ItemListKind.Whitelist).Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
+            All.AsValueEnumerable().Where(static x => x.DefaultList == ItemListKind.Whitelist).Select(static x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         public static readonly HashSet<string> DefaultBlacklistIds =
-            new(All.Where(x => x.DefaultList == ItemListKind.Blacklist).Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
+            All.AsValueEnumerable().Where(static x => x.DefaultList == ItemListKind.Blacklist).Select(static x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         public static readonly HashSet<string> AllIds =
-            new(All.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
+            All.AsValueEnumerable().Select(static x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         public static bool TryGet(string id, out ItemCategoryDefinition category)
         {
-            ItemCategoryDefinition? match = All.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
+            ItemCategoryDefinition? match = All.AsValueEnumerable().FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
             category = match ?? default!;
             return match != null;
         }

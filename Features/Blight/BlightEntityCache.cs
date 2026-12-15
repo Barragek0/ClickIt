@@ -317,11 +317,7 @@ internal sealed class BlightEntityCache
         {
             if (byEnd.TryGetValue(RoundBeamKey(icons[i].BeamStart), out List<int>? list))
             {
-                List<int> ps = [];
-                for (int k = 0; k < list.Count; k++)
-                    if (list[k] != i)
-                        ps.Add(list[k]);
-                parents[i] = ps.ToArray();
+                parents[i] = list.AsValueEnumerable().Where(parent => parent != i).ToArray();
             }
         }
 
@@ -788,13 +784,13 @@ internal sealed class BlightEntityCache
 
         // Resolve tower-to-tower support once, then use the same cached positions and
         // radii for every beam midpoint. An Empowering Tower can sit off the lane.
-        var supports = towers.Where(tower => tower.BuffsTowers).ToArray();
+        var supports = towers.AsValueEnumerable().Where(static tower => tower.BuffsTowers).ToArray();
         bool[] empowered = new bool[towers.Count];
         for (int i = 0; i < towers.Count; i++)
         {
             var tower = towers[i];
             if (tower.Type is BlightTowerType.Chilling or BlightTowerType.Summoning or BlightTowerType.Seismic)
-                empowered[i] = supports.Any(support => NumVector2.DistanceSquared(tower.Position, support.Position) <= support.RadiusSq);
+                empowered[i] = supports.AsValueEnumerable().Any(support => NumVector2.DistanceSquared(tower.Position, support.Position) <= support.RadiusSq);
         }
 
         return midpoint =>
@@ -1133,27 +1129,7 @@ internal sealed class BlightEntityCache
             _knownTowers.Clear();
             _knownTowers.AddRange(_scanLocalKnown);
 
-            // Game-visible pathway icons feed the icon-lane coverage and overlay. Persisted by entity Id so icons that stream out of the active list (player moved away) keep rendering on the map; only currently-valid entities refresh their active/beam state — a streamed-out entity's component reads can be stale and must not overwrite the last good persisted value.
-            HashSet<int> finishedBefore = [.. _iconPathwaySnapshot.Where(icon => icon.VisualState == 3).Select(icon => icon.Id)];
-            _iconPathwaySnapshot.Clear();
-            _activePathwayCount = 0;
-            for (int p = 0; p < _scanLocalPathways.Count; p++)
-            {
-                Entity e = _scanLocalPathways[p];
-                if (!IsEntityCurrentlyValid(e))
-                    continue;
-                BlightPathwayIcon icon = ReadPathwayIcon(e);
-                if (icon.IsActive)
-                    _activePathwayCount++;
-                // A junction connector can carry a real Beam but no readable icon dot (GridPos (0,0)); keep it when the beam is valid — the beam anchor becomes its position (lanes are beam geometry now), so a lane joining another at a corner is not lost.
-                bool hasBeam = icon.BeamStart != default || icon.BeamEnd != default;
-                if (icon.GridPos.X == 0f && icon.GridPos.Y == 0f && !hasBeam)
-                    continue;
-                _persistedIcons[icon.Id] = icon;
-            }
-            _iconPathwaySnapshot.AddRange(DedupePathwayIcons(_persistedIcons.Values));
-            if (!finishedBefore.SetEquals(_iconPathwaySnapshot.Where(icon => icon.VisualState == 3).Select(icon => icon.Id)))
-                LaneLayoutVersion++;
+            RefreshPathwayIconSnapshot();
             foreach ((NumVector2 position, string name) in _scanLocalPortals)
             {
                 if (!_portals.TryGetValue(position, out string? existing) || existing != name)
@@ -1204,6 +1180,34 @@ internal sealed class BlightEntityCache
         PublishRefreshDebugLine(now, towersBeforeClear, savedCount,
             entityScannedFoundations, restoredCount, importedTowers,
             pathwayCount, pumpFound, totalKnown);
+    }
+
+    // Called while _blightDataLock is held by the scan.
+    private void RefreshPathwayIconSnapshot()
+    {
+        // Game-visible pathway icons feed the icon-lane coverage and overlay. Persisted by entity Id so icons that stream out of the active list (player moved away) keep rendering on the map; only currently-valid entities refresh their active/beam state — a streamed-out entity's component reads can be stale and must not overwrite the last good persisted value.
+        HashSet<int> finishedBefore = _iconPathwaySnapshot.AsValueEnumerable()
+            .Where(static icon => icon.VisualState == 3).Select(static icon => icon.Id).ToHashSet();
+        _iconPathwaySnapshot.Clear();
+        _activePathwayCount = 0;
+        for (int p = 0; p < _scanLocalPathways.Count; p++)
+        {
+            Entity e = _scanLocalPathways[p];
+            if (!IsEntityCurrentlyValid(e))
+                continue;
+            BlightPathwayIcon icon = ReadPathwayIcon(e);
+            if (icon.IsActive)
+                _activePathwayCount++;
+            // A junction connector can carry a real Beam but no readable icon dot (GridPos (0,0)); keep it when the beam is valid — the beam anchor becomes its position (lanes are beam geometry now), so a lane joining another at a corner is not lost.
+            bool hasBeam = icon.BeamStart != default || icon.BeamEnd != default;
+            if (icon.GridPos.X == 0f && icon.GridPos.Y == 0f && !hasBeam)
+                continue;
+            _persistedIcons[icon.Id] = icon;
+        }
+        _iconPathwaySnapshot.AddRange(DedupePathwayIcons(_persistedIcons.Values));
+        if (!finishedBefore.SetEquals(_iconPathwaySnapshot.AsValueEnumerable()
+                .Where(static icon => icon.VisualState == 3).Select(static icon => icon.Id).ToArray()))
+            LaneLayoutVersion++;
     }
 
     internal static int RestoreSavedState(

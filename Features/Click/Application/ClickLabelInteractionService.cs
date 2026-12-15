@@ -318,7 +318,7 @@ namespace ClickIt.Features.Click.Application
 
         internal bool IsEssenceOpeningBlocked(LabelOnGround label, string? mechanicId)
         {
-            if (!string.Equals(mechanicId, MechanicIds.Essences, StringComparison.OrdinalIgnoreCase))
+            if (HostGame.IsPoE2 || !string.Equals(mechanicId, MechanicIds.Essences, StringComparison.OrdinalIgnoreCase))
                 return false;
 
             EntityEventHub hub = EntityEventHub.Instance;

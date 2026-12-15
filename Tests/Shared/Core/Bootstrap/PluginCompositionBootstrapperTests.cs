@@ -5,12 +5,56 @@ namespace ClickIt.Tests.Core.Bootstrap
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void SimulacrumObserver_DoesNotReadLabelsInPoE2()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+
+            var settings = new ClickItSettings();
+            settings.ClickSimulacrum.Value = true;
+            settings.WaitForSimulacrumDropsToSettle.Value = true;
+            int labelReads = 0;
+            CoreDomainServices core = CreateCoreDomainServices(settings) with
+            {
+                CachedLabels = new TimeCache<List<LabelOnGround>>(() => { labelReads++; return []; }, 50)
+            };
+            ClickAutomationPort port = CreateClickAutomationPort(settings, core);
+
+            port.ObserveSimulacrumRound();
+
+            labelReads.Should().Be(0);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void PluginAssembly_ContainsEmbeddedZLinqAssembly()
         {
             using Stream? resource = typeof(PluginCompositionBootstrapper).Assembly.GetManifestResourceStream("ClickIt.Dependencies.ZLinq.dll");
             resource.Should().NotBeNull();
             resource!.ReadByte().Should().Be((int)'M');
             resource.ReadByte().Should().Be((int)'Z');
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void EmbeddedDependencyLoader_LoadsZLinqIntoRequestedContext()
+        {
+            var context = new System.Runtime.Loader.AssemblyLoadContext("ClickIt embedded ZLinq test", isCollectible: true);
+            try
+            {
+                MethodInfo resolve = typeof(global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader)
+                    .GetMethod("Resolve", BindingFlags.Static | BindingFlags.NonPublic)!;
+                resolve.Invoke(null, [context, new AssemblyName("unrelated")]).Should().BeNull();
+
+                var loaded = (Assembly)resolve.Invoke(null, [context, new AssemblyName("ZLinq")])!;
+                loaded.GetName().Name.Should().Be("ZLinq");
+                System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(loaded).Should().BeSameAs(context);
+                loaded.GetType("ZLinq.ValueEnumerable").Should().NotBeNull();
+            }
+            finally
+            {
+                context.Unload();
+            }
         }
 
         [TestMethod]

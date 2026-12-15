@@ -4,6 +4,25 @@ namespace ClickIt.Tests.Features.Skills;
 public sealed class LinkAutomationPolicyTests
 {
     [TestMethod]
+    [TestCategory("Regression")]
+    public void LocallyOwnedTargetCount_UsesReadablePositiveAddressesAndCountsDuplicates()
+    {
+        var settings = new ClickItSettings();
+        var controller = (GameController)RuntimeHelpers.GetUninitializedObject(typeof(GameController));
+        var service = new LinkAutomationService(settings, controller, new InputHandler(settings), _ => true, _ => { });
+        var owned = (HashSet<long>)typeof(LinkAutomationService)
+            .GetField("_locallyOwnedCompanionAddresses", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(service)!;
+        owned.Add(101);
+        List<Entity> targets = [
+            EntityProbeFactory.Create(address: 101), EntityProbeFactory.Create(address: 202),
+            EntityProbeFactory.Create(address: 0), EntityProbeFactory.Create(address: 101)];
+        MethodInfo count = typeof(LinkAutomationService).GetMethod("CountLocallyOwnedTargets", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        ((int)count.Invoke(service, [targets])!).Should().Be(2);
+        ((int)count.Invoke(service, [new List<Entity>()])!).Should().Be(0);
+    }
+
+    [TestMethod]
     [TestCategory("Settings")]
     public void FlameLinkSettings_AreDisabledByDefault()
     {

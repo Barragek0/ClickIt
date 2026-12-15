@@ -256,7 +256,7 @@ namespace ClickIt.Features.Skills
             if (normalized.Contains('+'))
             {
                 string[] parts = normalized.Split('+', StringSplitOptions.TrimEntries);
-                if (parts.Length < 2 || parts.Any(static part => part.Length == 0))
+                if (parts.Length < 2 || parts.AsValueEnumerable().Any(static part => part.Length == 0))
                     return false;
                 for (int i = 0; i < parts.Length - 1; i++)
                 {

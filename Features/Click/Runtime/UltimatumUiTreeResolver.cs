@@ -2,9 +2,8 @@ namespace ClickIt.Features.Click.Runtime
 {
     internal static class UltimatumUiTreeResolver
     {
-        private static readonly HashSet<string> KnownModifierNames = new(
-            UltimatumModifiersConstants.AllModifierNames.Concat(UltimatumModifiersConstants.AllModifierNamesWithStages),
-            StringComparer.OrdinalIgnoreCase);
+        private static readonly HashSet<string> KnownModifierNames = UltimatumModifiersConstants.AllModifierNames.AsValueEnumerable()
+            .Concat(UltimatumModifiersConstants.AllModifierNamesWithStages.AsValueEnumerable()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         internal static string ReadHoveredModifierName(Element choice, Element? tooltip)
         {

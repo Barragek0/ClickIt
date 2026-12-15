@@ -1,8 +1,139 @@
+using ZLinq;
+
 namespace ClickIt.Tests.Features.Blight;
 
 [TestClass]
 public class BlightPlannerTests
 {
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void PhasedStrategyDamageRule_MatchesOriginalEnumerationForEveryResolvedStrategy()
+    {
+        foreach (BlightTowerStrategy id in Enum.GetValues<BlightTowerStrategy>())
+        {
+            IBlightTowerStrategy strategy = BlightStrategyResolver.Resolve(id);
+            if (!strategy.UsesPhasedLockdown)
+                continue;
+
+            strategy.Rules.Should().BeOfType<TowerBuildRule[]>();
+            TowerBuildRule expected = strategy.Rules.First(static rule => rule.Specialization >= 0);
+            strategy.Rules.AsValueEnumerable().First(static rule => rule.Specialization >= 0).Should().Be(expected);
+        }
+
+        TowerBuildRule[] noRules = [];
+        Action original = () => noRules.First(static rule => rule.Specialization >= 0);
+        Action converted = () => noRules.AsValueEnumerable().First(static rule => rule.Specialization >= 0);
+        original.Should().Throw<InvalidOperationException>();
+        converted.Should().Throw<InvalidOperationException>();
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void StrategyRuleLookup_ReturnsFirstMatchingRuleOrNull()
+    {
+        IBlightTowerStrategy[] strategies =
+        [new ChillingSeismicMeteorStrategy(), new LockdownArcStrategy(), new EmpoweredScoutsStrategy()];
+        foreach (IBlightTowerStrategy strategy in strategies)
+        {
+            foreach (BlightTowerType type in Enum.GetValues<BlightTowerType>().Append((BlightTowerType)(-1)))
+            {
+                TowerBuildRule? expected = null;
+                foreach (TowerBuildRule rule in strategy.Rules)
+                {
+                    if (rule.TowerType != type)
+                        continue;
+                    expected = rule;
+                    break;
+                }
+                strategy.GetRule(type).Should().Be(expected);
+            }
+        }
+
+        var scouts = new EmpoweredScoutsStrategy();
+        scouts.Rules.Count(rule => rule.TowerType == BlightTowerType.Summoning).Should().BeGreaterThan(1);
+        scouts.GetRule(BlightTowerType.Summoning)!.Value.IsCoverageTower.Should().BeTrue();
+    }
+
+    [TestMethod]
+    [TestCategory("Boundary")]
+    public void AllBranchesCovered_RequiresEveryBranchOfEveryType()
+    {
+        var method = typeof(BlightPlanner).GetMethod("AllBranchesCovered", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var planned = new Dictionary<BlightTowerType, bool[]>
+        {
+            [BlightTowerType.Chilling] = [true, true],
+            [BlightTowerType.Seismic] = [true, false]
+        };
+        ((bool)method.Invoke(null, [planned])!).Should().BeFalse();
+        planned[BlightTowerType.Seismic][1] = true;
+        ((bool)method.Invoke(null, [planned])!).Should().BeTrue();
+        planned.Clear();
+        ((bool)method.Invoke(null, [planned])!).Should().BeTrue();
+    }
+
+    [TestMethod]
+    [TestCategory("Boundary")]
+    public void LockdownCoverage_RequiresAnySegmentWithinTheInclusiveRadius()
+    {
+        var covers = typeof(BlightLockdownPlanner).GetMethod("Covers", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var tower = new BlightCachedTower(new NumVector2(0, 0), BlightTowerType.Chilling);
+        var outside = new BlightLockdownPlanner.Lane([new NumVector2(6, 0)], false);
+        var boundaryAfterOutside = new BlightLockdownPlanner.Lane([new NumVector2(6, 0), new NumVector2(3, 4)], false);
+        var empty = new BlightLockdownPlanner.Lane([], false);
+
+        ((bool)covers.Invoke(null, [tower, outside, 25f])!).Should().BeFalse();
+        ((bool)covers.Invoke(null, [tower, boundaryAfterOutside, 25f])!).Should().BeTrue();
+        ((bool)covers.Invoke(null, [tower, empty, 25f])!).Should().BeFalse();
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void LockdownPlanner_EnumeratesReadOnlyTowersLanesAndSegments()
+    {
+        var segments = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<NumVector2>(new NumVector2(100, 100));
+        var lane = new BlightLockdownPlanner.Lane(segments, false);
+        BlightCachedTower[] towers =
+        [
+            new(new(100, 99), BlightTowerType.Chilling),
+            new(new(99, 100), BlightTowerType.Chilling)
+        ];
+        var enumeratedTowers = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<BlightCachedTower>(towers);
+        var enumeratedLanes = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<BlightLockdownPlanner.Lane>(lane);
+        TowerBuildRule meteor = new ChillingSeismicMeteorStrategy().GetRule(BlightTowerType.Fireball)!.Value;
+
+        BlightPlan expected = BlightLockdownPlanner.Build(towers, [lane], meteor, 1, NumVector2.Zero);
+        BlightPlan actual = BlightLockdownPlanner.Build(enumeratedTowers, enumeratedLanes, meteor, 1, NumVector2.Zero);
+
+        expected.Steps.Should().NotBeEmpty();
+        actual.Steps.Should().Equal(expected.Steps);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void Planner_EnumeratesRulesForPriorityGrouping()
+    {
+        TowerBuildRule rule = new ChillingSeismicMeteorStrategy().GetRule(BlightTowerType.Fireball)!.Value;
+        var rules = new CountingRuleList([rule]);
+        BlightCachedTower[] towers = [new(new NumVector2(0, 0), BlightTowerType.Chilling)];
+
+        _ = BlightPlanner.Build(towers, [], rules, 1);
+
+        rules.EnumerationCount.Should().Be(1);
+    }
+
+    private sealed class CountingRuleList(TowerBuildRule[] rules) : IReadOnlyList<TowerBuildRule>
+    {
+        public int EnumerationCount { get; private set; }
+        public int Count => rules.Length;
+        public TowerBuildRule this[int index] => rules[index];
+        public IEnumerator<TowerBuildRule> GetEnumerator()
+        {
+            EnumerationCount++;
+            return ((IEnumerable<TowerBuildRule>)rules).GetEnumerator();
+        }
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
     [TestMethod]
     [TestCategory("Parity")]
     public void LockdownStrategies_PreserveRuleOrderFlagsAndDescriptions()
@@ -1348,6 +1479,25 @@ public class BlightPlannerTests
     }
 
     [TestMethod]
+    [TestCategory("Regression")]
+    public void Lockdown_EqualPlayerDistanceUsesPositionTieBreakers()
+    {
+        BlightLockdownPlanner.Lane[] lanes = [new([new(100, 100)], false)];
+        BlightCachedTower[] towers =
+        [
+            new(new(100, 99), BlightTowerType.Chilling),
+            new(new(99, 100), BlightTowerType.Chilling)
+        ];
+        TowerBuildRule meteor = new ChillingSeismicMeteorStrategy().GetRule(BlightTowerType.Fireball)!.Value;
+
+        BlightPlan plan = BlightLockdownPlanner.Build(towers, lanes, meteor, 1, NumVector2.Zero);
+
+        plan.Steps.Should().NotBeEmpty();
+        plan.Steps[0].FoundationPosition.Should().Be(new NumVector2(99, 100));
+        plan.Steps[0].TowerType.Should().Be(BlightTowerType.Chilling);
+    }
+
+    [TestMethod]
     public void LockdownInterleavesOrdinaryAndImmuneRoutesBeforeRushingTheirEffectiveControl()
     {
         BlightLockdownPlanner.Lane[] lanes =
@@ -1621,6 +1771,26 @@ public class BlightPlannerTests
             .Steps.Where(step => step.Action == BlightPlanAction.Build).Should().Equal(
                 new BlightPlanStep(BlightPlanAction.Build, towers[1].WorldPosition, BlightTowerType.Seismic, 1),
                 new BlightPlanStep(BlightPlanAction.Build, towers[2].WorldPosition, BlightTowerType.Empowering, 1));
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void RushControlTowers_PreservesGroupOrderAndFinishesStartedTowerFirst()
+    {
+        NumVector2 first = new(1, 1), started = new(2, 2), damage = new(3, 3);
+        List<BlightPlanStep> steps =
+        [
+            new(BlightPlanAction.Build, first, BlightTowerType.Chilling, 1),
+            new(BlightPlanAction.Build, damage, BlightTowerType.Fireball, 1),
+            new(BlightPlanAction.Upgrade, started, BlightTowerType.Seismic, 2),
+            new(BlightPlanAction.Upgrade, first, BlightTowerType.Chilling, 2),
+            new(BlightPlanAction.Upgrade, started, BlightTowerType.Seismic, 3)
+        ];
+        var method = typeof(BlightLockdownPlanner).GetMethod("RushControlTowers", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+
+        var result = (List<BlightPlanStep>)method.Invoke(null, [steps, BlightTowerType.Fireball])!;
+
+        result.Should().Equal(steps[2], steps[4], steps[0], steps[3], steps[1]);
     }
 
     [TestMethod]

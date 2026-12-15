@@ -16,7 +16,7 @@ namespace ClickIt.Features.Altars
                 return false;
 
             List<(bool IsUpside, string MatchedId)>? matches = null;
-            foreach (string cleanedMod in ExpandBracketAlternatives(mod)
+            foreach (string cleanedMod in ExpandBracketAlternatives(mod).AsValueEnumerable()
                          .SelectMany(ExpandGraspingVineVariants)
                          .Select(NormalizeLetters)
                          .Where(candidate => candidate.Length > 0)
@@ -117,7 +117,7 @@ namespace ClickIt.Features.Altars
             }
 
             List<(bool IsUpside, string MatchedId, decimal Min, decimal Max)> containingRanges = rangedMatches
-                .Where(candidate => value >= candidate.Min && value < candidate.Max)
+                .AsValueEnumerable().Where(candidate => value >= candidate.Min && value < candidate.Max)
                 .ToList();
             if (containingRanges.Count == 1)
                 return (containingRanges[0].IsUpside, containingRanges[0].MatchedId);
@@ -125,7 +125,7 @@ namespace ClickIt.Features.Altars
             if (containingRanges.Count == 0)
             {
                 List<(bool IsUpside, string MatchedId, decimal Min, decimal Max)> boundaryMatches = rangedMatches
-                    .Where(candidate => value == candidate.Max)
+                    .AsValueEnumerable().Where(candidate => value == candidate.Max)
                     .ToList();
                 if (boundaryMatches.Count == 1)
                     return (boundaryMatches[0].IsUpside, boundaryMatches[0].MatchedId);

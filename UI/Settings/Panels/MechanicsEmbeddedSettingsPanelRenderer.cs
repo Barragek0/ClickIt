@@ -17,6 +17,12 @@ namespace ClickIt.UI.Settings.Panels
         private readonly AltarSettingsPanelRenderer? _altarSettingsPanelRenderer = altarSettingsPanelRenderer;
         private readonly BlightSettingsPanelRenderer? _blightSettingsPanelRenderer = blightSettingsPanelRenderer;
 
+        internal readonly record struct HarvestTarget(
+            string Id, string Label, ToggleNode Node, RangeNode<int>? Minimum, int Min, int Max, bool Slider);
+
+        internal static bool CanSetHarvestTarget(HarvestTarget[] targets, string targetId, bool enabled)
+            => enabled || targets.AsValueEnumerable().Any(item => item.Id != targetId && item.Node.Value);
+
         private readonly struct ChestDropSettleSettingsDescriptor(
             string labelPrefix,
             string idPrefix,
@@ -173,16 +179,16 @@ namespace ClickIt.UI.Settings.Panels
 
         private void DrawHarvestTargets(bool andColumn)
         {
-            var targets = new (string Id, string Label, ToggleNode Node, RangeNode<int>? Minimum, int Min, int Max, bool Slider)[]
+            HarvestTarget[] targets =
             {
-                ("decks", "Stacked Decks", _settings.HarvestTargetStackedDecks, _settings.HarvestMinStackedDecks, 1, 3, false),
-                ("threads", "Threads", _settings.HarvestTargetThreads, _settings.HarvestMinThreads, 1, 3, false),
-                ("currency", "Currency Items", _settings.HarvestTargetCurrencyItems, _settings.HarvestMinCurrencyItems, 1, 4, false),
-                ("unique", "Unique Items", _settings.HarvestTargetUniqueItems, null, 0, 0, false),
-                ("duplicated", "Duplicated Items", _settings.HarvestTargetDuplicatedItems, null, 0, 0, false),
-                ("fauna", "Additional Rare Tier 3 Sacred Fauna", _settings.HarvestTargetAdditionalRareTier3SacredFauna, _settings.HarvestMinAdditionalRareTier3SacredFauna, 2, 6, false),
-                ("lifeforce", "Lifeforce Quantity", _settings.HarvestTargetLifeforceQuantity, _settings.HarvestMinLifeforceQuantity, 50, 150, true),
-                ("chance", "Rare Chance (%)", _settings.HarvestTargetRareFaunaChance, _settings.HarvestMinRareFaunaChance, 50, 150, true)
+                new("decks", "Stacked Decks", _settings.HarvestTargetStackedDecks, _settings.HarvestMinStackedDecks, 1, 3, false),
+                new("threads", "Threads", _settings.HarvestTargetThreads, _settings.HarvestMinThreads, 1, 3, false),
+                new("currency", "Currency Items", _settings.HarvestTargetCurrencyItems, _settings.HarvestMinCurrencyItems, 1, 4, false),
+                new("unique", "Unique Items", _settings.HarvestTargetUniqueItems, null, 0, 0, false),
+                new("duplicated", "Duplicated Items", _settings.HarvestTargetDuplicatedItems, null, 0, 0, false),
+                new("fauna", "Additional Rare Tier 3 Sacred Fauna", _settings.HarvestTargetAdditionalRareTier3SacredFauna, _settings.HarvestMinAdditionalRareTier3SacredFauna, 2, 6, false),
+                new("lifeforce", "Lifeforce Quantity", _settings.HarvestTargetLifeforceQuantity, _settings.HarvestMinLifeforceQuantity, 50, 150, true),
+                new("chance", "Rare Chance (%)", _settings.HarvestTargetRareFaunaChance, _settings.HarvestMinRareFaunaChance, 50, 150, true)
             };
 
             foreach (var target in targets)
@@ -204,7 +210,7 @@ namespace ClickIt.UI.Settings.Panels
                 bool enabled = target.Node.Value;
                 if (ImGui.Checkbox(target.Label, ref enabled))
                 {
-                    if (enabled || targets.Any(item => item.Id != target.Id && item.Node.Value))
+                    if (CanSetHarvestTarget(targets, target.Id, enabled))
                         target.Node.Value = enabled;
                 }
 

@@ -57,15 +57,7 @@ namespace ClickIt.Features.Altars
             return isDownside ? component.GetDownsideByIndex(index) : component.GetUpsideByIndex(index);
         }
 
-        private static decimal SumFixed8(decimal[] values)
-        {
-            decimal total = 0m;
-            for (int i = 0; i < values.Length; i++)
-                total += values[i];
-
-
-            return total;
-        }
+        private static decimal SumFixed8(decimal[] values) => values.AsValueEnumerable().Sum();
         public decimal CalculateUpsideWeight(List<string> upsides)
         {
             return CalculateWeightFromList(upsides, false);

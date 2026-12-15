@@ -150,7 +150,7 @@ namespace ClickIt.UI.Settings.Panels
                 "Subtype filter: select subtypes to narrow this category. Example: choosing only Helmets means Body Armours/Gloves/Boots/Shields will be treated as being in the opposite list.",
                 new Vector4(0.75f, 0.75f, 0.75f, 1f));
 
-            bool hasActiveSelection = subtypeDefinitions.Any(subtype => selectedSubtypeIds.Contains(subtype.Id));
+            bool hasActiveSelection = ClickItSettings.HasActiveSubtypeSelection(subtypeDefinitions, selectedSubtypeIds);
             foreach (ClickItSettings.ItemSubtypeDefinition subtype in subtypeDefinitions)
                 DrawSubtypeCheckboxRow(listId, category.Id, isSourceWhitelist, hasActiveSelection, selectedSubtypeIds, subtype);
 
@@ -246,8 +246,9 @@ namespace ClickIt.UI.Settings.Panels
         {
             return SettingsUiRenderHelpers.MatchesSearch(
                 filter,
-                category.GetMetadataIdentifiers(MechanicSettingsVisibility.IsPoE2)
-                    .Prepend(category.GetDisplayName(MechanicSettingsVisibility.IsPoE2)).Append(category.Id));
+                category.GetDisplayName(MechanicSettingsVisibility.IsPoE2),
+                category.GetMetadataIdentifiers(MechanicSettingsVisibility.IsPoE2),
+                category.Id);
         }
     }
 }

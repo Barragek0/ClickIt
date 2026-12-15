@@ -98,14 +98,8 @@ namespace ClickIt.Features.Altars
             if (!effectiveSettings.ModAlerts.ContainsKey(key))
             {
                 string suffix = "|" + matchedId;
-                foreach (string existingKey in effectiveSettings.ModAlerts.Keys)
-                {
-                    if (!existingKey.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-                        continue;
-
-                    key = existingKey;
-                    break;
-                }
+                key = effectiveSettings.ModAlerts.Keys.AsValueEnumerable()
+                    .FirstOrDefault(existingKey => existingKey.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) ?? key;
             }
 
             return key;

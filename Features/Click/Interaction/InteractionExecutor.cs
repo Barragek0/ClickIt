@@ -7,7 +7,9 @@ namespace ClickIt.Features.Click.Interaction
         Func<GameController?, RectangleF> resolveWindow,
         ErrorHandler? errorHandler = null,
         Func<bool>? isInputAvailable = null,
-        Func<Action, bool>? dispatchInput = null)
+        Func<Action, bool>? dispatchInput = null,
+        Action<string, long>? reportDispatchTiming = null,
+        Func<bool>? captureDispatchTiming = null)
     {
         private readonly ClickItSettings _settings = settings;
         private readonly PerformanceMonitor _performanceMonitor = performanceMonitor;
@@ -32,10 +34,14 @@ namespace ClickIt.Features.Click.Interaction
             bool allowWhenPaused = false,
             Func<bool>? canDispatchClick = null)
         {
+            bool captureTiming = reportDispatchTiming != null && captureDispatchTiming?.Invoke() != false;
+            long initialStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
             if (IsPausedInputBlocked(gameController, allowWhenPaused) || canDispatchClick?.Invoke() == false)
                 return false;
+            double initialMs = captureTiming ? Stopwatch.GetElapsedTime(initialStart).TotalMilliseconds : 0;
 
             _clickSleepStartMs = ClickPipelineTiming.ReadSleepTimeMs();
+            long prepareStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
             if (!TryPrepareClickExecution(
                 position,
                 expectedElement,
@@ -49,6 +55,7 @@ namespace ClickIt.Features.Click.Interaction
                 out Stopwatch swTotal,
                 out SystemDrawingPoint before, validateSettledHover, allowWhenPaused))
                 return false;
+            double prepareMs = captureTiming ? Stopwatch.GetElapsedTime(prepareStart).TotalMilliseconds : 0;
 
             if (validateSettledHover != null)
             {
@@ -72,6 +79,7 @@ namespace ClickIt.Features.Click.Interaction
                 }
             }
 
+            long finalCheckStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
             if (IsPausedInputBlocked(gameController, allowWhenPaused))
                 return false;
 
@@ -86,11 +94,21 @@ namespace ClickIt.Features.Click.Interaction
                 ? () => canDispatchClick?.Invoke() != false && IsExpectedHoverCurrent(expectedElement, gameController, forceUiHoverVerification)
                 : canDispatchClick;
             Action click = _settings?.LeftHanded?.Value == true ? Mouse.RightClick : Mouse.LeftClick;
-            if (!DispatchInput(click, dispatchCheck))
+            double finalCheckMs = captureTiming ? Stopwatch.GetElapsedTime(finalCheckStart).TotalMilliseconds : 0;
+            long dispatchStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
+            long inputSentAt = 0;
+            Action actualClick = !captureTiming ? click : () => { inputSentAt = Stopwatch.GetTimestamp(); click(); };
+            if (!DispatchInput(actualClick, dispatchCheck))
             {
                 RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
                 swTotal.Stop();
                 return false;
+            }
+
+            if (captureTiming)
+            {
+                double dispatchMs = Stopwatch.GetElapsedTime(dispatchStart).TotalMilliseconds;
+                reportDispatchTiming!($"initial={initialMs:0.000}ms prepare={prepareMs:0.000}ms finalCheck={finalCheckMs:0.000}ms dispatch={dispatchMs:0.000}ms (prepare includes hover settle)", inputSentAt);
             }
 
             _performanceMonitor.MarkInterval(interval);

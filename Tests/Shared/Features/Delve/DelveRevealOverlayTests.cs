@@ -5,6 +5,78 @@ public sealed class DelveRevealOverlayTests
 {
     [TestMethod]
     [TestCategory("Regression")]
+    public void RememberStops_PreservesInputOrderForEqualStopNumbers()
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(20, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Lich),
+            [2] = new(new RectangleF(40, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Aul)
+        };
+        Dictionary<long, DelveTargetRoutes.Detour> stops = new() { [2] = new(1), [1] = new(1) };
+
+        var remembered = DelveCombinedRoutePlanner.RememberStops(cells, stops, null, new RectangleF(0, 0, 100, 100), null);
+
+        remembered.Select(static stop => stop.Key).Should().Equal(
+            DelveCombinedRoutePlanner.StopKey.FromCell(cells[2]), DelveCombinedRoutePlanner.StopKey.FromCell(cells[1]));
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void RememberStops_EnumeratesCallerSuppliedDictionary()
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(20, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Lich),
+            [2] = new(new RectangleF(40, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Aul)
+        };
+        var stops = new EnumerableStopDictionary(new Dictionary<long, DelveTargetRoutes.Detour>
+        {
+            [2] = new(1),
+            [1] = new(1)
+        });
+
+        var remembered = DelveCombinedRoutePlanner.RememberStops(cells, stops, null, new RectangleF(0, 0, 100, 100), null);
+
+        remembered.Select(static stop => stop.Key).Should().Equal(
+            DelveCombinedRoutePlanner.StopKey.FromCell(cells[2]), DelveCombinedRoutePlanner.StopKey.FromCell(cells[1]));
+    }
+
+    private sealed class EnumerableStopDictionary(Dictionary<long, DelveTargetRoutes.Detour> entries)
+        : IReadOnlyDictionary<long, DelveTargetRoutes.Detour>, IReadOnlyList<KeyValuePair<long, DelveTargetRoutes.Detour>>
+    {
+        public int Count => entries.Count;
+        public IEnumerable<long> Keys => entries.Keys;
+        public IEnumerable<DelveTargetRoutes.Detour> Values => entries.Values;
+        public DelveTargetRoutes.Detour this[long key] => entries[key];
+        KeyValuePair<long, DelveTargetRoutes.Detour> IReadOnlyList<KeyValuePair<long, DelveTargetRoutes.Detour>>.this[int index]
+            => throw new InvalidOperationException("The source must be enumerated.");
+        public bool ContainsKey(long key) => entries.ContainsKey(key);
+        public bool TryGetValue(long key, out DelveTargetRoutes.Detour value) => entries.TryGetValue(key, out value);
+        public IEnumerator<KeyValuePair<long, DelveTargetRoutes.Detour>> GetEnumerator() => entries.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void RememberStops_EnumeratesReadOnlyPreviousStops()
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(20, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Lich)
+        };
+        var first = new DelveCombinedRoutePlanner.RememberedStop(DelveCombinedRoutePlanner.StopKey.FromCell(cells[1]), 1);
+        var second = new DelveCombinedRoutePlanner.RememberedStop(new(new NumVector2(40, 0), DelveRouteTarget.Aul), 2);
+        var previous = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<DelveCombinedRoutePlanner.RememberedStop>(first, second);
+        var stops = new Dictionary<long, DelveTargetRoutes.Detour> { [1] = new(1) };
+
+        DelveCombinedRoutePlanner.RememberStops(cells, stops, previous, new RectangleF(0, 0, 100, 100), null)
+            .Should().Equal(first, second);
+        DelveCombinedRoutePlanner.RememberStops(cells, null, previous, new RectangleF(0, 0, 100, 100), null)
+            .Should().Equal(first, second);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     [DataRow(1, true)]
     [DataRow(2, false)]
     [DataRow(8, false)]
@@ -696,6 +768,33 @@ public sealed class DelveRevealOverlayTests
         };
         DelveRouteOptions.GetPriorityOrder(legacy).Should().Equal("Azurite Vault", "Instant Encounters", "Azurite Cavity");
         DelveRouteOptions.FromSettings(legacy).Discount(kind).Should().Be(3);
+        DelveRouteOptions.IsPriorityEnabled(legacy, DelveRouteOptions.InstantEncounters).Should().BeTrue();
+        DelveRouteOptions.IsPriorityEnabled(legacy, "Azurite Cavity").Should().BeFalse();
+        DelveRouteOptions.IsPriorityEnabled(legacy, "Unknown").Should().BeFalse();
+    }
+
+    [DataTestMethod]
+    [DataRow("primeval chamber", null, false)]
+    [DataRow("Primeval Chamber", null, true)]
+    [DataRow("unknown", "protovaalcity", false)]
+    [DataRow("unknown", "ProtoVaalCity", true)]
+    [DataRow("Primeval Chamber", "protovaalcity", true)]
+    [DataRow("Primeval Chamber", "BossProtoVaal", false)]
+    [TestCategory("Regression")]
+    public void InstantEncounterClassification_PreservesCaseAndAssetPrecedence(string name, string? asset, bool isInstant)
+    {
+        int instantKind = DelveRouteOptions.Classify(DelveRouteOptions.InstantEncounters);
+        (DelveRouteOptions.Classify(name, asset) == instantKind).Should().Be(isInstant);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void InstantEncounterPriority_RequiresAnExactRecognizedSavedName()
+    {
+        ClickItSettings settings = new() { EnabledDelveEncounterPriorities = ["primeval chamber", "unknown"] };
+        DelveRouteOptions.IsPriorityEnabled(settings, DelveRouteOptions.InstantEncounters).Should().BeFalse();
+        settings.EnabledDelveEncounterPriorities.Add("City Encounters");
+        DelveRouteOptions.IsPriorityEnabled(settings, DelveRouteOptions.InstantEncounters).Should().BeTrue();
     }
 
     [TestMethod]
@@ -1291,6 +1390,22 @@ public sealed class DelveRevealOverlayTests
 
     [TestMethod]
     [TestCategory("Regression")]
+    public void FindHoveredNode_PreservesFirstEqualDistanceAndIgnoresNonFiniteDistance()
+    {
+        var icon = DelveNodeIcon.Resolve("Fossil");
+        DelveRevealOverlay.Node[] nodes =
+        [
+            new(new NumVector2(float.NaN, 0), 5f, icon, "invalid"),
+            new(new NumVector2(1, 0), 5f, icon, "first"),
+            new(new NumVector2(-1, 0), 5f, icon, "second")
+        ];
+
+        DelveRevealOverlay.FindHoveredNode(nodes, NumVector2.Zero)?.HoverText.Should().Be("first");
+        DelveRevealOverlay.FindHoveredNode([nodes[0]], NumVector2.Zero).Should().BeNull();
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void BuildConnections_CarriesRevealedAndHiddenAnchorsThroughAnUnmarkedCorner()
     {
         Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
@@ -1474,6 +1589,74 @@ public sealed class DelveRevealOverlayTests
     }
 
     [TestMethod]
+    [TestCategory("Regression")]
+    public void MergeLegs_PreservesLegOrderAndInnerArrayMutationSemantics()
+    {
+        ScreenLine[] unchanged = [new(new NumVector2(3, 4), new NumVector2(1, 2))];
+        ScreenLine[] merged =
+        [
+            new(new NumVector2(2, 0), new NumVector2(1, 0)),
+            new(new NumVector2(1, 0), new NumVector2(0, 0))
+        ];
+        ScreenLine[][] legs = [unchanged, [], merged];
+
+        ScreenLine[][] result = DelveRouteLineMerger.MergeLegs(legs);
+
+        result.Should().HaveCount(3);
+        result[0].Should().BeSameAs(unchanged);
+        result[1].Should().BeSameAs(legs[1]);
+        result[2].Should().NotBeSameAs(merged);
+        result[2].Should().Equal(new ScreenLine(new NumVector2(0, 0), new NumVector2(2, 0)));
+        merged[0].Should().Be(new ScreenLine(new NumVector2(0, 0), new NumVector2(2, 0)));
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void CaptureStats_CountExploredCellsAndEveryRouteLeg()
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 0, 20, 20), [], Explored: true),
+            [2] = new(new RectangleF(20, 0, 20, 20), [], Explored: false),
+            [3] = new(new RectangleF(40, 0, 20, 20), [], Explored: true)
+        };
+        ScreenLine line = new(new NumVector2(0, 0), new NumVector2(1, 0));
+        var lines = new DelveRevealOverlay.RouteLines([], [line], [], LegLines: [[line, line], [], [line]]);
+        var diagnostics = new DelveTargetRoutes.DelveRouteDiagnostics();
+        diagnostics.Capture(4, 2, ["Lich", "Aul"]);
+
+        var stats = DelveRevealOverlay.BuildCaptureStats(7, cells, lines, diagnostics);
+
+        stats.ChunksSeen.Should().Be(7);
+        stats.CellsCaptured.Should().Be(3);
+        stats.ExploredCells.Should().Be(2);
+        stats.GoalCells.Should().Be(4);
+        stats.TargetsFilteredByViewport.Should().Be(2);
+        stats.RouteSegments.Should().Be(4);
+        stats.Goals.Should().Be("Lich, Aul");
+        var withoutDiagnostics = DelveRevealOverlay.BuildCaptureStats(0, [], lines with { LegLines = null }, null);
+        withoutDiagnostics.RouteSegments.Should().Be(1);
+        withoutDiagnostics.Goals.Should().Be("not planned");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void RouteDiagnostics_CountPresentGoalLinksIncludingDuplicates()
+    {
+        Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
+        {
+            [1] = new(new RectangleF(0, 0, 20, 20), [], Explored: true),
+            [2] = new(new RectangleF(20, 0, 20, 20), [1, 99, 1], Target: DelveRouteTarget.Lich),
+            [3] = new(new RectangleF(40, 0, 20, 20), [], Target: DelveRouteTarget.Lich)
+        };
+        var diagnostics = new DelveTargetRoutes.DelveRouteDiagnostics();
+
+        DelveTargetRoutes.FindShortestRoutes(cells, [], DelveRouteTarget.Lich, null, diagnostics: diagnostics);
+
+        diagnostics.GoalLinks.Should().Be("2:links=3 present=2, 3:links=0 present=0");
+    }
+
+    [TestMethod]
     [TestCategory("Boundary")]
     public void ProjectConnections_ClipsLinkedCellsToTheViewportWhenPanningAndZooming()
     {
@@ -1489,6 +1672,28 @@ public sealed class DelveRevealOverlayTests
             .Should().Equal(
                 new ScreenLine(new NumVector2(0, 10), new NumVector2(40, 10)),
                 new ScreenLine(new NumVector2(10, 0), new NumVector2(10, 30)));
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ProjectLegLines_PreservesLegOrderEmptyLegsAndClipping()
+    {
+        var projection = new DelveRevealOverlay.ChartProjection(new RectangleF(0, 0, 100, 100), new RectangleF(-20, -10, 200, 200));
+        RectangleF clip = new(0, 0, 40, 30);
+        ScreenLine[][] legs =
+        [
+            [new(new NumVector2(0, 10), new NumVector2(40, 10))],
+            [],
+            [new(new NumVector2(15, 0), new NumVector2(15, 40))]
+        ];
+
+        ScreenLine[][] result = DelveRevealOverlay.ProjectLegLines(legs, clip, projection);
+
+        result.Should().HaveCount(3);
+        result[0].Should().Equal(new ScreenLine(new NumVector2(0, 10), new NumVector2(40, 10)));
+        result[1].Should().BeEmpty();
+        result[2].Should().Equal(new ScreenLine(new NumVector2(10, 0), new NumVector2(10, 30)));
+        DelveRevealOverlay.ProjectLegLines(null, clip, projection).Should().BeEmpty();
     }
 
     [TestMethod]

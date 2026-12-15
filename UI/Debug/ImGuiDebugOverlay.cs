@@ -2551,10 +2551,7 @@ internal sealed partial class ImGuiDebugOverlay(
             LaneCoverageResult[]? coverage = _blight.TryGetCachedCoverage();
             if (coverage is { Length: > 0 })
             {
-                int realSegments = 0;
-                for (int c = 0; c < coverage.Length; c++)
-                    if (BlightLaneTopology.IsRealLaneSegment(coverage[c]))
-                        realSegments++;
+                int realSegments = coverage.AsValueEnumerable().Count(BlightLaneTopology.IsRealLaneSegment);
                 sb.AppendLine($"Coverage: {realSegments} segments");
 
                 (List<NumVector2>? positions, List<(PumpBranch Branch, List<int> Segments)>? branchData, List<int>? unassignedSegments, List<List<int>>? _, List<List<BlightLaneNode>>? forests) = _blight.GetBranchDebug();

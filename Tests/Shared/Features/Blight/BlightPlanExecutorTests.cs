@@ -333,6 +333,17 @@ public class BlightPlanExecutorTests
             .Should().BeFalse("a Fireball dat id is unrelated to a Seismic step");
     }
 
+    [TestMethod]
+    public void SpecializationChecks_IgnoreCase_AndPreferChosenPath()
+    {
+        BlightPlanExecutor.DatIdShowsOtherSpecialization("flamethrowertower", BlightTowerType.Fireball, TowerSpecialization.Meteor)
+            .Should().BeTrue();
+        BlightPlanExecutor.PathShowsOtherSpecialization("flamethrowertower", BlightTowerType.Fireball, TowerSpecialization.Meteor)
+            .Should().BeTrue();
+        BlightPlanExecutor.PathShowsOtherSpecialization("flamethrowertower/meteortower", BlightTowerType.Fireball, TowerSpecialization.Meteor)
+            .Should().BeFalse();
+    }
+
     // ── Build sub-menu toggle-race guard ──
 
     [TestMethod]

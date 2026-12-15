@@ -45,6 +45,14 @@ namespace ClickIt.Features.Labels.Application
         private const long RectCacheWindowMs = 50;
         private ClickSettings _activeClickSettings;
 
+        private sealed class ScanTiming
+        {
+            public double RectMs;
+            public double BuildMs;
+        }
+
+        private readonly record struct CandidateTiming(LabelOnGround Label, LabelCandidateBuildResult Candidate, double RectMs, double BuildMs, double TotalMs);
+
         public LabelOnGround? GetNextLabelToClick(
             IReadOnlyList<LabelOnGround>? allLabels,
             int startIndex,
@@ -137,10 +145,11 @@ namespace ClickIt.Features.Labels.Application
                 }
                 else
                 {
-                    Entity? selectedItem = selected.ItemOnGround;
-                    string? selectedMechanic = selectedItem != null
-                        ? _dependencies.GetMechanicIdForLabelCore(selected)
-                        : null;
+                    // Report the candidate that was just selected instead of running the
+                    // classification and inventory checks again on the click path.
+                    _buildCache.TryGetValue(selected.Address, out var selectedEntry);
+                    Entity? selectedItem = selectedEntry.Result.Item;
+                    string? selectedMechanic = selectedEntry.Result.MechanicId;
 
                     _dependencies.PublishLabelDebugStage(new LabelDebugEvent("SelectionReturned", start, end, allLabels.Count)
                     {
@@ -150,8 +159,8 @@ namespace ClickIt.Features.Labels.Application
                         NoMechanicRejected = 0,
                         IgnoredByDistanceCandidates = 0,
                         SelectedMechanicId = selectedMechanic,
-                        SelectedEntityPath = selectedItem?.Path,
-                        SelectedDistance = selectedItem?.DistancePlayer ?? 0f,
+                        SelectedEntityPath = selectedEntry.Result.EntityPath,
+                        SelectedDistance = selectedItem != null ? ReadDistance(selectedItem) : 0f,
                         Notes = "Selected label returned to click service"
                     });
                 }
@@ -178,7 +187,7 @@ namespace ClickIt.Features.Labels.Application
 
         private static LabelCandidateBuildResult BuildResult(bool success, Entity? item, string? mechanicId, LabelCandidateRejectReason rejectReason)
         {
-            string? entityPath = item != null && DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string resolvedPath) ? resolvedPath : null;
+            string? entityPath = success && item != null && DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string resolvedPath) ? resolvedPath : null;
             return new LabelCandidateBuildResult(success, item, mechanicId, entityPath, rejectReason);
         }
 
@@ -188,11 +197,14 @@ namespace ClickIt.Features.Labels.Application
             return BuildResult(success, item, mechanicId, success ? LabelCandidateRejectReason.None : rejectReason);
         }
 
-        private CachedLabelScanEntry GetOrBuildScanEntry(LabelOnGround label, ClickSettings clickSettings, RectangleF windowArea)
+        private CachedLabelScanEntry GetOrBuildScanEntry(LabelOnGround label, ClickSettings clickSettings, RectangleF windowArea, ScanTiming? timing = null)
         {
             long address = label.Address;
             long now = Environment.TickCount64;
+            long rectStart = timing != null ? Stopwatch.GetTimestamp() : 0;
             bool hasRect = TryGetCachedLabelRect(label, out RectangleF rect);
+            if (timing != null)
+                timing.RectMs = Stopwatch.GetElapsedTime(rectStart).TotalMilliseconds;
             if ((_dependencies.GameController != null || _dependencies.GetViewport != null)
                 && (windowArea.Width <= 0 || windowArea.Height <= 0 || !hasRect || !LabelGeometry.IsRectOnScreen(rect, windowArea)))
             {
@@ -203,6 +215,7 @@ namespace ClickIt.Features.Labels.Application
                     hasRect);
             }
 
+            long buildStart = timing != null ? Stopwatch.GetTimestamp() : 0;
             // Per-entry TTL: only rebuild entries that have expired, preventing a burst of rebuilds when a global window expires on a dense field.
             if (_buildCache.TryGetValue(address, out (LabelCandidateBuildResult Result, long AtMs) cached)
                 && now - cached.AtMs < BuildCacheWindowMs)
@@ -219,7 +232,9 @@ namespace ClickIt.Features.Labels.Application
                 }
 
                 Entity? buildItem = candidate.Item;
-                return new CachedLabelScanEntry(candidate, ReadDistance(buildItem), rect, hasRect);
+                if (timing != null)
+                    timing.BuildMs = Stopwatch.GetElapsedTime(buildStart).TotalMilliseconds;
+                return new CachedLabelScanEntry(candidate, candidate.Success ? ReadDistance(buildItem) : float.MaxValue, rect, hasRect);
             }
 
             // Cache miss or expired: build fresh.
@@ -243,7 +258,9 @@ namespace ClickIt.Features.Labels.Application
             }
 
             Entity? buildItem2 = freshCandidate.Item;
-            return new CachedLabelScanEntry(freshCandidate, ReadDistance(buildItem2), rect, hasRect);
+            if (timing != null)
+                timing.BuildMs = Stopwatch.GetElapsedTime(buildStart).TotalMilliseconds;
+            return new CachedLabelScanEntry(freshCandidate, freshCandidate.Success ? ReadDistance(buildItem2) : float.MaxValue, rect, hasRect);
         }
 
         // Expired candidates can retain remote entity wrappers even when a scan finds no targets.
@@ -355,6 +372,10 @@ namespace ClickIt.Features.Labels.Application
             int end = SystemMath.Min(allLabels.Count, endExclusive);
             // One GetOrBuildScanEntry per label (candidate + rank together) halves the per-label live DLR reads (distance + label rect) that dominate the LabelScan stage.
             CursorRankContext cursorContext = ResolveCursorRankContext(out RectangleF windowArea);
+            bool captureTiming = _dependencies.ShouldCaptureLabelDebug();
+            long selectionStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
+            List<CandidateTiming>? timings = captureTiming ? new List<CandidateTiming>(8) : null;
+            double acceptableMs = 0;
             LabelSelectionResult selection = LabelSelectionEngine.SelectNextLabelByPriority(
                 allLabels,
                 start,
@@ -362,17 +383,57 @@ namespace ClickIt.Features.Labels.Application
                 clickSettings,
                 label =>
                 {
-                    CachedLabelScanEntry entry = GetOrBuildScanEntry(label, clickSettings, windowArea);
+                    long candidateStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
+                    ScanTiming? timing = captureTiming ? new ScanTiming() : null;
+                    CachedLabelScanEntry entry = GetOrBuildScanEntry(label, clickSettings, windowArea, timing);
+                    if (timings != null && timing != null)
+                    {
+                        CandidateTiming sample = new(label, entry.Candidate, timing.RectMs, timing.BuildMs, Stopwatch.GetElapsedTime(candidateStart).TotalMilliseconds);
+                        if (timings.Count < 8)
+                            timings.Add(sample);
+                        else
+                        {
+                            int fastest = 0;
+                            for (int i = 1; i < timings.Count; i++)
+                                if (timings[i].TotalMs < timings[fastest].TotalMs)
+                                    fastest = i;
+                            if (sample.TotalMs > timings[fastest].TotalMs)
+                                timings[fastest] = sample;
+                        }
+                    }
                     return new LabelScanEntry(
                         entry.Candidate,
                         new LabelRankInput(entry.Distance, ComputeCursorDistance(entry.Rect, entry.HasRect, cursorContext)));
                 },
-                isAcceptable);
+                isAcceptable == null || !captureTiming ? isAcceptable : (label, candidate) =>
+                {
+                    long startAcceptable = Stopwatch.GetTimestamp();
+                    try { return isAcceptable(label, candidate); }
+                    finally { acceptableMs += Stopwatch.GetElapsedTime(startAcceptable).TotalMilliseconds; }
+                });
+
+            double selectionMs = captureTiming ? Stopwatch.GetElapsedTime(selectionStart).TotalMilliseconds : 0;
+            if (timings != null && selectionMs >= 20)
+            {
+                StringBuilder details = new();
+                details.Append($"total={selectionMs:0.00}ms acceptable={acceptableMs:0.00}ms sampled={timings.Count}/{end - start}");
+                foreach (CandidateTiming sample in timings)
+                {
+                    Entity? item = sample.Candidate.Item;
+                    string path = sample.Candidate.EntityPath
+                        ?? (item != null && DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string resolvedPath) ? resolvedPath : "not read");
+                    details.Append($" | label=0x{sample.Label.Address:X} path={path} result={(sample.Candidate.Success ? "eligible" : sample.Candidate.RejectReason.ToString())} rect={sample.RectMs:0.00}ms build={sample.BuildMs:0.00}ms total={sample.TotalMs:0.00}ms");
+                }
+                _dependencies.PublishLabelDebugStage(new LabelDebugEvent("SelectionTiming", start, end, allLabels.Count) { Notes = details.ToString() });
+            }
 
             LabelOnGround? selected = selection.SelectedCandidate;
             if (_dependencies.ShouldCaptureLabelDebug())
             {
-                Entity? selectedEntity = selected?.ItemOnGround;
+                LabelCandidateBuildResult selectedResult = default;
+                if (selected != null && _buildCache.TryGetValue(selected.Address, out var selectedEntry))
+                    selectedResult = selectedEntry.Result;
+                Entity? selectedEntity = selectedResult.Item;
                 string? selectedMechanicId = selectedEntity != null
                     ? selection.SelectedMechanicId
                     : string.Empty;
@@ -389,8 +450,8 @@ namespace ClickIt.Features.Labels.Application
                     NoMechanicRejected = selection.Stats.NoMechanicRejected,
                     IgnoredByDistanceCandidates = selection.Stats.IgnoredByDistanceCandidates,
                     SelectedMechanicId = selectedMechanicId,
-                    SelectedEntityPath = selectedEntity?.Path,
-                    SelectedDistance = selectedEntity?.DistancePlayer ?? 0f,
+                    SelectedEntityPath = selectedResult.EntityPath,
+                    SelectedDistance = selectedEntity != null ? ReadDistance(selectedEntity) : 0f,
                     Notes = $"c:{selection.Stats.ConsideredCandidates} nd:{selection.Stats.NullOrDistanceRejected} u:{selection.Stats.UntargetableRejected} nm:{selection.Stats.NoMechanicRejected} ig:{selection.Stats.IgnoredByDistanceCandidates}"
                 });
             }

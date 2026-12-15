@@ -5,6 +5,26 @@ namespace ClickIt.Tests.Features.Observability
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void Build_AppendsProjectionFailuresAfterExistingErrors()
+        {
+            var settings = new ClickItSettings();
+            var handler = new ErrorHandler(settings, static (_, _) => { }, static (_, _) => { });
+            handler.LogError("existing error");
+            var labels = new TimeCache<List<LabelOnGround>>(() => throw new InvalidOperationException("unreadable labels"), 50);
+
+            DebugTelemetrySnapshot snapshot = DebugTelemetryProjection.Build(
+                clickAutomationPort: null, clickAutomationSupport: null, labelDebugService: null,
+                lazyModeBlockerService: null, inventoryProbeService: null, pathfindingService: null,
+                altarService: null, weightCalculator: null, renderingState: null, gameController: null,
+                inputHandler: null, settings: settings, cachedLabels: labels, errorHandler: handler);
+
+            snapshot.Errors.RecentErrors.Count.Should().BeGreaterThanOrEqualTo(2);
+            snapshot.Errors.RecentErrors[0].Should().Contain("existing error");
+            snapshot.Errors.RecentErrors[^1].Should().Contain("unavailable: InvalidOperationException");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void Build_ReportsASectionReadFailureWithoutDiscardingOtherSections()
         {
             var cachedLabels = new TimeCache<List<LabelOnGround>>(() => throw new InvalidOperationException("unreadable labels"), 50);
@@ -126,6 +146,22 @@ namespace ClickIt.Tests.Features.Observability
         {
             DebugTelemetryProjection.BuildAltarMatchTrace(null).Should().BeEmpty();
             DebugTelemetryProjection.BuildAltarMatchTrace("<unavailable>").Should().BeEmpty();
+            DebugTelemetryProjection.BuildAltarMatchTrace("<read-error: invalid memory>").Should().BeEmpty();
+            DebugTelemetryProjection.BuildAltarMatchTrace("  \r\n  ").Should().BeEmpty();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void BuildAltarMatchTrace_PreservesRawTextAndOrderForMatchedAndUnmatchedMods()
+        {
+            const string raw = "EldritchMinions gains:\n  1.6% chance to drop an additional Breach Thread  \n\nUnknown altar effect";
+
+            DebugTelemetryProjection.BuildAltarMatchTrace(raw).Should().Equal(
+                "Upside: 1.6% chance to drop an additional Breach Thread => Minion|#% chance to drop an additional Breach Thread",
+                "Unmatched (EldritchMinions): Unknown altar effect");
+            DebugTelemetryProjection.BuildAltarMatchTrace("EldritchMinions gains:").Should().BeEmpty();
+            DebugTelemetryProjection.BuildAltarMatchTrace("Player gains:\nUnknown effect\n\nUnknown effect")
+                .Should().Equal("Unmatched (Player): Unknown effect", "Unmatched (Player): Unknown effect");
         }
 
         [TestMethod]

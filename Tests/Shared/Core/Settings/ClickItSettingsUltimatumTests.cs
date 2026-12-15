@@ -4,6 +4,42 @@ namespace ClickIt.Tests.Core.Settings
     public class UltimatumSettingsTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void UltimatumPriority_SanitizesInFirstOccurrenceOrderForActiveHost()
+        {
+            string[] defaults = HostGame.IsPoE2 ? UltimatumModifiersConstants.PoE2DefaultPriority : UltimatumModifiersConstants.AllModifierNames;
+            string first = defaults[2];
+            string second = defaults[0];
+            var settings = new ClickItSettings();
+            settings.ActiveUltimatumModifierPriority = [first.ToUpperInvariant(), "unknown", second, first, " ", null!];
+
+            settings.EnsureUltimatumModifiersInitialized();
+
+            settings.ActiveUltimatumModifierPriority.Take(2).Should().Equal(first.ToUpperInvariant(), second);
+            settings.ActiveUltimatumModifierPriority.Should().NotContain("unknown").And.NotContain((string)null!);
+            settings.ActiveUltimatumModifierPriority.Count.Should().Be(settings.ActiveUltimatumModifierPriority.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            settings.ActiveUltimatumModifierPriority.Skip(2).Should().Equal(defaults.Where(item =>
+                !string.Equals(item, first, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(item, second, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ModifierCatalog_PreservesHostNamesAndFirstOccurrenceOrder()
+        {
+            Type type = typeof(UltimatumModifiersConstants);
+            string[] poe1 = (string[])type.GetField("PoE1ModifierNames", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+            var poe2 = ((string Name, int Tiers)[])type.GetField("PoE2Modifiers", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+            string[] expected = HostGame.IsPoE2
+                ? poe1.Concat(poe2.Select(static item => item.Name)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
+                : poe1;
+
+            UltimatumModifiersConstants.AllModifierNames.Should().Equal(expected);
+            foreach (var modifier in poe2)
+                UltimatumModifiersConstants.IsModifierAvailable(modifier.Name.ToUpperInvariant()).Should().BeTrue();
+        }
+
+        [TestMethod]
         [TestCategory("Settings")]
         public void RewardDependentWagerProtection_DefaultsOnAndPersists()
         {

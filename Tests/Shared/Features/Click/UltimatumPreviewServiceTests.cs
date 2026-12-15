@@ -3,6 +3,67 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public partial class UltimatumPreviewServiceTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void HoverProbe_RequiresPoE2ModifierSelectionEvenWhenOverlayIsEnabled()
+        {
+            var settings = new ClickItSettings();
+            settings.ShowUltimatumOptionOverlay.Value = true;
+            settings.ClickInitialUltimatum.Value = false;
+            var dependencies = new UltimatumAutomationServiceDependencies(
+                settings, null!, null!, _ => true, (_, _) => true, _ => { }, (_, _, _, _) => true,
+                () => { }, () => false, _ => { }, CursorInteractionLock: new object());
+            var preview = new UltimatumHoverPreview(dependencies);
+            typeof(UltimatumHoverPreview).GetField("_count", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(preview, 3);
+            int checks = 0;
+            bool CanClick() { checks++; return false; }
+
+            preview.TryProbeDuringClick(false, CanClick, (_, _) => { }, _ => { }).Should().BeFalse();
+            checks.Should().Be(HostGame.IsPoE2 ? 0 : 1);
+
+            settings.ClickInitialUltimatum.Value = true;
+            checks = 0;
+            preview.TryProbeDuringClick(false, CanClick, (_, _) => { }, _ => { }).Should().BeFalse();
+            checks.Should().Be(1);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ProbedNames_AreResolvedOnlyWhenEveryConsideredModifierHasPriority()
+        {
+            IReadOnlyList<string> priorities = ["Stalking Ruin", "Razor Dance"];
+            string?[] names = ["Stalking Ruin III", "Razor Dance II", null];
+            UltimatumHoverPreview.AreProbedNamesResolved(names, 2, priorities).Should().BeTrue();
+            UltimatumHoverPreview.AreProbedNamesResolved(names, 3, priorities).Should().BeFalse();
+            names[2] = "Unknown";
+            UltimatumHoverPreview.AreProbedNamesResolved(names, 3, priorities).Should().BeFalse();
+            names[2] = "Razor Dance";
+            UltimatumHoverPreview.AreProbedNamesResolved(names, 3, priorities).Should().BeTrue();
+            UltimatumHoverPreview.AreProbedNamesResolved(names, 0, priorities).Should().BeTrue();
+        }
+
+        [DataTestMethod]
+        [DataRow(0)]
+        [DataRow(1)]
+        [DataRow(2)]
+        [DataRow(3)]
+        [TestCategory("Regression")]
+        public void ProbedNames_PreservesOriginalTakeAndAllResults(int count)
+        {
+            IReadOnlyList<string> priorities = ["Stalking Ruin", "Razor Dance"];
+            string?[][] cases =
+            [
+                ["Stalking Ruin III", "Razor Dance II", "Stalking Ruin"],
+                ["Stalking Ruin III", null, "Unknown"],
+                ["Unknown", "Razor Dance", null]
+            ];
+            foreach (string?[] names in cases)
+            {
+                bool expected = names.Take(count).All(name => name != null
+                    && UltimatumModifierPriorityMatcher.GetModifierPriorityIndex(name, priorities) != int.MaxValue);
+                UltimatumHoverPreview.AreProbedNamesResolved(names, count, priorities).Should().Be(expected);
+            }
+        }
 
 
         [TestMethod]
@@ -185,8 +246,9 @@ namespace ClickIt.Tests.Features.Click
             settings.ClickInitialUltimatum.Value = initial;
             settings.ClickUltimatumChoices.Value = !initial;
             service.Refresh(window);
-            service.TryGetOptionPreview(out var previews).Should().BeTrue();
-            previews.Should().ContainSingle();
+            bool expectedPreview = initial || !HostGame.IsPoE2;
+            service.TryGetOptionPreview(out var previews).Should().Be(expectedPreview);
+            previews.Should().HaveCount(expectedPreview ? 1 : 0);
 
             settings.ClickInitialUltimatum.Value = false;
             settings.ClickUltimatumChoices.Value = false;

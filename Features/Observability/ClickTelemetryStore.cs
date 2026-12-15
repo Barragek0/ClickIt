@@ -10,6 +10,9 @@ namespace ClickIt.Features.Observability
         private readonly DebugSnapshotChannel<RuntimeDebugLogSnapshot, string> _runtimeDebugLogChannel;
         private readonly DebugSnapshotChannel<RuntimeDebugLogSnapshot, string> _craftingLogChannel;
         private readonly DebugSnapshotChannel<UltimatumDebugSnapshot, UltimatumDebugEvent> _ultimatumDebugChannel;
+        private readonly Lock _attemptLock = new();
+        private readonly Queue<ClickDebugSnapshot[]> _recentAttempts = new();
+        private List<ClickDebugSnapshot>? _activeAttempt;
 
         public ClickTelemetryStore(ClickItSettings settings)
         {
@@ -19,9 +22,12 @@ namespace ClickIt.Features.Observability
                 ClickDebugSnapshot.Empty,
                 ClickDebugTrailCapacity,
                 static (snapshot, sequence) => snapshot with { Sequence = sequence },
-                static snapshot => $"{snapshot.Sequence:00000} {snapshot.Stage} | {snapshot.Notes}",
+                static snapshot => $"{snapshot.Sequence:00000} [{snapshot.TimestampMs} ms] {snapshot.Stage} | {snapshot.Notes}",
                 static snapshot => snapshot,
-                dedupKeyExtractor: static snapshot => $"{snapshot.Stage} | {snapshot.Notes}");
+                dedupKeyExtractor: static snapshot => snapshot.Stage is "TickStart" or "LabelSource" or "FindLabelMatch"
+                    or "VisibleLabelFound" or "ClickPointResolved" or "LabelCandidate" or "ClickExecuted" or "ClickRejected"
+                    ? $"{snapshot.Stage} | {snapshot.Notes} | {snapshot.TimestampMs}"
+                    : $"{snapshot.Stage} | {snapshot.Notes}");
 
             _runtimeDebugLogChannel = CreateLogChannel(RuntimeDebugLogTrailCapacity);
             _craftingLogChannel = CreateLogChannel(40);
@@ -39,7 +45,30 @@ namespace ClickIt.Features.Observability
 
         public ClickDebugSnapshot GetLatestClickDebug() => _clickDebugChannel.GetLatest();
 
-        public IReadOnlyList<string> GetLatestClickDebugTrail() => _clickDebugChannel.GetTrail();
+        public IReadOnlyList<string> GetLatestClickDebugTrail()
+        {
+            List<string> result = new(_clickDebugChannel.GetTrail());
+            lock (_attemptLock)
+            {
+                foreach (ClickDebugSnapshot[] attempt in _recentAttempts)
+                    AppendAttempt(result, attempt);
+                if (_activeAttempt is { Count: > 0 })
+                    AppendAttempt(result, _activeAttempt);
+            }
+            return result;
+        }
+
+        private static void AppendAttempt(List<string> result, IReadOnlyList<ClickDebugSnapshot> attempt)
+        {
+            long start = attempt[0].MonotonicTimestamp;
+            result.Add("Preserved activation attempt (milliseconds since input observed):");
+            foreach (ClickDebugSnapshot entry in attempt)
+            {
+                double elapsed = start != 0 && entry.MonotonicTimestamp != 0
+                    ? (entry.MonotonicTimestamp - start) * 1000.0 / Stopwatch.Frequency : 0;
+                result.Add($"  +{elapsed:0.000} ms {entry.Stage} | {entry.Notes}");
+            }
+        }
 
         public RuntimeDebugLogSnapshot GetLatestRuntimeDebugLog() => _runtimeDebugLogChannel.GetLatest();
 
@@ -58,7 +87,34 @@ namespace ClickIt.Features.Observability
 
         public IReadOnlyList<string> GetLatestUltimatumDebugTrail() => _ultimatumDebugChannel.GetTrail();
 
-        public void PublishClickSnapshot(ClickDebugSnapshot snapshot) => _clickDebugChannel.PublishSnapshot(snapshot);
+        public void PublishClickSnapshot(ClickDebugSnapshot snapshot)
+        {
+            if (snapshot.MonotonicTimestamp == 0)
+                snapshot = snapshot with { MonotonicTimestamp = Stopwatch.GetTimestamp() };
+            lock (_attemptLock)
+            {
+                if (snapshot.Stage == "ClickInputActive")
+                {
+                    PreserveActiveAttempt();
+                    _activeAttempt = [];
+                }
+                if (_activeAttempt != null && _activeAttempt.Count < 64)
+                    _activeAttempt.Add(snapshot);
+                if (snapshot.Stage == "InputSent")
+                    PreserveActiveAttempt();
+            }
+            _clickDebugChannel.PublishSnapshot(snapshot);
+        }
+
+        private void PreserveActiveAttempt()
+        {
+            if (_activeAttempt is not { Count: > 0 })
+                return;
+            _recentAttempts.Enqueue(_activeAttempt.ToArray());
+            while (_recentAttempts.Count > 5)
+                _recentAttempts.Dequeue();
+            _activeAttempt = null;
+        }
 
         public void PublishUltimatumSnapshot(UltimatumDebugSnapshot snapshot) => _ultimatumDebugChannel.PublishSnapshot(snapshot);
 

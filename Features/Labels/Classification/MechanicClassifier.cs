@@ -3,6 +3,21 @@ namespace ClickIt.Features.Labels.Classification
 {
     internal static class MechanicClassifier
     {
+        // Move classifier preparation and its first-use runtime work to startup
+        // without reading game state on the input path.
+        internal static void PrepareForFirstUse()
+        {
+            Func<LabelOnGround, Entity, ClickSettings, GameController?, IWorldItemMetadataPolicy, InventoryInteractionPolicy, string?> classifier = GetClickableMechanicId;
+            try
+            {
+                System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(classifier.Method.MethodHandle);
+            }
+            catch (NotSupportedException)
+            {
+                // Runtimes without explicit preparation can compile on first use.
+            }
+        }
+
         private const string BlightCystPathMarker = "Chests/Blight";
         private const string LegionChestPathMarker = "Chests/LegionChests";
         private const string BreachGraspingCoffersPathMarker = "Breach/BreachBoxChest";
@@ -68,9 +83,8 @@ namespace ClickIt.Features.Labels.Classification
                 && MechanicIds.IsDelveAzuriteShardPath(worldEntityPath))
                 path = worldEntityPath;
 
-            // Sanctum item metadata must still pass the normal item filter.
-            if (HostGame.IsPoE2 && type == EntityType.WorldItem)
-                settings.ClickSanctum = false;
+            if (type != EntityType.WorldItem && IsExpeditionStrongbox(path))
+                return null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsTreasuryDoorPath(path))
                 return settings.ClickTreasuryDoors ? MechanicIds.TreasuryDoors : null;
@@ -240,7 +254,8 @@ namespace ClickIt.Features.Labels.Classification
                 return GetChestMechanicIdFromConfiguredRules(settings.ClickBasicChests, settings.ClickLeagueChests,
                     settings.ClickLeagueChestsOther, settings.EnabledLeagueChestSpecificIds, type, path, string.Empty);
 
-            string? mechanicId = ResolvePrimaryMechanicId(settings, path, label, gameController, inventoryInteractionPolicy);
+            string? mechanicId = ResolvePrimaryMechanicId(settings, path, label, gameController, inventoryInteractionPolicy,
+                suppressSanctum: HostGame.IsPoE2 && type == EntityType.WorldItem);
             if (mechanicId == MechanicIds.DelveAzuriteOnGround && !CanClickGroundAzurite(item))
                 return null;
             if (!string.IsNullOrWhiteSpace(mechanicId))
@@ -524,9 +539,10 @@ namespace ClickIt.Features.Labels.Classification
             string path,
             LabelOnGround label,
             GameController? gameController,
-            InventoryInteractionPolicy inventoryInteractionPolicy)
+            InventoryInteractionPolicy inventoryInteractionPolicy,
+            bool suppressSanctum)
         {
-            string? special = GetSpecialPathMechanicId(settings, path, label, gameController, inventoryInteractionPolicy);
+            string? special = GetSpecialPathMechanicId(settings, path, label, gameController, inventoryInteractionPolicy, suppressSanctum);
             if (!string.IsNullOrWhiteSpace(special) || MechanicIds.IsSimulacrumPath(path))
                 return special;
 
@@ -842,7 +858,8 @@ namespace ClickIt.Features.Labels.Classification
             string path,
             LabelOnGround label,
             GameController? gameController,
-            InventoryInteractionPolicy inventoryInteractionPolicy)
+            InventoryInteractionPolicy inventoryInteractionPolicy,
+            bool suppressSanctum)
         {
             if (string.IsNullOrEmpty(path))
                 return null;
@@ -853,7 +870,7 @@ namespace ClickIt.Features.Labels.Classification
         : null;
 
 
-            return InteractionMechanicRuleCatalog.TryResolve(settings, path, label, gameController, inventoryInteractionPolicy);
+            return InteractionMechanicRuleCatalog.TryResolve(settings, path, label, gameController, inventoryInteractionPolicy, suppressSanctum);
         }
 
         private static string? GetAltarMechanicId(ClickSettings settings, string path)
@@ -898,6 +915,9 @@ namespace ClickIt.Features.Labels.Classification
 
         internal static bool ShouldClickStrongbox(ClickSettings settings, string path, LabelOnGround label)
         {
+            if (IsExpeditionStrongbox(path))
+                return false;
+
             if (!TryGetLabelItem(label, out object? item) || item == null)
                 return false;
             string renderName = DynamicAccess.TryReadString(item, DynamicAccessProfiles.RenderName, out string resolvedRenderName)
@@ -1005,7 +1025,7 @@ namespace ClickIt.Features.Labels.Classification
         // exact encounter node and a confirmed zero before overriding the chest lock flag.
         internal static bool? GetDelveStrongboxEncounterActive(GameController? gameController, IReadOnlyList<LabelOnGround>? labels)
         {
-            if (!AreaClassification.IsAzuriteMine(gameController))
+            if (HostGame.IsPoE2 || !AreaClassification.IsAzuriteMine(gameController))
                 return null;
 
             EntityEventHub hub = EntityEventHub.Instance;
@@ -1089,6 +1109,10 @@ namespace ClickIt.Features.Labels.Classification
             return IsStrongboxIdentity(path, name);
         }
 
+        internal static bool IsExpeditionStrongbox(string? path)
+            => path?.EndsWith("Expedition", StringComparison.OrdinalIgnoreCase) == true
+                && IsStrongboxIdentity(path, null);
+
         internal static bool IsStrongboxIdentity(string? path, string? renderName)
         {
             if (string.IsNullOrWhiteSpace(path))
@@ -1110,12 +1134,7 @@ namespace ClickIt.Features.Labels.Classification
             if (metadataIdentifiers == null || metadataIdentifiers.Count == 0)
                 return false;
 
-            for (int i = 0; i < metadataIdentifiers.Count; i++)
-                if (string.Equals(metadataIdentifiers[i], "special:strongbox-unique", StringComparison.OrdinalIgnoreCase))
-                    return true;
-
-
-            return false;
+            return metadataIdentifiers.AsValueEnumerable().Contains("special:strongbox-unique", StringComparer.OrdinalIgnoreCase);
         }
 
         private static bool IsUniqueStrongbox(object item)
@@ -1334,8 +1353,8 @@ namespace ClickIt.Features.Labels.Classification
             bool isQuest = MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, questRules);
             if (isQuest)
             {
-                bool questAllowed = questRules.Any(rule => whitelist.Contains(rule, StringComparer.OrdinalIgnoreCase));
-                bool questBlocked = questRules.Any(rule => blacklist.Contains(rule, StringComparer.OrdinalIgnoreCase));
+                bool questAllowed = questRules.AsValueEnumerable().Any(rule => whitelist.Contains(rule, StringComparer.OrdinalIgnoreCase));
+                bool questBlocked = questRules.AsValueEnumerable().Any(rule => blacklist.Contains(rule, StringComparer.OrdinalIgnoreCase));
                 if (questAllowed || questBlocked)
                     return questAllowed && !questBlocked;
             }
@@ -1345,7 +1364,7 @@ namespace ClickIt.Features.Labels.Classification
             if (isUnique && (uniqueAllowed || uniqueBlocked))
             {
                 string[] equipment = ["armour", "weapons", "amulets", "belts", "rings", "quivers", "flasks", "jewels", "charms"];
-                bool isEquipment = equipment.Any(id => ItemCategoryCatalog.TryGet(id, out ItemCategoryDefinition category)
+                bool isEquipment = equipment.AsValueEnumerable().Any(id => ItemCategoryCatalog.TryGet(id, out ItemCategoryDefinition category)
                     && category.IsAvailable(isPoE2)
                     && MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, category.GetMetadataIdentifiers(isPoE2)));
                 if (isEquipment || uniqueAllowed)

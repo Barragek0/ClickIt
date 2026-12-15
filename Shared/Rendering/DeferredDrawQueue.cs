@@ -365,12 +365,7 @@
         internal (RectangleF Rectangle, Color Color, int Thickness)[] GetPendingFrameSnapshot()
         {
             lock (_queueLock)
-            {
-                (RectangleF Rectangle, Color Color, int Thickness)[] result = new (RectangleF, Color, int)[_items.Count];
-                for (int i = 0; i < _items.Count; i++)
-                    result[i] = (_items[i].Rect, _items[i].Color, _items[i].Thickness);
-                return result;
-            }
+                return _items.AsValueEnumerable().Select(static item => (item.Rect, item.Color, item.Thickness)).ToArray();
         }
     }
 }

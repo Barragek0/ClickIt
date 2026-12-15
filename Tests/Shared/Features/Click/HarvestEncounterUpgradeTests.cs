@@ -3,6 +3,20 @@ namespace ClickIt.Tests.Features.Click;
 [TestClass]
 public class HarvestEncounterUpgradeTests
 {
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void DescribeAndTargets_PreservesEmptyAndStableCaseInsensitiveOrder()
+    {
+        var describe = typeof(HarvestEncounterUpgrade).GetMethod("DescribeAndTargets", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        string Invoke(IReadOnlyCollection<string>? targets) => (string)describe.Invoke(null, [targets])!;
+
+        Invoke(null).Should().Be("none");
+        Invoke(Array.Empty<string>()).Should().Be("none");
+        Invoke(new[] { "zeta", "beta", "ALPHA", "alpha" }).Should().Be("ALPHA, alpha, beta, zeta");
+        Invoke(new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>("zeta", "ALPHA", "alpha"))
+            .Should().Be("ALPHA, alpha, zeta");
+    }
+
     [DataTestMethod]
     [TestCategory("Regression")]
     [DataRow("Spawns 4 additional Rare Tier 3 Sacred Fauna\nSacred Fauna drop 121% increased Quantity of Lifeforce", true)]

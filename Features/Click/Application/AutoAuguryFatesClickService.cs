@@ -117,7 +117,7 @@ internal sealed class AutoAuguryFatesClickService(
             IReadOnlyList<(string Fate, RectangleF CardRect, bool Selected)> publishedOrder = getOrder!();
             if (publishedOrder == null || publishedOrder.Count > 64)
                 return true;
-            Card[] cards = publishedOrder.Select(static item => new Card(item.Fate, item.CardRect, item.Selected)).ToArray();
+            Card[] cards = ProjectCards(publishedOrder);
             if (_pending is { } pending)
             {
                 if (!HasPlacementAdvanced(pending, advice, cards))
@@ -202,7 +202,7 @@ internal sealed class AutoAuguryFatesClickService(
                     failure = "bridge advice became unavailable";
                     return false;
                 }
-                Card[] current = latestOrder.Select(static item => new Card(item.Fate, item.CardRect, item.Selected)).ToArray();
+                Card[] current = ProjectCards(latestOrder);
                 failure = "bridge recommendation or selection changed";
                 return TryChooseAction(new Advice(latest.Ready, latest.AtBoss, latest.Fate, latest.CardRect, latest.ConfirmRect),
                     current, out Card currentTarget, out bool currentConfirm)
@@ -255,6 +255,9 @@ internal sealed class AutoAuguryFatesClickService(
 
     internal static bool IsWithinOpeningSettle(long openedAt, long now)
         => now < openedAt || now - openedAt < OpeningSettleMs;
+
+    internal static Card[] ProjectCards(IReadOnlyList<(string Fate, RectangleF CardRect, bool Selected)> order)
+        => order.Select(static item => new Card(item.Fate, item.CardRect, item.Selected)).ToArray();
 
     private void LogWait(string reason)
     {

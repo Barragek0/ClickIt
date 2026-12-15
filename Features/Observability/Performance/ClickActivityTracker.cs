@@ -40,10 +40,7 @@ namespace ClickIt.Features.Observability.Performance
                 if (_clickIntervals.Count == 0)
                     return 0;
 
-                long sum = 0;
-                foreach (long value in _clickIntervals)
-                    sum += value;
-
+                long sum = _clickIntervals.AsValueEnumerable().Sum();
                 return (double)sum / _clickIntervals.Count;
             }
         }

@@ -44,6 +44,21 @@ namespace ClickIt.Tests.Features.Altars
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ResolveCompositeKey_PrefersExactKeyThenFirstCaseInsensitiveSuffix()
+        {
+            var settings = new ClickItSettings();
+            settings.ModAlerts.Clear();
+            settings.ModAlerts["first|XMOD"] = true;
+            settings.ModAlerts["second|xmod"] = true;
+            var service = new AlertService(() => settings, () => settings, Path.GetTempPath, () => null, (_, _) => { }, (_, _) => { });
+
+            service.ResolveCompositeKey("xmod").Should().Be("first|XMOD");
+            settings.ModAlerts["xmod"] = true;
+            service.ResolveCompositeKey("xmod").Should().Be("xmod");
+        }
+
+        [TestMethod]
         public void ReloadAlertSound_LoadsAlertFromConfigDirectory_WhenFileExists()
         {
             var settings = new ClickItSettings();

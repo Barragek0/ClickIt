@@ -174,10 +174,7 @@ internal static class BlightFillPlanner
         }
 
         // Stop once every target tower is already empowered.
-        bool allEmpowered = true;
-        for (int k = 0; k < targets.Count; k++)
-            if (!empowered[k]) { allEmpowered = false; break; }
-        if (allEmpowered)
+        if (empowered.AsValueEnumerable().All(static covered => covered))
             return -1;
 
         int targetTypeMask = 0;

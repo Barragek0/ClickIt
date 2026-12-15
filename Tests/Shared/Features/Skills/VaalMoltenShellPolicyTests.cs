@@ -88,6 +88,40 @@ public sealed class VaalMoltenShellPolicyTests
         ContingencyPlanAutomationService.IsBuffAbsent(["other_buff", "CONTINGENCY_PLAN"]).Should().BeFalse();
         ContingencyPlanAutomationService.IsBuffAbsent(["other_buff"]).Should().BeTrue();
         ContingencyPlanAutomationService.IsBuffAbsent([null]).Should().BeFalse();
+        ContingencyPlanAutomationService.IsBuffAbsent(["  "]).Should().BeFalse();
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ContingencyPlan_BuffNamesUseEnumerableContractForCustomReadOnlyLists()
+    {
+        IEnumerable<string?> names = new EnumeratorOnlyReadOnlyList<string?>("other", "contingency_plan");
+        ContingencyPlanAutomationService.IsBuffAbsent(names).Should().BeFalse();
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ContingencyPlan_BuffEnumerationStopsAndDisposesAfterFirstBlockingName()
+    {
+        int reads = 0;
+        bool disposed = false;
+        IEnumerable<string?> Names()
+        {
+            try
+            {
+                reads++;
+                yield return "other_buff";
+                reads++;
+                yield return "contingency_plan";
+                reads++;
+                yield return "must_not_be_read";
+            }
+            finally { disposed = true; }
+        }
+
+        ContingencyPlanAutomationService.IsBuffAbsent(Names()).Should().BeFalse();
+        reads.Should().Be(2);
+        disposed.Should().BeTrue();
     }
 
     [DataTestMethod]

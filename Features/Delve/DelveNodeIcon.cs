@@ -51,7 +51,7 @@ internal sealed class DelveNodeIcon
         ("WarbandLightning", "Lightning Items"),
         ("Weapons", "Weapons")
     ];
-    private static readonly Dictionary<string, DelveNodeIcon> Icons = IconDefinitions.ToDictionary(static entry => entry.Asset,
+    private static readonly Dictionary<string, DelveNodeIcon> Icons = IconDefinitions.AsValueEnumerable().ToDictionary(static entry => entry.Asset,
         static entry => new DelveNodeIcon(entry.Asset, entry.Tooltip), StringComparer.OrdinalIgnoreCase);
 
     internal readonly record struct TextureResult(string? Path, string? Error = null);

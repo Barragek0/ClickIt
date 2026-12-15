@@ -17,12 +17,12 @@ internal static class DelveCombinedRoutePlanner
         IReadOnlyDictionary<long, DelveTargetRoutes.Detour>? stops, IReadOnlyList<RememberedStop>? previous,
         RectangleF viewport, IReadOnlySet<NumVector2>? excluded)
     {
-        RememberedStop[] current = stops?.OrderBy(static entry => entry.Value.Stop)
-            .Select(entry => new RememberedStop(StopKey.FromCell(cells[entry.Key]), entry.Value.Stop)).ToArray() ?? [];
+        RememberedStop[] current = stops == null ? [] : stops.OrderBy(static entry => entry.Value.Stop)
+            .Select(entry => new RememberedStop(StopKey.FromCell(cells[entry.Key]), entry.Value.Stop)).ToArray();
         if (previous is not { Count: > 0 })
             return current;
 
-        var currentKeys = current.Select(static stop => stop.Key).ToHashSet();
+        var currentKeys = current.AsValueEnumerable().Select(static stop => stop.Key).ToHashSet();
         if (current.Length > 0 && !previous.Any(stop => currentKeys.Contains(stop.Key)))
             return current; // The viewport now shows a different trip.
 

@@ -4,7 +4,7 @@ namespace ClickIt
     {
         private static Dictionary<string, TEntry> BuildIdLookup<TEntry>(IEnumerable<TEntry> entries, Func<TEntry, string> idSelector)
         {
-            return entries.ToDictionary(idSelector, static x => x, StringComparer.OrdinalIgnoreCase);
+            return entries.AsValueEnumerable().ToDictionary(idSelector, static x => x, StringComparer.OrdinalIgnoreCase);
         }
 
         internal sealed record ItemSubtypeDefinition(string Id, string DisplayName, IReadOnlyList<string> MetadataIdentifiers,
@@ -78,7 +78,7 @@ namespace ClickIt
         private static readonly Dictionary<string, ItemSubtypeDefinition[]> PoE2ItemSubtypes = BuildItemSubtypes(isPoE2: true);
 
         private static Dictionary<string, ItemSubtypeDefinition[]> BuildItemSubtypes(bool isPoE2)
-            => ItemSubtypeCatalog.ToDictionary(static entry => entry.Key,
+            => ItemSubtypeCatalog.AsValueEnumerable().ToDictionary(static entry => entry.Key,
                 entry => entry.Value.AsValueEnumerable().Where(subtype => ItemCategoryCatalog.IsAvailable(subtype.Availability, isPoE2)).ToArray(),
                 StringComparer.OrdinalIgnoreCase);
 
@@ -97,12 +97,12 @@ namespace ClickIt
         };
 
         internal static readonly string[] EssenceAllTableNames =
-            [.. EssenceSuffixes.SelectMany(suffix => new[]
+            EssenceSuffixes.AsValueEnumerable().SelectMany(static suffix => new[]
             {
                 $"Screaming Essence of {suffix}",
                 $"Shrieking Essence of {suffix}",
                 $"Deafening Essence of {suffix}"
-            })];
+            }).ToArray();
 
         private static readonly string[] PoE2EssenceSuffixes =
         [
@@ -112,17 +112,17 @@ namespace ClickIt
         ];
 
         internal static readonly string[] PoE2EssenceAllNames =
-            [.. PoE2EssenceSuffixes.SelectMany(static suffix => new[]
+            PoE2EssenceSuffixes.AsValueEnumerable().SelectMany(static suffix => new[]
             {
                 $"Lesser Essence of {suffix}", $"Essence of {suffix}",
                 $"Greater Essence of {suffix}", $"Perfect Essence of {suffix}"
-            })];
+            }).ToArray();
 
         internal static readonly string[] PoE2EssenceTableNames =
-            [.. PoE2EssenceSuffixes.SelectMany(static suffix => new[]
+            PoE2EssenceSuffixes.AsValueEnumerable().SelectMany(static suffix => new[]
             {
                 $"Essence of {suffix}", $"Greater Essence of {suffix}", $"Perfect Essence of {suffix}"
-            })];
+            }).ToArray();
 
         // Editable Forbidden Rites snapshot: favour inexpensive essences and protect valuable ones.
         // Prices and corruption outcomes vary, especially when an encounter has several essences.

@@ -3,6 +3,8 @@ namespace ClickIt.Features.Labels.Diagnostics
     internal sealed class LabelSelectionDiagnostics
     {
         private readonly DebugSnapshotChannel<LabelDebugSnapshot, LabelDebugEvent> _channel;
+        private readonly Lock _slowLock = new();
+        private readonly Queue<LabelDebugEvent> _slowScans = new();
 
         public LabelSelectionDiagnostics(int trailCapacity)
         {
@@ -34,9 +36,24 @@ namespace ClickIt.Features.Labels.Diagnostics
             => _channel.GetLatest();
 
         public IReadOnlyList<string> GetTrail()
-            => _channel.GetTrail();
+        {
+            List<string> trail = new(_channel.GetTrail());
+            lock (_slowLock)
+                foreach (LabelDebugEvent scan in _slowScans)
+                    trail.Add($"Preserved slow selection | {scan.Notes}");
+            return trail;
+        }
 
         public void PublishEvent(LabelDebugEvent debugEvent)
-            => _channel.PublishEvent(debugEvent);
+        {
+            if (debugEvent.Stage == "SelectionTiming")
+                lock (_slowLock)
+                {
+                    _slowScans.Enqueue(debugEvent);
+                    while (_slowScans.Count > 5)
+                        _slowScans.Dequeue();
+                }
+            _channel.PublishEvent(debugEvent);
+        }
     }
 }

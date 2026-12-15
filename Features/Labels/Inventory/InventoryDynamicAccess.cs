@@ -13,12 +13,8 @@ namespace ClickIt.Features.Labels.Inventory
                 return (first != null, first);
             }
 
-            foreach (object? entry in DynamicObjectAdapter.EnumerateObjects(collection))
-            {
-                return (entry != null, entry);
-            }
-
-            return (false, null);
+            object? entry = DynamicObjectAdapter.EnumerateObjects(collection).AsValueEnumerable().FirstOrDefault();
+            return (entry != null, entry);
         }
 
         internal static Entity? TryGetInventoryItemEntityFromEntry(object entry)

@@ -1250,6 +1250,29 @@ namespace ClickIt.Tests.Features.Click
             result.Should().Be(target);
         }
 
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UnreachableCurrencyExpiry_RetainsRecentAndExpiresBoundaryWithoutMutatingDuringEnumeration()
+        {
+            var coordinator = CreateCoordinator(new ClickRuntimeState());
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var entries = (Dictionary<long, long>)typeof(OffscreenPathingCoordinator)
+                .GetField("_unreachableCurrency", flags)!.GetValue(coordinator)!;
+            MethodInfo expire = typeof(OffscreenPathingCoordinator).GetMethod("ExpireUnreachableCurrency", flags)!;
+            entries[11] = 749;
+            entries[12] = 750;
+            entries[13] = 751;
+            entries[14] = 1000;
+
+            expire.Invoke(coordinator, [1000L, 250]);
+
+            entries.Keys.Should().BeEquivalentTo([13L, 14L]);
+            expire.Invoke(coordinator, [1250L, 250]);
+            entries.Should().BeEmpty();
+            expire.Invoke(coordinator, [1300L, 250]);
+            entries.Should().BeEmpty();
+        }
+
         private static OffscreenPathingCoordinator CreateCoordinator(
             ClickRuntimeState runtimeState,
             ClickItSettings? settings = null,

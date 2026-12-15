@@ -297,17 +297,20 @@ internal sealed class EntityEventHub
         string path = ReadPath(entity);
         long id = TryGetEntityId(entity);
 
-        bool isBlight = IsBlightPath(path);
-        bool isSettlers = MechanicRuleCatalog.IsSettlersOrePath(path);
+        // These categories only have consumers in PoE1. Avoid classifying and
+        // retaining them for every streamed entity in PoE2.
+        bool isPoE1 = !HostGame.IsPoE2;
+        bool isBlight = isPoE1 && IsBlightPath(path);
+        bool isSettlers = isPoE1 && MechanicRuleCatalog.IsSettlersOrePath(path);
         bool isShrine = IsShrineEntity(path, entity);
         bool isRitual = path.Contains(RitualBlockerMarker, StringComparison.Ordinal);
-        bool isLostShipment = IsLostShipmentPath(path);
-        bool isUltimatumCursedCurrency = MechanicIds.IsUltimatumCursedCurrencyPath(path);
-        bool isMercenary = IsMercenaryPath(path);
-        bool isAnimateGuardian = IsAnimateGuardianPath(path);
-        bool isSpectre = IsSpectrePath(path);
-        bool isIceCaveFossil = MechanicIds.IsIceCavesFossilPath(path);
-        bool isDelveEncounterNode = MechanicIds.IsDelveEncounterNodePath(path);
+        bool isLostShipment = isPoE1 && IsLostShipmentPath(path);
+        bool isUltimatumCursedCurrency = isPoE1 && MechanicIds.IsUltimatumCursedCurrencyPath(path);
+        bool isMercenary = isPoE1 && IsMercenaryPath(path);
+        bool isAnimateGuardian = isPoE1 && IsAnimateGuardianPath(path);
+        bool isSpectre = isPoE1 && IsSpectrePath(path);
+        bool isIceCaveFossil = isPoE1 && MechanicIds.IsIceCavesFossilPath(path);
+        bool isDelveEncounterNode = isPoE1 && MechanicIds.IsDelveEncounterNodePath(path);
         bool isOffscreen = IsOffscreenStructurePath(path) || isShrine;
         if (!isOffscreen)
         {
@@ -320,7 +323,7 @@ internal sealed class EntityEventHub
             if (areaRevision != _areaRevision || !ReferenceEquals(controller, _subscribedController))
                 return;
 
-            if (!_hasSeenSimulacrumStarter && MechanicIds.IsSimulacrumPath(path))
+            if (isPoE1 && !_hasSeenSimulacrumStarter && MechanicIds.IsSimulacrumPath(path))
                 _hasSeenSimulacrumStarter = true;
             if (added && _hasSeenSimulacrumStarter
                 && path.Equals("Metadata/MiscellaneousObjects/WorldItem", StringComparison.OrdinalIgnoreCase))

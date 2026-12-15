@@ -138,7 +138,7 @@ internal static class ElementTreeDumper
             return;
 
         List<ElementNodeSnapshot> items = [];
-        foreach (KeyValuePair<string, long> entry in cache.OrderBy(e => e.Key, StringComparer.Ordinal))
+        foreach (KeyValuePair<string, long> entry in cache.OrderBy(static e => e.Key, StringComparer.Ordinal))
         {
             string typeName = entry.Key;
             long address = entry.Value;

@@ -16,15 +16,15 @@ namespace ClickIt.Core.Lifecycle
                     return;
 
                 _subscriptions.Remove(settings);
-                if (!_subscriptions.Values.Any(binding => ReferenceEquals(binding.Report, previous.Report)))
+                if (!_subscriptions.Values.AsValueEnumerable().Any(binding => ReferenceEquals(binding.Report, previous.Report)))
                     previous.Report.OnPressed -= ReportBugButtonPressed;
-                if (!_subscriptions.Values.Any(binding => ReferenceEquals(binding.Copy, previous.Copy)))
+                if (!_subscriptions.Values.AsValueEnumerable().Any(binding => ReferenceEquals(binding.Copy, previous.Copy)))
                     previous.Copy.OnPressed -= CopyAdditionalDebugInfoButtonPressed;
             }
 
-            if (!_subscriptions.Values.Any(binding => ReferenceEquals(binding.Report, report)))
+            if (!_subscriptions.Values.AsValueEnumerable().Any(binding => ReferenceEquals(binding.Report, report)))
                 report.OnPressed += ReportBugButtonPressed;
-            if (!_subscriptions.Values.Any(binding => ReferenceEquals(binding.Copy, copy)))
+            if (!_subscriptions.Values.AsValueEnumerable().Any(binding => ReferenceEquals(binding.Copy, copy)))
                 copy.OnPressed += CopyAdditionalDebugInfoButtonPressed;
 
             _subscriptions.Add(settings, (report, copy));

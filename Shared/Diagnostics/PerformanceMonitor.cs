@@ -118,12 +118,8 @@ namespace ClickIt.Shared.Diagnostics
         private long _lastGcSampleMs;
 
         private static ExpiringSampleBuffer[] CreateSectionBuffers()
-        {
-            ExpiringSampleBuffer[] buffers = new ExpiringSampleBuffer[DynamicAccess.DlrSectionCount];
-            for (int i = 0; i < buffers.Length; i++)
-                buffers[i] = new ExpiringSampleBuffer(expiryMs: 10_000, maxSamples: 60);
-            return buffers;
-        }
+            => ValueEnumerable.Range(0, DynamicAccess.DlrSectionCount)
+                .Select(static _ => new ExpiringSampleBuffer(expiryMs: 10_000, maxSamples: 60)).ToArray();
 
         internal ClickActivityTracker ClickActivity { get; } = new();
 
@@ -205,18 +201,11 @@ namespace ClickIt.Shared.Diagnostics
             }
 
             Dictionary<ProcessingSection, GcAllocationSnapshot> MapAllocations()
-            {
-                Dictionary<ProcessingSection, GcAllocationSnapshot> allocations = [];
-                foreach (ProcessingSection section in Enum.GetValues<ProcessingSection>())
-                {
-                    if (section == ProcessingSection.Unknown)
-                        continue;
-                    GcAllocationSnapshot stats = GetAllocationStats(section);
-                    if (stats.SampleCount > 0)
-                        allocations[section] = stats;
-                }
-                return allocations;
-            }
+                => Enum.GetValues<ProcessingSection>().AsValueEnumerable()
+                    .Where(static section => section != ProcessingSection.Unknown)
+                    .Select(section => (Section: section, Stats: GetAllocationStats(section)))
+                    .Where(static entry => entry.Stats.SampleCount > 0)
+                    .ToDictionary(static entry => entry.Section, static entry => entry.Stats);
 
             (double LastMs, double AverageMs, double MaxMs, int SampleCount) renderStats = GetRenderTimingStats();
             (double Current, double Average, double Max) = GetFpsStats();
@@ -357,16 +346,10 @@ namespace ClickIt.Shared.Diagnostics
         }
 
         internal IReadOnlyDictionary<ProcessingSection, BreakdownStats> GetBreakdownStats()
-        {
-            Dictionary<ProcessingSection, BreakdownStats> result = [];
-            foreach (KeyValuePair<ProcessingSection, BreakdownStageStore> kvp in _breakdownStores)
-            {
-                BreakdownStats stats = kvp.Value.GetStats();
-                if (stats.SampleCount > 0)
-                    result[kvp.Key] = stats;
-            }
-            return result;
-        }
+            => _breakdownStores.AsValueEnumerable()
+                .Select(static entry => (entry.Key, Stats: entry.Value.GetStats()))
+                .Where(static entry => entry.Stats.SampleCount > 0)
+                .ToDictionary(static entry => entry.Key, static entry => entry.Stats);
 
         public (double LastMs, double AverageMs, double MaxMs, int SampleCount) GetRenderTimingStats()
             => _timingTracker.GetRenderTimingStats();

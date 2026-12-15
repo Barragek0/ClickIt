@@ -291,18 +291,12 @@ namespace ClickIt.Features.Strongboxes
             if (metadataIdentifiers == null || metadataIdentifiers.Count == 0)
                 return false;
 
-            for (int i = 0; i < metadataIdentifiers.Count; i++)
-            {
-                if (string.Equals(metadataIdentifiers[i], StrongboxUniqueIdentifier, StringComparison.OrdinalIgnoreCase))
-                    return true;
-            }
-
-            return false;
+            return metadataIdentifiers.AsValueEnumerable().Contains(StrongboxUniqueIdentifier, StringComparer.OrdinalIgnoreCase);
         }
 
         internal static bool IsStrongboxClickableBySettings(string path, string itemName, IReadOnlyList<string> clickMetadata, IReadOnlyList<string> dontClickMetadata, bool? isUniqueStrongbox)
         {
-            if (string.IsNullOrEmpty(path) || clickMetadata == null || clickMetadata.Count == 0)
+            if (string.IsNullOrEmpty(path) || MechanicClassifier.IsExpeditionStrongbox(path) || clickMetadata == null || clickMetadata.Count == 0)
                 return false;
 
             if (HostGame.IsPoE2 && isUniqueStrongbox == null && ContainsStrongboxUniqueIdentifier(dontClickMetadata))

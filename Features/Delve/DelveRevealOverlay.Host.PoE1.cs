@@ -288,10 +288,10 @@ internal sealed partial class DelveRevealOverlay
                 Revealed = DelveRouteLineMerger.MergeStraightRuns(lines.Revealed),
                 Target = DelveRouteLineMerger.MergeStraightRuns(lines.Target),
                 FracturedWalls = DelveRouteLineMerger.MergeStraightRuns(lines.FracturedWalls),
-                LegLines = lines.LegLines?.Select(DelveRouteLineMerger.MergeStraightRuns).ToArray()
+                LegLines = lines.LegLines == null ? null : DelveRouteLineMerger.MergeLegs(lines.LegLines)
             };
             if (lines.LegDrawing is { } drawing)
-                lines = lines with { LegDrawing = drawing with { Lines = drawing.Lines.Select(DelveRouteLineMerger.MergeStraightRuns).ToArray() } };
+                lines = lines with { LegDrawing = drawing with { Lines = DelveRouteLineMerger.MergeLegs(drawing.Lines) } };
         }
 
         ChartCapture capture = new(grid.Address, coverage, [.. markers], lines, targets, now, showTargetCounts, routeOptions)
@@ -307,14 +307,7 @@ internal sealed partial class DelveRevealOverlay
         {
             TelemetryEnabled = true,
             RouteViewport = routeViewport,
-            Stats = new DelveCaptureStats(
-                ChunksSeen: chunksSeen,
-                CellsCaptured: cells.Count,
-                ExploredCells: cells.Values.Count(static cell => cell.Explored),
-                GoalCells: routeDiagnostics?.MatchedTargets ?? 0,
-                TargetsFilteredByViewport: routeDiagnostics?.ExcludedByViewport ?? 0,
-                RouteSegments: lines.Target.Length + (lines.LegLines?.Sum(leg => leg.Length) ?? 0),
-                Goals: routeDiagnostics?.Goals ?? "not planned"),
+            Stats = BuildCaptureStats(chunksSeen, cells, lines, routeDiagnostics),
             Diagnostics = routeDiagnostics
         };
     }

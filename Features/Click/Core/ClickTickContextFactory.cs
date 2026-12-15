@@ -36,9 +36,12 @@ namespace ClickIt.Features.Click.Core
 
         public bool TryCreateRegularClickContext(out ClickTickContext context)
         {
+            bool captureTiming = _dependencies.ClickDebugPublisher.ShouldCaptureClickDebug();
+            long started = captureTiming ? Stopwatch.GetTimestamp() : 0;
             RectangleF windowArea = _dependencies.GetWindowRectangle();
             Vector2 windowTopLeft = new(windowArea.X, windowArea.Y);
             Vector2 cursorAbsolute = _dependencies.GetCursorAbsolutePosition();
+            long windowDone = captureTiming ? Stopwatch.GetTimestamp() : 0;
 
             try
             {
@@ -52,6 +55,7 @@ namespace ClickIt.Features.Click.Core
             {
                 _dependencies.DebugLog($"[ProcessRegularClick] Ultimatum UI handler failed, continuing regular click path: {ex.Message}");
             }
+            long ultimatumDone = captureTiming ? Stopwatch.GetTimestamp() : 0;
 
             long now = Environment.TickCount64;
             MovementSkillPostCastBlockState movementSkillBlockState = CreateMovementSkillPostCastBlockState(now);
@@ -64,16 +68,20 @@ namespace ClickIt.Features.Click.Core
             }
 
             ChestLootSettlementBlockState chestLootSettlementBlockState = CreateChestLootSettlementBlockState(now);
+            long gatesDone = captureTiming ? Stopwatch.GetTimestamp() : 0;
             IReadOnlyList<LabelOnGround>? allLabels = _dependencies.GetLabelsForRegularSelection();
+            long labelsDone = captureTiming ? Stopwatch.GetTimestamp() : 0;
             if (_dependencies.ChestLootSettlement.TryHandlePendingChestOpenConfirmation(windowTopLeft, allLabels))
             {
                 context = default;
                 return false;
             }
+            long chestDone = captureTiming ? Stopwatch.GetTimestamp() : 0;
 
             Entity? nextShrine = _dependencies.VisibleMechanics.ResolveNextShrineCandidate();
             _dependencies.MechanicPriorityContextProvider.Refresh();
             MechanicPriorityContext mechanicPriorityContext = _dependencies.MechanicPriorityContextProvider.CreateContext();
+            long mechanicsDone = captureTiming ? Stopwatch.GetTimestamp() : 0;
 
             context = new ClickTickContext(
                 windowTopLeft,
@@ -84,6 +92,13 @@ namespace ClickIt.Features.Click.Core
                 nextShrine,
                 mechanicPriorityContext,
                 _dependencies.GroundItemsVisible());
+
+            if (captureTiming && Stopwatch.GetElapsedTime(started).TotalMilliseconds >= 10)
+            {
+                double Ms(long from, long to) => (to - from) * 1000.0 / Stopwatch.Frequency;
+                _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("ContextTiming",
+                    $"window={Ms(started, windowDone):0.000}ms ultimatum={Ms(windowDone, ultimatumDone):0.000}ms gates={Ms(ultimatumDone, gatesDone):0.000}ms labels={Ms(gatesDone, labelsDone):0.000}ms chest={Ms(labelsDone, chestDone):0.000}ms mechanics={Ms(chestDone, mechanicsDone):0.000}ms remaining={Stopwatch.GetElapsedTime(mechanicsDone).TotalMilliseconds:0.000}ms");
+            }
 
             return true;
         }

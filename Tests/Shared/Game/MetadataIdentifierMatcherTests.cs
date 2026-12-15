@@ -4,6 +4,22 @@ namespace ClickIt.Tests.Shared.Game
     public class MetadataIdentifierMatcherTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ItemIdentifiers_PreserveHostMatchingAndPathBoundaries()
+        {
+            string[] paths = ["", "Items/Currency/Orb", "metadata/items/currency/orb", "OtherItems/Currency/Orb", "OtherItems/Currency/Orb/Items/Currency/Orb", "Metadata/Items/Currency/Other"];
+            string[] identifiers = ["Items/Currency/Orb", "items/currency", "Items/Missing"];
+            foreach (string path in paths)
+                foreach (string identifier in identifiers)
+                {
+                    bool expected = HostGame.IsPoE2
+                        ? path.StartsWith(identifier, StringComparison.OrdinalIgnoreCase) || path.Contains("/" + identifier, StringComparison.OrdinalIgnoreCase)
+                        : path.Contains(identifier, StringComparison.OrdinalIgnoreCase) || path.Contains("Metadata/" + identifier, StringComparison.OrdinalIgnoreCase);
+                    MetadataIdentifierMatcher.ContainsSingle(path, string.Empty, identifier).Should().Be(expected, "path {0}, identifier {1}", path, identifier);
+                }
+        }
+
+        [TestMethod]
         public void ContainsSingle_PathFragment_WithSegmentBoundaries_Matches()
         {
             bool result = MetadataIdentifierMatcher.ContainsSingle(

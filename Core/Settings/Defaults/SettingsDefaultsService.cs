@@ -51,7 +51,7 @@ namespace ClickIt.Core.Settings.Defaults
                 settings.ItemTypeWhitelistIds.RemoveWhere(x => !ItemCategoryCatalog.AllIds.Contains(x));
                 settings.ItemTypeBlacklistIds.RemoveWhere(x => !ItemCategoryCatalog.AllIds.Contains(x));
 
-                foreach (string id in settings.ItemTypeWhitelistIds.ToArray())
+                foreach (string id in settings.ItemTypeWhitelistIds.AsValueEnumerable().ToArray())
                     settings.ItemTypeBlacklistIds.Remove(id);
 
 
@@ -148,7 +148,7 @@ namespace ClickIt.Core.Settings.Defaults
                 MechanicIds.Shrines
             };
                 settings.MechanicPriorityIgnoreDistanceWithinById = MechanicPriorityCatalog.Ids
-                    .ToDictionary(static x => x, static _ => ClickItSettings.MechanicIgnoreDistanceWithinDefault, ClickItSettings.PriorityComparer);
+                    .AsValueEnumerable().ToDictionary(static x => x, static _ => ClickItSettings.MechanicIgnoreDistanceWithinDefault, ClickItSettings.PriorityComparer);
             }
         }
 
@@ -169,12 +169,12 @@ namespace ClickIt.Core.Settings.Defaults
                     if (!settings.StrongboxClickIds.Contains(id) && !settings.StrongboxDontClickIds.Contains(id))
                         settings.StrongboxClickIds.Add(id);
 
-                HashSet<string> allowed = new(ClickItSettings.StrongboxTableEntries.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
+                HashSet<string> allowed = ClickItSettings.StrongboxTableEntries.AsValueEnumerable().Select(static x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 SanitizeMutuallyExclusiveSets(
                     settings.StrongboxClickIds,
                     settings.StrongboxDontClickIds,
                     allowed,
-                    ClickItSettings.StrongboxTableEntries.Select(static x => x.Id));
+                    ClickItSettings.StrongboxTableEntries.AsValueEnumerable().Select(static x => x.Id).ToArray());
             }
         }
 
@@ -215,13 +215,13 @@ namespace ClickIt.Core.Settings.Defaults
 
         private static void SanitizeSubtypeDictionary(Dictionary<string, HashSet<string>> subtypeSelections, HashSet<string> parentCategoryIds)
         {
-            string[] invalidParentIds = [.. subtypeSelections.Keys.Where(id => !parentCategoryIds.Contains(id) || !ClickItSettings.ItemSubtypeCatalog.ContainsKey(id))];
+            string[] invalidParentIds = subtypeSelections.Keys.AsValueEnumerable().Where(id => !parentCategoryIds.Contains(id) || !ClickItSettings.ItemSubtypeCatalog.ContainsKey(id)).ToArray();
 
             foreach (string invalidParentId in invalidParentIds)
                 subtypeSelections.Remove(invalidParentId);
 
 
-            foreach ((string parentId, HashSet<string> selectedSubtypes) in subtypeSelections.ToArray())
+            foreach ((string parentId, HashSet<string> selectedSubtypes) in subtypeSelections.AsValueEnumerable().ToArray())
             {
                 if (!ClickItSettings.ItemSubtypeCatalog.TryGetValue(parentId, out ClickItSettings.ItemSubtypeDefinition[]? subtypeDefinitions))
                 {
@@ -229,22 +229,22 @@ namespace ClickIt.Core.Settings.Defaults
                     continue;
                 }
 
-                HashSet<string> validSubtypeIds = new(subtypeDefinitions.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
+                HashSet<string> validSubtypeIds = subtypeDefinitions.AsValueEnumerable().Select(static x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 selectedSubtypes.RemoveWhere(id => !validSubtypeIds.Contains(id));
             }
         }
 
         private static HashSet<string> BuildDefaultCorruptEssenceNames()
         {
-            return new HashSet<string>(
-                ClickItSettings.EssenceAllTableNames.Where(name => ClickItSettings.EssenceMedsSuffixes.Any(meds => name.EndsWith($"of {meds}", StringComparison.OrdinalIgnoreCase))),
-                StringComparer.OrdinalIgnoreCase);
+            return ClickItSettings.EssenceAllTableNames.AsValueEnumerable()
+                .Where(name => ClickItSettings.EssenceMedsSuffixes.AsValueEnumerable().Any(meds => name.EndsWith($"of {meds}", StringComparison.OrdinalIgnoreCase)))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
 
         private static HashSet<string> BuildDefaultDontCorruptEssenceNames()
         {
             HashSet<string> defaults = new(ClickItSettings.EssenceAllTableNames, StringComparer.OrdinalIgnoreCase);
-            defaults.RemoveWhere(name => ClickItSettings.EssenceMedsSuffixes.Any(meds => name.EndsWith($"of {meds}", StringComparison.OrdinalIgnoreCase)));
+            defaults.RemoveWhere(name => ClickItSettings.EssenceMedsSuffixes.AsValueEnumerable().Any(meds => name.EndsWith($"of {meds}", StringComparison.OrdinalIgnoreCase)));
             return defaults;
         }
 
@@ -253,7 +253,7 @@ namespace ClickIt.Core.Settings.Defaults
 
         private static HashSet<string> BuildDefaultDontClickStrongboxIds()
         {
-            HashSet<string> defaults = new(ClickItSettings.StrongboxTableEntries.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
+            HashSet<string> defaults = ClickItSettings.StrongboxTableEntries.AsValueEnumerable().Select(static x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
             defaults.ExceptWith(ClickItSettings.StrongboxDefaultClickIds);
             return defaults;
         }
@@ -267,7 +267,7 @@ namespace ClickIt.Core.Settings.Defaults
             primarySet.RemoveWhere(x => !allowedValues.Contains(x));
             secondarySet.RemoveWhere(x => !allowedValues.Contains(x));
 
-            foreach (string value in primarySet.ToArray())
+            foreach (string value in primarySet.AsValueEnumerable().ToArray())
                 secondarySet.Remove(value);
 
 
@@ -320,7 +320,7 @@ namespace ClickIt.Core.Settings.Defaults
 
         private static void SanitizeMechanicIgnoreDistanceWithin(ClickItSettings settings, HashSet<string> validMechanicIds)
         {
-            string[] invalidKeys = [.. settings.MechanicPriorityIgnoreDistanceWithinById.Keys.Where(id => string.IsNullOrWhiteSpace(id) || !validMechanicIds.Contains(id))];
+            string[] invalidKeys = settings.MechanicPriorityIgnoreDistanceWithinById.Keys.AsValueEnumerable().Where(id => string.IsNullOrWhiteSpace(id) || !validMechanicIds.Contains(id)).ToArray();
 
             foreach (string invalidKey in invalidKeys)
                 settings.MechanicPriorityIgnoreDistanceWithinById.Remove(invalidKey);

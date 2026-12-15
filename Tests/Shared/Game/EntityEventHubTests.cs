@@ -26,7 +26,7 @@ namespace ClickIt.Tests.Shared.Game
                 gameController: controller, executeInteraction: _ => true);
             var label = new LabelProbe { ItemOnGround = essence };
 
-            service.PerformResolvedLabelInteraction(Vector2.Zero, label, MechanicIds.Essences).Should().Be(expected);
+            service.PerformResolvedLabelInteraction(Vector2.Zero, label, MechanicIds.Essences).Should().Be(HostGame.IsPoE2 || expected);
             service.PerformResolvedLabelInteraction(Vector2.Zero, label, MechanicIds.BasicChests).Should().BeTrue();
         }
 
@@ -38,7 +38,7 @@ namespace ClickIt.Tests.Shared.Game
 
             EntityEventHub.Instance.EnsureSubscribed(gc);
 
-            EntityEventHub.Instance.Blight.Count.Should().Be(1);
+            EntityEventHub.Instance.Blight.Count.Should().Be(HostGame.IsPoE2 ? 0 : 1);
             EntityEventHub.Instance.OffscreenStructures.Count.Should().Be(0);
             EntityEventHub.Instance.SettlersOre.Count.Should().Be(0);
             EntityEventHub.Instance.Shrines.Count.Should().Be(0);
@@ -85,8 +85,23 @@ namespace ClickIt.Tests.Shared.Game
 
             EntityEventHub.Instance.EnsureSubscribed(controller);
 
-            EntityEventHub.Instance.DelveEncounterNodes.Count.Should().Be(expected);
+            EntityEventHub.Instance.DelveEncounterNodes.Count.Should().Be(HostGame.IsPoE2 ? 0 : expected);
             EntityEventHub.Instance.OffscreenStructures.Count.Should().Be(0);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void IceCaveFossils_AreTrackedOnlyForPoE1_OnSeedAndEntityAdded()
+        {
+            Entity fossil = EntityProbeFactory.Create(path: "Metadata/Terrain/Leagues/Delve/Objects/EncounterControlObjects/IceCavesFossil");
+            var hub = EntityEventHub.Instance;
+            hub.EnsureSubscribed(ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(fossil));
+            hub.IceCaveFossils.Count.Should().Be(HostGame.IsPoE2 ? 0 : 1);
+
+            InvokeEntityCallback("OnEntityRemoved", fossil);
+            hub.IceCaveFossils.Count.Should().Be(0);
+            InvokeEntityCallback("OnEntityAdded", fossil);
+            hub.IceCaveFossils.Count.Should().Be(HostGame.IsPoE2 ? 0 : 1);
         }
 
         [TestMethod]
@@ -170,7 +185,7 @@ namespace ClickIt.Tests.Shared.Game
 
             EntityEventHub.Instance.EnsureSubscribed(gc);
 
-            EntityEventHub.Instance.SettlersOre.Count.Should().Be(1);
+            EntityEventHub.Instance.SettlersOre.Count.Should().Be(HostGame.IsPoE2 ? 0 : 1);
             EntityEventHub.Instance.Blight.Count.Should().Be(0);
             EntityEventHub.Instance.RitualBlockers.Count.Should().Be(0);
         }
@@ -185,8 +200,11 @@ namespace ClickIt.Tests.Shared.Game
 
             EntityEventHub.Instance.EnsureSubscribed(controller);
 
-            EntityEventHub.Instance.UltimatumCursedCurrency.Snapshot()
-                .Should().ContainSingle().Which.Should().BeSameAs(currency);
+            var currencies = EntityEventHub.Instance.UltimatumCursedCurrency.Snapshot();
+            if (HostGame.IsPoE2)
+                currencies.Should().BeEmpty();
+            else
+                currencies.Should().ContainSingle().Which.Should().BeSameAs(currency);
             InvokeEntityCallback("OnEntityRemoved", currency);
             EntityEventHub.Instance.UltimatumCursedCurrency.Count.Should().Be(0);
         }
@@ -202,8 +220,16 @@ namespace ClickIt.Tests.Shared.Game
 
             EntityEventHub.Instance.EnsureSubscribed(gc);
 
-            EntityEventHub.Instance.Mercenaries.Snapshot().Should().ContainSingle().Which.Should().BeSameAs(mercenary);
-            EntityEventHub.Instance.AnimateGuardians.Snapshot().Should().ContainSingle().Which.Should().BeSameAs(animateGuardian);
+            if (HostGame.IsPoE2)
+            {
+                EntityEventHub.Instance.Mercenaries.Count.Should().Be(0);
+                EntityEventHub.Instance.AnimateGuardians.Count.Should().Be(0);
+            }
+            else
+            {
+                EntityEventHub.Instance.Mercenaries.Snapshot().Should().ContainSingle().Which.Should().BeSameAs(mercenary);
+                EntityEventHub.Instance.AnimateGuardians.Snapshot().Should().ContainSingle().Which.Should().BeSameAs(animateGuardian);
+            }
         }
 
         [TestMethod]
@@ -216,7 +242,11 @@ namespace ClickIt.Tests.Shared.Game
 
             EntityEventHub.Instance.EnsureSubscribed(gc);
 
-            EntityEventHub.Instance.Spectres.Snapshot().Should().ContainSingle().Which.Should().BeSameAs(spectre);
+            var spectres = EntityEventHub.Instance.Spectres.Snapshot();
+            if (HostGame.IsPoE2)
+                spectres.Should().BeEmpty();
+            else
+                spectres.Should().ContainSingle().Which.Should().BeSameAs(spectre);
             EntityEventHub.Instance.AnimateGuardians.Count.Should().Be(0);
             EntityEventHub.Instance.Mercenaries.Count.Should().Be(0);
         }
@@ -230,7 +260,7 @@ namespace ClickIt.Tests.Shared.Game
             GameController gc = ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(spectre);
 
             EntityEventHub.Instance.EnsureSubscribed(gc);
-            EntityEventHub.Instance.Spectres.Count.Should().Be(1);
+            EntityEventHub.Instance.Spectres.Count.Should().Be(HostGame.IsPoE2 ? 0 : 1);
 
             InvokeEntityCallback("OnEntityRemoved", spectre);
 
@@ -281,17 +311,35 @@ namespace ClickIt.Tests.Shared.Game
                 path: "Metadata/Terrain/Leagues/Affliction/Act4_DeliriumTown/Objects/AfflictionatorAct4");
             Entity drop = EntityProbeFactory.Create(path: "Metadata/MiscellaneousObjects/WorldItem", type: EntityType.WorldItem);
             hub.EnsureSubscribed(ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(starter, drop));
-            hub.HasSeenSimulacrumStarter.Should().BeTrue();
+            hub.HasSeenSimulacrumStarter.Should().Be(!HostGame.IsPoE2);
             hub.LastSimulacrumDropAt.Should().Be(0);
 
             InvokeEntityCallback("OnEntityAdded", drop);
             long seenAt = hub.LastSimulacrumDropAt;
-            seenAt.Should().BeGreaterThan(0);
+            if (HostGame.IsPoE2)
+                seenAt.Should().Be(0);
+            else
+                seenAt.Should().BeGreaterThan(0);
             hub.Reseed();
             hub.LastSimulacrumDropAt.Should().Be(seenAt);
             typeof(EntityEventHub).GetMethod("OnAreaChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(hub, [null]);
             hub.LastSimulacrumDropAt.Should().Be(0);
             hub.HasSeenSimulacrumStarter.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void LostShipment_IsTrackedOnlyForPoE1_OnSeedAndEntityAdded()
+        {
+            Entity shipment = EntityProbeFactory.Create(path: "Metadata/Objects/LostShipmentCrate");
+            var hub = EntityEventHub.Instance;
+            hub.EnsureSubscribed(ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(shipment));
+            hub.LostShipment.Count.Should().Be(HostGame.IsPoE2 ? 0 : 1);
+
+            InvokeEntityCallback("OnEntityRemoved", shipment);
+            hub.LostShipment.Count.Should().Be(0);
+            InvokeEntityCallback("OnEntityAdded", shipment);
+            hub.LostShipment.Count.Should().Be(HostGame.IsPoE2 ? 0 : 1);
         }
 
         private static void InvokeEntityCallback(string methodName, Entity entity)

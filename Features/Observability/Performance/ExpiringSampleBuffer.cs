@@ -73,11 +73,7 @@ namespace ClickIt.Features.Observability.Performance
             lock (_lock)
             {
                 Expire(now);
-                double[] values = new double[_samples.Count];
-                int i = 0;
-                foreach ((_, double value) in _samples)
-                    values[i++] = value;
-                return values;
+                return _samples.AsValueEnumerable().Select(static sample => sample.Value).ToArray();
             }
         }
 

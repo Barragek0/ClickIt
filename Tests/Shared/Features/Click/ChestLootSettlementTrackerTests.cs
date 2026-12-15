@@ -3,6 +3,64 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class ChestLootSettlementTrackerTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ChestSettlement_IgnoresNewRemnantLabelsButTracksNewWorldItems()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            var settings = new ClickItSettings();
+            settings.PauseAfterOpeningBasicChests.Value = true;
+            var state = new ChestLootSettlementState
+            {
+                IsWatcherActive = true,
+                InitialDelayUntilTimestampMs = 100,
+                NextPollTimestampMs = 100,
+                LastNewItemTimestampMs = 100,
+                PollIntervalMs = 50,
+                QuietWindowMs = 300
+            };
+            state.KnownGroundItemAddresses.Add(0x111);
+            List<LabelOnGround> labels =
+            [
+                new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 0x111, type: EntityType.WorldItem) },
+                new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 0x222, type: EntityType.Monster, path: "Metadata/Terrain/Expedition2/Remnant") }
+            ];
+            var tracker = CreateTracker(settings, state, addressProvider: new GroundLabelEntityAddressProvider(() => labels));
+
+            tracker.IsPostChestLootSettlementBlocking(200, out _).Should().BeTrue();
+            state.LastNewItemTimestampMs.Should().Be(100);
+            state.KnownGroundItemAddresses.Should().BeEquivalentTo([0x111L]);
+
+            labels.Add(new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 0x333, type: EntityType.WorldItem) });
+            tracker.IsPostChestLootSettlementBlocking(250, out _).Should().BeTrue();
+            state.LastNewItemTimestampMs.Should().Be(250);
+            state.KnownGroundItemAddresses.Should().BeEquivalentTo([0x111L, 0x333L]);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ChestSettlement_PoE1RetainsExistingLabelTracking()
+        {
+            if (HostGame.IsPoE2)
+                return;
+            var state = new ChestLootSettlementState
+            {
+                IsWatcherActive = true,
+                InitialDelayUntilTimestampMs = 100,
+                NextPollTimestampMs = 100,
+                LastNewItemTimestampMs = 100,
+                PollIntervalMs = 50,
+                QuietWindowMs = 300
+            };
+            List<LabelOnGround> labels = [new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 0x222, type: EntityType.Monster) }];
+            var tracker = CreateTracker(new ClickItSettings(), state, addressProvider: new GroundLabelEntityAddressProvider(() => labels));
+
+            tracker.IsPostChestLootSettlementBlocking(200, out _).Should().BeTrue();
+            state.KnownGroundItemAddresses.Should().Contain(0x222);
+            state.LastNewItemTimestampMs.Should().Be(200);
+        }
+
         [DataTestMethod]
         [DataRow(false)]
         [DataRow(true)]
@@ -146,7 +204,7 @@ namespace ClickIt.Tests.Features.Click
             state.IsWatcherActive.Should().BeTrue();
             state.UnreadableSampleSinceTimestampMs.Should().Be(0);
 
-            labels.Add(new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 99) });
+            labels.Add(new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 99, type: EntityType.WorldItem) });
             long now = state.InitialDelayUntilTimestampMs + 1;
             tracker.IsPostChestLootSettlementBlocking(now, out _).Should().BeTrue();
             state.KnownGroundItemAddresses.Should().Contain(99);
@@ -219,10 +277,10 @@ namespace ClickIt.Tests.Features.Click
                 PollIntervalMs = 500,
                 QuietWindowMs = 100
             };
-            var labels = new List<LabelOnGround> { new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 41) } };
+            var labels = new List<LabelOnGround> { new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 41, type: EntityType.WorldItem) } };
             var provider = new GroundLabelEntityAddressProvider(() => labels);
             provider.Collect().Should().Contain(41);
-            labels[0] = new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 42) };
+            labels[0] = new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 42, type: EntityType.WorldItem) };
             var tracker = CreateTracker(settings, state, addressProvider: provider);
 
             bool blocked = tracker.IsPostChestLootSettlementBlocking(200, out _);

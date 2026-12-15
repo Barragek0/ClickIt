@@ -3,6 +3,164 @@ namespace ClickIt.Tests.Core.Settings
     [TestClass]
     public class ItemFilterMetadataModelTests
     {
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [TestCategory("Regression")]
+        public void ItemSubtypeCatalog_MatchesOriginalHostFilteringAndOrder(bool isPoE2)
+        {
+            MethodInfo build = typeof(ClickItSettings).GetMethod("BuildItemSubtypes", BindingFlags.Static | BindingFlags.NonPublic)!;
+            var actual = (Dictionary<string, ClickItSettings.ItemSubtypeDefinition[]>)build.Invoke(null, [isPoE2])!;
+            var expected = ClickItSettings.ItemSubtypeCatalog.ToDictionary(static entry => entry.Key,
+                entry => entry.Value.Where(subtype => ItemCategoryCatalog.IsAvailable(subtype.Availability, isPoE2)).ToArray(),
+                StringComparer.OrdinalIgnoreCase);
+
+            actual.Keys.Should().Equal(expected.Keys);
+            foreach ((string key, ClickItSettings.ItemSubtypeDefinition[] entries) in expected)
+            {
+                actual[key.ToUpperInvariant()].Should().Equal(entries);
+            }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void StrongboxIdLookup_RejectsCaseInsensitiveDuplicateIds()
+        {
+            MethodInfo build = typeof(ClickItSettings).GetMethod("BuildIdLookup", BindingFlags.Static | BindingFlags.NonPublic)!
+                .MakeGenericMethod(typeof(string));
+            Func<string, string> identity = static id => id;
+            Action invoke = () => build.Invoke(null, [new[] { "unique", "UNIQUE" }, identity]);
+
+            invoke.Should().Throw<TargetInvocationException>().WithInnerException<ArgumentException>();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SanitizeMutuallyExclusiveSets_SnapshotsBeforeRemovingFromAliasedSet()
+        {
+            HashSet<string> shared = new(StringComparer.OrdinalIgnoreCase) { "one", "two", "invalid" };
+            HashSet<string> allowed = new(StringComparer.OrdinalIgnoreCase) { "one", "two", "three" };
+
+            SettingsDefaultsService.SanitizeMutuallyExclusiveSets(shared, shared, allowed, ["one", "two", "three"]);
+
+            shared.Should().BeEquivalentTo("one", "two", "three");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void StrongboxSanitization_PreservesClickPrecedenceAndFillsMissingInCatalogOrder()
+        {
+            var settings = new ClickItSettings
+            {
+                StrongboxClickIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "regular", "unknown" },
+                StrongboxDontClickIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "REGULAR" }
+            };
+
+            SettingsDefaultsService.EnsureStrongboxFiltersInitialized(settings);
+
+            settings.StrongboxClickIds.Should().Contain("regular").And.NotContain("unknown");
+            settings.StrongboxDontClickIds.Should().NotContain("regular");
+            string[] expectedMissing = ClickItSettings.StrongboxTableEntries.Select(static entry => entry.Id)
+                .Where(id => !settings.StrongboxClickIds.Contains(id)).ToArray();
+            settings.StrongboxDontClickIds.Should().Equal(expectedMissing);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void MetadataSignatureHash_IsOrderAndCaseInsensitiveAndHandlesNull()
+        {
+            MethodInfo hash = typeof(ClickItSettings).GetMethod("ComputeCaseInsensitiveSetHash", BindingFlags.Static | BindingFlags.NonPublic)!;
+            int first = (int)hash.Invoke(null, [new string?[] { "alpha", null, "BETA" }])!;
+            int reordered = (int)hash.Invoke(null, [new string?[] { "beta", "ALPHA", null }])!;
+            int empty = (int)hash.Invoke(null, [Array.Empty<string>()])!;
+
+            first.Should().Be(reordered);
+            empty.Should().Be(0);
+            first.Should().Be(StringComparer.OrdinalIgnoreCase.GetHashCode("alpha")
+                ^ StringComparer.OrdinalIgnoreCase.GetHashCode(string.Empty)
+                ^ StringComparer.OrdinalIgnoreCase.GetHashCode("beta"));
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void MetadataSignatureHash_EnumeratesCustomReadOnlyLists()
+        {
+            MethodInfo hash = typeof(ClickItSettings).GetMethod("ComputeCaseInsensitiveSetHash", BindingFlags.Static | BindingFlags.NonPublic)!;
+            var values = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>("alpha", "BETA");
+
+            ((int)hash.Invoke(null, [values])!).Should().Be(
+                StringComparer.OrdinalIgnoreCase.GetHashCode("alpha") ^ StringComparer.OrdinalIgnoreCase.GetHashCode("beta"));
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void StrongboxMetadata_UsesCatalogOrderAndCaseInsensitiveDistinctIdentifiers()
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal) { "large", "LARGE", "unknown", "regular" };
+            var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string id in ids)
+            {
+                var entry = SettingsDefaultsService.TryGetStrongboxFilterById(id);
+                if (entry == null || (HostGame.IsPoE2 && !entry.IsAvailable(isPoE2: true)))
+                    continue;
+                foreach (string identifier in entry.GetMetadataIdentifiers(HostGame.IsPoE2))
+                    if (!string.IsNullOrWhiteSpace(identifier))
+                        expected.Add(identifier);
+            }
+
+            MethodInfo build = typeof(ClickItSettings).GetMethod("BuildStrongboxMetadataIdentifiers", BindingFlags.Static | BindingFlags.NonPublic)!;
+            ((string[])build.Invoke(null, [ids])!).Should().Equal(expected);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void StrongboxMetadata_MatchesOriginalProjectionForEveryCatalogEntry()
+        {
+            MethodInfo build = typeof(ClickItSettings).GetMethod("BuildStrongboxMetadataIdentifiers", BindingFlags.Static | BindingFlags.NonPublic)!;
+            foreach (ClickItSettings.StrongboxFilterEntry selected in ClickItSettings.StrongboxTableEntries)
+            {
+                HashSet<string> ids = new(StringComparer.Ordinal) { selected.Id, selected.Id.ToUpperInvariant(), "unknown" };
+                HashSet<string> expected = new(StringComparer.OrdinalIgnoreCase);
+                foreach (string id in ids)
+                {
+                    ClickItSettings.StrongboxFilterEntry? entry = SettingsDefaultsService.TryGetStrongboxFilterById(id);
+                    if (entry == null || (HostGame.IsPoE2 && !entry.IsAvailable(isPoE2: true)))
+                        continue;
+                    foreach (string identifier in entry.GetMetadataIdentifiers(HostGame.IsPoE2))
+                        if (!string.IsNullOrWhiteSpace(identifier))
+                            expected.Add(identifier);
+                }
+
+                ((string[])build.Invoke(null, [ids])!).Should().Equal(expected, "for strongbox {0}", selected.Id);
+            }
+            ((string[])build.Invoke(null, [new HashSet<string>()])!).Should().BeEmpty();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void StrongboxCatalog_LookupPreservesEveryEntryAndIgnoresCase()
+        {
+            foreach (ClickItSettings.StrongboxFilterEntry entry in ClickItSettings.StrongboxTableEntries)
+                SettingsDefaultsService.TryGetStrongboxFilterById(entry.Id.ToUpperInvariant()).Should().BeSameAs(entry);
+            SettingsDefaultsService.TryGetStrongboxFilterById("unknown-strongbox").Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void InitializeItemFilters_RemovesUnknownParentsAndSubtypesWithoutLosingValidSelection()
+        {
+            var settings = new ClickItSettings();
+            settings.ItemTypeWhitelistIds.Add("jewels");
+            settings.ItemTypeBlacklistIds.Remove("jewels");
+            settings.ItemTypeWhitelistSubtypeIds["jewels"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "regular-jewels", "unknown-subtype" };
+            settings.ItemTypeWhitelistSubtypeIds["unknown-parent"] = new HashSet<string> { "unknown-subtype" };
+
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+
+            settings.ItemTypeWhitelistSubtypeIds.Should().NotContainKey("unknown-parent");
+            settings.ItemTypeWhitelistSubtypeIds["jewels"].Should().Equal("regular-jewels");
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void StrongboxMetadataPair_RemainsCoherentWhileSelectionsMove()
@@ -86,6 +244,18 @@ namespace ClickIt.Tests.Core.Settings
             click.Should().Contain(HostGame.IsPoE2 ? "all:StrongBoxes|Large|Strongbox" : "all:StrongBoxes|Large");
             settings.StrongboxClickIds.Should().Contain("arcanist");
             settings.StrongboxDontClickIds.Should().Contain("artisan");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ActiveSubtypeSelection_OnlyRecognizesCatalogEntriesUsingTheSelectionComparer()
+        {
+            ClickItSettings.TryGetSubtypeDefinitions("armour", out var definitions).Should().BeTrue();
+            var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "unknown" };
+            ClickItSettings.HasActiveSubtypeSelection(definitions, selected).Should().BeFalse();
+            selected.Add(definitions[0].Id.ToUpperInvariant());
+            ClickItSettings.HasActiveSubtypeSelection(definitions, selected).Should().BeTrue();
+            ClickItSettings.HasActiveSubtypeSelection([], selected).Should().BeFalse();
         }
 
         private static IEnumerable<string> GetEffectiveMetadataIdentifiers(ClickItSettings settings, string categoryId, bool isWhitelist, bool includeOppositeSubtypeSelections)

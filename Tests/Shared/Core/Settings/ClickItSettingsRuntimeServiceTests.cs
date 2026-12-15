@@ -5,6 +5,25 @@ namespace ClickIt.Tests.Core.Settings
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void UltimatumPreview_UsesOnlySettingsAvailableInTheCurrentGame()
+        {
+            var settings = new ClickItSettings();
+            settings.ShowUltimatumOptionOverlay.Value = false;
+            settings.ClickInitialUltimatum.Value = false;
+            settings.ClickUltimatumChoices.Value = true;
+            settings.IsUltimatumPreviewRequested().Should().Be(!HostGame.IsPoE2);
+
+            settings.ClickUltimatumChoices.Value = false;
+            settings.IsUltimatumPreviewRequested().Should().BeFalse();
+            settings.ClickInitialUltimatum.Value = true;
+            settings.IsUltimatumPreviewRequested().Should().BeTrue();
+            settings.ClickInitialUltimatum.Value = false;
+            settings.ShowUltimatumOptionOverlay.Value = true;
+            settings.IsUltimatumPreviewRequested().Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void PrioritySnapshots_RemainValidWhileUiSwapsAndNormalizes()
         {
             var settings = new ClickItSettings();
@@ -35,6 +54,21 @@ namespace ClickIt.Tests.Core.Settings
                 });
 
             settings.GetMechanicPriorityOrder().Take(2).Should().Equal(first, second);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void GetMechanicPriorityOrder_ReusesCaseInsensitiveSnapshot()
+        {
+            var settings = new ClickItSettings();
+            IReadOnlyList<string> first = settings.GetMechanicPriorityOrder();
+            string original = first[0];
+            settings.MechanicPriorityOrder[0] = original.ToUpperInvariant();
+
+            IReadOnlyList<string> second = settings.GetMechanicPriorityOrder();
+
+            second.Should().BeSameAs(first);
+            second[0].Should().Be(original);
         }
 
         [TestMethod]
@@ -72,6 +106,21 @@ namespace ClickIt.Tests.Core.Settings
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void GetMechanicPriorityIgnoreDistanceIds_OrdersSnapshotByPriorityComparer()
+        {
+            var settings = new ClickItSettings
+            {
+                MechanicPriorityIgnoreDistanceIds = new HashSet<string>(ClickItSettings.PriorityComparer) { "strongboxes", "essences", "shrines" },
+                MechanicPriorityIgnoreDistanceWithinById = new Dictionary<string, int>(ClickItSettings.PriorityComparer)
+            };
+
+            IReadOnlyCollection<string> snapshot = ClickItSettingsRuntimeService.GetMechanicPriorityIgnoreDistanceIds(settings);
+
+            snapshot.Should().Equal("essences", "shrines", "strongboxes");
+        }
+
+        [TestMethod]
         public void GetMechanicPriorityIgnoreDistanceIds_Rebuilds_WhenSameCountSetChangesContent()
         {
             var settings = new ClickItSettings
@@ -106,6 +155,7 @@ namespace ClickIt.Tests.Core.Settings
             IReadOnlyDictionary<string, int> second = ClickItSettingsRuntimeService.GetMechanicPriorityIgnoreDistanceWithinById(settings);
 
             second.Should().BeSameAs(first);
+            first["SHRINES"].Should().Be(40);
         }
 
         [TestMethod]

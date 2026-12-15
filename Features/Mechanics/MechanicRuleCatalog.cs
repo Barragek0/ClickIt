@@ -47,11 +47,8 @@ namespace ClickIt.Features.Mechanics
             if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(fullMarker))
                 return false;
 
-            if (string.Equals(path, fullMarker, StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            string markerWithSlash = fullMarker + "/";
-            return path.StartsWith(markerWithSlash, StringComparison.OrdinalIgnoreCase);
+            return path.StartsWith(fullMarker, StringComparison.OrdinalIgnoreCase)
+                && (path.Length == fullMarker.Length || path[fullMarker.Length] == '/');
         }
     }
 }

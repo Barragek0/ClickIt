@@ -4,6 +4,41 @@ namespace ClickIt.Tests.Features.Altars
     public class WeightCalculatorTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void FixedWeightSum_PreservesSequentialDecimalArithmeticAndOverflow()
+        {
+            MethodInfo sum = typeof(WeightCalculator).GetMethod("SumFixed8", BindingFlags.Static | BindingFlags.NonPublic)!;
+            decimal[][] cases =
+            [
+                [],
+                [1m, 2m, -3m],
+                [decimal.MaxValue, -decimal.MaxValue, 0.0000000000000000000000000001m],
+                [decimal.MaxValue, 1m, -1m]
+            ];
+
+            foreach (decimal[] values in cases)
+            {
+                decimal expected = 0m;
+                bool overflow = false;
+                try
+                {
+                    foreach (decimal value in values)
+                        expected += value;
+                }
+                catch (OverflowException)
+                {
+                    overflow = true;
+                }
+
+                if (overflow)
+                    FluentActions.Invoking(() => sum.Invoke(null, [values])).Should().Throw<TargetInvocationException>()
+                        .Which.InnerException.Should().BeOfType<OverflowException>();
+                else
+                    ((decimal)sum.Invoke(null, [values])!).Should().Be(expected);
+            }
+        }
+
+        [TestMethod]
         public void CalculateUpsideWeight_ReturnsSumOfModTiers()
         {
             var settings = new ClickItSettings();
@@ -311,6 +346,25 @@ namespace ClickIt.Tests.Features.Altars
             weights.BottomUpsideWeight.Should().Be(1m);
 
             weights.BottomWeight.Should().Be(25);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CalculateAltarWeights_PreservesNegativeAndPositiveModTotals()
+        {
+            var settings = new ClickItSettings();
+            settings.ModTiers["bonus"] = 5;
+            settings.ModTiers["penalty"] = -3;
+            var top = new SecondaryAltarComponent((Element)RuntimeHelpers.GetUninitializedObject(typeof(Element)), ["bonus", "penalty"], ["bonus"]);
+            var bottom = new SecondaryAltarComponent((Element)RuntimeHelpers.GetUninitializedObject(typeof(Element)), ["penalty"], ["bonus", "penalty"]);
+            var altar = new PrimaryAltarComponent(AltarType.Unknown, top, new AltarButton(null), bottom, new AltarButton(null));
+
+            AltarWeights weights = new WeightCalculator(settings).CalculateAltarWeights(altar);
+
+            weights.TopUpsideWeight.Should().Be(2m);
+            weights.TopDownsideWeight.Should().Be(5m);
+            weights.BottomUpsideWeight.Should().Be(-3m);
+            weights.BottomDownsideWeight.Should().Be(2m);
         }
     }
 }

@@ -23,6 +23,11 @@ namespace ClickIt
         public bool IsOtherUltimatumClickEnabled()
             => ClickItSettingsRuntimeService.IsOtherUltimatumClickEnabled(this);
 
+        internal bool IsUltimatumPreviewRequested()
+            => ShowUltimatumOptionOverlay?.Value == true
+                || IsInitialUltimatumClickEnabled()
+                || (!HostGame.IsPoE2 && IsOtherUltimatumClickEnabled());
+
         public bool IsUltimatumTakeRewardButtonClickEnabled()
             => ClickItSettingsRuntimeService.IsUltimatumTakeRewardButtonClickEnabled(this);
 

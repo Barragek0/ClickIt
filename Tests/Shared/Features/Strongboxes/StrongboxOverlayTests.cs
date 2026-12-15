@@ -52,6 +52,37 @@ namespace ClickIt.Tests.Features.Strongboxes
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void RenderFromLabels_ExcludesExpeditionStrongbox()
+        {
+            bool poe2 = HostGame.IsPoE2;
+            var settings = new ClickItSettings { StrongboxClickIds = [poe2 ? "large" : "arcanist"] };
+            var queue = new DeferredDrawQueue();
+            var overlay = new StrongboxOverlay();
+            RectangleF window = new(100f, 100f, 1280f, 720f);
+            string path = poe2 ? LargeStrongboxPath : "Metadata/Chests/StrongBoxes/Arcanist";
+            LabelOnGround label = CreateStrongboxLabel(path + "/Expedition",
+                new RectangleF(50f, 60f, 100f, 40f), poe2 ? "Large Strongbox" : "Arcanist's Strongbox");
+
+            overlay.Refresh(CreateRefreshContext(settings, [label], window));
+            overlay.Draw(CreateDrawContext(settings, window, queue));
+
+            queue.GetPendingFrameSnapshot().Should().BeEmpty();
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("Metadata/Chests/StrongBoxes/ArcanistExpedition", false)]
+        [DataRow("Metadata/Chests/StrongBoxes/Arcanist/expedition", false)]
+        [DataRow("Metadata/Chests/StrongBoxes/ArcanistExpeditionExtra", true)]
+        [DataRow("Metadata/Chests/StrongBoxes/Arcanist", true)]
+        public void ExpeditionSuffixOverridesUniqueStrongboxSetting(string path, bool expected)
+        {
+            StrongboxOverlay.IsStrongboxClickableBySettings(path, "Strongbox", ["special:strongbox-unique"], [], true)
+                .Should().Be(expected);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void RenderFromLabels_UsesKnownPathWhenRenderNameIsUnavailable()
         {
             bool poe2 = HostGame.IsPoE2;
@@ -75,6 +106,7 @@ namespace ClickIt.Tests.Features.Strongboxes
                 ["metadata/a", "special:strongbox-unique", "metadata/b"]);
 
             contains.Should().BeTrue();
+            StrongboxOverlay.ContainsStrongboxUniqueIdentifier(["SPECIAL:STRONGBOX-UNIQUE"]).Should().BeTrue();
         }
 
         [TestMethod]
@@ -83,6 +115,59 @@ namespace ClickIt.Tests.Features.Strongboxes
             StrongboxOverlay.ContainsStrongboxUniqueIdentifier([]).Should().BeFalse();
             StrongboxOverlay.ContainsStrongboxUniqueIdentifier(["metadata/a", "metadata/b"]).Should().BeFalse();
             StrongboxOverlay.ContainsStrongboxUniqueIdentifier(null).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ContainsStrongboxUniqueIdentifier_RespectsIndexedListShrinkingDuringRead()
+        {
+            StrongboxOverlay.ContainsStrongboxUniqueIdentifier(new ShrinkingMetadataList()).Should().BeFalse();
+            MethodInfo method = typeof(MechanicClassifier).GetMethod("ContainsStrongboxUniqueIdentifier", BindingFlags.Static | BindingFlags.NonPublic)!;
+            ((bool)method.Invoke(null, [new ShrinkingMetadataList()])!).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ContainsStrongboxUniqueIdentifier_RespectsIndexedListGrowingDuringRead()
+        {
+            StrongboxOverlay.ContainsStrongboxUniqueIdentifier(new GrowingMetadataList()).Should().BeTrue();
+            MethodInfo method = typeof(MechanicClassifier).GetMethod("ContainsStrongboxUniqueIdentifier", BindingFlags.Static | BindingFlags.NonPublic)!;
+            ((bool)method.Invoke(null, [new GrowingMetadataList()])!).Should().BeTrue();
+        }
+
+        private sealed class GrowingMetadataList : IReadOnlyList<string>
+        {
+            private bool _read;
+            public int Count => _read ? 2 : 1;
+            public string this[int index]
+            {
+                get
+                {
+                    _read = true;
+                    return index == 0 ? "metadata/other" : "special:strongbox-unique";
+                }
+            }
+
+            public IEnumerator<string> GetEnumerator() => throw new InvalidOperationException("The list uses indexed reads.");
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        private sealed class ShrinkingMetadataList : IReadOnlyList<string>
+        {
+            private bool _read;
+            public int Count => _read ? 1 : 2;
+            public string this[int index]
+            {
+                get
+                {
+                    if (index != 0) throw new InvalidOperationException("The list has shrunk.");
+                    _read = true;
+                    return "metadata/other";
+                }
+            }
+
+            public IEnumerator<string> GetEnumerator() => throw new InvalidOperationException("The list uses indexed reads.");
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
         [TestMethod]

@@ -98,11 +98,8 @@ internal readonly record struct DelveRouteOptions(int Discounts, bool CombineTar
     internal static bool IsPriorityEnabled(ClickItSettings settings, string key)
     {
         int kind = Classify(key);
-        if (kind != 0 && settings.EnabledDelveEncounterPriorities is { } enabled)
-            foreach (string name in enabled)
-                if (Classify(name) == kind)
-                    return true;
-        return false;
+        return kind != 0 && settings.EnabledDelveEncounterPriorities is { } enabled
+            && enabled.AsValueEnumerable().Any(name => Classify(name) == kind);
     }
 
     internal static int DiscountAtRow(int row) => EncounterCost - row;
@@ -138,7 +135,7 @@ internal readonly record struct DelveRouteOptions(int Discounts, bool CombineTar
     {
         if (asset != null)
         {
-            if (InstantEncounterAssets.Contains(asset))
+            if (InstantEncounterAssets.AsValueEnumerable().Contains(asset))
                 return CityKind;
             if (asset == "AzuriteVein")
                 return CavityKind;
@@ -148,7 +145,7 @@ internal readonly record struct DelveRouteOptions(int Discounts, bool CombineTar
                 return 0;
         }
 
-        if (name is InstantEncounters or LegacyInstantEncounters || InstantEncounterNames.Contains(name))
+        if (name is InstantEncounters or LegacyInstantEncounters || InstantEncounterNames.AsValueEnumerable().Contains(name))
             return CityKind;
         return name switch
         {
@@ -232,10 +229,7 @@ internal static class DelveTargetRoutes
         foreach (long goal in goals)
         {
             long[] links = cells[goal].Links;
-            int present = 0;
-            foreach (long neighbor in links)
-                if (cells.ContainsKey(neighbor))
-                    present++;
+            int present = links.AsValueEnumerable().Count(cells.ContainsKey);
             parts.Add($"{goal}:links={links.Length} present={present}");
         }
 
@@ -386,7 +380,7 @@ internal static class DelveTargetRoutes
             return routes;
 
         if (options.CombineTargets && detours != null && routeLegs != null && goals.Count > 1)
-            DelveCombinedRoutePlanner.Plan(cells, neighbors, goals, starts.Select(start => start.Address).ToArray(),
+            DelveCombinedRoutePlanner.Plan(cells, neighbors, goals, starts.AsValueEnumerable().Select(static start => start.Address).ToArray(),
                 routes, routeLegs, detours, counts, options, rememberedStops);
 
         // Offscreen targets can be traversed, but only the selected goals can finish the search.

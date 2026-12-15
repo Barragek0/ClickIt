@@ -4,6 +4,45 @@ namespace ClickIt.Tests.Features.Observability
     public class ClickTelemetryStoreTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ClickTrail_IncludesMonotonicTimestampAndLatestDuplicate()
+        {
+            var store = new ClickTelemetryStore(new ClickItSettings());
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { HasData = true, Stage = "ClickInputActive", Notes = "observed", TimestampMs = 100 });
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { HasData = true, Stage = "ClickInputActive", Notes = "observed", TimestampMs = 150 });
+            store.GetLatestClickDebugTrail().Should().Contain(entry => entry.Contains("[150 ms]") && entry.Contains("(x2)"));
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ClickTrail_PreservesCompletedActivationAfterOrdinaryTrailWraps()
+        {
+            var store = new ClickTelemetryStore(new ClickItSettings());
+            long start = Stopwatch.GetTimestamp();
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { Stage = "ClickInputActive", MonotonicTimestamp = start });
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { Stage = "TickStart", MonotonicTimestamp = start + Stopwatch.Frequency / 100 });
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { Stage = "InputSent", MonotonicTimestamp = start + Stopwatch.Frequency / 20 });
+            for (int i = 0; i < 150; i++)
+                store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { Stage = "Other", Notes = i.ToString() });
+
+            IReadOnlyList<string> trail = store.GetLatestClickDebugTrail();
+            trail.Should().Contain(entry => entry.Contains("+10.000 ms TickStart"));
+            trail.Should().Contain(entry => entry.Contains("+50.000 ms InputSent"));
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ClickTrail_PreservesDistinctTimedTickAndDispatchStages()
+        {
+            var store = new ClickTelemetryStore(new ClickItSettings());
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { HasData = true, Stage = "TickStart", Notes = "ProcessRegularClick entered", TimestampMs = 100 });
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { HasData = true, Stage = "TickStart", Notes = "ProcessRegularClick entered", TimestampMs = 150 });
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { HasData = true, Stage = "ClickExecuted", Notes = "Input click executed", TimestampMs = 175 });
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { HasData = true, Stage = "ClickExecuted", Notes = "Input click executed", TimestampMs = 200 });
+            store.GetLatestClickDebugTrail().Should().HaveCount(4);
+        }
+
+        [TestMethod]
         public void PublishUltimatumEvent_ProjectsSettingsAndEventFields_IntoLatestSnapshot()
         {
             var settings = new ClickItSettings();

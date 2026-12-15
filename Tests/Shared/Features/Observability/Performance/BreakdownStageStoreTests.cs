@@ -3,6 +3,21 @@ namespace ClickIt.Tests.Features.Observability.Performance;
 [TestClass]
 public class BreakdownStageStoreTests
 {
+    [DataTestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    [TestCategory("Boundary")]
+    public void EmptyStagesAcceptRecordsAndProduceEmptySnapshots(bool trackTiming)
+    {
+        var store = new BreakdownStageStore(trackTiming);
+
+        store.Record([12], [1.5]);
+
+        BreakdownStats stats = store.GetStats();
+        stats.SampleCount.Should().Be(1);
+        stats.Stages.Should().BeEmpty();
+    }
+
     [TestMethod]
     public void Record_AndGetStats_ReportPerStageBytesAndTime()
     {

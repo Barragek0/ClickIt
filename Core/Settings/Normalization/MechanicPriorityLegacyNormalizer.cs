@@ -6,13 +6,9 @@ namespace ClickIt.Core.Settings.Normalization
         {
             ArgumentNullException.ThrowIfNull(settings);
 
-            HashSet<string> normalizedIgnoreDistance = new(StringComparer.OrdinalIgnoreCase);
-            foreach (string id in settings.MechanicPriorityIgnoreDistanceIds)
-                foreach (string expandedId in ExpandLegacyMechanicId(id))
-                    if (!string.IsNullOrWhiteSpace(expandedId))
-                        normalizedIgnoreDistance.Add(expandedId);
-
-
+            HashSet<string> normalizedIgnoreDistance = settings.MechanicPriorityIgnoreDistanceIds.AsValueEnumerable()
+                .SelectMany(ExpandLegacyMechanicId).Where(static id => !string.IsNullOrWhiteSpace(id))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             if (normalizedIgnoreDistance.Count > 0)
                 settings.MechanicPriorityIgnoreDistanceIds = normalizedIgnoreDistance;

@@ -3,6 +3,39 @@ namespace ClickIt.Tests.Core.Lifecycle
     [TestClass]
     public class PluginLifecycleButtonBindingsTests
     {
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        [TestCategory("Regression")]
+        public void Subscribe_ReplacingOneSettingsPreservesOnlySharedButtonHandlers(bool shareReport)
+        {
+            var plugin = new ClickIt();
+            var first = new ClickItSettings();
+            var second = new ClickItSettings();
+            if (shareReport)
+                second.ReportBugButton = first.ReportBugButton;
+            else
+                second.CopyAdditionalDebugInfoButton = first.CopyAdditionalDebugInfoButton;
+
+            ButtonNode originalReport = first.ReportBugButton;
+            ButtonNode originalCopy = first.CopyAdditionalDebugInfoButton;
+            int reportBefore = GetHandlerCount(originalReport);
+            int copyBefore = GetHandlerCount(originalCopy);
+            var bindings = new PluginLifecycleButtonBindings(plugin.GetDebugClipboardService());
+            bindings.Subscribe(first);
+            bindings.Subscribe(second);
+
+            first.ReportBugButton = new ButtonNode();
+            first.CopyAdditionalDebugInfoButton = new ButtonNode();
+            bindings.Subscribe(first);
+
+            GetHandlerCount(originalReport).Should().Be(reportBefore + (shareReport ? 1 : 0));
+            GetHandlerCount(originalCopy).Should().Be(copyBefore + (shareReport ? 0 : 1));
+            bindings.Unsubscribe();
+            GetHandlerCount(originalReport).Should().Be(reportBefore);
+            GetHandlerCount(originalCopy).Should().Be(copyBefore);
+        }
+
         [TestMethod]
         public void Subscribe_WiresCopyAdditionalDebugInfoButton_ToClipboardRequestPath()
         {

@@ -16,9 +16,7 @@ namespace ClickIt.Features.Click.Application
         private readonly UltimatumHoverPreview _hoverPreview = new(dependencies.Automation);
 
         private bool IsPreviewRequested()
-            => _dependencies.Automation.Settings.ShowUltimatumOptionOverlay?.Value == true
-                || _dependencies.Automation.Settings.IsInitialUltimatumClickEnabled()
-                || _dependencies.Automation.Settings.IsOtherUltimatumClickEnabled();
+            => _dependencies.Automation.Settings.IsUltimatumPreviewRequested();
 
         internal void Refresh(RectangleF? windowArea = null)
         {

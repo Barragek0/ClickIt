@@ -5,6 +5,30 @@ public class ImGuiDebugOverlayHelperTests
 {
     [TestMethod]
     [TestCategory("Regression")]
+    public void AppendBlight_CountsOnlyRealCoverageSegments()
+    {
+        var settings = new ClickItSettings();
+        var service = new BlightService(settings);
+        object cache = RuntimeMemberAccessor.GetRequiredMemberValue(service, "_cache")!;
+        LaneCoverageResult[] coverage =
+        [
+            new(-1, false, default),
+            new(0, true, default),
+            new(0, false, default, IsPumpStub: true),
+            new(1, false, default)
+        ];
+        RuntimeMemberAccessor.SetRequiredMember(cache, "_cachedCoverage", coverage);
+        var overlay = new ImGuiDebugOverlay(settings, blight: service);
+        var buffer = new System.Text.StringBuilder();
+
+        typeof(ImGuiDebugOverlay).GetMethod("AppendBlight", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(overlay, [buffer]);
+
+        buffer.ToString().Should().Contain("Coverage: 2 segments");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void CopySections_DescribeUnavailableDataInsteadOfPresentingEmptyValuesAsLive()
     {
         var overlay = new ImGuiDebugOverlay(new ClickItSettings());
@@ -88,6 +112,51 @@ public class ImGuiDebugOverlayHelperTests
             .Invoke(overlay, [buffer]);
 
         buffer.ToString().Should().Contain("Visible Options: 1").And.Contain("* Ruin priority=2 center=(20,25)");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void CopyAllUltimatum_EnumeratesCustomReadOnlyOptions()
+    {
+        var options = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<UltimatumOptionPreviewSnapshot>(
+            new UltimatumOptionPreviewSnapshot(new RectangleF(0, 0, 2, 2), "First", 1, false));
+        var overlay = new ImGuiDebugOverlay(new ClickItSettings());
+        RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", DebugTelemetrySnapshot.Empty with
+        {
+            Click = ClickTelemetrySnapshot.Empty with { UltimatumOptionPreview = options },
+        });
+        var buffer = new System.Text.StringBuilder();
+
+        typeof(ImGuiDebugOverlay).GetMethod("AppendUltimatum", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(overlay, [buffer]);
+
+        buffer.ToString().Should().Contain("Visible Options: 1").And.Contain("First");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void CopyAllUltimatum_ShowsOnlyFirstThreeOptionsInOrder()
+    {
+        var overlay = new ImGuiDebugOverlay(new ClickItSettings());
+        RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", DebugTelemetrySnapshot.Empty with
+        {
+            Click = ClickTelemetrySnapshot.Empty with
+            {
+                UltimatumOptionPreview = [
+                    new UltimatumOptionPreviewSnapshot(new RectangleF(0, 0, 2, 2), "First", 1, false),
+                    new UltimatumOptionPreviewSnapshot(new RectangleF(0, 0, 2, 2), "Second", 2, false),
+                    new UltimatumOptionPreviewSnapshot(new RectangleF(0, 0, 2, 2), "Third", 3, false),
+                    new UltimatumOptionPreviewSnapshot(new RectangleF(0, 0, 2, 2), "Fourth", 4, false)],
+            },
+        });
+        var buffer = new System.Text.StringBuilder();
+        typeof(ImGuiDebugOverlay).GetMethod("AppendUltimatum", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(overlay, [buffer]);
+
+        string text = buffer.ToString();
+        text.Should().Contain("Visible Options: 4").And.Contain("First").And.Contain("Second").And.Contain("Third").And.NotContain("Fourth");
+        text.IndexOf("First", StringComparison.Ordinal).Should().BeLessThan(text.IndexOf("Second", StringComparison.Ordinal));
+        text.IndexOf("Second", StringComparison.Ordinal).Should().BeLessThan(text.IndexOf("Third", StringComparison.Ordinal));
     }
 
     [TestMethod]

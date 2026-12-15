@@ -71,16 +71,8 @@ namespace ClickIt.Core.Settings.Ultimatum
         private static bool HasMatchingPrioritySnapshot(ClickItSettings settings)
         {
             string[] snapshot = settings.TransientState.RuntimeCache.UltimatumPrioritySnapshot;
-            if (snapshot.Length != settings.ActiveUltimatumModifierPriority.Count)
-                return false;
-
-            for (int i = 0; i < settings.ActiveUltimatumModifierPriority.Count; i++)
-            {
-                if (!string.Equals(snapshot[i], settings.ActiveUltimatumModifierPriority[i], StringComparison.OrdinalIgnoreCase))
-                    return false;
-            }
-
-            return true;
+            return snapshot.AsValueEnumerable().SequenceEqual(
+                settings.ActiveUltimatumModifierPriority.AsValueEnumerable(), StringComparer.OrdinalIgnoreCase);
         }
     }
 }

@@ -88,6 +88,15 @@ namespace ClickIt.Features.Click.State
             }
         }
 
+        internal bool TryCollectFreshWorldItems(out HashSet<long> addresses)
+        {
+            addresses = [];
+            if (TryCollectWorldItems(_getLabels, addresses, requireReadableType: true))
+                return true;
+            addresses.Clear();
+            return false;
+        }
+
         // A retained label wrapper can outlive its membership in the visible collection.
         // A failed or changing read cannot authorize another click.
         internal bool IsVisibleLabelFresh(LabelOnGround label)
@@ -139,7 +148,7 @@ namespace ClickIt.Features.Click.State
             return true;
         }
 
-        private static bool TryCollectWorldItems(Func<IList<LabelOnGround>?> getLabels, HashSet<long> observed)
+        private static bool TryCollectWorldItems(Func<IList<LabelOnGround>?> getLabels, HashSet<long> observed, bool requireReadableType = false)
         {
             try
             {
@@ -150,11 +159,21 @@ namespace ClickIt.Features.Click.State
                 for (int i = 0; i < count; i++)
                 {
                     LabelOnGround label = labels[i];
-                    if (DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item)
-                        && DynamicAccess.TryGetDynamicValue(item, DynamicAccessProfiles.Type, out object? type)
-                        && type is EntityType.WorldItem
-                        && DynamicAccess.TryReadEntityAddress(item, out long address) && address != 0)
-                        observed.Add(address);
+                    if (!DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item) || item == null)
+                        continue;
+                    if (!DynamicAccess.TryGetDynamicValue(item, DynamicAccessProfiles.Type, out object? type) || type is not EntityType entityType)
+                    {
+                        if (requireReadableType) return false;
+                        continue;
+                    }
+                    if (entityType != EntityType.WorldItem)
+                        continue;
+                    if (!DynamicAccess.TryReadEntityAddress(item, out long address) || address == 0)
+                    {
+                        if (requireReadableType) return false;
+                        continue;
+                    }
+                    observed.Add(address);
                 }
 
                 return labels.Count == count;

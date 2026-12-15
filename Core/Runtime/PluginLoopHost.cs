@@ -299,8 +299,7 @@ namespace ClickIt.Core.Runtime
             }
 
             (PluginLazyModeContextSnapshot lazyModeContext, PluginClickRuntimeStateSnapshot runtimeState) = ResolveRegularClickRuntimeState(hotkeyActive);
-            bool ultimatumHoverEnabled = (_settings.ShowUltimatumOptionOverlay?.Value == true
-                || _settings.IsInitialUltimatumClickEnabled() || _settings.IsOtherUltimatumClickEnabled());
+            bool ultimatumHoverEnabled = _settings.IsUltimatumPreviewRequested();
 
             bool CanHoverWhileClicking(bool allowWhenPaused)
                 => _settings.Enable?.Value == true

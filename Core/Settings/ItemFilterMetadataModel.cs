@@ -15,10 +15,10 @@ namespace ClickIt
             {
                 SettingsDefaultsService.EnsureEssenceCorruptionFiltersInitialized(this);
                 HashSet<string> allowed = new(GetEssenceTableNames(HostGame.IsPoE2), StringComparer.OrdinalIgnoreCase);
-                return ([.. EssenceCorruptNames.Where(name => !string.IsNullOrWhiteSpace(name)
-                        && allowed.Contains(name)).Distinct(StringComparer.OrdinalIgnoreCase)],
-                    [.. EssenceDontCorruptNames.Where(name => !string.IsNullOrWhiteSpace(name)
-                        && allowed.Contains(name)).Distinct(StringComparer.OrdinalIgnoreCase)]);
+                return (EssenceCorruptNames.AsValueEnumerable().Where(name => !string.IsNullOrWhiteSpace(name)
+                        && allowed.Contains(name)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+                    EssenceDontCorruptNames.AsValueEnumerable().Where(name => !string.IsNullOrWhiteSpace(name)
+                        && allowed.Contains(name)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
             }
         }
 
@@ -55,6 +55,9 @@ namespace ClickIt
                     TransientState.RuntimeCache.ItemTypeBlacklistMetadataSnapshot);
             }
         }
+
+        internal static bool HasActiveSubtypeSelection(ItemSubtypeDefinition[] definitions, HashSet<string> selectedIds)
+            => definitions.AsValueEnumerable().Any(subtype => selectedIds.Contains(subtype.Id));
 
         internal static bool TryGetSubtypeDefinitions(string categoryId, out ItemSubtypeDefinition[] definitions)
         {
@@ -99,34 +102,16 @@ namespace ClickIt
         {
             int hash = 0;
             foreach (string value in values)
-            {
                 hash ^= StringComparer.OrdinalIgnoreCase.GetHashCode(value ?? string.Empty);
-            }
-
             return hash;
         }
 
         private static string[] BuildStrongboxMetadataIdentifiers(HashSet<string> strongboxIds)
-        {
-            HashSet<string> metadataIdentifiers = new(StringComparer.OrdinalIgnoreCase);
-
-            foreach (string id in strongboxIds)
-            {
-                StrongboxFilterEntry? entry = SettingsDefaultsService.TryGetStrongboxFilterById(id);
-                if (entry == null || (HostGame.IsPoE2 && !entry.IsAvailable(isPoE2: true)))
-                    continue;
-
-                foreach (string metadataIdentifier in entry.GetMetadataIdentifiers(HostGame.IsPoE2))
-                {
-                    if (!string.IsNullOrWhiteSpace(metadataIdentifier))
-                    {
-                        metadataIdentifiers.Add(metadataIdentifier);
-                    }
-                }
-            }
-
-            return [.. metadataIdentifiers];
-        }
+            => strongboxIds.AsValueEnumerable().Select(SettingsDefaultsService.TryGetStrongboxFilterById)
+                .Where(static entry => entry != null && (!HostGame.IsPoE2 || entry.IsAvailable(isPoE2: true)))
+                .SelectMany(static entry => entry!.GetMetadataIdentifiers(HostGame.IsPoE2))
+                .Where(static identifier => !string.IsNullOrWhiteSpace(identifier))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
         private void RefreshItemTypeMetadataSnapshotsIfNeeded()
         {
@@ -240,7 +225,7 @@ namespace ClickIt
 
             Dictionary<string, HashSet<string>> subtypeConfig = isWhitelist ? ItemTypeWhitelistSubtypeIds : ItemTypeBlacklistSubtypeIds;
             if (!subtypeConfig.TryGetValue(categoryId, out HashSet<string>? selectedSubtypeIds)
-                || !subtypeDefinitions.Any(subtype => selectedSubtypeIds.Contains(subtype.Id)))
+                || !HasActiveSubtypeSelection(subtypeDefinitions, selectedSubtypeIds))
             {
                 if (includeOppositeSubtypeSelections)
                 {

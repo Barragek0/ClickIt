@@ -108,6 +108,17 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
         internal static readonly DelveCaptureStats Empty = new(0, 0, 0, 0, 0, 0, string.Empty);
     }
 
+    internal static DelveCaptureStats BuildCaptureStats(int chunksSeen, Dictionary<long, ChartCell> cells,
+        RouteLines lines, DelveTargetRoutes.DelveRouteDiagnostics? diagnostics)
+        => new(
+            ChunksSeen: chunksSeen,
+            CellsCaptured: cells.Count,
+            ExploredCells: cells.Values.AsValueEnumerable().Count(static cell => cell.Explored),
+            GoalCells: diagnostics?.MatchedTargets ?? 0,
+            TargetsFilteredByViewport: diagnostics?.ExcludedByViewport ?? 0,
+            RouteSegments: lines.Target.Length + (lines.LegLines == null ? 0 : lines.LegLines.AsValueEnumerable().Sum(static leg => leg.Length)),
+            Goals: diagnostics?.Goals ?? "not planned");
+
     internal readonly record struct ChartProjection(RectangleF OriginalGrid, RectangleF CurrentGrid, float Zoom = 1f)
     {
         private readonly float _scaleX = CurrentGrid.Width / OriginalGrid.Width;
@@ -268,7 +279,7 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
             revealFullMap ? ProjectConnections(capture.Lines.Revealed, clip, projection) : [],
             ProjectConnections(capture.Lines.Target, clip, projection),
             showWalls ? ProjectConnections(capture.Lines.FracturedWalls, clip, projection) : [], nodes, clip,
-            (drawing?.Lines ?? capture.Lines.LegLines)?.Select(lines => ProjectConnections(lines, clip, projection)).ToArray() ?? [],
+            ProjectLegLines(drawing?.Lines ?? capture.Lines.LegLines, clip, projection),
             capture.Address, [.. legStarts]));
         Volatile.Write(ref _lastCapture, now);
     }
@@ -467,12 +478,12 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
                 }
             }
 
-            drawing = new CombinedLegDrawing(legLines!.Select((lines, layer) =>
-                lines.Where((_, segment) => !hiddenLegSegments.Contains((layer, segment))).ToArray()).ToArray(), [.. starts]);
+            drawing = new CombinedLegDrawing(legLines!.AsValueEnumerable().Select((lines, layer) =>
+                lines.AsValueEnumerable().Where((_, segment) => !hiddenLegSegments.Contains((layer, segment))).ToArray()).ToArray(), [.. starts]);
         }
 
         return new RouteLines([.. connections], [.. targetLines], [.. wallLines], counts, routeEncounterAddresses,
-            detours, legLines?.Select(lines => lines.ToArray()).ToArray(), drawing);
+            detours, legLines == null ? null : legLines.AsValueEnumerable().Select(static lines => lines.ToArray()).ToArray(), drawing);
 
         NumVector2 GetLanePosition(long address)
         {
@@ -612,6 +623,9 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
             }
         }
     }
+
+    internal static ScreenLine[][] ProjectLegLines(ScreenLine[][]? legs, RectangleF clip, ChartProjection projection)
+        => legs == null ? [] : legs.AsValueEnumerable().Select(lines => ProjectConnections(lines, clip, projection)).ToArray();
 
     internal static ScreenLine[] ProjectConnections(IReadOnlyList<ScreenLine> connections, RectangleF clip, ChartProjection projection)
     {

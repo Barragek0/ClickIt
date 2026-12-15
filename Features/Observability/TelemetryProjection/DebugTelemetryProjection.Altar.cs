@@ -95,19 +95,10 @@ namespace ClickIt.Features.Observability.TelemetryProjection
             string negativeModType = lines[0].Replace("gain:", string.Empty, StringComparison.OrdinalIgnoreCase)
                 .Replace("gains:", string.Empty, StringComparison.OrdinalIgnoreCase)
                 .Trim();
-            List<string> trace = [];
-            for (int i = 1; i < lines.Length; i++)
-            {
-                string rawMod = lines[i];
-                if (string.IsNullOrWhiteSpace(rawMod))
-                    continue;
-
-                trace.Add(AltarModMatcher.TryMatchMod(rawMod, negativeModType, out bool isUpside, out string matchedId)
+            return lines.AsValueEnumerable().Skip(1).Where(static rawMod => !string.IsNullOrWhiteSpace(rawMod))
+                .Select(rawMod => AltarModMatcher.TryMatchMod(rawMod, negativeModType, out bool isUpside, out string matchedId)
                     ? $"{(isUpside ? "Upside" : "Downside")}: {rawMod} => {matchedId}"
-                    : $"Unmatched ({negativeModType}): {rawMod}");
-            }
-
-            return trace;
+                    : $"Unmatched ({negativeModType}): {rawMod}").ToList();
         }
 
         private static string DescribeAltarRuntimeState(

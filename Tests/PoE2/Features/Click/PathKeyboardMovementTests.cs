@@ -115,6 +115,16 @@ public sealed class PathKeyboardMovementTests
 
     [TestMethod]
     [TestCategory("Boundary")]
+    public void Bindings_EnumerateCustomReadOnlyLists()
+    {
+        var shortcuts = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<MovementShortcut>(Bindings);
+
+        PathKeyboardMovement.ResolveBindings(shortcuts, out var bindings).Should().Be(PathMovementMode.Keyboard);
+        bindings.Right.Key.Should().Be(Keys.D);
+    }
+
+    [TestMethod]
+    [TestCategory("Boundary")]
     public void Bindings_RequireMoveUpForKeyboardModeAndAllFourValidKeys()
     {
         PathKeyboardMovement.ResolveBindings([], out _).Should().Be(PathMovementMode.Click);
@@ -124,6 +134,8 @@ public sealed class PathKeyboardMovementTests
         var duplicate = Bindings.ToArray();
         duplicate[3] = duplicate[3] with { Key = Keys.W };
         PathKeyboardMovement.ResolveBindings(duplicate, out _).Should().Be(PathMovementMode.Unreadable);
+        MovementShortcut[] duplicateUsage = [.. Bindings, Bindings[0]];
+        PathKeyboardMovement.ResolveBindings(duplicateUsage, out _).Should().Be(PathMovementMode.Unreadable);
     }
 
     [DataTestMethod]

@@ -3,6 +3,30 @@ namespace ClickIt.Tests.Features.Blight;
 [TestClass]
 public class BlightServiceTests
 {
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void RebuildPlan_UsesPhasedStrategyWithCachedLaneAndTowers()
+    {
+        var settings = new ClickItSettings();
+        settings.BlightTowerStrategy.Value = (int)BlightTowerStrategy.LockdownArc;
+        var service = new BlightService(settings);
+        object encounter = RuntimeMemberAccessor.GetRequiredMemberValue(service, "_encounter")!;
+        RuntimeMemberAccessor.SetRequiredMember(encounter, "_isActive", true);
+        object cache = RuntimeMemberAccessor.GetRequiredMemberValue(service, "_cache")!;
+        var towers = (List<BlightCachedTower>)RuntimeMemberAccessor.GetRequiredMemberValue(cache, "_knownTowers")!;
+        towers.Add(new BlightCachedTower(new NumVector2(100, 100), BlightTowerType.ShockNova));
+        var icons = (List<BlightPathwayIcon>)RuntimeMemberAccessor.GetRequiredMemberValue(cache, "_iconPathwaySnapshot")!;
+        icons.Add(new BlightPathwayIcon(1, new NumVector2(100, 100), 1,
+            BlightHelpers.GridToWorld(new NumVector2(100, 100)),
+            BlightHelpers.GridToWorld(new NumVector2(110, 100)), []));
+
+        service.RebuildPlan();
+
+        service.CurrentPlan.Should().NotBeNull();
+        service.CurrentPlan!.DebugSummary.Should().NotContain("Waiting for lockdown lane geometry");
+        service.CurrentPlan.Steps.Should().NotBeEmpty();
+    }
+
     [DataTestMethod]
     [DataRow(true, true, true)]
     [DataRow(true, false, false)]

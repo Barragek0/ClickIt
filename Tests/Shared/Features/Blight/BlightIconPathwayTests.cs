@@ -13,6 +13,43 @@ public class BlightIconPathwayTests
             []);
 
     [TestMethod]
+    [TestCategory("Regression")]
+    public void PathwaySnapshot_PreservesStreamedOutIconsAndVersionsFinishedSetChanges()
+    {
+        var cache = new BlightEntityCache(new ClickItSettings(), new global::ClickIt.Features.Blight.Debug.BlightDebugEvents(), new BlightEncounter());
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var type = typeof(BlightEntityCache);
+        var persisted = (Dictionary<long, BlightPathwayIcon>)type.GetField("_persistedIcons", flags)!.GetValue(cache)!;
+        var snapshot = (List<BlightPathwayIcon>)type.GetField("_iconPathwaySnapshot", flags)!.GetValue(cache)!;
+        MethodInfo refresh = type.GetMethod("RefreshPathwayIconSnapshot", flags)!;
+        BlightPathwayIcon finished = Icon(1, 100, 0, 200, 0, visual: 3);
+        BlightPathwayIcon active = Icon(2, 200, 0, 300, 0, visual: 2);
+        persisted[1] = finished;
+        persisted[2] = active;
+        snapshot.AddRange([finished, active]);
+
+        refresh.Invoke(cache, null);
+        snapshot.Select(static icon => icon.Id).Should().Equal(1, 2);
+        cache.LaneLayoutVersion.Should().Be(0);
+
+        persisted[1] = finished with { VisualState = 2 };
+        refresh.Invoke(cache, null);
+        cache.LaneLayoutVersion.Should().Be(1);
+        snapshot.Should().Contain(icon => icon.Id == 1 && icon.VisualState == 2);
+
+        persisted[2] = active with { VisualState = 3 };
+        refresh.Invoke(cache, null);
+        cache.LaneLayoutVersion.Should().Be(2);
+        refresh.Invoke(cache, null);
+        cache.LaneLayoutVersion.Should().Be(2);
+
+        persisted.Remove(2);
+        refresh.Invoke(cache, null);
+        cache.LaneLayoutVersion.Should().Be(3);
+        snapshot.Select(static icon => icon.Id).Should().Equal(1);
+    }
+
+    [TestMethod]
     public void ComputePathwayLinks_ChainsConsecutiveSegments()
     {
         BlightPathwayIcon[] icons =

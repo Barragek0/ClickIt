@@ -114,13 +114,13 @@ namespace ClickIt.Features.Click.Application
                 return PublishInitialFailure("InitialNoOptions", "No options discovered from ultimatum label tree");
             }
 
-            if (HostGame.IsPoE2 && (options.Count != 3 || options.Any(option =>
+            if (HostGame.IsPoE2 && (options.Count != 3 || options.AsValueEnumerable().Any(static option =>
                     !DynamicAccess.TryReadBool(option.OptionElement, DynamicAccessProfiles.IsVisible, out bool visible) || !visible)))
                 return PublishInitialFailure("InitialIncompleteOptions", "Expected three visible Ultimatum choices", options.Count);
 
             if (HostGame.IsPoE2 && _dependencies.Settings.ProtectUltimatumRewardsFromWagers?.Value != false)
             {
-                string? wager = options.Select(option => option.ModifierName).FirstOrDefault(IsRewardDependentWager);
+                string? wager = options.AsValueEnumerable().Select(static option => option.ModifierName).FirstOrDefault(IsRewardDependentWager);
                 if (wager != null)
                     return PublishInitialFailure("InitialRewardWager", $"Reward-dependent wager offered: {wager}", options.Count);
             }
@@ -179,7 +179,7 @@ namespace ClickIt.Features.Click.Application
             }
 
             if (HostGame.IsPoE2 && (rankedCandidates.Count != 3
-                    || rankedCandidates.Any(static candidate => candidate.PriorityIndex == int.MaxValue)))
+                    || rankedCandidates.AsValueEnumerable().Any(static candidate => candidate.PriorityIndex == int.MaxValue)))
                 return PublishInitialFailure("InitialIncompleteCandidates", "Not all three choices are valid and ranked", rankedCandidates.Count);
 
             _dependencies.DebugLog(() => $"[TryClickPreferredUltimatumModifier] Found {rankedCandidates.Count} ranked Ultimatum option(s).");
@@ -190,7 +190,7 @@ namespace ClickIt.Features.Click.Application
                 static _ => false,
                 canClickTakeReward: false);
 
-            if (rankedCandidates.Any(static candidate => candidate.ModifierName.StartsWith("Unknown Option ", StringComparison.Ordinal))
+            if (rankedCandidates.AsValueEnumerable().Any(static candidate => candidate.ModifierName.StartsWith("Unknown Option ", StringComparison.Ordinal))
                 || !bestDecision.HasBestChoice || bestDecision.BestChoiceElement == null)
             {
                 _dependencies.DebugLog(() => "[TryClickPreferredUltimatumModifier] No candidate matched configured priorities.");

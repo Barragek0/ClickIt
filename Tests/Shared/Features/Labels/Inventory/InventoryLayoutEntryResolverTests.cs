@@ -3,6 +3,26 @@ namespace ClickIt.Tests.Features.Labels.Inventory
     [TestClass]
     public class InventoryLayoutEntryResolverTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void TryReadIntByName_UsesExactNameAndCallsOnlyTheMatchingReader()
+        {
+            int reads = 0;
+            bool succeeds = true;
+            var resolver = CreateResolver(tryReadInt: (_, _) => { reads++; return (succeeds, 17); });
+
+            resolver.TryReadIntByName(new object(), "PosX", out int value).Should().BeTrue();
+            value.Should().Be(17);
+            reads.Should().Be(1);
+            resolver.TryReadIntByName(new object(), "posx", out value).Should().BeFalse();
+            value.Should().Be(0);
+            reads.Should().Be(1);
+            succeeds = false;
+            resolver.TryReadIntByName(new object(), "PosX", out value).Should().BeFalse();
+            value.Should().Be(0);
+            reads.Should().Be(2);
+        }
+
         public sealed class SlotEntryWithPositionAndSize
         {
             public int PosX { get; set; }

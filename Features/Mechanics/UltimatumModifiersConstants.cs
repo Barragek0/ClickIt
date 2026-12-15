@@ -99,7 +99,7 @@
             "Chaotic Monsters", "Reduced Recovery", "Damaged Defences", "Reduced Resistances", "Escalating Damage Taken",
             "Petrification Statues", "Blood Mist", "Stalking Shade", "Wager of Mystery", "Wager of Ruin"
         ];
-        private static readonly HashSet<string> PoE2ModifierNames = new(PoE2Modifiers.Select(item => item.Name), StringComparer.OrdinalIgnoreCase);
+        private static readonly HashSet<string> PoE2ModifierNames = PoE2Modifiers.AsValueEnumerable().Select(static item => item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         private static readonly IReadOnlyDictionary<string, string> PoE2Descriptions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["Reduced Recovery"] = "Reduces life, mana and energy shield recovery.",
@@ -146,7 +146,7 @@
             ["Wager of Ruin"] = "Sets Ruin to five and summons a Ruin-inflicting shade for an additional reward."
         };
         public static readonly string[] AllModifierNames = HostGame.IsPoE2
-            ? [.. PoE1ModifierNames.Concat(PoE2Modifiers.Select(item => item.Name)).Distinct(StringComparer.OrdinalIgnoreCase)]
+            ? PoE1ModifierNames.AsValueEnumerable().Concat(PoE2Modifiers.AsValueEnumerable().Select(static item => item.Name)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
             : PoE1ModifierNames;
         public static readonly string[] AllModifierNamesWithStages = BuildAllModifierNamesWithStages();
 
@@ -268,23 +268,17 @@
                 return false;
 
             string trimmed = modifierName.Trim();
-            for (int i = 0; i < TierSuffixes.Length; i++)
-            {
-                string suffix = TierSuffixes[i];
-                string marker = " " + suffix;
-                if (!trimmed.EndsWith(marker, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                string candidateBase = trimmed[..^marker.Length].Trim();
-                if (candidateBase.Length == 0)
-                    return false;
-
-                baseModifierName = candidateBase;
-                tierSuffix = suffix;
-                return true;
-            }
-
-            return false;
+            string? suffix = TierSuffixes.AsValueEnumerable().FirstOrDefault(candidate =>
+                trimmed.Length > candidate.Length && trimmed[trimmed.Length - candidate.Length - 1] == ' '
+                && trimmed.EndsWith(candidate, StringComparison.OrdinalIgnoreCase));
+            if (suffix == null)
+                return false;
+            string candidateBase = trimmed[..^(suffix.Length + 1)].Trim();
+            if (candidateBase.Length == 0)
+                return false;
+            baseModifierName = candidateBase;
+            tierSuffix = suffix;
+            return true;
         }
 
         public static Vector4 GetPriorityGradientColor(int index, int totalCount, float alpha = 1f)

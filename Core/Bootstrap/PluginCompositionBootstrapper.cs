@@ -19,6 +19,14 @@ namespace ClickIt.Core.Bootstrap
             CompositionRootParts parts = AssembleCompositionParts(owner, settings);
             PublishCompositionState(context, settings, parts);
             RegisterCompositionShutdownActions(context);
+
+            if (HostGame.IsPoE2)
+            {
+                MechanicClassifier.PrepareForFirstUse();
+                _ = settings.GetMechanicPrioritySettings();
+                _ = settings.GetItemTypeMetadataIdentifiers();
+                _ = settings.GetStrongboxMetadataIdentifiers();
+            }
         }
 
         internal static void FinalizeCompositionRootForStartup(PluginContext context, ClickIt owner, ClickItSettings settings)

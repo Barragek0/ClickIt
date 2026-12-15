@@ -20,12 +20,7 @@ namespace ClickIt.Features.Observability.Performance
         private readonly ChannelTiming[] _channels = CreateChannels();
 
         private static ChannelTiming[] CreateChannels()
-        {
-            ChannelTiming[] channels = new ChannelTiming[9];
-            for (int i = 0; i < channels.Length; i++)
-                channels[i] = new ChannelTiming();
-            return channels;
-        }
+            => ValueEnumerable.Range(0, 9).Select(static _ => new ChannelTiming()).ToArray();
 
         private static bool IsCoroutineChannel(TimingChannel channel)
             => channel is not (TimingChannel.Unknown or TimingChannel.Render);

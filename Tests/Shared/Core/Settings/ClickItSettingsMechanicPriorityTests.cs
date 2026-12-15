@@ -4,6 +4,35 @@ namespace ClickIt.Tests.Core.Settings
     public class MechanicPrioritySettingsTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ResetMechanicPriorityDefaults_RebuildsEveryDistanceWithCaseInsensitiveKeys()
+        {
+            var settings = new ClickItSettings();
+            settings.MechanicPriorityIgnoreDistanceWithinById["custom"] = 7;
+
+            SettingsDefaultsService.ResetMechanicPriorityDefaults(settings);
+
+            settings.MechanicPriorityIgnoreDistanceWithinById.Keys.Should().BeEquivalentTo(MechanicPriorityCatalog.Ids);
+            settings.MechanicPriorityIgnoreDistanceWithinById.Should().NotContainKey("custom");
+            foreach (string id in MechanicPriorityCatalog.Ids)
+                settings.MechanicPriorityIgnoreDistanceWithinById[id.ToUpperInvariant()]
+                    .Should().Be(ClickItSettings.MechanicIgnoreDistanceWithinDefault);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void MechanicPriorityCatalog_IndexesEveryEntryCaseInsensitively()
+        {
+            MechanicPriorityCatalog.EntriesById.Should().HaveCount(MechanicPriorityCatalog.Entries.Length);
+            MechanicPriorityCatalog.Ids.Should().HaveCount(MechanicPriorityCatalog.Entries.Length);
+            foreach (MechanicPriorityEntry entry in MechanicPriorityCatalog.Entries)
+            {
+                MechanicPriorityCatalog.EntriesById[entry.Id.ToUpperInvariant()].Should().BeSameAs(entry);
+                MechanicPriorityCatalog.Ids.Should().Contain(entry.Id.ToUpperInvariant());
+            }
+        }
+
+        [TestMethod]
         public void MechanicPriority_DefaultsContainAllKnownMechanics()
         {
             var settings = new ClickItSettings();
