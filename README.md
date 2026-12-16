@@ -4,13 +4,6 @@
 
 Path of Exile automation plugin for the [ExileCore / ExileAPI](https://www.ownedcore.com/forums/mmo/path-of-exile/poe-bots-programs/1000594-exileapi-3-23-beyond-plugin-framework.html) ecosystem. It clicks visible in-game labels — items, chests, shrines, strongboxes, essences, blight towers, and other supported mechanics — makes altar decisions from your configured settings and weights, and includes a debug UI to inspect exactly what it's doing.
 
-## Features
-
-- Click automation for supported in-game labels and mechanics
-- Altar decision-making driven by configurable weights and settings
-- Blight tower planning and building
-- Safety-first: blocked-area checks, clickable-area validation, conservative fallbacks
-
 ## Quick Start
 
 1. Install ExileAPI. [PoE1 (free)](https://github.com/exApiTools/ExileApi-Compiled/releases/) [PoE2 (paid)](https://discord.gg/eMmeSyqEA3)
@@ -20,15 +13,11 @@ Path of Exile automation plugin for the [ExileCore / ExileAPI](https://www.owned
 
 ClickIt searches the game window and clicks visible points outside blocked UI regions. Off-screen targets are considered by bounded pathfinding. Start with **Click Frequency Target** at `80 ms` and **Lazy Mode** off until the basics look right. Supported mechanics and behavior differ between PoE1 and PoE2. Each ExileAPI installation saves its own settings.
 
-## How It Works
-
-ClickIt reads the game state, collects the labels and interactions available around you, filters out anything unsafe or not worth clicking, ranks the rest, and clicks only when the target passes the final safety checks.
-
 ## Troubleshooting
 
 - **Not clicking** — verify the plugin is loaded in ExileAPI, you're holding the correct hotkey, and the targets are visible/clickable in game. Turn on the debug overlay to confirm what it sees. `Left-handed` should only be enabled when using a left-handed mouse.
-- **Chest clicks feel off** — adjust `Chest Height Offset`.
-- **Poor performance** — increase `Click Frequency Target` to reduce click attempts; target acquisition is limited to the game window and off-screen pathfinding has its own bounded search budget.
+- **Poor performance** — increase `Click Frequency Target` to reduce click attempt frequency; you can also enable 'Search Radius' and lower the value. This will allow the plugin to search within a radius of your player, rather than searching across the full screen for things to click.
+- **Overlay lagging** — This is normally caused by a lack of GPU headroom / high GPU usage in both PoE1 and PoE2. I'd recommend using a tool like PoENullEffects or PoESmoother to reduce the graphical demand of the game.You could also try downloading Process Lasso, setting Loader.exe's GPU priority to High and keeping the game priority at Normal. Finally, you can use Frame Generation by going to your Nvidia/AMD settings and enabling Smooth Motion / AMD Fluid Motion Frames which will reduce the demand on your GPU significantly. Besides these three mitigations, unfortunately, the only other solution is to buy a better GPU.
 
 ## For Developers
 
