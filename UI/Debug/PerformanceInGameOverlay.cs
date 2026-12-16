@@ -25,6 +25,7 @@ namespace ClickIt.UI.Debug
         private long _lastSnapshotAtMs;
         private readonly DeferredDrawQueue _cachedTableQueue = new();
         private DeferredDrawItem[] _cachedTableItems = [];
+        private PerformanceTableVisibility _cachedVisibleTables;
 
         public string Name => "Performance";
 
@@ -48,9 +49,10 @@ namespace ClickIt.UI.Debug
         public void Draw(OverlayRenderContext ctx)
         {
             long now = Environment.TickCount64;
-            bool rebuild = _cachedSnapshot == null || now - _lastSnapshotAtMs >= SnapshotCacheIntervalMs;
+            bool refreshSnapshot = _cachedSnapshot == null || now - _lastSnapshotAtMs >= SnapshotCacheIntervalMs;
+            PerformanceTableVisibility visibleTables = ctx.Settings.VisiblePerformanceTables;
             PerformanceMetricsSnapshot perf;
-            if (rebuild)
+            if (refreshSnapshot)
             {
                 perf = _getSnapshot();
                 _cachedSnapshot = perf;
@@ -70,7 +72,7 @@ namespace ClickIt.UI.Debug
                 ImGui.End();
             }
 
-            if (!rebuild)
+            if (!refreshSnapshot && _cachedVisibleTables == visibleTables)
             {
                 ctx.DrawQueue.EnqueueCachedItems(_cachedTableItems);
                 return;
@@ -85,34 +87,46 @@ namespace ClickIt.UI.Debug
             TextBlock left = new(_cachedTableQueue, originX, originY, lineHeight);
             TextBlock center = new(_cachedTableQueue, originX + colWidth, originY, lineHeight);
 
-            // Column 1: render + coroutine + DLR + interval + memory.
-            left.TitleHeader(FourCol, "Render ms/f", "Last", "Avg", "Max");
-            RenderTotalRow(left, perf.RenderTableTotal, FrameColor, "F1", "F2", "F1");
-            RenderRenderTable(left, perf);
-
-            left.Blank();
-            left.TitleHeader(FourCol, "Coroutine est. ms/f", "Last", "Avg", "Max");
-            RenderTotalRow(left, perf.CoroutinesTotalPerFrameSnapshot, FrameColor, "F2", "F2", "F2", "Sum (est.)");
-            RenderFrameTable(left, perf);
-
-            left.Blank();
-            RenderDlrTable(left, perf);
-
-            left.Blank();
-            RenderIntervalTable(left, perf);
-
-            left.Blank();
+            // Add spacing only after a visible table so the next table can move up.
+            if ((visibleTables & PerformanceTableVisibility.Render) != 0)
+            {
+                left.TitleHeader(FourCol, "Render ms/f", "Last", "Avg", "Max");
+                RenderTotalRow(left, perf.RenderTableTotal, FrameColor, "F1", "F2", "F1");
+                RenderRenderTable(left, perf);
+                left.Blank();
+            }
+            if ((visibleTables & PerformanceTableVisibility.Coroutine) != 0)
+            {
+                left.TitleHeader(FourCol, PerformanceTableRows.CoroutineTitle, "Last", "Avg", "Max");
+                RenderTotalRow(left, perf.CoroutinesTotalPerFrameSnapshot, FrameColor, "F2", "F2", "F2", "Sum (est.)");
+                RenderFrameTable(left, perf);
+                left.Blank();
+            }
+            if ((visibleTables & PerformanceTableVisibility.Dlr) != 0 && perf.Memory.DlrSections != null && perf.Fps.Current > 0)
+            {
+                RenderDlrTable(left, perf);
+                left.Blank();
+            }
+            if ((visibleTables & PerformanceTableVisibility.Interval) != 0)
+            {
+                RenderIntervalTable(left, perf);
+                left.Blank();
+            }
             left.Header("Memory");
             RenderMemoryTable(left, perf);
 
-            // Column 2: processing + GC.
-            center.TitleHeader(FourCol, "Process ms/run", "Last", "Avg", "Max");
-            RenderTotalRow(center, perf.ProcessingTotal, ms => ClickTargetColor(ms, perf.ClickTargetIntervalMs), "F1", "F1", "F1", "Sum / worst");
-            RenderProcessingTable(center, perf);
+            if ((visibleTables & PerformanceTableVisibility.Processing) != 0)
+            {
+                center.TitleHeader(FourCol, "Process ms/run", "Last", "Avg", "Max");
+                RenderTotalRow(center, perf.ProcessingTotal, ms => ClickTargetColor(ms, perf.ClickTargetIntervalMs), "F1", "F1", "F1", "Sum / worst");
+                RenderProcessingTable(center, perf);
+                center.Blank();
+            }
+            if ((visibleTables & PerformanceTableVisibility.Allocations) != 0)
+                RenderGcTable(center, perf);
 
-            center.Blank();
-            RenderGcTable(center, perf);
             _cachedTableItems = _cachedTableQueue.SnapshotPendingItems();
+            _cachedVisibleTables = visibleTables;
             ctx.DrawQueue.EnqueueCachedItems(_cachedTableItems);
         }
 
@@ -173,6 +187,13 @@ namespace ClickIt.UI.Debug
                     if (clickScale > 0) FrameSubRow(b, $"  {label}", s, clickScale);
                 }
                 else FrameRow(b, label, s, fps);
+                if (label == PerformanceTableRows.ClickProcessingLabel)
+                {
+                    IReadOnlyList<BreakdownStageSnapshot> phases = PerformanceTableRows.GetClickPhases(perf);
+                    for (int i = 0; i < phases.Count; i++)
+                        if (PerformanceTableRows.TryGetClickPhaseTiming(i, phases[i], out TimingMetricsSnapshot phase))
+                            FrameSubRow(b, $"    {phases[i].Name}", phase, phase.PerFrameScale(fps));
+                }
             }
         }
 

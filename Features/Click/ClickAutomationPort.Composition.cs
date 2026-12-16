@@ -68,7 +68,8 @@ namespace ClickIt.Features.Click
             ClickAutomationSupport.DebugLog,
             (clickPos, clickElement, allowWhenPaused, allowWhenHotkeyInactive) => LockedInteractionDispatcher.PerformClick(clickPos, clickElement, _gameController, allowWhenPaused: allowWhenPaused, allowWhenHotkeyInactive: allowWhenHotkeyInactive,
                 canDispatchClick: () => (allowWhenPaused && !HostGame.IsPoE2 ? _settings.IsOtherUltimatumClickEnabled() : _settings.IsInitialUltimatumClickEnabled())
-                    && (!allowWhenHotkeyInactive || allowWhenPaused || CanDispatchManualInput())),
+                    && (!allowWhenHotkeyInactive || allowWhenPaused || CanDispatchManualInput()),
+                finalDispatchCheck: IsUltimatumWaveChestClearForDispatch),
             _performanceMonitor.RecordClickInterval,
             ClickAutomationSupport.ShouldCaptureUltimatumDebug,
             ClickAutomationSupport.PublishUltimatumEvent,
@@ -76,6 +77,21 @@ namespace ClickIt.Features.Click
             _inputHandler.TryDispatchInput,
             () => _settings.ClickUltimatumWaveRewardChest.Value
                 && LabelSelectionScan.HasVisibleUltimatumWaveRewardChest(GetLabelsForRegularSelection())));
+
+        private bool IsUltimatumWaveChestClearForDispatch()
+        {
+            if (!HostGame.IsPoE2 || !_settings.ClickUltimatumWaveRewardChest.Value)
+                return true;
+            try
+            {
+                IList<LabelOnGround>? labels = _gameController.Game?.IngameState?.IngameUi?.ItemsOnGroundLabels;
+                return labels != null && LabelSelectionScan.TryGetVisibleUltimatumWaveRewardChest(labels.ToArray(), out bool found) && !found;
+            }
+            catch
+            {
+                return false;
+            }
+        }
 
         private ClickLabelInteractionService LabelInteraction => field ??= new(new ClickLabelInteractionServiceDependencies(
             _settings,

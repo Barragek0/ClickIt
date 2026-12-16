@@ -75,7 +75,13 @@ namespace ClickIt.UI.Settings.Panels
                 return;
 
             if (!HostGame.IsPoE2)
+            {
+                DrawCooldownSkillSettings("Convocation", "Convocation", _settings.ConvocationEnabled, new Vector4(0.3f, 1f, 0.3f, 1f));
                 DrawLinkAutomationSettings();
+                DrawCooldownSkillSettings("Order: To Me!", "OrderToMe", _settings.OrderToMeEnabled, new Vector4(1f, 0.85f, 0.25f, 1f));
+            }
+            else
+                DrawContingencyPlanSettings();
 
             ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.45f, 0.8f, 1.0f, 1.0f));
             bool portalOpen = ImGui.TreeNodeEx(HostGame.IsPoE2 ? "Portal##ControlsPortalScroll" : "Portal Scroll##ControlsPortalScroll", ImGuiTreeNodeFlags.DefaultOpen);
@@ -92,9 +98,19 @@ namespace ClickIt.UI.Settings.Panels
 
             if (!HostGame.IsPoE2)
                 DrawVaalMoltenShellSettings();
-            else
-                DrawContingencyPlanSettings();
 
+            ImGui.TreePop();
+        }
+
+        private static void DrawCooldownSkillSettings(string name, string id, ToggleNode enabled, Vector4 color)
+        {
+            ImGui.PushStyleColor(ImGuiCol.Text, color);
+            bool open = ImGui.TreeNodeEx($"{name}##Controls{id}", ImGuiTreeNodeFlags.DefaultOpen);
+            ImGui.PopStyleColor();
+            SettingsUiRenderHelpers.DrawInlineTooltip($"Uses {name} whenever it is off cooldown and available.");
+            if (!open)
+                return;
+            SettingsUiRenderHelpers.DrawToggleNodeControl($"Enable##Controls{id}Enabled", enabled, $"Uses {name} whenever it is off cooldown and available.");
             ImGui.TreePop();
         }
 

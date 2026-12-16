@@ -1413,7 +1413,8 @@ namespace ClickIt.Tests.UI
             var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
             var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
             entry.Node.Value.Should().BeTrue();
-            entry.GroupId.Should().BeNull();
+            entry.GroupId.Should().Be(MechanicIds.SummoningCircles);
+            entry.DisplayName.Should().Be("Rocks");
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
             ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
@@ -1446,6 +1447,38 @@ namespace ClickIt.Tests.UI
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!)
                 .Should().Be(expected ? MechanicIds.SummoningCircles : null);
             settings.ClickSummoningCircleRunes.Value.Should().Be(runes);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void StoneAltar_UsesItsSettingEvenWhenGenericLeversAreEnabled()
+        {
+            const string path = "Metadata/Terrain/Maps/Augury/Objects/DoorLever";
+            var settings = new ClickItSettings();
+            settings.ClickLevers.Value = true;
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Monster);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.StoneAltar);
+            settings.ClickStoneAltar.Value = false;
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PrecursorRelay_UsesItsOwnSettingAndMetadata()
+        {
+            const string path = "Metadata/Terrain/MiscellaneousObjects/AtlasPointDoodad";
+            var settings = new ClickItSettings();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Monster);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.PrecursorRelay);
+            settings.ClickPrecursorRelay.Value = false;
+            settings.ClickStoneAltar.Value = true;
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
         }
 
         [TestMethod]

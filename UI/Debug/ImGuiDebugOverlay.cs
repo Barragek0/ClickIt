@@ -434,18 +434,30 @@ internal sealed partial class ImGuiDebugOverlay(
         if (renderInGame && (!onlyInMap || (_isInMapProvider?.Invoke() ?? false)))
             return;
 
-        RenderRenderTable(perf);
-        float renderBottom = ImGui.GetCursorPosY();
-        ImGui.SameLine(0, 0);
-        ImGui.SetCursorPosX(summaryColX);
-        RenderProcessingTable(perf);
-        float processBottom = ImGui.GetCursorPosY();
+        bool showTableControls = !renderInGame;
+        float tablesTop = ImGui.GetCursorPosY();
+        RenderRenderTable(perf, showTableControls);
+        RenderCoroutineTable(perf, showTableControls);
+        RenderDlrTable(perf, showTableControls);
+        RenderIntervalTable(perf, showTableControls);
+        float leftBottom = ImGui.GetCursorPosY();
 
-        // Column 1 stack (render -> coroutine -> DLR -> click target) flows flush below render ms/f.
-        ImGui.SetCursorPosY(renderBottom);
+        ImGui.SetCursorPosY(tablesTop);
+        ImGui.SetCursorPosX(summaryColX);
+        RenderProcessingTable(perf, showTableControls);
+        ImGui.SetCursorPosX(summaryColX);
+        RenderGcTable(perf, showTableControls);
+        float rightBottom = ImGui.GetCursorPosY();
+
+        ImGui.SetCursorPosY(Math.Max(leftBottom, rightBottom));
         ImGui.SetCursorPosX(0);
+    }
+
+    private void RenderCoroutineTable(PerformanceMetricsSnapshot perf, bool showControls)
+    {
+        if (!BeginFixedTable(PerformanceTableVisibility.Coroutine, showControls, "CoroutinesPerFrame", PerformanceTableRows.CoroutineTitle, 175f, 38f))
+            return;
         double coroutineFps = perf.Fps.Current;
-        BeginFixedTable("CoroutinesPerFrame", "Coroutine est. ms/f", 175f, "Last", 38f, "Avg", 38f, "Max", 38f);
         RenderTimingTotalRow("Sum (est.)", perf.CoroutinesTotalPerFrameSnapshot, FrameColor, "F2", "F2", "F2");
         double clickScale = perf.ClickCoroutine.PerFrameScale(coroutineFps);
         foreach ((string label, Func<PerformanceMetricsSnapshot, TimingMetricsSnapshot> get, bool isSub) in PerformanceTableRows.Coroutine)
@@ -453,44 +465,57 @@ internal sealed partial class ImGuiDebugOverlay(
             TimingMetricsSnapshot s = get(perf);
             if (isSub) RenderScaledSubTimingRow($"  {label}", s, clickScale);
             else RenderScaledTimingRow(label, s, coroutineFps);
+            if (label == PerformanceTableRows.ClickProcessingLabel)
+            {
+                IReadOnlyList<BreakdownStageSnapshot> phases = PerformanceTableRows.GetClickPhases(perf);
+                for (int i = 0; i < phases.Count; i++)
+                    if (PerformanceTableRows.TryGetClickPhaseTiming(i, phases[i], out TimingMetricsSnapshot phase))
+                        RenderScaledTimingRow($"    {phases[i].Name}", phase, coroutineFps);
+            }
         }
         ImGui.EndTable();
-        float coroutineBottom = ImGui.GetCursorPosY();
-
-        ImGui.SetCursorPosY(coroutineBottom);
-        ImGui.SetCursorPosX(0);
-        RenderDlrTable(perf);
-        float dlrBottom = ImGui.GetCursorPosY();
-
-        ImGui.SetCursorPosY(dlrBottom);
-        ImGui.SetCursorPosX(0);
-        RenderIntervalTable(perf);
-        float intervalBottom = ImGui.GetCursorPosY();
-
-        // Column 2: GC byte/s sits flush right below process ms/f.
-        ImGui.SetCursorPosY(processBottom);
-        ImGui.SetCursorPosX(summaryColX);
-        RenderGcTable(perf);
-        float gcBottom = ImGui.GetCursorPosY();
-
-        // Resume below the taller column so following content never overlaps.
-        ImGui.SetCursorPosY(Math.Max(intervalBottom, gcBottom));
-        ImGui.SetCursorPosX(0);
     }
 
-    private static void BeginFixedTable(string id, string col1, float w1, string col2, float w2, string col3, float w3, string col4, float w4)
+    private bool BeginFixedTable(PerformanceTableVisibility table, bool showControls, string id, string title, float labelWidth, float valueWidth)
     {
-        ImGui.BeginTable(id, 4, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.NoHostExtendX);
-        ImGui.TableSetupColumn(col1, ImGuiTableColumnFlags.WidthFixed, w1);
-        ImGui.TableSetupColumn(col2, ImGuiTableColumnFlags.WidthFixed, w2);
-        ImGui.TableSetupColumn(col3, ImGuiTableColumnFlags.WidthFixed, w3);
-        ImGui.TableSetupColumn(col4, ImGuiTableColumnFlags.WidthFixed, w4);
-        ImGui.TableHeadersRow();
+        bool visible = (_settings.VisiblePerformanceTables & table) != 0;
+        if ((!visible && !showControls) || !ImGui.BeginTable(id, showControls ? 5 : 4, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.NoHostExtendX))
+            return false;
+
+        ImGui.TableSetupColumn(title, ImGuiTableColumnFlags.WidthFixed, labelWidth);
+        ImGui.TableSetupColumn("Last", ImGuiTableColumnFlags.WidthFixed, valueWidth);
+        ImGui.TableSetupColumn("Avg", ImGuiTableColumnFlags.WidthFixed, valueWidth);
+        ImGui.TableSetupColumn("Max", ImGuiTableColumnFlags.WidthFixed, valueWidth);
+        if (!showControls)
+        {
+            ImGui.TableHeadersRow();
+            return true;
+        }
+
+        ImGui.TableSetupColumn("##Visible", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFrameHeight());
+        ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
+        if (ImGui.TableSetColumnIndex(0)) ImGui.TableHeader(title);
+        if (ImGui.TableSetColumnIndex(1)) ImGui.TableHeader("Last");
+        if (ImGui.TableSetColumnIndex(2)) ImGui.TableHeader("Avg");
+        if (ImGui.TableSetColumnIndex(3)) ImGui.TableHeader("Max");
+        if (ImGui.TableSetColumnIndex(4))
+        {
+            if (ImGui.Checkbox($"##Visible_{id}", ref visible))
+                _settings.VisiblePerformanceTables = visible
+                    ? _settings.VisiblePerformanceTables | table
+                    : _settings.VisiblePerformanceTables & ~table;
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip($"Show {title} in the panel and in-game.");
+        }
+        if (!visible)
+            ImGui.EndTable();
+        return visible;
     }
 
-    private static void RenderRenderTable(PerformanceMetricsSnapshot perf)
+    private void RenderRenderTable(PerformanceMetricsSnapshot perf, bool showControls)
     {
-        BeginFixedTable("RenderBreakdown", "Render ms/f", 175f, "Last", 38f, "Avg", 38f, "Max", 38f);
+        if (!BeginFixedTable(PerformanceTableVisibility.Render, showControls, "RenderBreakdown", "Render ms/f", 175f, 38f))
+            return;
 
         RenderTimingTotalRow("Total", perf.RenderTableTotal, FrameColor, "F1", "F2", "F1");
         foreach ((string label, Func<PerformanceMetricsSnapshot, TimingMetricsSnapshot> get) in PerformanceTableRows.Render)
@@ -498,9 +523,10 @@ internal sealed partial class ImGuiDebugOverlay(
         ImGui.EndTable();
     }
 
-    private static void RenderIntervalTable(PerformanceMetricsSnapshot perf)
+    private void RenderIntervalTable(PerformanceMetricsSnapshot perf, bool showControls)
     {
-        BeginFixedTable("IntervalBreakdown", "Interval ms", 130f, "Last", 58f, "Avg", 58f, "Max", 58f);
+        if (!BeginFixedTable(PerformanceTableVisibility.Interval, showControls, "IntervalBreakdown", "Interval ms", 130f, 58f))
+            return;
         foreach ((string label, IntervalKind kind, Func<PerformanceMetricsSnapshot, double> expected) in PerformanceTableRows.Interval)
             RenderIntervalRow(label, perf, kind, expected(perf));
         ImGui.EndTable();
@@ -519,10 +545,11 @@ internal sealed partial class ImGuiDebugOverlay(
         : ms < expectedMs * 1.50 ? CWarn
         : CError;
 
-    private static void RenderProcessingTable(PerformanceMetricsSnapshot perf)
+    private void RenderProcessingTable(PerformanceMetricsSnapshot perf, bool showControls)
     {
         double targetMs = perf.ClickTargetIntervalMs;
-        BeginFixedTable("ProcessingBreakdown", "Process ms/run", 130f, "Last", 58f, "Avg", 58f, "Max", 58f);
+        if (!BeginFixedTable(PerformanceTableVisibility.Processing, showControls, "ProcessingBreakdown", "Process ms/run", 130f, 58f))
+            return;
 
         RenderTimingTotalRow("Sum / worst", perf.ProcessingTotal, ms => ClickTargetColor(ms, targetMs), "F1", "F1", "F1");
         foreach ((string label, ProcessingSection section, PerfBreakdownKind breakdown) in PerformanceTableRows.Processing)
@@ -578,12 +605,16 @@ internal sealed partial class ImGuiDebugOverlay(
             RenderClickFineStagesTiming(perf, targetMs, PerformanceMonitor.ClickMechanicScanStageIndex, PerformanceMonitor.ClickLabelScanStageIndex);
             RenderRunStageTimingRow("  Rank", alloc.RankTime, targetMs);
             RenderRunStageTimingRow("  Execute", alloc.ExecuteTime, targetMs);
-            RenderClickFineStagesTiming(perf, targetMs, PerformanceMonitor.ClickResolveStageIndex, PerformanceMonitor.ClickInputStageIndex);
+            RenderClickFineStagesTiming(perf, targetMs, PerformanceMonitor.ClickResolveStageIndex, PerformanceMonitor.ClickInputStageIndex,
+                PerformanceMonitor.ClickDispatchStageIndex, PerformanceMonitor.ClickTraversalStageIndex, PerformanceMonitor.ClickMechanicActionStageIndex,
+                PerformanceMonitor.ClickBlightActionStageIndex, PerformanceMonitor.ClickSpecialLabelStageIndex,
+                PerformanceMonitor.ClickAftermathStageIndex, PerformanceMonitor.ClickDebugStageIndex);
             RenderRunStageTimingRow("  Post", alloc.PostTime, targetMs);
             RenderRunStageTimingRow("  Altar", alloc.AltarTime, targetMs);
             RenderRunStageTimingRow("  Other", alloc.OtherTime, targetMs);
         }
 
+        RenderClickFineStagesTiming(perf, targetMs, PerformanceMonitor.ClickReadinessStageIndex, PerformanceMonitor.ClickActivationStageIndex);
         RenderClickFrequencyTargetRows(perf);
     }
 
@@ -597,7 +628,8 @@ internal sealed partial class ImGuiDebugOverlay(
             if (index < 0 || index >= stats.Stages.Count)
                 continue;
             BreakdownStageSnapshot stage = stats.Stages[index];
-            RenderRunStageTimingRow($"  {stage.Name}", stage.Time, targetMs);
+            if (stage.Time.MaxMs > 0)
+                RenderRunStageTimingRow($"  {stage.Name}", stage.Time, targetMs);
         }
     }
 
@@ -619,13 +651,16 @@ internal sealed partial class ImGuiDebugOverlay(
             : msPerClick <= targetMs * 1.25 ? CWarn
             : CError;
 
-    private static void RenderGcTable(PerformanceMetricsSnapshot perf)
+    private void RenderGcTable(PerformanceMetricsSnapshot perf, bool showControls)
     {
         MemoryMetricsSnapshot m = perf.Memory;
-        if (m.GcSections == null)
+        if (!BeginFixedTable(PerformanceTableVisibility.Allocations, showControls, "GcBreakdown", "GC byte/s*", 130f, 58f))
             return;
-
-        BeginFixedTable("GcBreakdown", "GC byte/s*", 130f, "Last", 58f, "Avg", 58f, "Max", 58f);
+        if (m.GcSections == null)
+        {
+            ImGui.EndTable();
+            return;
+        }
         RenderGcTotalRow(m);
         foreach ((string label, ProcessingSection section, PerfBreakdownKind breakdown) in PerformanceTableRows.Gc)
         {
@@ -642,14 +677,17 @@ internal sealed partial class ImGuiDebugOverlay(
     }
 
     // Per-feature DLR ms/f table; row order mirrors the GC table.
-    private static void RenderDlrTable(PerformanceMetricsSnapshot perf)
+    private void RenderDlrTable(PerformanceMetricsSnapshot perf, bool showControls)
     {
         double fps = perf.Fps.Current;
         MemoryMetricsSnapshot mem = perf.Memory;
-        if (fps <= 0 || mem.DlrSections == null)
+        if (!BeginFixedTable(PerformanceTableVisibility.Dlr, showControls, "DlrBreakdown", "DLR est. ms/f", 175f, 38f))
             return;
-
-        BeginFixedTable("DlrBreakdown", "DLR est. ms/f", 175f, "Last", 38f, "Avg", 38f, "Max", 38f);
+        if (fps <= 0 || mem.DlrSections == null)
+        {
+            ImGui.EndTable();
+            return;
+        }
         RenderDlrTotalRow(mem, fps);
         foreach ((string label, ProcessingSection section) in PerformanceTableRows.Dlr)
             RenderDlrRow(label, mem.DlrSections[(int)section], fps);
@@ -1104,6 +1142,12 @@ internal sealed partial class ImGuiDebugOverlay(
             return;
 
         SkillAutomationTelemetrySnapshot data = (_lastSnapshot ?? DebugTelemetrySnapshot.Empty).SkillAutomation;
+        if (data.CooldownSkills is { } cooldown)
+        {
+            DrawLiteralWrapped($"Cooldown Skills: {cooldown.Status}");
+            DrawLiteralWrapped($"Order: To Me!: {cooldown.OrderToMe}");
+            DrawLiteralWrapped($"Convocation: {cooldown.Convocation}");
+        }
         if (!data.ServiceAvailable)
         {
             DrawLiteralColored(CMuted, data.Status);
@@ -1916,6 +1960,11 @@ internal sealed partial class ImGuiDebugOverlay(
                     AppendBreakdownTimingLines(sb, perf, section);
             }
         }
+        else if (PerformanceTableRows.GetClickPhases(perf).Count > 0)
+        {
+            sb.AppendLine("  Click phases (ms/run):");
+            AppendClickFineStageTimingLines(sb, perf, PerformanceMonitor.ClickReadinessStageIndex, PerformanceMonitor.ClickActivationStageIndex);
+        }
         if (perf.Allocations != null && perf.Allocations.Count > 0)
         {
             sb.AppendLine("  GC Allocations:");
@@ -1971,8 +2020,19 @@ internal sealed partial class ImGuiDebugOverlay(
             TimingMetricsSnapshot s = get(perf);
             if (isSub) AppendCoroSubLine(sb, $"    {label}", s, clickScale);
             else AppendCoroLine(sb, $"  {label} Coroutine", s, perf.Fps.Current);
+            if (label == PerformanceTableRows.ClickProcessingLabel)
+            {
+                IReadOnlyList<BreakdownStageSnapshot> phases = PerformanceTableRows.GetClickPhases(perf);
+                for (int i = 0; i < phases.Count; i++)
+                    if (PerformanceTableRows.TryGetClickPhaseTiming(i, phases[i], out TimingMetricsSnapshot phase))
+                        AppendCoroSubLine(sb, $"      {phases[i].Name}", phase, phase.PerFrameScale(perf.Fps.Current));
+            }
         }
 
+        if (perf.PluginUptimeSeconds is double uptime)
+            sb.AppendLine($"  Plugin uptime: {uptime:F1} s");
+        if (perf.ClickStartupPreparationMs is double preparation)
+            sb.AppendLine($"  Click startup preparation: {preparation:F1} ms");
         AppendIntervalLines(sb, perf);
 
         sb.AppendLine();
@@ -2032,6 +2092,7 @@ internal sealed partial class ImGuiDebugOverlay(
 
     private static void AppendClickBreakdownTimingLines(StringBuilder sb, PerformanceMetricsSnapshot perf)
     {
+        AppendClickFineStageTimingLines(sb, perf, PerformanceMonitor.ClickReadinessStageIndex, PerformanceMonitor.ClickActivationStageIndex);
         ClickAllocationStats click = perf.ClickAllocation;
         if (click.SampleCount == 0)
             return;
@@ -2040,7 +2101,10 @@ internal sealed partial class ImGuiDebugOverlay(
         AppendClickFineStageTimingLines(sb, perf, PerformanceMonitor.ClickMechanicScanStageIndex, PerformanceMonitor.ClickLabelScanStageIndex);
         AppendClickTimingLine(sb, "      Rank", click.RankTime);
         AppendClickTimingLine(sb, "      Execute", click.ExecuteTime);
-        AppendClickFineStageTimingLines(sb, perf, PerformanceMonitor.ClickResolveStageIndex, PerformanceMonitor.ClickInputStageIndex);
+        AppendClickFineStageTimingLines(sb, perf, PerformanceMonitor.ClickResolveStageIndex, PerformanceMonitor.ClickInputStageIndex,
+            PerformanceMonitor.ClickDispatchStageIndex, PerformanceMonitor.ClickTraversalStageIndex, PerformanceMonitor.ClickMechanicActionStageIndex,
+            PerformanceMonitor.ClickBlightActionStageIndex, PerformanceMonitor.ClickSpecialLabelStageIndex,
+            PerformanceMonitor.ClickAftermathStageIndex, PerformanceMonitor.ClickDebugStageIndex);
         AppendClickTimingLine(sb, "      Post", click.PostTime);
         AppendClickTimingLine(sb, "      Altar", click.AltarTime);
         AppendClickTimingLine(sb, "      Other", click.OtherTime);
@@ -2104,14 +2168,15 @@ internal sealed partial class ImGuiDebugOverlay(
         if (totalPerSecond <= 0)
             return;
         double fps = perf.Fps.Current;
-        sb.AppendLine($"{label}: {FormatBytes(totalPerSecond / fps)}/f | {FormatAllocRate(totalPerSecond)} | max {FormatAllocRate(perf.Memory.GcSectionSum.BytesMaxPerSec)} (section sum; scopes may overlap)");
+        string perFrame = fps > 0 && double.IsFinite(fps) ? FormatBytes(totalPerSecond / fps) : "-";
+        sb.AppendLine($"{label}: {perFrame}/f | {FormatAllocRate(totalPerSecond)} | max {FormatAllocRate(perf.Memory.GcSectionSum.BytesMaxPerSec)} (section sum; scopes may overlap)");
     }
 
     private static void AppendGcLine(System.Text.StringBuilder sb, string label, GcAllocationSnapshot stats, GcSectionSnapshot rate, double fps)
     {
         if (stats.SampleCount <= 0)
             return;
-        string perFrame = fps > 0 ? FormatBytes(rate.BytesAvgPerSec / fps) : "-";
+        string perFrame = fps > 0 && double.IsFinite(fps) ? FormatBytes(rate.BytesAvgPerSec / fps) : "-";
         sb.AppendLine($"{label}: {perFrame}/f | {FormatAllocRate(rate.BytesAvgPerSec)} | avg {FormatBytes(stats.AvgBytesPerRun)}/run | max {FormatAllocRate(rate.BytesMaxPerSec)} | max run {FormatBytes(stats.MaxBytesPerRun)}");
     }
 
@@ -2314,6 +2379,12 @@ internal sealed partial class ImGuiDebugOverlay(
     {
         sb.AppendLine("--- Skill Automation ---");
         SkillAutomationTelemetrySnapshot data = (_lastSnapshot ?? DebugTelemetrySnapshot.Empty).SkillAutomation;
+        if (data.CooldownSkills is { } cooldown)
+        {
+            sb.AppendLine($"  Cooldown Skills: {cooldown.Status}");
+            sb.AppendLine($"  Order: To Me!: {cooldown.OrderToMe}");
+            sb.AppendLine($"  Convocation: {cooldown.Convocation}");
+        }
         sb.AppendLine($"  Service Available: {data.ServiceAvailable}");
         if (!data.ServiceAvailable)
         {

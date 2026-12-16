@@ -16,15 +16,22 @@ namespace ClickIt.Features.Labels.Application
 
         public string? GetMechanicIdForLabel(LabelOnGround? label, IReadOnlyList<LabelOnGround>? labels)
         {
-            Entity? item = label?.ItemOnGround;
-            if (label == null || item == null)
-                return null;
-            if (!LabelTargetabilityPolicy.IsEntityTargetableForClick(label, item))
+            if (label == null || GetEligibleItem(label) is not { } item)
                 return null;
 
-            ClickSettings clickSettings = _createClickSettings(labels);
-            return ResolveMechanicId(label, item, clickSettings);
+            return ResolveMechanicId(label, item, _createClickSettings(labels));
         }
+
+        internal Func<LabelOnGround, Entity, string?> CreateMechanicScan()
+        {
+            ClickSettings? clickSettings = null;
+            return (label, item) => LabelTargetabilityPolicy.IsEntityTargetableForClick(label, item)
+                ? ResolveMechanicId(label, item, clickSettings ??= _createClickSettings(null))
+                : null;
+        }
+
+        private static Entity? GetEligibleItem(LabelOnGround label)
+            => label.ItemOnGround is { } item && LabelTargetabilityPolicy.IsEntityTargetableForClick(label, item) ? item : null;
 
         public string? ResolveMechanicId(LabelOnGround label, Entity item, ClickSettings clickSettings)
             => MechanicClassifier.GetClickableMechanicId(label, item, clickSettings, _gameController, _worldItemMetadataPolicy, _inventoryInteractionPolicy);

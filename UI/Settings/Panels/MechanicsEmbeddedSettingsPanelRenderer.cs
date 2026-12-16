@@ -48,9 +48,6 @@ namespace ClickIt.UI.Settings.Panels
 
             else if (string.Equals(entryId, MechanicIds.SummoningCircles, StringComparison.OrdinalIgnoreCase))
             {
-                SettingsUiRenderHelpers.DrawToggleNodeControl(
-                    "Rocks##SummoningCirclesRocks", _settings.ClickSummoningCircles,
-                    "Click Summoning Circle rocks.", GetSettingTextColor(_settings.ClickSummoningCircles.Value));
                 if (_settings.ClickSummoningCircles.Value)
                 {
                     ImGui.Indent();
@@ -116,17 +113,13 @@ namespace ClickIt.UI.Settings.Panels
             }
             else if (string.Equals(entryId, MechanicIds.Harvest, StringComparison.OrdinalIgnoreCase))
             {
-                bool harvestEnabled = _settings.ClickHarvest.Value;
-                ImGui.BeginDisabled(!harvestEnabled);
                 SettingsUiRenderHelpers.DrawToggleNodeControl(
                     "Reroll to Target Specific Modifiers##HarvestRerollTargetMods",
                     _settings.HarvestRerollTargetMods,
-                    "Requires Harvest in the Click column.\n\nUpgrades normal and magic Harvest trees to rare,\nthen rerolls them using your chosen currency.\nAll enabled AND targets must match, plus at least one enabled OR target if present.",
-                    GetSettingTextColor(harvestEnabled && _settings.HarvestRerollTargetMods.Value));
-                ImGui.EndDisabled();
+                    "Requires Harvest Trees in the Click column.\n\nUpgrades normal and magic Harvest trees to rare,\nthen rerolls them using your chosen currency.\nAll enabled AND targets must match, plus at least one enabled OR target if present.",
+                    GetSettingTextColor(_settings.HarvestRerollTargetMods.Value));
                 if (_settings.HarvestRerollTargetMods.Value)
                 {
-                    ImGui.BeginDisabled(!harvestEnabled);
                     ImGui.Indent();
                     int method = Math.Clamp(_settings.HarvestRerollMethod.Value, 0, 1);
                     string[] methods = ["Chaos Orbs", "Scour > Alch"];
@@ -149,25 +142,20 @@ namespace ClickIt.UI.Settings.Panels
                         () => DrawHarvestTargets(true),
                         () => DrawHarvestTargets(false));
                     ImGui.Unindent();
-                    ImGui.EndDisabled();
                 }
-                if (!_settings.HarvestRerollTargetMods.Value || !harvestEnabled)
+                else
                 {
-                    ImGui.BeginDisabled(!harvestEnabled);
                     SettingsUiRenderHelpers.DrawToggleNodeControl(
                         "Identify > Scour > Alch if Magic##HarvestIdentifyScourAlchMagic",
                         _settings.HarvestIdentifyScourAlchMagic,
                         "When enabled, identify magic Harvest encounters, scour them to normal, then use an Alchemy Orb before opening them. Requires Scrolls of Wisdom, Orbs of Scouring, and Orbs of Alchemy in your inventory.",
-                        GetSettingTextColor(harvestEnabled && _settings.HarvestIdentifyScourAlchMagic.Value));
+                        GetSettingTextColor(_settings.HarvestIdentifyScourAlchMagic.Value));
                     SettingsUiRenderHelpers.DrawToggleNodeControl(
                         "Alch if Normal##HarvestAlchNormal",
                         _settings.HarvestAlchNormal,
                         "Use an Orb of Alchemy on Normal Harvest encounters before opening them.",
-                        GetSettingTextColor(harvestEnabled && _settings.HarvestAlchNormal.Value));
-                    ImGui.EndDisabled();
+                        GetSettingTextColor(_settings.HarvestAlchNormal.Value));
                 }
-                if (!harvestEnabled)
-                    SettingsUiRenderHelpers.DrawWrappedText("Enable Harvest Trees above to use these settings.", new Vector4(0.65f, 0.65f, 0.65f, 1f), 1f);
             }
 
             else if (string.Equals(entryId, MechanicIds.Blight, StringComparison.OrdinalIgnoreCase))
@@ -335,21 +323,11 @@ namespace ClickIt.UI.Settings.Panels
             }
         }
 
-        internal void DrawSharedFilterColumn(string entryId, bool moveToClick)
-        {
-            if (entryId == MechanicIds.Items)
-                _itemTypeFiltersPanelRenderer.DrawSharedColumn(moveToClick);
-            else if (entryId == MechanicIds.Strongboxes)
-                _strongboxFilterPanelRenderer.DrawSharedColumn(moveToClick);
-        }
+        internal (NumVector2 Min, NumVector2 Max) DrawSharedItemRows()
+            => _itemTypeFiltersPanelRenderer.DrawRows(embedded: true);
 
-        internal void PrepareSharedFilterColumns(string entryId)
-        {
-            if (entryId == MechanicIds.Items)
-                _itemTypeFiltersPanelRenderer.PrepareSharedColumns();
-            else if (entryId == MechanicIds.Strongboxes)
-                _strongboxFilterPanelRenderer.PrepareSharedColumns();
-        }
+        internal void PrepareSharedStrongboxColumns()
+            => _strongboxFilterPanelRenderer.PrepareSharedColumns();
 
         internal string[] GetStrongboxSections() => _strongboxFilterPanelRenderer.GetSharedSections();
 

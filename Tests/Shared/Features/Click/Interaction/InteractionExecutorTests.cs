@@ -125,6 +125,26 @@ namespace ClickIt.Tests.Features.Click.Interaction
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void LockedDispatcher_RunsFinalCheckOnceInsideInputDispatch()
+        {
+            var settings = new ClickItSettings();
+            bool insideDispatch = false;
+            int finalChecks = 0;
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true,
+                _ => new RectangleF(-32768, -32768, 65536, 65536),
+                dispatchInput: action => { insideDispatch = true; action(); insideDispatch = false; return true; });
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true);
+
+            bool result = dispatcher.PerformClick(new Vector2(50, 50), null, UnpausedInputController.Create(),
+                allowWhenHotkeyInactive: true, avoidCursorMove: true,
+                finalDispatchCheck: () => { insideDispatch.Should().BeTrue(); finalChecks++; return false; });
+
+            result.Should().BeFalse();
+            finalChecks.Should().Be(1);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void CursorMove_RejectsUnavailableForegroundInsideDispatch()
         {
             var settings = new ClickItSettings();

@@ -36,7 +36,14 @@ namespace ClickIt.UI.Settings
                 HashSet<string> source = moveToClick ? settings.ItemTypeBlacklistIds : settings.ItemTypeWhitelistIds;
                 if (moveToClick ? !settings.ClickItems.Value : settings.ClickItems.Value)
                     return true;
-                return ItemCategoryCatalog.All.AsValueEnumerable().Any(category => category.IsAvailable(isPoE2) && source.Contains(category.Id));
+                var opposite = moveToClick ? settings.ItemTypeWhitelistIds : settings.ItemTypeBlacklistIds;
+                var oppositeSubtypes = moveToClick ? settings.ItemTypeWhitelistSubtypeIds : settings.ItemTypeBlacklistSubtypeIds;
+                return ItemCategoryCatalog.All.AsValueEnumerable().Any(category => category.IsAvailable(isPoE2)
+                    && (source.Contains(category.Id) || (opposite.Contains(category.Id)
+                        && oppositeSubtypes.TryGetValue(category.Id, out var selected)
+                        && ClickItSettings.TryGetSubtypeDefinitions(category.Id, isPoE2, out var definitions)
+                        && ClickItSettings.HasActiveSubtypeSelection(definitions, selected)
+                        && definitions.AsValueEnumerable().Any(subtype => !selected.Contains(subtype.Id)))));
             }
         }
 
@@ -50,11 +57,28 @@ namespace ClickIt.UI.Settings
                 Dictionary<string, HashSet<string>> targetSubtypes = moveToClick ? settings.ItemTypeWhitelistSubtypeIds : settings.ItemTypeBlacklistSubtypeIds;
                 foreach (ItemCategoryDefinition category in ItemCategoryCatalog.All)
                 {
-                    if (!category.IsAvailable(isPoE2) || !source.Remove(category.Id))
+                    if (!category.IsAvailable(isPoE2))
+                        continue;
+                    if (target.Contains(category.Id) && targetSubtypes.TryGetValue(category.Id, out var targetSelection)
+                        && ClickItSettings.TryGetSubtypeDefinitions(category.Id, isPoE2, out var targetDefinitions)
+                        && ClickItSettings.HasActiveSubtypeSelection(targetDefinitions, targetSelection))
+                    {
+                        foreach (var subtype in targetDefinitions)
+                            targetSelection.Add(subtype.Id);
+                    }
+                    if (!source.Remove(category.Id))
                         continue;
                     target.Add(category.Id);
                     if (sourceSubtypes.Remove(category.Id, out HashSet<string>? subtypes))
+                    {
+                        if (ClickItSettings.TryGetSubtypeDefinitions(category.Id, isPoE2, out var definitions)
+                            && ClickItSettings.HasActiveSubtypeSelection(definitions, subtypes))
+                        {
+                            foreach (var subtype in definitions)
+                                subtypes.Add(subtype.Id);
+                        }
                         targetSubtypes[category.Id] = subtypes;
+                    }
                     else
                         targetSubtypes.Remove(category.Id);
                 }

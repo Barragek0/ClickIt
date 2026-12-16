@@ -23,6 +23,28 @@ namespace ClickIt.Tests.Features.Click
             events.Should().ContainSingle().Which.Stage.Should().Be("InitialWaveChestPending");
         }
 
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(false, 0)]
+        [DataRow(true, 1)]
+        public void PoE2Selector_StopsWhenWaveChestAppearsBeforeChoiceOrConfirmation(bool afterChoice, int expectedClicks)
+        {
+            int clicks = 0;
+            int checks = 0;
+            var label = CreateUltimatumLabel(options:
+            [
+                (new TestOptionElement(new RectangleF(10f, 20f, 30f, 40f)), "Stormcaller Runes III"),
+                (new TestOptionElement(new RectangleF(50f, 20f, 30f, 40f)), "Blood Mist"),
+                (new TestOptionElement(new RectangleF(90f, 20f, 30f, 40f)), "Stalking Shade")
+            ], beginButton: new TestOptionElement(new RectangleF(50f, 60f, 30f, 40f)));
+            var service = CreateService(settings: CreateInitialUltimatumEnabledSettings(),
+                performClick: (_, _, _) => clicks++,
+                hasVisibleWaveRewardChest: () => afterChoice ? clicks > 0 : ++checks > 1);
+
+            service.TryClickPreferredModifier(label, Vector2.Zero).Should().BeFalse();
+            clicks.Should().Be(expectedClicks);
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         [DataRow("Wager of Rarity", 0)]

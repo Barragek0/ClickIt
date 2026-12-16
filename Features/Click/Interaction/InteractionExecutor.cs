@@ -32,7 +32,8 @@ namespace ClickIt.Features.Click.Interaction
             IntervalKind interval = IntervalKind.Click,
             Func<Element?, bool>? validateSettledHover = null,
             bool allowWhenPaused = false,
-            Func<bool>? canDispatchClick = null)
+            Func<bool>? canDispatchClick = null,
+            Func<bool>? finalDispatchCheck = null)
         {
             bool captureTiming = reportDispatchTiming != null && captureDispatchTiming?.Invoke() != false;
             long initialStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
@@ -91,14 +92,21 @@ namespace ClickIt.Features.Click.Interaction
             }
 
             Func<bool>? dispatchCheck = validateSettledHover == null && expectedElement != null
-                ? () => canDispatchClick?.Invoke() != false && IsExpectedHoverCurrent(expectedElement, gameController, forceUiHoverVerification)
-                : canDispatchClick;
+                ? () => canDispatchClick?.Invoke() != false && finalDispatchCheck?.Invoke() != false && IsExpectedHoverCurrent(expectedElement, gameController, forceUiHoverVerification)
+                : finalDispatchCheck == null ? canDispatchClick : () => canDispatchClick?.Invoke() != false && finalDispatchCheck();
             Action click = _settings?.LeftHanded?.Value == true ? Mouse.RightClick : Mouse.LeftClick;
             double finalCheckMs = captureTiming ? Stopwatch.GetElapsedTime(finalCheckStart).TotalMilliseconds : 0;
-            long dispatchStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
+            long dispatchStart = Stopwatch.GetTimestamp();
+            long dispatchBytes = GC.GetAllocatedBytesForCurrentThread();
+            double dispatchSleep = ClickPipelineTiming.ReadSleepTimeMs();
             long inputSentAt = 0;
             Action actualClick = !captureTiming ? click : () => { inputSentAt = Stopwatch.GetTimestamp(); click(); };
-            if (!DispatchInput(actualClick, dispatchCheck))
+            bool dispatched = DispatchInput(actualClick, dispatchCheck);
+            double dispatchMs = Stopwatch.GetElapsedTime(dispatchStart).TotalMilliseconds;
+            _performanceMonitor.RecordBreakdownStage(ProcessingSection.Click, PerformanceMonitor.ClickDispatchStageIndex,
+                GC.GetAllocatedBytesForCurrentThread() - dispatchBytes,
+                SystemMath.Max(0, dispatchMs - (ClickPipelineTiming.ReadSleepTimeMs() - dispatchSleep)));
+            if (!dispatched)
             {
                 RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
                 swTotal.Stop();
@@ -107,7 +115,6 @@ namespace ClickIt.Features.Click.Interaction
 
             if (captureTiming)
             {
-                double dispatchMs = Stopwatch.GetElapsedTime(dispatchStart).TotalMilliseconds;
                 reportDispatchTiming!($"initial={initialMs:0.000}ms prepare={prepareMs:0.000}ms finalCheck={finalCheckMs:0.000}ms dispatch={dispatchMs:0.000}ms (prepare includes hover settle)", inputSentAt);
             }
 

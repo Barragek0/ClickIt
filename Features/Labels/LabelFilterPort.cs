@@ -34,6 +34,9 @@ namespace ClickIt.Features.Labels
         public string? GetMechanicIdForLabel(LabelOnGround? label)
             => LabelMechanicResolutionService.GetMechanicIdForLabel(label);
 
+        public Func<LabelOnGround, Entity, string?> CreateMechanicScan()
+            => LabelMechanicResolutionService.CreateMechanicScan();
+
         public string? GetMechanicIdForLabelInContext(LabelOnGround? label, IReadOnlyList<LabelOnGround>? labels)
             => LabelMechanicResolutionService.GetMechanicIdForLabel(label, labels);
 

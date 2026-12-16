@@ -18,6 +18,13 @@ namespace ClickIt.Features.Click.Selection
     {
         private readonly OffscreenTraversalTargetResolverDependencies _dependencies = dependencies;
 
+        internal void PrepareForFirstUse()
+        {
+            RuntimeMethodPreparation.Prepare((Func<Entity?>)ResolveNearestOffscreenWalkTarget);
+            RuntimeMethodPreparation.Prepare((Func<TraversalProbe, Entity?>)ResolveNearestOffscreenWalkTargetCore);
+            RuntimeMethodPreparation.Prepare((Func<TraversalProbe, (Entity?, string?)>)ResolveNearestOffscreenLabelBackedTarget);
+        }
+
         // EntityEventHub retains offscreen structures with one subscription and one path read per event. Their live state is re-read during resolution. Cursed Currency is checked ahead of the short cached result so an unrelated sticky walk cannot continue once an Ultimatum target appears.
         private Entity? _cachedWalkTarget;
         private long _cachedWalkTargetAtMs;
@@ -377,7 +384,10 @@ namespace ClickIt.Features.Click.Selection
             int rejectedShouldContinue = 0;
             int rejectedFullyOverlapped = 0;
             bool? delveEncounterActive = MechanicClassifier.GetDelveStrongboxEncounterActive(_dependencies.GameController, labels);
+            bool? delveEncounterComplete = null;
+            Func<LabelOnGround, Entity, string?> resolveMechanic = _dependencies.LabelInteractionPort.CreateMechanicScan();
             Entity? best = null;
+            LabelOnGround? bestLabel = null;
             string? bestMechanicId = null;
             MechanicRank bestRank = default;
             bool hasBestRank = false;
@@ -418,7 +428,7 @@ namespace ClickIt.Features.Click.Selection
                     continue;
                 }
 
-                string? mechanicId = _dependencies.LabelInteractionPort.GetMechanicIdForLabel(label);
+                string? mechanicId = resolveMechanic(label, entity);
                 if (string.IsNullOrWhiteSpace(mechanicId))
                 {
                     rejectedNoMechanic++;
@@ -428,7 +438,8 @@ namespace ClickIt.Features.Click.Selection
                     continue;
                 if (!_dependencies.LabelInteraction.CanSelectLabel(label, mechanicId))
                     continue;
-                if ((MechanicClassifier.IsLockedDelveChest(entity, delveEncounterActive.HasValue) && !MechanicClassifier.HasVisibleDelveCompletionLabel(labels))
+                if ((MechanicClassifier.IsLockedDelveChest(entity, delveEncounterActive.HasValue)
+                        && !(delveEncounterComplete ??= MechanicClassifier.HasVisibleDelveCompletionLabel(labels)))
                     || (probe.IsFallback && MechanicIds.GetFallbackTier(mechanicId) >= probe.FallbackTier)
                     || ((probe.IsFallback || delveEncounterActive.HasValue) && MechanicClassifier.IsLockedStrongbox(entity, delveEncounterActive)))
                     continue;
@@ -440,15 +451,20 @@ namespace ClickIt.Features.Click.Selection
                 }
 
                 MechanicRank rank = CandidateRankingEngine.BuildRank(distance, mechanicId, mechanicPriorityContext);
-                _ = OffscreenTargetRanker.TryPromoteRankedCandidate(
+                if (OffscreenTargetRanker.TryPromoteRankedCandidate(
                     ref best,
                     ref bestMechanicId,
                     ref bestRank,
                     ref hasBestRank,
                     entity,
                     mechanicId,
-                    rank);
+                    rank))
+                    bestLabel = label;
             }
+
+            // Ranking shares a settings snapshot, while the selected label still uses current settings.
+            if (bestLabel != null && _dependencies.LabelInteractionPort.GetMechanicIdForLabel(bestLabel) != bestMechanicId)
+                return (null, null);
 
             _dependencies.DebugLog?.Invoke(string.Format("[TraversalResolver] Label scan done: total={0} noEntity={1} dist={2} supp={3} noMech={4} skipCont={5} overlapped={6} best={7}",
                     labels.Count, rejectedNoEntity, rejectedDistance, rejectedSuppressed,

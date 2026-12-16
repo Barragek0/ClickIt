@@ -60,6 +60,15 @@ namespace ClickIt.Shared.Diagnostics
         internal const int ClickResolveStageIndex = 4;
         internal const int ClickInputStageIndex = 5;
         internal const int ClickPostStageIndex = 6;
+        internal const int ClickTraversalStageIndex = 7;
+        internal const int ClickMechanicActionStageIndex = 8;
+        internal const int ClickBlightActionStageIndex = 9;
+        internal const int ClickSpecialLabelStageIndex = 10;
+        internal const int ClickAftermathStageIndex = 11;
+        internal const int ClickReadinessStageIndex = 12;
+        internal const int ClickActivationStageIndex = 13;
+        internal const int ClickDispatchStageIndex = 14;
+        internal const int ClickDebugStageIndex = 15;
         private readonly FpsTracker _fpsTracker = new();
         private readonly RenderSectionMetricsStore _renderSectionMetrics = new();
         private readonly ProcessingSectionMetricsStore _processingMetrics = new();
@@ -80,10 +89,14 @@ namespace ClickIt.Shared.Diagnostics
             [ProcessingSection.Blight] = new BreakdownStageStore(trackTiming: true, "Scan", "Events"),
             [ProcessingSection.Altar] = new BreakdownStageStore(trackTiming: true, "Labels", "Build"),
             [ProcessingSection.Strongbox] = new BreakdownStageStore(trackTiming: true, "Metadata", "Resolve", "Scan"),
-            [ProcessingSection.Click] = new BreakdownStageStore(trackTiming: true, "Context", "MechanicScan", "LabelScan", "Rank", "Resolve", "Input", "Post"),
+            [ProcessingSection.Click] = new BreakdownStageStore(trackTiming: true, "Context", "MechanicScan", "LabelScan", "Rank",
+                "Resolve", "Input", "Post", "Traversal", "Mechanic actions", "Blight actions", "Special labels", "After click",
+                "Readiness", "Activation to step", "Dispatch", "Click debug"),
         };
 
         private readonly Stopwatch _mainTimer = new();
+        private long _startupTimestamp;
+        internal double? ClickStartupPreparationMs { get; set; }
         private readonly Stopwatch _secondTimer = new();
 
         // Input safety timing
@@ -256,7 +269,10 @@ namespace ClickIt.Shared.Diagnostics
                 GetMemorySnapshot(),
                 GetBreakdownStats(),
                 ClickSleepTiming: new TimingMetricsSnapshot(clickSleepStats.LastMs, clickSleepStats.AverageMs, clickSleepStats.MaxMs, clickSleepStats.SampleCount),
-                Intervals: _intervalTiming.GetSnapshots());
+                Intervals: _intervalTiming.GetSnapshots(),
+                PluginUptimeSeconds: Volatile.Read(ref _startupTimestamp) is long startup && startup > 0
+                    ? Stopwatch.GetElapsedTime(startup).TotalSeconds : null,
+                ClickStartupPreparationMs: ClickStartupPreparationMs);
         }
 
         internal void RecordFpsSample(double fps)
@@ -356,6 +372,7 @@ namespace ClickIt.Shared.Diagnostics
 
         public void Start()
         {
+            Interlocked.CompareExchange(ref _startupTimestamp, Stopwatch.GetTimestamp(), 0);
             _mainTimer.Start();
             _secondTimer.Start();
             _lastRenderTimer.Start();

@@ -168,20 +168,16 @@ namespace ClickIt.Features.Click.Interaction
                     float sampleX = targetRect.Left + ((x + 0.5f) * stepX);
                     Vector2 candidate = new(sampleX, sampleY);
 
-                    if (blockedAreas != null && blockedAreas.Count > 0 && IsPointBlocked(candidate, blockedAreas))
-                        continue;
-
-                    if (isAllowedPoint != null && !isAllowedPoint(candidate))
-                        continue;
-
                     float dx = candidate.X - clampedPreferred.X;
                     float dy = candidate.Y - clampedPreferred.Y;
                     float distanceSq = (dx * dx) + (dy * dy);
-                    if (distanceSq < bestDistanceSq)
-                    {
-                        bestDistanceSq = distanceSq;
-                        best = candidate;
-                    }
+                    if (!(distanceSq < bestDistanceSq)
+                        || (blockedAreas != null && blockedAreas.Count > 0 && IsPointBlocked(candidate, blockedAreas))
+                        || (isAllowedPoint != null && !isAllowedPoint(candidate)))
+                        continue;
+
+                    bestDistanceSq = distanceSq;
+                    best = candidate;
                 }
             }
 

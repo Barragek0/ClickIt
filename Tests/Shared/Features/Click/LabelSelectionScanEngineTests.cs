@@ -97,6 +97,27 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void FreshWaveChestCheck_RejectsUnreadableLabelsAndViewportButAllowsOffscreenChest()
+        {
+            var label = CreateWaveLabel();
+            label.Label = new WaveElementProbe { Rect = new RectangleF(10f, 20f, 30f, 40f) };
+            var selection = new FakeLabelSelectionService((allLabels, index, _) => allLabels?[index], _ => MechanicIds.UltimatumWaveRewardChest);
+            var unavailable = CreateEngine(labelInteractionPort: new FakeLabelInteractionPort(_ => MechanicIds.UltimatumWaveRewardChest),
+                labelSelectionService: selection, getViewport: () => throw new InvalidOperationException("unreadable"));
+            unavailable.TryGetVisibleUltimatumWaveRewardChest([label], out _).Should().BeFalse();
+            unavailable.TryGetVisibleUltimatumWaveRewardChest([null!], out _).Should().BeFalse();
+
+            var engine = CreateEngine(labelInteractionPort: new FakeLabelInteractionPort(_ => MechanicIds.UltimatumWaveRewardChest),
+                labelSelectionService: selection, getViewport: () => new RectangleF(0, 0, 800, 600));
+            engine.TryGetVisibleUltimatumWaveRewardChest([label], out bool found).Should().BeTrue();
+            found.Should().BeTrue();
+            ((WaveElementProbe)label.Label!).Rect = new RectangleF(1000, 1000, 30, 40);
+            engine.TryGetVisibleUltimatumWaveRewardChest([label], out found).Should().BeTrue();
+            found.Should().BeFalse();
+        }
+
+        [TestMethod]
         public void ResolveNextLabelCandidate_SkipsLockedStrongboxLabel()
         {
             LabelOnGround locked = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));

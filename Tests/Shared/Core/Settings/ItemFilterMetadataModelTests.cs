@@ -227,6 +227,58 @@ namespace ClickIt.Tests.Core.Settings
             settings.ItemTypeBlacklistIds.Should().NotContain("currency");
         }
 
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        [TestCategory("Regression")]
+        public void WombgiftTransfer_MovesOnlySelectedSubtypeAndFollowsTheLastOne(bool initiallyClicks)
+        {
+            const string category = "wombgifts";
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            settings.ItemTypeWhitelistIds.Remove(category);
+            settings.ItemTypeBlacklistIds.Remove(category);
+            (initiallyClicks ? settings.ItemTypeWhitelistIds : settings.ItemTypeBlacklistIds).Add(category);
+            ClickItSettings.TryGetSubtypeDefinitions(category, out var definitions).Should().BeTrue();
+            var panel = new ItemTypeFiltersPanelRenderer(settings);
+            string[] firstMetadata = [.. definitions[0].GetMetadataIdentifiers(HostGame.IsPoE2)];
+            string[] otherMetadata = [.. definitions[1].GetMetadataIdentifiers(HostGame.IsPoE2)];
+
+            panel.MoveSubtype(category, definitions[0].Id, !initiallyClicks);
+            var (click, dontClick) = settings.GetItemTypeMetadataIdentifiers();
+            (initiallyClicks ? dontClick : click).Should().Contain(firstMetadata);
+            (initiallyClicks ? click : dontClick).Should().NotContain(firstMetadata).And.Contain(otherMetadata);
+            (initiallyClicks ? settings.ItemTypeWhitelistIds : settings.ItemTypeBlacklistIds).Should().Contain(category);
+
+            foreach (var subtype in definitions.Skip(1))
+                panel.MoveSubtype(category, subtype.Id, !initiallyClicks);
+            (initiallyClicks ? settings.ItemTypeBlacklistIds : settings.ItemTypeWhitelistIds).Should().Contain(category);
+            (click, dontClick) = settings.GetItemTypeMetadataIdentifiers();
+            (initiallyClicks ? dontClick : click).Should().Contain(firstMetadata).And.Contain(otherMetadata);
+            (initiallyClicks ? click : dontClick).Should().NotContain(firstMetadata).And.NotContain(otherMetadata);
+
+            panel.MoveSubtype(category, definitions[0].Id, initiallyClicks);
+            (click, dontClick) = settings.GetItemTypeMetadataIdentifiers();
+            (initiallyClicks ? click : dontClick).Should().Contain(firstMetadata).And.NotContain(otherMetadata);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void WombgiftColumns_UseCatalogOrderAndIgnoreSelectionsForUnavailableSubtypes()
+        {
+            ClickItSettings.TryGetSubtypeDefinitions("wombgifts", out var definitions).Should().BeTrue();
+            string otherHostSubtype = HostGame.IsPoE2 ? "mysterious-wombgift" : "ornate-wombgift";
+            HashSet<string> selected = new(StringComparer.OrdinalIgnoreCase) { otherHostSubtype };
+            var sides = ItemTypeFiltersPanelRenderer.SplitSubtypes(definitions, selected, true);
+            sides.Click.Should().Equal(definitions);
+            sides.DontClick.Should().BeEmpty();
+
+            selected.Add(definitions[^1].Id.ToUpperInvariant());
+            sides = ItemTypeFiltersPanelRenderer.SplitSubtypes(definitions, selected, false);
+            sides.Click.Should().Equal(definitions.Take(definitions.Length - 1));
+            sides.DontClick.Should().ContainSingle().Which.Should().Be(definitions[^1]);
+        }
+
         [TestMethod]
         public void StrongboxMetadata_HidesOtherGameRulesWithoutDeletingSavedIds()
         {

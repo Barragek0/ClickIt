@@ -8,14 +8,7 @@ namespace ClickIt.Features.Labels.Classification
         internal static void PrepareForFirstUse()
         {
             Func<LabelOnGround, Entity, ClickSettings, GameController?, IWorldItemMetadataPolicy, InventoryInteractionPolicy, string?> classifier = GetClickableMechanicId;
-            try
-            {
-                System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(classifier.Method.MethodHandle);
-            }
-            catch (NotSupportedException)
-            {
-                // Runtimes without explicit preparation can compile on first use.
-            }
+            RuntimeMethodPreparation.Prepare(classifier);
         }
 
         private const string BlightCystPathMarker = "Chests/Blight";
@@ -178,6 +171,14 @@ namespace ClickIt.Features.Labels.Classification
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && path.Contains(MechanicIds.ExpeditionEncounterPath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickExpeditionShatterRemnants ? MechanicIds.ExpeditionShatterRemnants : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.StoneAltarPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickStoneAltar ? MechanicIds.StoneAltar : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.PrecursorRelayPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickPrecursorRelay ? MechanicIds.PrecursorRelay : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && path.Contains(MechanicIds.SummoningCircleRunesPath, StringComparison.OrdinalIgnoreCase))

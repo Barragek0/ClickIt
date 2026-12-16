@@ -122,6 +122,8 @@ namespace ClickIt.Shared.Game
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.LumeriusLootPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.TheBeastLootPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.ExpeditionEncounterPath, StringComparison.OrdinalIgnoreCase))
+                || (HostGame.IsPoE2 && path.Contains(MechanicIds.StoneAltarPath, StringComparison.OrdinalIgnoreCase))
+                || (HostGame.IsPoE2 && path.Contains(MechanicIds.PrecursorRelayPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && MechanicClassifier.IsCampaignStrongboxPath(path))
                 || (HostGame.IsPoE2 && MechanicClassifier.IsAbandonedPrisonLeverPath(path))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.AbandonedPrisonRiotArmamentsPath, StringComparison.OrdinalIgnoreCase))

@@ -12,6 +12,24 @@ internal enum PerfBreakdownKind
 // Single source of truth for the performance tables; every surface (ImGui debug box, in-game overlay, clipboard dump) iterates the same row list so the section set, order, and labels cannot drift apart.
 internal static class PerformanceTableRows
 {
+    internal const string ClickProcessingLabel = "Processing";
+    internal const string CoroutineTitle = "Coroutine ms/f";
+
+    internal static IReadOnlyList<BreakdownStageSnapshot> GetClickPhases(PerformanceMetricsSnapshot perf)
+        => perf.Breakdowns?.TryGetValue(ProcessingSection.Click, out BreakdownStats stages) == true ? stages.Stages : [];
+
+    internal static bool TryGetClickPhaseTiming(int index, BreakdownStageSnapshot stage, out TimingMetricsSnapshot timing)
+    {
+        // Activation-to-step measures time waiting for the scheduler, outside coroutine execution.
+        timing = default;
+        if (index == PerformanceMonitor.ClickActivationStageIndex || stage.Time.MaxMs <= 0)
+            return false;
+
+        timing = new TimingMetricsSnapshot(stage.Time.LastMs, stage.Time.AvgMs, stage.Time.MaxMs,
+            SampleCount: 1, AveragePeriodMs: stage.Allocation.SamplePeriodMs.GetValueOrDefault());
+        return true;
+    }
+
     // Render ms/f table: whole-frame row followed by every render section, in display order.
     public static readonly (string Label, Func<PerformanceMetricsSnapshot, TimingMetricsSnapshot> Get)[] Render =
     [
@@ -50,7 +68,7 @@ internal static class PerformanceTableRows
         ("Altar", p => p.AltarCoroutine, false),
         ("Blight", p => p.BlightCoroutine, false),
         ("Click", p => p.ClickCoroutine, false),
-        ("Processing", p => p.GetProcessingSection(ProcessingSection.Click), true),
+        (ClickProcessingLabel, p => p.GetProcessingSection(ProcessingSection.Click), true),
         ("Sleep", p => p.ClickSleepTiming, true),
         ("Flare", p => p.FlareCoroutine, false),
         ("Label Overlay", p => p.LabelOverlayCoroutine, false),

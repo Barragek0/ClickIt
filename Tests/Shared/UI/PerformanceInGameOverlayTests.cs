@@ -21,14 +21,47 @@ public class PerformanceInGameOverlayTests
         second.GetPendingTextSnapshot().Should().Equal(first.GetPendingTextSnapshot());
     }
 
-    private static OverlayRenderContext CreateContext(DeferredDrawQueue textQueue)
+    private static OverlayRenderContext CreateContext(DeferredDrawQueue textQueue, ClickItSettings? settings = null)
         => new(
-            new ClickItSettings(),
+            settings ?? new ClickItSettings(),
             GameController: null,
             Graphics: null,
             WindowArea: default,
             Labels: null,
             textQueue);
+
+    [DataTestMethod]
+    [DataRow(PerformanceTableVisibility.Render, "Render ms/f")]
+    [DataRow(PerformanceTableVisibility.Coroutine, "Coroutine ms/f")]
+    [DataRow(PerformanceTableVisibility.Dlr, "DLR est. ms/f")]
+    [DataRow(PerformanceTableVisibility.Interval, "Interval ms")]
+    [DataRow(PerformanceTableVisibility.Processing, "Process ms/run")]
+    [DataRow(PerformanceTableVisibility.Allocations, "GC byte/s*")]
+    [TestCategory("Regression")]
+    public void Draw_RefreshesCachedTablesWhenVisibilityChanges(PerformanceTableVisibility table, string header)
+    {
+        var settings = new ClickItSettings();
+        var monitor = new PerformanceMonitor(settings);
+        monitor.RecordFpsSample(120);
+        var overlay = new PerformanceInGameOverlay(monitor.GetDebugSnapshot);
+        var shown = new DeferredDrawQueue();
+        overlay.Draw(CreateContext(shown, settings));
+        shown.GetPendingTextSnapshot().Should().Contain(header);
+
+        settings.VisiblePerformanceTables &= ~table;
+        var hidden = new DeferredDrawQueue();
+        overlay.Draw(CreateContext(hidden, settings));
+        string[] hiddenText = hidden.GetPendingTextSnapshot();
+        hiddenText.Should().NotContain(header);
+        hiddenText.Count(line => line == "Last").Should().Be(5);
+
+        var restored = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(settings))!;
+        restored.VisiblePerformanceTables.Should().Be(settings.VisiblePerformanceTables);
+        restored.VisiblePerformanceTables |= table;
+        var shownAgain = new DeferredDrawQueue();
+        overlay.Draw(CreateContext(shownAgain, restored));
+        shownAgain.GetPendingTextSnapshot().Should().Contain(header);
+    }
 
     [TestMethod]
     public void Draw_EnqueuesTableRows_WhenFpsDataPresent()

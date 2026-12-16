@@ -4,6 +4,17 @@ namespace ClickIt.Tests.Features.Skills;
 public sealed class VaalMoltenShellPolicyTests
 {
     [TestMethod]
+    [TestCategory("Settings")]
+    public void CooldownSkills_AreDisabledByDefaultAndIndependent()
+    {
+        var settings = new ClickItSettings();
+        settings.OrderToMeEnabled.Value.Should().BeFalse();
+        settings.ConvocationEnabled.Value.Should().BeFalse();
+        settings.OrderToMeEnabled.Value = true;
+        settings.ConvocationEnabled.Value.Should().BeFalse();
+    }
+
+    [TestMethod]
     public void Settings_DefaultToLifeAndMagicRareUniqueMonsterConditions()
     {
         var settings = new ClickItSettings();

@@ -26,6 +26,7 @@ namespace ClickIt.Tests.UI
         [DataTestMethod]
         [DataRow("items")]
         [DataRow("strongboxes")]
+        [DataRow(MechanicIds.Essences)]
         [TestCategory("Regression")]
         public void SharedFilterExpansion_HighlightsBothRowsAndClosesFromEitherSide(string rowId)
         {
@@ -46,6 +47,41 @@ namespace ClickIt.Tests.UI
                 ((bool)expanded.Invoke(renderer, [click, rowId])!).Should().BeFalse();
                 ((bool)expanded.Invoke(renderer, [dontClick, rowId])!).Should().BeFalse();
             }
+        }
+
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [TestCategory("Regression")]
+        public void OneSidedMechanicGroup_OnlyShowsAnInactiveHeaderOnTheEmptySideWhileExpanded(bool click)
+        {
+            var settings = new ClickItSettings();
+            var group = new MechanicToggleGroupEntry("doors", "Doors");
+            var entries = settings.GetMechanicTableEntries().Where(entry => entry.GroupId == group.Id
+                && MechanicSettingsVisibility.IsVisible(entry, HostGame.IsPoE2)).ToArray();
+            ClickItSettings.SetMechanicGroupState(group.Id, entries, click);
+            foreach (bool moveToClick in new[] { false, true })
+            {
+                bool hasActions = ClickItSettings.ShouldRenderMechanicGroup(group, entries, moveToClick, "");
+                bool populated = moveToClick != click;
+                SettingsUiRenderHelpers.GetExpandableTransferRowState(hasActions, false).Should().Be((populated, populated));
+                SettingsUiRenderHelpers.GetExpandableTransferRowState(hasActions, true).Should().Be((true, populated));
+            }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void Doors_UsesPlainActionRowsForOtherAndAlvaTemple()
+        {
+            var settings = new ClickItSettings();
+            var group = new MechanicToggleGroupEntry("doors", "Doors");
+            var entries = settings.GetMechanicTableEntries().Where(entry => entry.GroupId == group.Id
+                && MechanicSettingsVisibility.IsVisible(entry, HostGame.IsPoE2)).ToList();
+            var sections = MechanicsTablePanelRenderer.BuildMechanicActionSections(group, entries, "");
+            var plain = sections.Single(section => section.Name.Length == 0).Entries;
+            plain.Select(entry => entry.DisplayName).Should().Equal(HostGame.IsPoE2 ? ["Other"] : new[] { "Other", "Alva Temple" });
+            sections.Where(section => section.Name.Length > 0).Select(section => section.Name)
+                .Should().Equal(HostGame.IsPoE2 ? ["Abyss", "Conquerors"] : Array.Empty<string>());
         }
 
         [DataTestMethod]
@@ -108,6 +144,32 @@ namespace ClickIt.Tests.UI
             ClickItSettings.SetMechanicGroupState("expedition", [entry], false);
             settings.ClickExpeditionShatterRemnants.Value.Should().BeFalse();
             ClickItSettings.ShouldRenderMechanicGroup(group, [entry], true, "").Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void MiscellaneousGroup_ControlsBothIndependentActions()
+        {
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.StoneAltar);
+            var relay = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.PrecursorRelay);
+            var group = new MechanicToggleGroupEntry("miscellaneous", "Miscellaneous");
+            entry.DisplayName.Should().Be("Stone Altar");
+            entry.GroupId.Should().Be(group.Id);
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            relay.DisplayName.Should().Be("Precursor Relay");
+            relay.Tooltip.Should().Contain("Atlas point");
+            relay.DefaultEnabled.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(relay, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(relay, false).Should().BeFalse();
+            ClickItSettings.ShouldRenderMechanicGroup(group, [entry, relay], false, "").Should().BeTrue();
+            ClickItSettings.SetMechanicGroupState(group.Id, [entry, relay], false);
+            settings.ClickStoneAltar.Value.Should().BeFalse();
+            settings.ClickPrecursorRelay.Value.Should().BeFalse();
+            ClickItSettings.ShouldRenderMechanicGroup(group, [entry, relay], true, "").Should().BeTrue();
         }
         [TestMethod]
         [TestCategory("Settings")]
@@ -256,6 +318,44 @@ namespace ClickIt.Tests.UI
             MechanicsTablePanelRenderer.IsSharedFilterVisible(entries, rowId, "no matching mechanic xyz").Should().BeFalse();
         }
 
+        [DataTestMethod]
+        [DataRow(3, 0, 6, 2, true, 3, 1)]
+        [DataRow(3, 0, 6, 2, false, 0, 0)]
+        [DataRow(-1, 2, 4, 5, true, 2, 2)]
+        [DataRow(2, -1, 4, 0, true, 2, 0)]
+        [TestCategory("Regression")]
+        public void ExpandedItemCategory_KeepsClickedSlotAndReservesSpaceAcrossBothColumns(
+            int clickIndex, int dontClickIndex, int clickCount, int dontClickCount, bool anchorClick, int expectedClick, int expectedDontClick)
+        {
+            ItemTypeFiltersPanelRenderer.GetExpandedSplit(clickIndex, dontClickIndex, clickCount, dontClickCount, anchorClick)
+                .Should().Be((expectedClick, expectedDontClick));
+        }
+
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        [TestCategory("Regression")]
+        public void ItemsRow_AccountsForMixedSubtypesWhenMovingTheWholeGroup(bool moveToClick)
+        {
+            const string category = "wombgifts";
+            var settings = new ClickItSettings();
+            settings.ItemTypeWhitelistIds.Clear();
+            settings.ItemTypeBlacklistIds.Clear();
+            settings.ItemTypeWhitelistSubtypeIds.Clear();
+            settings.ItemTypeBlacklistSubtypeIds.Clear();
+            settings.ClickItems.Value = moveToClick;
+            var target = moveToClick ? settings.ItemTypeWhitelistIds : settings.ItemTypeBlacklistIds;
+            var subtypeSelections = moveToClick ? settings.ItemTypeWhitelistSubtypeIds : settings.ItemTypeBlacklistSubtypeIds;
+            target.Add(category);
+            ClickItSettings.TryGetSubtypeDefinitions(category, out var definitions).Should().BeTrue();
+            subtypeSelections[category] = new(StringComparer.OrdinalIgnoreCase) { definitions[0].Id };
+
+            MechanicSettingsVisibility.ShouldRenderItemsRow(settings, moveToClick, "", HostGame.IsPoE2).Should().BeTrue();
+            MechanicSettingsVisibility.MoveVisibleItemCategories(settings, moveToClick, HostGame.IsPoE2);
+            MechanicSettingsVisibility.ShouldRenderItemsRow(settings, moveToClick, "", HostGame.IsPoE2).Should().BeFalse();
+            subtypeSelections[category].Should().BeEquivalentTo(definitions.Select(subtype => subtype.Id));
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void SharedFilterVisibility_EnumeratesReadOnlyEntries()
@@ -355,9 +455,15 @@ namespace ClickIt.Tests.UI
             dontClick.Should().Equal(shrine, basic);
         }
 
-        [TestMethod]
+        [DataTestMethod]
+        [DataRow("basic-chests")]
+        [DataRow("doors")]
+        [DataRow("heist")]
+        [DataRow("delve")]
+        [DataRow("harvest")]
+        [DataRow("ritual-altars")]
         [TestCategory("Settings")]
-        public void BasicChestExpansion_IsSharedBetweenColumnsOnlyForPoE2()
+        public void MechanicGroupExpansion_IsSharedBetweenColumns(string groupId)
         {
             var settings = new ClickItSettings();
             var renderer = new MechanicsTablePanelRenderer(settings, null!);
@@ -366,11 +472,33 @@ namespace ClickIt.Tests.UI
             var expanded = type.GetMethod("IsExpandedMechanicTableRow", BindingFlags.Instance | BindingFlags.NonPublic)!;
             const string click = "Click##Mechanics";
             const string dontClick = "DontClick##Mechanics";
-            toggle.Invoke(renderer, [click, "basic-chests"]);
-            ((bool)expanded.Invoke(renderer, [click, "basic-chests"])!).Should().BeTrue();
-            ((bool)expanded.Invoke(renderer, [dontClick, "basic-chests"])!).Should().Be(HostGame.IsPoE2);
-            toggle.Invoke(renderer, [dontClick, "basic-chests"]);
-            ((bool)expanded.Invoke(renderer, [dontClick, "basic-chests"])!).Should().Be(!HostGame.IsPoE2);
+            toggle.Invoke(renderer, [click, groupId]);
+            ((bool)expanded.Invoke(renderer, [click, groupId])!).Should().BeTrue();
+            ((bool)expanded.Invoke(renderer, [dontClick, groupId])!).Should().BeTrue();
+            toggle.Invoke(renderer, [dontClick, groupId]);
+            ((bool)expanded.Invoke(renderer, [click, groupId])!).Should().BeFalse();
+            ((bool)expanded.Invoke(renderer, [dontClick, groupId])!).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void GroupTransfers_LeaveDependentAndNonClickSettingsAlone()
+        {
+            var settings = new ClickItSettings();
+            settings.RevealDelveMap.Value = true;
+            settings.HarvestRerollTargetMods.Value = true;
+            settings.ClickSummoningCircleRunes.Value = true;
+            var entries = settings.GetMechanicTableEntries();
+
+            foreach (var group in new[] { "delve", "harvest", MechanicIds.SummoningCircles })
+                ClickItSettings.SetMechanicGroupState(group, entries, false);
+
+            settings.RevealDelveMap.Value.Should().BeTrue();
+            settings.HarvestRerollTargetMods.Value.Should().BeTrue();
+            settings.ClickSummoningCircleRunes.Value.Should().BeTrue();
+            settings.ClickSummoningCircles.Value.Should().BeFalse();
+            settings.ClickHarvest.Value.Should().BeFalse();
+            settings.HarvestBossSeeds.Value.Should().BeFalse();
         }
 
         [DataTestMethod]
@@ -551,8 +679,73 @@ namespace ClickIt.Tests.UI
         public void CommonMechanics_KeepTheirSubmenus()
         {
             var method = typeof(MechanicsTablePanelRenderer).GetMethod("HasMechanicEntrySubmenu", BindingFlags.Static | BindingFlags.NonPublic)!;
-            foreach (string id in new[] { MechanicIds.Items, MechanicIds.Essences, MechanicIds.Strongboxes, MechanicIds.SummoningCircles })
+            foreach (string id in new[] { MechanicIds.Items, MechanicIds.Essences, MechanicIds.Strongboxes })
                 ((bool)method.Invoke(null, [id])!).Should().BeTrue(id);
+        }
+
+        [DataTestMethod]
+        [DataRow("doors", "Doors", 2, 3)]
+        [DataRow("heist", "Heist", 4, 0)]
+        [DataRow("ritual-altars", "Ritual", 2, 2)]
+        [DataRow("settlers", "Settlers", 7, 0)]
+        [DataRow("delve", "Delve", 5, 0)]
+        [DataRow("harvest", "Harvest", 2, 0)]
+        [DataRow("blight", "Blight", 2, 0)]
+        [DataRow("betrayal", "Betrayal", 2, 0)]
+        [DataRow("simulacrum", "Simulacrum", 1, 0)]
+        [DataRow("fates", "Fates", 1, 0)]
+        [DataRow("altars", "Altars", 2, 0)]
+        [DataRow("ultimatum", "Ultimatum", 3, 5)]
+        [DataRow("conquerors", "Conquerors", 0, 2)]
+        [DataRow("expedition", "Expedition", 0, 1)]
+        [DataRow("miscellaneous", "Miscellaneous", 0, 2)]
+        [DataRow(MechanicIds.SummoningCircles, "Summoning Circles", 0, 1)]
+        [TestCategory("Regression")]
+        public void SharedMechanicActions_PartitionEveryVisibleActionOnce(string id, string name, int poe1, int poe2)
+        {
+            var settings = new ClickItSettings();
+            var group = new MechanicToggleGroupEntry(id, name);
+            var visible = settings.GetMechanicTableEntries().Where(entry => MechanicSettingsVisibility.IsVisible(entry, HostGame.IsPoE2)).ToArray();
+            var entries = visible.Where(entry => entry.GroupId == id).ToList();
+            var sections = MechanicsTablePanelRenderer.BuildMechanicActionSections(group, entries, "");
+            var actions = sections.SelectMany(section => section.Entries).ToArray();
+            actions.Should().OnlyHaveUniqueItems().And.BeEquivalentTo(entries);
+            actions.Should().HaveCount(HostGame.IsPoE2 ? poe2 : poe1);
+            MechanicsTablePanelRenderer.IsSharedFilterVisible(visible, id, "").Should().Be(actions.Length > 0);
+
+            for (int i = 0; i < actions.Length; i++)
+                actions[i].Node.Value = i % 2 == 0;
+            var (click, dontClick) = MechanicsTablePanelRenderer.SplitChestSectionEntries(actions);
+            click.Should().Equal(actions.Where(entry => entry.Node.Value));
+            dontClick.Should().Equal(actions.Where(entry => !entry.Node.Value));
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void HarvestTreesAndBossSeedsHaveSeparateOrderedSectionsEvenOnOppositeSides()
+        {
+            var settings = new ClickItSettings();
+            settings.ClickHarvest.Value = false;
+            settings.HarvestBossSeeds.Value = true;
+            var entries = settings.GetMechanicTableEntries().Where(entry => entry.GroupId == "harvest").Reverse().ToList();
+            var group = new MechanicToggleGroupEntry("harvest", "Harvest");
+            var sections = MechanicsTablePanelRenderer.BuildMechanicActionSections(group, entries, "");
+            sections.Select(section => section.Entries.Single().Id).Should().Equal(MechanicIds.Harvest, MechanicIds.HarvestBossSeeds);
+            MechanicsTablePanelRenderer.SplitChestSectionEntries(sections[0].Entries).Click.Should().BeEmpty();
+            MechanicsTablePanelRenderer.SplitChestSectionEntries(sections[1].Entries).DontClick.Should().BeEmpty();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SharedMechanicSearch_MatchesSubgroupInBothParentAndActionTable()
+        {
+            var settings = new ClickItSettings();
+            var group = new MechanicToggleGroupEntry("heist", "Heist");
+            var entries = settings.GetMechanicTableEntries().Where(entry => entry.GroupId == group.Id).ToList();
+            ClickItSettings.ShouldRenderMechanicGroup(group, entries, false, "Chests").Should().BeTrue();
+            var sections = MechanicsTablePanelRenderer.BuildMechanicActionSections(group, entries, "Chests");
+            sections.Should().ContainSingle().Which.Entries.Select(entry => entry.Id)
+                .Should().Equal(MechanicIds.HeistSecureLocker, MechanicIds.HeistSecureRepository);
         }
 
         [TestMethod]
@@ -661,7 +854,7 @@ namespace ClickIt.Tests.UI
         public void PoE1_RetainsAllRows_AndPoE2HidesUnavailablePriorityRows()
         {
             var settings = new ClickItSettings();
-            var poe2OnlyIds = new[] { MechanicIds.SummoningCircles, MechanicIds.ExpeditionShatterRemnants, MechanicIds.FaridunWarCache, MechanicIds.ImpaledCorpse, MechanicIds.EffigyChest, MechanicIds.KethChest, MechanicIds.KethLowerChest, MechanicIds.UnrememberedChest, MechanicIds.DesharCorpseChest, MechanicIds.PathOfMourningChests, MechanicIds.SandsweptMarshBasket, MechanicIds.JungleRuinsChests, MechanicIds.VenomCryptsSarcophagi, MechanicIds.VenomCryptsVial, MechanicIds.ChimeralWetlandsChests, MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.TreasuryDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.SekhemasCaches, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.SanctumBasicChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon, MechanicIds.Conquerors };
+            var poe2OnlyIds = new[] { MechanicIds.PrecursorRelay, MechanicIds.StoneAltar, MechanicIds.SummoningCircles, MechanicIds.ExpeditionShatterRemnants, MechanicIds.FaridunWarCache, MechanicIds.ImpaledCorpse, MechanicIds.EffigyChest, MechanicIds.KethChest, MechanicIds.KethLowerChest, MechanicIds.UnrememberedChest, MechanicIds.DesharCorpseChest, MechanicIds.PathOfMourningChests, MechanicIds.SandsweptMarshBasket, MechanicIds.JungleRuinsChests, MechanicIds.VenomCryptsSarcophagi, MechanicIds.VenomCryptsVial, MechanicIds.ChimeralWetlandsChests, MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.TreasuryDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.SekhemasCaches, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.SanctumBasicChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon, MechanicIds.Conquerors };
             settings.GetMechanicTableEntries().Where(entry => entry.Id != MechanicIds.KedgeBayDeadMansChest && entry.Id != MechanicIds.JourneysEndExplodingChests && entry.Id != MechanicIds.WhakapanuPetrifiedPirate && entry.Id != MechanicIds.SingingCavernsBeckoningClam && entry.Id != MechanicIds.HallsOfTheDeadTotem && entry.Id != MechanicIds.ArastasBells && entry.Id != MechanicIds.ExcavationChest && entry.Id != MechanicIds.OriathHarbourChest && entry.Id != MechanicIds.SlumsOfTheopolisChests && entry.Id != MechanicIds.CisternsChest && entry.Id != MechanicIds.HallowedTombs && entry.Id != MechanicIds.GardensOfCeciliaMazeChests && entry.Id != MechanicIds.FallenEstates && entry.Id != MechanicIds.HighTemplarGemChest && entry.Id != MechanicIds.HighTemplarCurrency && entry.Id != MechanicIds.CradleOfTheNineChests && entry.Id != MechanicIds.ProcessionHall && entry.Id != MechanicIds.NobleTerracesBell && entry.Id != MechanicIds.SquareOfTheSaviour && entry.Id != MechanicIds.LumeriusLoot && entry.Id != MechanicIds.TheBeastLoot && entry.Id != MechanicIds.AbandonedPrisonLever && entry.Id != MechanicIds.AbandonedPrisonRiotArmaments).Should().OnlyContain(entry =>
                 MechanicSettingsVisibility.IsVisible(entry, isPoE2: false) == (!poe2OnlyIds.Contains(entry.Id) && entry.Id != MechanicIds.OtherRareBasicChests && entry.Id != MechanicIds.OtherMagicBasicChests && entry.Id != MechanicIds.OtherNormalBasicChests && entry.Id != MechanicIds.IsleOfKinFossil && entry.Id != MechanicIds.IsleOfKinFlayedSailer && entry.Id != MechanicIds.IsleOfKinBeastPen && entry.Id != MechanicIds.IsleOfKinRhoaPen && entry.Id != MechanicIds.SetAblaze && entry.Id != MechanicIds.DrownedCityBarrels && entry.Id != MechanicIds.UtzaalGoldenIdol && entry.Id != MechanicIds.UtzaalGloriousIdol && entry.Id != MechanicIds.AggoratExceptionalIdol && entry.Id != MechanicIds.AggoratElegantIdol && entry.Id != MechanicIds.UtzaalChests && entry.Id != MechanicIds.UltimatumEntrancePedestal && entry.Id != MechanicIds.UltimatumCorruptionTrial && entry.Id != MechanicIds.UltimatumSoulCores && entry.Id != MechanicIds.UltimatumTrialRewards && entry.Id != MechanicIds.UltimatumWaveRewardChest && entry.Id != MechanicIds.ConquerorsCorpse && entry.Id != MechanicIds.ConquerorsWarProvisions));
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.Blight, isPoE2: true).Should().BeFalse();

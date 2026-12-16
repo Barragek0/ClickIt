@@ -5,6 +5,28 @@ namespace ClickIt.Tests.Features.Click
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void FreshWorldItems_RejectsUnreadableItemButAcceptsReadableNullAndRecovers()
+        {
+            var unreadable = new UnreadableLabel();
+            var empty = new LabelProbe { ItemOnGround = null };
+            var item = new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 0x111, type: EntityType.WorldItem) };
+            IList<LabelOnGround> labels = [item, unreadable];
+            var provider = CreateProvider(() => labels);
+
+            provider.TryCollectFreshWorldItems(out var addresses).Should().BeFalse();
+            addresses.Should().BeEmpty();
+            labels = [empty, item];
+            provider.TryCollectFreshWorldItems(out addresses).Should().BeTrue();
+            addresses.Should().Equal(0x111L);
+        }
+
+        private sealed class UnreadableLabel : LabelOnGround
+        {
+            public new object? ItemOnGround => throw new InvalidOperationException("Unreadable item");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void FreshVisibility_RequiresMatchingLabelAndEntityAndFailsClosed()
         {
             var target = CreateLabel(CreateItem(0x111), 0x2001);

@@ -14,9 +14,10 @@ namespace ClickIt.UI.Settings
             float rightColumnWeight = 0.5f,
             Action? drawMiddleRows = null,
             Action? drawLeftAfter = null,
-            Action? drawRightAfter = null)
+            Action? drawRightAfter = null,
+            Action? drawBody = null)
         {
-            ImGuiTableFlags borderFlags = drawMiddleRows is null ? ImGuiTableFlags.Borders : ImGuiTableFlags.BordersOuter | ImGuiTableFlags.BordersInnerV;
+            ImGuiTableFlags borderFlags = drawMiddleRows is null && drawBody is null ? ImGuiTableFlags.Borders : ImGuiTableFlags.BordersOuter | ImGuiTableFlags.BordersInnerV;
             if (!ImGui.BeginTable(tableId, 2, ImGuiTableFlags.SizingStretchProp | borderFlags | ImGuiTableFlags.Resizable | ImGuiTableFlags.Hideable))
                 return;
 
@@ -26,6 +27,11 @@ namespace ClickIt.UI.Settings
                 bool hideRightColumn = rightColumnWeight <= 0f;
 
                 SetupTwoColumnFilterTableHeader(leftHeader, rightHeader, leftBackground, rightBackground, leftColumnWeight, rightColumnWeight, hideLeftColumn, hideRightColumn);
+                if (drawBody is not null)
+                {
+                    drawBody();
+                    return;
+                }
                 ImGui.TableNextRow();
                 if (ImGui.TableSetColumnIndex(0))
                     drawLeft();
@@ -166,13 +172,17 @@ namespace ClickIt.UI.Settings
             target.Add(entryId);
         }
 
+        internal static (bool Show, bool CanTransfer) GetExpandableTransferRowState(bool hasActions, bool showExpandedHeader)
+            => (hasActions || showExpandedHeader, hasActions);
+
         internal static ExpandableTransferRowState DrawExpandableTransferListRow(
             string moveButtonId,
             string label,
             bool isExpanded,
             bool moveToPrimaryList,
             Vector4 textColor,
-            float rightInset = 0f)
+            float rightInset = 0f,
+            bool canTransfer = true)
         {
             const float arrowWidth = 28f;
             float rowStart = ImGui.GetCursorPosX();
@@ -181,8 +191,7 @@ namespace ClickIt.UI.Settings
 
             if (moveToPrimaryList)
             {
-                bool leftArrowClicked = ImGui.Button($"<-##{moveButtonId}", new NumVector2(arrowWidth, 0));
-                bool leftArrowHovered = ImGui.IsItemHovered();
+                var (leftArrowClicked, leftArrowHovered) = DrawArrow("<-");
                 ImGui.SameLine();
                 bool rowClicked = DrawExpandableTransferSelectable(label, isExpanded, rowWidth, textColor);
                 bool rowHovered = ImGui.IsItemHovered();
@@ -194,9 +203,19 @@ namespace ClickIt.UI.Settings
             bool hovered = ImGui.IsItemHovered();
             ImGui.SameLine();
             ImGui.SetCursorPosX(rowStart + arrowOffset);
-            bool rightArrowClicked = ImGui.Button($"->##{moveButtonId}", new NumVector2(arrowWidth, 0));
-            bool rightArrowHovered = ImGui.IsItemHovered();
+            var (rightArrowClicked, rightArrowHovered) = DrawArrow("->");
             return new ExpandableTransferRowState(clicked, rightArrowClicked, hovered, rightArrowHovered);
+
+            (bool Clicked, bool Hovered) DrawArrow(string arrow)
+            {
+                if (!canTransfer)
+                    ImGui.BeginDisabled();
+                bool clicked = ImGui.Button($"{arrow}##{moveButtonId}", new NumVector2(arrowWidth, 0));
+                bool hovered = ImGui.IsItemHovered();
+                if (!canTransfer)
+                    ImGui.EndDisabled();
+                return (clicked, hovered);
+            }
         }
 
         private static void DrawTransferListSelectable(string listId, string key, string displayText, float rowWidth, Vector4 textColor)

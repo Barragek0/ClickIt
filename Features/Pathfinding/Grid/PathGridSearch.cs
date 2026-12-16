@@ -203,8 +203,8 @@ namespace ClickIt.Features.Pathfinding.Grid
                     long playerDx = (long)x - start.X;
                     long playerDy = (long)y - start.Y;
                     long playerDistanceSquared = playerDx * playerDx + playerDy * playerDy;
-                    if (playerDistanceSquared > bestPlayerDistanceSquared
-                        || (playerDistanceSquared == bestPlayerDistanceSquared && distanceSquared >= bestTargetDistanceSquared))
+                    if (distanceSquared > bestTargetDistanceSquared
+                        || (distanceSquared == bestTargetDistanceSquared && playerDistanceSquared >= bestPlayerDistanceSquared))
                         continue;
 
                     int key = ToKey(x, y, width);

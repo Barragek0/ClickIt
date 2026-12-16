@@ -45,6 +45,7 @@ namespace ClickIt.Core.Runtime
         internal string FlareDebug { get; set; } = "No flare evaluation recorded";
         internal bool DumpAllHotkeyWasDown { get; set; }
         internal bool ClickInputWasActive { get; set; }
+        internal long PendingClickActivationTimestamp;
         internal long LastPoE2TickAtMs;
     }
 }

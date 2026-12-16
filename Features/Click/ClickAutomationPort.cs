@@ -218,6 +218,29 @@ namespace ClickIt.Features.Click
             yield return RegularClick.Run();
         }
 
+        internal void PrepareForFirstUse()
+        {
+            IEnumerator iterator = ProcessRegularClick();
+            RuntimeMethodPreparation.Prepare((Func<bool>)iterator.MoveNext);
+            RegularClick.PrepareForFirstUse();
+            RuntimeMethodPreparation.Prepare(
+                (Func<IReadOnlyList<LabelOnGround>?, Func<Entity?, string?, bool>?, (LabelOnGround?, string?)>)LabelSelectionScan.ResolveNextLabelCandidate);
+            if (_settings.WalkTowardOffscreenLabels.Value)
+                OffscreenTraversalTargets.PrepareForFirstUse();
+            if (_labelSelectionService is LabelSelectionService selection)
+                selection.PrepareForFirstUse();
+            _mechanicPriorityContextProvider.Refresh();
+
+            if (_gameController.InGame != true)
+                return;
+
+            EntityEventHub.Instance.EnsureSubscribed(_gameController);
+            if (!HostGame.IsPoE2 && _settings.IsOtherUltimatumClickEnabled())
+                _ = UltimatumPanelUiQuery.TryGetVisiblePanel(_gameController, false, static _ => { }, out _);
+            if (_labelSelectionService is LabelSelectionService liveSelection)
+                liveSelection.WarmCandidateReads(GetLabelsForRegularSelection());
+        }
+
         internal bool TryHandlePausedUiInteractions()
         {
             if (!GameInputSafety.IsPaused(_gameController))

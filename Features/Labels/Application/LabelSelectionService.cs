@@ -45,13 +45,38 @@ namespace ClickIt.Features.Labels.Application
         private const long RectCacheWindowMs = 50;
         private ClickSettings _activeClickSettings;
 
-        private sealed class ScanTiming
+        private struct ScanTiming
         {
             public double RectMs;
             public double BuildMs;
         }
 
         private readonly record struct CandidateTiming(LabelOnGround Label, LabelCandidateBuildResult Candidate, double RectMs, double BuildMs, double TotalMs);
+
+        internal void PrepareForFirstUse()
+        {
+            RuntimeMethodPreparation.Prepare((Func<IReadOnlyList<LabelOnGround>?, int, int, Func<LabelOnGround, LabelCandidateBuildResult, bool>?, LabelOnGround?>)GetNextLabelToClick);
+            RuntimeMethodPreparation.Prepare((Func<LabelOnGround, ClickSettings, LabelCandidateBuildResult>)BuildFreshCandidate);
+            RuntimeMethodPreparation.Prepare(_dependencies.TryBuildLabelCandidate);
+        }
+
+        internal void WarmCandidateReads(IReadOnlyList<LabelOnGround>? labels)
+        {
+            int count = SystemMath.Min(labels?.Count ?? 0, 3);
+            if (count == 0 || labels == null)
+                return;
+
+            ClickSettings settings = _dependencies.CreateClickSettings(labels);
+            // Exercise the actual host reads without populating selection or eligibility caches.
+            for (int i = 0; i < count; i++)
+            {
+                LabelOnGround? label = labels[i];
+                if (label == null)
+                    continue;
+                _ = LabelGeometry.TryGetLabelRect(label, out _);
+                _ = BuildFreshCandidate(label, settings);
+            }
+        }
 
         public LabelOnGround? GetNextLabelToClick(
             IReadOnlyList<LabelOnGround>? allLabels,
@@ -74,7 +99,7 @@ namespace ClickIt.Features.Labels.Application
 
                     ClickSettings cachedClickSettings = _dependencies.CreateClickSettings(allLabels);
                     _activeClickSettings = cachedClickSettings;
-                    CachedLabelScanEntry cachedEntry = GetOrBuildScanEntry(cached.Selected, cachedClickSettings, GetWindowArea());
+                    CachedLabelScanEntry cachedEntry = GetOrBuildScanEntry(cached.Selected, cachedClickSettings, GetWindowArea(), false, out _);
                     if (MechanicIds.GetFallbackTier(cachedEntry.Candidate.MechanicId) > 0)
                         _buildCache.Clear();
                     else if (cachedEntry.Candidate.Success
@@ -197,13 +222,14 @@ namespace ClickIt.Features.Labels.Application
             return BuildResult(success, item, mechanicId, success ? LabelCandidateRejectReason.None : rejectReason);
         }
 
-        private CachedLabelScanEntry GetOrBuildScanEntry(LabelOnGround label, ClickSettings clickSettings, RectangleF windowArea, ScanTiming? timing = null)
+        private CachedLabelScanEntry GetOrBuildScanEntry(LabelOnGround label, ClickSettings clickSettings, RectangleF windowArea, bool captureTiming, out ScanTiming timing)
         {
+            timing = default;
             long address = label.Address;
             long now = Environment.TickCount64;
-            long rectStart = timing != null ? Stopwatch.GetTimestamp() : 0;
+            long rectStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
             bool hasRect = TryGetCachedLabelRect(label, out RectangleF rect);
-            if (timing != null)
+            if (captureTiming)
                 timing.RectMs = Stopwatch.GetElapsedTime(rectStart).TotalMilliseconds;
             if ((_dependencies.GameController != null || _dependencies.GetViewport != null)
                 && (windowArea.Width <= 0 || windowArea.Height <= 0 || !hasRect || !LabelGeometry.IsRectOnScreen(rect, windowArea)))
@@ -215,7 +241,7 @@ namespace ClickIt.Features.Labels.Application
                     hasRect);
             }
 
-            long buildStart = timing != null ? Stopwatch.GetTimestamp() : 0;
+            long buildStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
             // Per-entry TTL: only rebuild entries that have expired, preventing a burst of rebuilds when a global window expires on a dense field.
             if (_buildCache.TryGetValue(address, out (LabelCandidateBuildResult Result, long AtMs) cached)
                 && now - cached.AtMs < BuildCacheWindowMs)
@@ -232,7 +258,7 @@ namespace ClickIt.Features.Labels.Application
                 }
 
                 Entity? buildItem = candidate.Item;
-                if (timing != null)
+                if (captureTiming)
                     timing.BuildMs = Stopwatch.GetElapsedTime(buildStart).TotalMilliseconds;
                 return new CachedLabelScanEntry(candidate, candidate.Success ? ReadDistance(buildItem) : float.MaxValue, rect, hasRect);
             }
@@ -258,7 +284,7 @@ namespace ClickIt.Features.Labels.Application
             }
 
             Entity? buildItem2 = freshCandidate.Item;
-            if (timing != null)
+            if (captureTiming)
                 timing.BuildMs = Stopwatch.GetElapsedTime(buildStart).TotalMilliseconds;
             return new CachedLabelScanEntry(freshCandidate, freshCandidate.Success ? ReadDistance(buildItem2) : float.MaxValue, rect, hasRect);
         }
@@ -384,9 +410,8 @@ namespace ClickIt.Features.Labels.Application
                 label =>
                 {
                     long candidateStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
-                    ScanTiming? timing = captureTiming ? new ScanTiming() : null;
-                    CachedLabelScanEntry entry = GetOrBuildScanEntry(label, clickSettings, windowArea, timing);
-                    if (timings != null && timing != null)
+                    CachedLabelScanEntry entry = GetOrBuildScanEntry(label, clickSettings, windowArea, captureTiming, out ScanTiming timing);
+                    if (timings != null)
                     {
                         CandidateTiming sample = new(label, entry.Candidate, timing.RectMs, timing.BuildMs, Stopwatch.GetElapsedTime(candidateStart).TotalMilliseconds);
                         if (timings.Count < 8)

@@ -520,8 +520,25 @@ namespace ClickIt.Tests.Features.Pathfinding
 
             path.Should().NotBeNull();
             path!.First().Should().Be(start);
-            path!.Last().Should().Be(new PathfindingService.GridPoint(33, 36));
+            path!.Last().Should().Be(new PathfindingService.GridPoint(22, 29));
             path.Should().OnlyContain(point => grid[point.Y][point.X] && point.Y >= 29);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void FailedSearch_ChoosesPlayerNearestAmongEquallyCloseTargetTiles()
+        {
+            bool[][] grid = CreateGrid(width: 9, height: 9, defaultValue: true);
+            Array.Fill(grid[4], false);
+            grid[5][4] = false;
+            var start = new PathfindingService.GridPoint(6, 8);
+            var target = new PathfindingService.GridPoint(4, 4);
+
+            _gridSearch.FindPathAStar(grid, start, new(4, 2), 500, out _).Should().BeNull();
+            var path = _gridSearch.BuildExploredApproachPath(grid, start, target, 4);
+
+            path.Should().NotBeNull();
+            path!.Last().Should().Be(new PathfindingService.GridPoint(5, 5));
         }
 
         [TestMethod]

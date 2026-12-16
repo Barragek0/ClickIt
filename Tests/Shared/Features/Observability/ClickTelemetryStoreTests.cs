@@ -5,6 +5,22 @@ namespace ClickIt.Tests.Features.Observability
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void ClickTrail_FullActivationStillPreservesDispatchAndStart()
+        {
+            var store = new ClickTelemetryStore(new ClickItSettings());
+            long start = Stopwatch.GetTimestamp();
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { Stage = "ClickInputActive", MonotonicTimestamp = start });
+            for (int i = 0; i < 100; i++)
+                store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { Stage = "Scan", Notes = i.ToString(), MonotonicTimestamp = start });
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { Stage = "InputSent", MonotonicTimestamp = start + Stopwatch.Frequency });
+
+            var trail = store.GetLatestClickDebugTrail();
+            trail.Should().Contain(entry => entry.Contains("+0.000 ms ClickInputActive"));
+            trail.Should().Contain(entry => entry.Contains("+1000.000 ms InputSent"));
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ClickTrail_IncludesMonotonicTimestampAndLatestDuplicate()
         {
             var store = new ClickTelemetryStore(new ClickItSettings());

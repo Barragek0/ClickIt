@@ -62,6 +62,25 @@ namespace ClickIt.Tests.Features.Click.Interaction
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void TryResolveVisibleClickablePoint_SkipsProbingGridPointsThatCannotImproveTheResult()
+        {
+            var target = new RectangleF(0, 0, 70, 50);
+            var preferred = new Vector2(35, 25);
+            int calls = 0;
+            bool IsClickable(Vector2 p)
+            {
+                calls++;
+                return p != preferred;
+            }
+
+            LabelClickPointSearch.TryResolveVisibleClickablePoint(target, preferred, [], IsClickable, out Vector2 result)
+                .Should().BeTrue();
+            result.Should().Be(new Vector2(35, 15));
+            calls.Should().BeLessThan(15);
+        }
+
+        [TestMethod]
         public void TryResolveVisibleClickablePoint_ReturnsFalse_WhenNoClickablePointExists()
         {
             var target = new RectangleF(0, 0, 100, 40);

@@ -26,6 +26,8 @@ namespace ClickIt.Core.Runtime
 
             bool freshClickActivation = hotkeyPressed && !runtime.ClickInputWasActive;
             if (freshClickActivation)
+            {
+                Interlocked.Exchange(ref runtime.PendingClickActivationTimestamp, Stopwatch.GetTimestamp());
                 state.Services.ClickAutomationSupport?.PublishClickSnapshot(ClickDebugSnapshot.Empty with
                 {
                     HasData = true,
@@ -33,6 +35,9 @@ namespace ClickIt.Core.Runtime
                     Notes = "Click input observed on host tick",
                     TimestampMs = Environment.TickCount64
                 });
+            }
+            else if (!hotkeyPressed && runtime.ClickInputWasActive)
+                Interlocked.Exchange(ref runtime.PendingClickActivationTimestamp, 0);
             runtime.ClickInputWasActive = hotkeyPressed;
 
             if (hotkeyPressed)

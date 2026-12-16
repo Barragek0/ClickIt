@@ -713,7 +713,7 @@
 
             PerformanceMetricsSnapshot snapshot = monitor.GetDebugSnapshot();
             BreakdownStats stats = snapshot.Breakdowns![ProcessingSection.Click];
-            stats.Stages.Should().HaveCount(7);
+            stats.Stages.Should().HaveCount(16);
             stats.Stages[0].Name.Should().Be("Context");
             stats.Stages[1].Name.Should().Be("MechanicScan");
             stats.Stages[1].Allocation.AvgBytesPerRun.Should().Be(1024);
@@ -729,6 +729,9 @@
             stats.Stages[5].Allocation.AvgBytesPerRun.Should().Be(512);
             stats.Stages[5].Time.AvgMs.Should().Be(1.0);
             stats.Stages[6].Name.Should().Be("Post");
+            stats.Stages[PerformanceMonitor.ClickTraversalStageIndex].Name.Should().Be("Traversal");
+            stats.Stages[PerformanceMonitor.ClickActivationStageIndex].Name.Should().Be("Activation to step");
+            stats.Stages[PerformanceMonitor.ClickDispatchStageIndex].Name.Should().Be("Dispatch");
         }
 
         [TestMethod]

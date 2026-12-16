@@ -32,6 +32,8 @@ namespace ClickIt.Core.Settings.Mechanics
         private static readonly HashSet<string> PoE2Only = new(StringComparer.OrdinalIgnoreCase)
         {
             MechanicIds.ExpeditionShatterRemnants,
+            MechanicIds.StoneAltar,
+            MechanicIds.PrecursorRelay,
             MechanicIds.SummoningCircles,
             MechanicIds.KedgeBayDeadMansChest,
             MechanicIds.JourneysEndExplodingChests,
@@ -89,6 +91,8 @@ namespace ClickIt.Core.Settings.Mechanics
             new(MechanicIds.Items, "Items"),
             new(MechanicIds.Strongboxes, "Strongboxes"),
             new(MechanicIds.ExpeditionShatterRemnants, "Expedition: Shatter Remnants"),
+            new(MechanicIds.StoneAltar, "Stone Altar"),
+            new(MechanicIds.PrecursorRelay, "Precursor Relay"),
             new(MechanicIds.BasicChests, "Basic & Campaign Chests"),
             new(MechanicIds.LeagueChests, "League Mechanic Chests"),
             new(MechanicIds.Doors, "Doors"),
@@ -137,6 +141,8 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.Essences,
             MechanicIds.Strongboxes,
             MechanicIds.ExpeditionShatterRemnants,
+            MechanicIds.StoneAltar,
+            MechanicIds.PrecursorRelay,
             MechanicIds.RitualInitiate,
             MechanicIds.RitualCompleted,
             MechanicIds.UltimatumInitialOverlay,

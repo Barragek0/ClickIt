@@ -49,6 +49,8 @@ namespace ClickIt.Features.Labels
         public bool ClickSquareOfTheSaviour { get; set; }
         public bool ClickLumeriusLoot { get; set; }
         public bool ClickExpeditionShatterRemnants { get; set; }
+        public bool ClickStoneAltar { get; set; }
+        public bool ClickPrecursorRelay { get; set; }
         public bool ClickTheBeastLoot { get; set; }
         public bool ClickAbandonedPrisonLever { get; set; }
         public bool ClickAbandonedPrisonRiotArmaments { get; set; }

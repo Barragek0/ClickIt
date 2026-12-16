@@ -6,23 +6,23 @@ internal sealed class BlightSettingsPanelRenderer(ClickItSettings settings)
 
     internal void DrawPanel()
     {
+        if (!_settings.ClickBlightTowers.Value)
+            return;
+
         ImGui.Spacing();
 
         if (!ImGui.TreeNodeEx("Tower Building##BlightTowerBuilding", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
-        if (_settings.ClickBlightTowers.Value)
-        {
-            ImGui.Spacing();
-            DrawStrategySelector();
-            ImGui.Spacing();
-            DrawBlockOtherInteractionsToggle();
-            DrawPathfindingToggle();
-            ImGui.Spacing();
-            DrawVisualizationToggles();
-            ImGui.Spacing();
-            DrawDelayControls();
-        }
+        ImGui.Spacing();
+        DrawStrategySelector();
+        ImGui.Spacing();
+        DrawBlockOtherInteractionsToggle();
+        DrawPathfindingToggle();
+        ImGui.Spacing();
+        DrawVisualizationToggles();
+        ImGui.Spacing();
+        DrawDelayControls();
 
         ImGui.TreePop();
     }

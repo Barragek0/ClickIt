@@ -90,7 +90,8 @@ namespace ClickIt
                 () => Services.ErrorHandler,
                 () => Services.LinkAutomationService,
                 () => Runtime.FlareDebug,
-                () => Services.ContingencyPlanAutomationService));
+                () => Services.ContingencyPlanAutomationService,
+                () => Services.CooldownSkillAutomationService));
 
         internal void InitializeCompositionRoot(ClickIt owner, ClickItSettings settings)
             => PluginCompositionBootstrapper.InitializeCompositionRoot(this, owner, settings);

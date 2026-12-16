@@ -100,6 +100,8 @@ namespace ClickIt.Features.Observability
                 }
                 if (_activeAttempt != null && _activeAttempt.Count < 64)
                     _activeAttempt.Add(snapshot);
+                else if (_activeAttempt != null && snapshot.Stage == "InputSent")
+                    _activeAttempt[^1] = snapshot;
                 if (snapshot.Stage == "InputSent")
                     PreserveActiveAttempt();
             }

@@ -1,5 +1,18 @@
 namespace ClickIt
 {
+    [Flags]
+    public enum PerformanceTableVisibility
+    {
+        None = 0,
+        Render = 1 << 0,
+        Coroutine = 1 << 1,
+        Dlr = 1 << 2,
+        Interval = 1 << 3,
+        Processing = 1 << 4,
+        Allocations = 1 << 5,
+        All = Render | Coroutine | Dlr | Interval | Processing | Allocations
+    }
+
     public partial class ClickItSettings
     {
         [IgnoreMenu]
@@ -36,6 +49,9 @@ namespace ClickIt
 
         [IgnoreMenu]
         public ToggleNode RenderPerformanceInGame { get; set; } = new ToggleNode(false);
+
+        [IgnoreMenu]
+        public PerformanceTableVisibility VisiblePerformanceTables { get; set; } = PerformanceTableVisibility.All;
 
         [IgnoreMenu]
         public ToggleNode OnlyShowPerformanceInGameWhileInMap { get; set; } = new ToggleNode(true);

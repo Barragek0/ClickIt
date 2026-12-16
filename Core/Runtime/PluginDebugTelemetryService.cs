@@ -17,7 +17,8 @@ namespace ClickIt.Core.Runtime
         Func<ErrorHandler?> GetErrorHandler,
         Func<LinkAutomationService?>? GetSkillAutomationService = null,
         Func<string>? GetFlareDebug = null,
-        Func<ContingencyPlanAutomationService?>? GetContingencyPlanAutomationService = null);
+        Func<ContingencyPlanAutomationService?>? GetContingencyPlanAutomationService = null,
+        Func<CooldownSkillAutomationService?>? GetCooldownSkillAutomationService = null);
 
     internal sealed class PluginDebugTelemetryService(PluginDebugTelemetryProjectionSources projectionSources)
     {
@@ -76,7 +77,8 @@ namespace ClickIt.Core.Runtime
                 _projectionSources.GetCachedLabels(),
                 _projectionSources.GetErrorHandler(),
                 _projectionSources.GetSkillAutomationService?.Invoke(),
-                _projectionSources.GetContingencyPlanAutomationService?.Invoke()) with
+                _projectionSources.GetContingencyPlanAutomationService?.Invoke(),
+                _projectionSources.GetCooldownSkillAutomationService?.Invoke()) with
             { FlareDebug = _projectionSources.GetFlareDebug?.Invoke() ?? "unavailable" };
     }
 }

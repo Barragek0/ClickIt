@@ -33,6 +33,10 @@ namespace ClickIt.Features.Click.Core
     internal sealed class ClickTickContextFactory(ClickTickContextFactoryDependencies dependencies)
     {
         private readonly ClickTickContextFactoryDependencies _dependencies = dependencies;
+        private delegate bool CreateContext(out ClickTickContext context);
+
+        internal void PrepareForFirstUse()
+            => RuntimeMethodPreparation.Prepare((CreateContext)TryCreateRegularClickContext);
 
         public bool TryCreateRegularClickContext(out ClickTickContext context)
         {

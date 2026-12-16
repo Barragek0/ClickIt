@@ -159,8 +159,18 @@ namespace ClickIt.Features.Click.State
                 for (int i = 0; i < count; i++)
                 {
                     LabelOnGround label = labels[i];
-                    if (!DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item) || item == null)
+                    if (!DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.ItemOnGround, out object? rawItem))
+                    {
+                        if (requireReadableType) return false;
                         continue;
+                    }
+                    if (rawItem == null)
+                        continue;
+                    if (rawItem is not Entity item)
+                    {
+                        if (requireReadableType) return false;
+                        continue;
+                    }
                     if (!DynamicAccess.TryGetDynamicValue(item, DynamicAccessProfiles.Type, out object? type) || type is not EntityType entityType)
                     {
                         if (requireReadableType) return false;

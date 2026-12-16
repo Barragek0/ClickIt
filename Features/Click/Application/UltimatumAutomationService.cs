@@ -244,6 +244,8 @@ namespace ClickIt.Features.Click.Application
         {
             if (allowWhenPaused && !HostGame.IsPoE2 ? !_dependencies.Settings.IsOtherUltimatumClickEnabled() : !_dependencies.Settings.IsInitialUltimatumClickEnabled())
                 return false;
+            if (HostGame.IsPoE2 && _dependencies.HasVisibleWaveRewardChest?.Invoke() == true)
+                return false;
             RectangleF rect = element.GetClientRect();
 
             return UltimatumElementClickExecutor.TryClickElement(

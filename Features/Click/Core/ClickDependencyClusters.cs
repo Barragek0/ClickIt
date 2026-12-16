@@ -12,6 +12,20 @@ namespace ClickIt.Features.Click.Core
         Action<ClickAllocationBreakdown>? RecordAllocationBreakdown,
         Action<int, long, double>? RecordBreakdownStage);
 
+    internal readonly struct ClickStageMeasurement(Action<int, long, double>? record, int stage) : IDisposable
+    {
+        private readonly long _start = record == null ? 0 : Stopwatch.GetTimestamp();
+        private readonly long _bytes = record == null ? 0 : GC.GetAllocatedBytesForCurrentThread();
+        private readonly double _sleep = record == null ? 0 : ClickPipelineTiming.ReadSleepTimeMs();
+
+        public void Dispose()
+        {
+            if (record != null)
+                record(stage, GC.GetAllocatedBytesForCurrentThread() - _bytes,
+                    SystemMath.Max(0, StopwatchMath.ElapsedMs(_start) - (ClickPipelineTiming.ReadSleepTimeMs() - _sleep)));
+        }
+    }
+
     internal readonly record struct ClickPolicyDependencies(
         ClickItSettings Settings,
         InputHandler InputHandler,

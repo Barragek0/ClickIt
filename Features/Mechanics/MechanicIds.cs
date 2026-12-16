@@ -115,6 +115,10 @@ namespace ClickIt.Features.Mechanics
         public const string ExpeditionChests = "expedition-chests";
         public const string ExpeditionShatterRemnants = "expedition-shatter-remnants";
         public const string ExpeditionEncounterPath = "Expedition2/Expedition2Encounter";
+        public const string StoneAltar = "stone-altar";
+        public const string StoneAltarPath = "Maps/Augury/Objects/DoorLever";
+        public const string PrecursorRelay = "precursor-relay";
+        public const string PrecursorRelayPath = "MiscellaneousObjects/AtlasPointDoodad";
         public const string ExpeditionBetterCurrencyChests = "expedition-better-currency-chests";
         public const string ExpeditionCurrencyChests = "expedition-currency-chests";
         public const string ExpeditionUniqueChests = "expedition-unique-chests";

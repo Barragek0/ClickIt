@@ -4,8 +4,8 @@ namespace ClickIt.Features.Click.Core
     {
         private readonly ClickRuntimeEngineDependencies _dependencies = dependencies;
 
-        private void RecordStage(int stageIndex, long bytes, double ms)
-            => _dependencies.Telemetry.RecordBreakdownStage?.Invoke(stageIndex, bytes, ms);
+        private ClickStageMeasurement Measure(int stage)
+            => new(_dependencies.Telemetry.RecordBreakdownStage, stage);
 
         public ExecutionResult Execute(ClickTickContext context, ClickCandidates candidates, DecisionResult decision)
         {
@@ -13,14 +13,17 @@ namespace ClickIt.Features.Click.Core
             try
             {
                 // Ordered decision chain (mechanics → blight → label → walk).
-                if (TryHandleBlightBlocking(context))
-                    return StopExecution();
+                using (Measure(PerformanceMonitor.ClickBlightActionStageIndex))
+                    if (TryHandleBlightBlocking(context))
+                        return StopExecution();
 
-                if (TryExecuteMechanicSelections(context, candidates, decision, hiddenFallback: !decision.GroundItemsVisible))
-                    return StopExecution();
+                using (Measure(PerformanceMonitor.ClickMechanicActionStageIndex))
+                    if (TryExecuteMechanicSelections(context, candidates, decision, hiddenFallback: !decision.GroundItemsVisible))
+                        return StopExecution();
 
-                if (TryProgressBlightBuilding(context))
-                    return StopExecution();
+                using (Measure(PerformanceMonitor.ClickBlightActionStageIndex))
+                    if (TryProgressBlightBuilding(context))
+                        return StopExecution();
 
                 return decision.GroundItemsVisible
                     ? ExecuteVisibleRemainder(context, candidates)
@@ -30,6 +33,18 @@ namespace ClickIt.Features.Click.Core
             {
                 _dependencies.Pathing.OffscreenPathing.StopKeyboardMovementIfUnchanged(movementRevision);
             }
+        }
+
+        private bool TryWalkTowardOffscreenTarget(Entity? target = null, bool walkingToBlightTower = false, RectangleF? blightRegion = null)
+        {
+            using var timing = Measure(PerformanceMonitor.ClickTraversalStageIndex);
+            return _dependencies.Pathing.OffscreenPathing.TryWalkTowardOffscreenTarget(target, walkingToBlightTower, blightRegion);
+        }
+
+        private bool TryHandleStickyOffscreenTarget(ClickTickContext context)
+        {
+            using var timing = Measure(PerformanceMonitor.ClickTraversalStageIndex);
+            return _dependencies.Pathing.OffscreenPathing.TryHandleStickyOffscreenTarget(context.WindowTopLeft, context.AllLabels);
         }
 
         private bool TryHandleBlightBlocking(ClickTickContext context)
@@ -162,7 +177,7 @@ namespace ClickIt.Features.Click.Core
 
             _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage(
                 "WalkTowardEntity", $"Pathfinding toward entity", mechanicId ?? string.Empty);
-            return _dependencies.Pathing.OffscreenPathing.TryWalkTowardOffscreenTarget(entity, walkingToBlightTower: blight);
+            return TryWalkTowardOffscreenTarget(entity, walkingToBlightTower: blight);
         }
 
         // Unified click-vs-walk decision for a selected label, shared by the visible and hidden ground-item paths: click the label in place when its click point resolves into a clickable area; otherwise pathfind toward its entity. When it resolves clickable, the client-space click point is also returned so the caller does not resolve it a second time.
@@ -195,22 +210,25 @@ namespace ClickIt.Features.Click.Core
             {
                 _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage(
                     "WalkTowardAltar", "Altar choice controls are not clickable; pathfinding toward the altar", mechanicId);
-                _dependencies.Pathing.OffscreenPathing.TryWalkTowardOffscreenTarget(entity);
+                TryWalkTowardOffscreenTarget(entity);
                 return true;
             }
 
-            (bool resolved, Vector2 clickPos) = _dependencies.Selection.LabelInteraction.TryResolveLabelClickPositionResult(
-                label, mechanicId, default, context.AllLabels);
-            if (resolved && _dependencies.Policy.PointIsInClickableArea(clickPos, mechanicId ?? string.Empty))
+            using (Measure(PerformanceMonitor.ClickResolveStageIndex))
             {
-                hasClickableClickPos = true;
-                clientClickPos = clickPos;
-                return false;
+                (bool resolved, Vector2 clickPos) = _dependencies.Selection.LabelInteraction.TryResolveLabelClickPositionResult(
+                    label, mechanicId, default, context.AllLabels);
+                if (resolved && _dependencies.Policy.PointIsInClickableArea(clickPos, mechanicId ?? string.Empty))
+                {
+                    hasClickableClickPos = true;
+                    clientClickPos = clickPos;
+                    return false;
+                }
             }
 
             _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage(
                 "WalkTowardLabel", "Label not clickable in place; pathfinding toward entity", mechanicId);
-            return _dependencies.Pathing.OffscreenPathing.TryWalkTowardOffscreenTarget(entity);
+            return TryWalkTowardOffscreenTarget(entity);
         }
 
         private bool TryPublishPostChestLootSettleBlock(ClickTickContext context)
@@ -258,7 +276,7 @@ namespace ClickIt.Features.Click.Core
                 _dependencies.Telemetry.DebugLog($"[ExecuteHidden] Calling TryWalkTowardOffscreenTarget (no target)");
                 _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("HiddenFallbackWalk",
                     "Calling TryWalkTowardOffscreenTarget with no preferred target", null);
-                _dependencies.Pathing.OffscreenPathing.TryWalkTowardOffscreenTarget();
+                TryWalkTowardOffscreenTarget();
             }
             else
             {
@@ -293,8 +311,9 @@ namespace ClickIt.Features.Click.Core
                     return HandleVisibleLabel(context, competitor, competitorEntity, hasClickableClickPos: true, clientClickPos: competitorPoint);
                 if (TryPublishPostChestLootSettleBlock(context))
                     return StopExecution();
-                if (_dependencies.Pathing.OffscreenPathing.TryHandleHigherPriorityWalkTarget(fallbackId))
-                    return StopExecution();
+                using (Measure(PerformanceMonitor.ClickTraversalStageIndex))
+                    if (_dependencies.Pathing.OffscreenPathing.TryHandleHigherPriorityWalkTarget(fallbackId))
+                        return StopExecution();
                 if (fallbackId == MechanicIds.Simulacrum
                     && !_dependencies.Selection.ChestLootSettlement.CanStartSimulacrumRound(
                         candidates.NextLabel, Environment.TickCount64, out string settlementReason))
@@ -439,7 +458,7 @@ namespace ClickIt.Features.Click.Core
                         {
                             _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage(
                                 "BlightBuildWalk", "walkTarget found, calling WalkTowardEntity", MechanicIds.Blight);
-                            _dependencies.Pathing.OffscreenPathing.TryWalkTowardOffscreenTarget(
+                            TryWalkTowardOffscreenTarget(
                                 walkTarget, walkingToBlightTower: true, blightRegion: action.WalkRegion);
                         }
                         else
@@ -454,7 +473,8 @@ namespace ClickIt.Features.Click.Core
                 case BlightBuildActionKind.WalkToPosition:
                     _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage(
                         "BlightBuildWalk", action.DebugMessage ?? "Walking toward foundation position", MechanicIds.Blight);
-                    _dependencies.Pathing.OffscreenPathing.TryWalkTowardGridPosition(action.GridPosition, action.WalkRegion);
+                    using (Measure(PerformanceMonitor.ClickTraversalStageIndex))
+                        _dependencies.Pathing.OffscreenPathing.TryWalkTowardGridPosition(action.GridPosition, action.WalkRegion);
                     return true;
 
                 case BlightBuildActionKind.Complete:
@@ -488,7 +508,7 @@ namespace ClickIt.Features.Click.Core
 
 
             if (_dependencies.Policy.Settings.WalkTowardOffscreenLabels.Value
-                && _dependencies.Pathing.OffscreenPathing.TryHandleStickyOffscreenTarget(context.WindowTopLeft, context.AllLabels))
+                && TryHandleStickyOffscreenTarget(context))
                 return StopExecution();
 
 
@@ -504,7 +524,7 @@ namespace ClickIt.Features.Click.Core
                 }
                 _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("VisibleFallbackWalk",
                     $"Calling TryWalkTowardOffscreenTarget (no target) with {context.AllLabels?.Count ?? 0} labels in context", null);
-                _dependencies.Pathing.OffscreenPathing.TryWalkTowardOffscreenTarget();
+                TryWalkTowardOffscreenTarget();
             }
             else
             {
@@ -543,7 +563,16 @@ namespace ClickIt.Features.Click.Core
                 return StopExecution();
             }
 
-            if (_dependencies.Selection.LabelInteraction.TryHandleHarvestUpgrade(nextLabel, candidates.NextLabelMechanicId, context.WindowTopLeft, out _, out bool harvestNeedsApproach))
+            bool harvestHandled;
+            bool harvestNeedsApproach;
+            bool specialHandled = false;
+            using (Measure(PerformanceMonitor.ClickSpecialLabelStageIndex))
+            {
+                harvestHandled = _dependencies.Selection.LabelInteraction.TryHandleHarvestUpgrade(nextLabel, candidates.NextLabelMechanicId, context.WindowTopLeft, out _, out harvestNeedsApproach);
+                if (!harvestHandled)
+                    specialHandled = _dependencies.Selection.SpecialLabelInteraction.TryHandle(nextLabel, candidates.NextLabelMechanicId, context.WindowTopLeft);
+            }
+            if (harvestHandled)
             {
                 if (harvestNeedsApproach && nextLabelItem != null)
                 {
@@ -552,36 +581,30 @@ namespace ClickIt.Features.Click.Core
                 }
                 return StopExecution();
             }
-            if (_dependencies.Selection.SpecialLabelInteraction.TryHandle(nextLabel, candidates.NextLabelMechanicId, context.WindowTopLeft))
+            if (specialHandled)
             {
                 _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("SpecialLabelHandled", "Special label handling consumed click tick", candidates.NextLabelMechanicId);
                 return StopExecution();
             }
 
-            long resolveStart = GC.GetAllocatedBytesForCurrentThread();
-            long resolveTimestamp = Stopwatch.GetTimestamp();
-            double resolveSleepBefore = ClickPipelineTiming.ReadSleepTimeMs();
             // Reuse the client-space click point already resolved by the click-vs-walk check (adding the window top-left) instead of resolving the label a second time.
-            (bool resolved, Vector2 clickPos) = hasClickableClickPos
-                ? (true, clientClickPos + context.WindowTopLeft)
-                : _dependencies.Selection.LabelInteraction.TryResolveLabelClickPositionResult(
-                    nextLabel,
-                    candidates.NextLabelMechanicId,
-                    context.WindowTopLeft,
-                    context.AllLabels);
-            long resolveBytes = GC.GetAllocatedBytesForCurrentThread() - resolveStart;
-            double resolveMs = GetElapsedMs(resolveTimestamp) - (ClickPipelineTiming.ReadSleepTimeMs() - resolveSleepBefore);
-            RecordStage(PerformanceMonitor.ClickResolveStageIndex, resolveBytes, resolveMs);
+            bool resolved = true;
+            Vector2 clickPos = clientClickPos + context.WindowTopLeft;
+            if (!hasClickableClickPos)
+            {
+                using var timing = Measure(PerformanceMonitor.ClickResolveStageIndex);
+                (resolved, clickPos) = _dependencies.Selection.LabelInteraction.TryResolveLabelClickPositionResult(
+                    nextLabel, candidates.NextLabelMechanicId, context.WindowTopLeft, context.AllLabels);
+            }
             if (!resolved)
                 return HandleVisibleLabelResolveFailure(context, candidates, nextLabelItem);
 
 
-            if (_dependencies.Telemetry.ClickDebugPublisher.ShouldCaptureClickDebug())
-                _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("ClickPointResolved", $"Resolved click point ({clickPos.X:0.0},{clickPos.Y:0.0})", candidates.NextLabelMechanicId);
-
             ClickDebugSnapshot? clickDebug = null;
             if (_dependencies.Telemetry.ClickDebugPublisher.ShouldCaptureClickDebug())
             {
+                using var timing = Measure(PerformanceMonitor.ClickDebugStageIndex);
+                _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("ClickPointResolved", $"Resolved click point ({clickPos.X:0.0},{clickPos.Y:0.0})", candidates.NextLabelMechanicId);
                 clickDebug = _dependencies.Telemetry.ClickDebugPublisher.CaptureLabelClickDebug(
                     "LabelCandidate", candidates.NextLabelMechanicId, nextLabel, clickPos, true,
                     $"Label candidate selected (mechanic: {candidates.NextLabelMechanicId ?? "none"})");
@@ -589,16 +612,11 @@ namespace ClickIt.Features.Click.Core
                     _dependencies.Telemetry.ClickDebugPublisher.PublishClickDebugSnapshot(clickDebug);
             }
 
-            long inputStart = GC.GetAllocatedBytesForCurrentThread();
-            long inputTimestamp = Stopwatch.GetTimestamp();
-            double inputSleepBefore = ClickPipelineTiming.ReadSleepTimeMs();
-            bool clicked = _dependencies.Selection.LabelInteraction.PerformResolvedLabelInteraction(
-                clickPos, nextLabel, candidates.NextLabelMechanicId, clientClickPosition: clickPos - context.WindowTopLeft,
-                allLabels: context.AllLabels);
-            long inputBytes = GC.GetAllocatedBytesForCurrentThread() - inputStart;
-            // Exclude the intentional hover/post-click settle sleeps inside the click dispatch so Input shows the true processing cost (the host already reports those waits as the separate Sleep row).
-            double inputMs = GetElapsedMs(inputTimestamp) - (ClickPipelineTiming.ReadSleepTimeMs() - inputSleepBefore);
-            RecordStage(PerformanceMonitor.ClickInputStageIndex, inputBytes, inputMs);
+            bool clicked;
+            using (Measure(PerformanceMonitor.ClickInputStageIndex))
+                clicked = _dependencies.Selection.LabelInteraction.PerformResolvedLabelInteraction(
+                    clickPos, nextLabel, candidates.NextLabelMechanicId, clientClickPosition: clickPos - context.WindowTopLeft,
+                    allLabels: context.AllLabels);
 
             if (_dependencies.Telemetry.ClickDebugPublisher.ShouldCaptureClickDebug())
             {
@@ -618,6 +636,7 @@ namespace ClickIt.Features.Click.Core
 
             if (clicked)
             {
+                using var timing = Measure(PerformanceMonitor.ClickAftermathStageIndex);
                 _dependencies.Policy.ClickSuccessAnchor?.Mark();
                 string mechanicDisplay = string.IsNullOrWhiteSpace(candidates.NextLabelMechanicId)
                     ? "visible-label-click"
@@ -670,7 +689,5 @@ namespace ClickIt.Features.Click.Core
             return StopExecution();
         }
 
-        private static double GetElapsedMs(long startTimestamp)
-            => StopwatchMath.ElapsedMs(startTimestamp);
     }
 }

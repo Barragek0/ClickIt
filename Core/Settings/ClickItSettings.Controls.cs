@@ -127,6 +127,12 @@ namespace ClickIt
         public ToggleNode CastDestructiveLinkOnSpectres { get; set; } = new ToggleNode(false);
 
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode OrderToMeEnabled { get; set; } = new ToggleNode(false);
+
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ConvocationEnabled { get; set; } = new ToggleNode(false);
+
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ContingencyPlanEnabled { get; set; } = new ToggleNode(false);
 
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]

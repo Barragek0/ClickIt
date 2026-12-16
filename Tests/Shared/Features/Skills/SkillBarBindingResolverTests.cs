@@ -133,6 +133,22 @@ namespace ClickIt.Tests.Features.Skills
             binding.BoundKey.Should().Be(Keys.Q);
         }
 
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("call_mercenary")]
+        [DataRow("convocation")]
+        public void TryFindReadySkillBinding_FindsCooldownSkillsAndRejectsCooldown(string name)
+        {
+            var skillBar = new FakeSkillBar
+            {
+                Skills = new object?[] { new FakeSkillEntry { Skill = new FakeSkill { InternalName = name }, KeyText = "Q" } }
+            };
+            SkillBarBindingResolver.TryFindReadySkillBinding(skillBar, name, out SkillBinding binding, out _).Should().BeTrue();
+            binding.BoundKey.Should().Be(Keys.Q);
+            skillBar = new FakeSkillBar { Skills = new object?[] { new FakeSkillEntry { Skill = new FakeSkill { InternalName = name, IsOnCooldown = true }, KeyText = "Q" } } };
+            SkillBarBindingResolver.TryFindReadySkillBinding(skillBar, name, out _, out _).Should().BeFalse();
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void TryFindReadySkillBinding_UsesProvidedSlotBindingInsteadOfSkillBarText()

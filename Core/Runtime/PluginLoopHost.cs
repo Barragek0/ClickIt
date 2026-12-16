@@ -16,6 +16,7 @@ namespace ClickIt.Core.Runtime
         private LinkAutomationService? _flameLinkAutomationService;
         private LinkAutomationService? _destructiveLinkAutomationService;
         private VaalMoltenShellAutomationService? _vaalMoltenShellAutomationService;
+        private CooldownSkillAutomationService? _cooldownSkillAutomationService;
         private ContingencyPlanAutomationService? _contingencyPlanAutomationService;
         private long _lastCanClickFailureLogTimestampMs;
 
@@ -279,6 +280,15 @@ namespace ClickIt.Core.Runtime
             if (_state.Runtime.IsShuttingDown || _state.Services.PerformanceMonitor == null || clickPort == null) yield break;
 
             bool hotkeyActive = PluginClickRuntimeStateEvaluator.ResolveHotkeyActive(_state.Services);
+            long readinessStart = Stopwatch.GetTimestamp();
+            long readinessBytes = GC.GetAllocatedBytesForCurrentThread();
+            if (hotkeyActive)
+            {
+                long activation = Interlocked.Exchange(ref _state.Runtime.PendingClickActivationTimestamp, 0);
+                if (activation != 0)
+                    _state.Services.PerformanceMonitor.RecordBreakdownStage(ProcessingSection.Click,
+                        PerformanceMonitor.ClickActivationStageIndex, 0, GetElapsedMs(activation));
+            }
             bool manualUiHoverMode = ResolveManualUiHoverMode(hotkeyActive);
             if (manualUiHoverMode)
             {
@@ -319,6 +329,9 @@ namespace ClickIt.Core.Runtime
                 hotkeyActive,
                 elapsedSinceClickMs,
                 targetTime);
+            _state.Services.PerformanceMonitor.RecordBreakdownStage(ProcessingSection.Click,
+                PerformanceMonitor.ClickReadinessStageIndex, GC.GetAllocatedBytesForCurrentThread() - readinessBytes,
+                GetElapsedMs(readinessStart));
             if (gateDecision.IsBlocked)
             {
                 if (HostGame.IsPoE2 && !gateDecision.CanClick)
@@ -517,6 +530,8 @@ namespace ClickIt.Core.Runtime
                 point => _state.Services.AreaService?.PointIsInClickableArea(_gameController, point, forceBlockedUiRefresh: false) == true,
                 message => _errorHandler.LogMessage(message, 5), destructive: true);
             _vaalMoltenShellAutomationService ??= new VaalMoltenShellAutomationService(_settings, _gameController, inputHandler);
+            _cooldownSkillAutomationService ??= new CooldownSkillAutomationService(_settings, _gameController, inputHandler);
+            _state.Services.CooldownSkillAutomationService = _cooldownSkillAutomationService;
             _state.Services.LinkAutomationService = (_settings.CastDestructiveLinkOnMercenaries.Value || _settings.CastDestructiveLinkOnAnimateGuardian.Value || _settings.CastDestructiveLinkOnSpectres.Value) ? _destructiveLinkAutomationService : _flameLinkAutomationService;
             PerformanceMonitor? performanceMonitor = _state.Services.PerformanceMonitor;
             performanceMonitor?.StartCoroutineTiming(TimingChannel.SkillAutomation);
@@ -525,6 +540,7 @@ namespace ClickIt.Core.Runtime
                 _flameLinkAutomationService.Update();
                 _destructiveLinkAutomationService.Update();
                 _vaalMoltenShellAutomationService.Update();
+                _cooldownSkillAutomationService.Update();
             }
             finally
             {

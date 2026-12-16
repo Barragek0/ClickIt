@@ -6,6 +6,40 @@ namespace ClickIt.Tests.Features.Labels.Application
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void WarmCandidateReads_IsBoundedAndDoesNotReuseStartupEligibility()
+        {
+            LabelOnGround first = CreateOpaqueLabel(address: 0x1000);
+            LabelOnGround[] labels = [first, CreateOpaqueLabel(0x2000), CreateOpaqueLabel(0x3000), CreateOpaqueLabel(0x4000)];
+            List<LabelOnGround> reads = [];
+            bool eligible = false;
+            var service = new LabelSelectionService(new LabelSelectionServiceDependencies(
+                GameController: null,
+                CreateClickSettings: static _ => TestClickSettings(),
+                ShouldCaptureLabelDebug: static () => false,
+                PublishLabelDebugStage: static _ => { },
+                TryBuildLabelCandidate: (LabelOnGround label, ClickSettings _, out Entity? item, out string? mechanicId, out LabelCandidateRejectReason reason) =>
+                {
+                    reads.Add(label);
+                    item = EntityProbeFactory.Create();
+                    mechanicId = eligible ? MechanicIds.Items : null;
+                    reason = eligible ? LabelCandidateRejectReason.None : LabelCandidateRejectReason.NoMechanic;
+                    return eligible;
+                },
+                GetMechanicIdForLabelCore: static _ => null));
+
+            service.WarmCandidateReads([]);
+            reads.Should().BeEmpty();
+            service.WarmCandidateReads(labels);
+            reads.Should().Equal(labels.Take(3));
+
+            eligible = true;
+            reads.Clear();
+            service.GetNextLabelToClick(labels, 0, 1, null).Should().BeSameAs(first);
+            reads.Should().ContainSingle().Which.Should().BeSameAs(first);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void SlowSelection_ReportsSpecificRejectionAndCandidateTiming()
         {
             LabelOnGround label = CreateOpaqueLabel(address: 0x1234);

@@ -81,6 +81,8 @@ namespace ClickIt.Features.Labels.Selection
                 ClickSquareOfTheSaviour = HostGame.IsPoE2 && _settings.ClickSquareOfTheSaviour.Value,
                 ClickLumeriusLoot = HostGame.IsPoE2 && _settings.ClickLumeriusLoot.Value,
                 ClickExpeditionShatterRemnants = HostGame.IsPoE2 && _settings.ClickExpeditionShatterRemnants.Value,
+                ClickStoneAltar = HostGame.IsPoE2 && _settings.ClickStoneAltar.Value,
+                ClickPrecursorRelay = HostGame.IsPoE2 && _settings.ClickPrecursorRelay.Value,
                 ClickTheBeastLoot = HostGame.IsPoE2 && _settings.ClickTheBeastLoot.Value,
                 ClickAbandonedPrisonLever = HostGame.IsPoE2 && _settings.ClickAbandonedPrisonLever.Value,
                 ClickAbandonedPrisonRiotArmaments = HostGame.IsPoE2 && _settings.ClickAbandonedPrisonRiotArmaments.Value,

@@ -40,14 +40,15 @@ namespace ClickIt.Features.Click.Interaction
             Func<Element?, bool>? validateSettledHover = null,
             bool allowWhenPaused = false,
             Func<bool>? canDispatchClick = null,
-            bool portalScrollClick = false)
+            bool portalScrollClick = false,
+            Func<bool>? finalDispatchCheck = null)
         {
             using (LockManager.AcquireStatic(ElementLock))
             {
                 if (!portalScrollClick && isPortalWaiting?.Invoke() == true)
                     return false;
                 return _interactionExecutor.PerformClick(clickPos, expectedElement, controller, forceUiHoverVerification, allowWhenHotkeyInactive, avoidCursorMove, interval, validateSettledHover, allowWhenPaused,
-                    () => CanDispatch(controller, allowWhenHotkeyInactive, allowWhenPaused, portalScrollClick, avoidCursorMove, canDispatchClick));
+                    () => CanDispatch(controller, allowWhenHotkeyInactive, allowWhenPaused, portalScrollClick, avoidCursorMove, canDispatchClick), finalDispatchCheck);
             }
         }
 

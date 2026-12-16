@@ -134,6 +134,41 @@ namespace ClickIt.Features.Click.Selection
                     && LabelGeometry.TryGetLabelRectOnScreen(label, window, out _)) != null;
         }
 
+        internal bool TryGetVisibleUltimatumWaveRewardChest(IReadOnlyList<LabelOnGround> allLabels, out bool found)
+        {
+            found = false;
+            bool hasChest = false;
+            for (int i = 0; i < allLabels.Count; i++)
+            {
+                LabelOnGround? label = allLabels[i];
+                if (label == null || !DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.ItemOnGround, out object? rawItem))
+                    return false;
+                if (rawItem == null)
+                    continue;
+                if (rawItem is not Entity item || !DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string path))
+                    return false;
+                if (!path.Contains(MechanicIds.UltimatumWaveRewardChestPath, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                hasChest = true;
+                if (!LabelGeometry.TryGetLabelRect(label, out _))
+                    return false;
+            }
+
+            if (!hasChest)
+                return true;
+            RectangleF window;
+            try { window = _dependencies.GetViewport?.Invoke() ?? GameWindowRectResolver.Resolve(_dependencies.GameController); }
+            catch { return false; }
+            if (window.Width <= 0 || window.Height <= 0)
+                return false;
+            found = _dependencies.LabelSelectionService.GetNextLabelToClickUncached(allLabels,
+                (label, candidate) => string.Equals(candidate.MechanicId, MechanicIds.UltimatumWaveRewardChest, StringComparison.OrdinalIgnoreCase)
+                    && _dependencies.IsWithinClickDistance(candidate.Item)
+                    && _dependencies.LabelInteractionPort.GetMechanicIdForLabelInContext(label, allLabels) == MechanicIds.UltimatumWaveRewardChest
+                    && LabelGeometry.TryGetLabelRectOnScreen(label, window, out _)) != null;
+            return true;
+        }
+
         private static bool ContainsUltimatumWaveRewardLabel(IReadOnlyList<LabelOnGround>? allLabels)
         {
             if (allLabels == null)

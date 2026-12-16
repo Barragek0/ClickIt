@@ -3,6 +3,41 @@ namespace ClickIt.Tests.UI;
 [TestClass]
 public class ImGuiDebugOverlayHelperTests
 {
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(0d)]
+    [DataRow(double.NaN)]
+    [DataRow(double.PositiveInfinity)]
+    public void GcTotal_ReportsUnavailablePerFrameWhenFpsIsInvalid(double fps)
+    {
+        var perf = default(PerformanceMetricsSnapshot) with
+        {
+            Fps = new FpsMetricsSnapshot(fps, 0, 0),
+            Memory = default(MemoryMetricsSnapshot) with { GcSectionSum = new GcSectionSnapshot(BytesAvgPerSec: 1024, BytesMaxPerSec: 2048) }
+        };
+        var buffer = new System.Text.StringBuilder();
+        typeof(ImGuiDebugOverlay).GetMethod("AppendGcTotalLine", BindingFlags.Static | BindingFlags.NonPublic)!
+            .Invoke(null, [buffer, "Total", perf]);
+
+        buffer.ToString().Should().Contain("-/f").And.Contain("1 KB/s").And.NotContain("Infinity");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void GcTotal_ReportsPerFrameWhenFpsIsValid()
+    {
+        var perf = default(PerformanceMetricsSnapshot) with
+        {
+            Fps = new FpsMetricsSnapshot(2, 0, 0),
+            Memory = default(MemoryMetricsSnapshot) with { GcSectionSum = new GcSectionSnapshot(BytesAvgPerSec: 1024) }
+        };
+        var buffer = new System.Text.StringBuilder();
+        typeof(ImGuiDebugOverlay).GetMethod("AppendGcTotalLine", BindingFlags.Static | BindingFlags.NonPublic)!
+            .Invoke(null, [buffer, "Total", perf]);
+
+        buffer.ToString().Should().Contain("512 B/f").And.Contain("1 KB/s");
+    }
+
     [TestMethod]
     [TestCategory("Regression")]
     public void AppendBlight_CountsOnlyRealCoverageSegments()
@@ -41,6 +76,67 @@ public class ImGuiDebugOverlayHelperTests
             .And.Contain("Labels Available: False")
             .And.Contain("No inventory debug data yet")
             .And.Contain("Status: Service has not started");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void AppendSkillAutomation_KeepsCooldownSkillResultsSeparateFromLink()
+    {
+        var overlay = new ImGuiDebugOverlay(new ClickItSettings());
+        var data = SkillAutomationTelemetrySnapshot.Empty with
+        {
+            ServiceAvailable = true,
+            Status = "Waiting for game input safety gate",
+            CooldownSkills = new("Input safety gate blocked (showing last input-allowed check)",
+                "No ready binding (entries=8, onCooldown=1)", "Disabled")
+        };
+        RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", DebugTelemetrySnapshot.Empty with { SkillAutomation = data });
+        var buffer = new System.Text.StringBuilder();
+        typeof(ImGuiDebugOverlay).GetMethod("AppendSkillAutomation", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(overlay, [buffer]);
+
+        buffer.ToString().Should().Contain("Order: To Me!: No ready binding (entries=8, onCooldown=1)")
+            .And.Contain("Convocation: Disabled")
+            .And.Contain("showing last input-allowed check")
+            .And.Contain("Status: Waiting for game input safety gate");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void AppendPerformance_IndentsClickPhasesBetweenProcessingAndSleep()
+    {
+        var settings = new ClickItSettings();
+        var monitor = new PerformanceMonitor(settings);
+        monitor.RecordFpsSample(50);
+        monitor.RecordProcessingTiming(ProcessingSection.Click, 12);
+        monitor.RecordClickSleepTiming(20);
+        monitor.RecordBreakdownStage(ProcessingSection.Click, PerformanceMonitor.ClickTraversalStageIndex, 0, 6);
+        monitor.RecordBreakdownStage(ProcessingSection.Click, PerformanceMonitor.ClickActivationStageIndex, 0, 40);
+        PerformanceMetricsSnapshot perf = monitor.GetDebugSnapshot();
+        BreakdownStats phases = perf.Breakdowns![ProcessingSection.Click];
+        BreakdownStageSnapshot[] stages = phases.Stages.ToArray();
+        stages[PerformanceMonitor.ClickTraversalStageIndex] = stages[PerformanceMonitor.ClickTraversalStageIndex] with
+        { Allocation = default(AllocationStageSnapshot) with { SamplePeriodMs = 200 } };
+        perf = perf with
+        {
+            ClickCoroutine = new TimingMetricsSnapshot(32, 32, 32, 2, 100),
+            Breakdowns = new Dictionary<ProcessingSection, BreakdownStats> { [ProcessingSection.Click] = phases with { Stages = stages } }
+        };
+        var overlay = new ImGuiDebugOverlay(settings);
+        RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastPerformance", perf);
+        var buffer = new System.Text.StringBuilder();
+        typeof(ImGuiDebugOverlay).GetMethod("AppendPerformance", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(overlay, [buffer]);
+
+        string report = buffer.ToString();
+        int processing = report.LastIndexOf($"{Environment.NewLine}    Processing:", StringComparison.Ordinal);
+        int traversal = report.LastIndexOf($"{Environment.NewLine}      Traversal:", StringComparison.Ordinal);
+        int sleep = report.LastIndexOf($"{Environment.NewLine}    Sleep:", StringComparison.Ordinal);
+        processing.Should().BeGreaterThanOrEqualTo(0);
+        traversal.Should().BeGreaterThan(processing);
+        sleep.Should().BeGreaterThan(traversal);
+        report.Should().Contain("Traversal: 0.60/0.60/0.60 estimated ms/frame")
+            .And.Contain("Activation to step: 40.0 ms").And.NotContain($"{Environment.NewLine}      Activation to step:");
     }
 
     [TestMethod]

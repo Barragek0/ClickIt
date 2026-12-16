@@ -12,8 +12,6 @@ namespace ClickIt.Core.Settings.Mechanics
         private const string LeagueChestSubgroupDelve = "Delve";
         private const string LeagueChestSubgroupSynthesis = "Synthesis";
         private const string LeagueChestSubgroupAllflame = "Allflame";
-        private const string DoorsSubgroupRegular = "Regular";
-        private const string DoorsSubgroupAlvaTemple = "Alva Temple";
 
         internal static bool ShouldRenderEntry(MechanicToggleTableEntry entry, bool moveToClick, string filter)
         {
@@ -32,8 +30,7 @@ namespace ClickIt.Core.Settings.Mechanics
 
                 bool inSourceSet = moveToClick ? !entry.Node.Value : entry.Node.Value;
                 bool childMatchesFilter = SettingsUiRenderHelpers.MatchesSearch(filter, entry.DisplayName);
-                bool subgroupMatchesFilter = (group.Id == "league-chests" || (HostGame.IsPoE2 && group.Id == "basic-chests"))
-                    && !string.IsNullOrWhiteSpace(entry.Subgroup)
+                bool subgroupMatchesFilter = !string.IsNullOrWhiteSpace(entry.Subgroup)
                     && SettingsUiRenderHelpers.MatchesSearch(filter, entry.Subgroup);
                 if (inSourceSet && (matchesFilter || childMatchesFilter || subgroupMatchesFilter))
                     return true;
@@ -178,21 +175,23 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.AreaTransitions, "Area Transitions", settings.ClickAreaTransitions, null, false),
                 new(MechanicIds.LabyrinthTrials, "Labyrinth Trials", settings.ClickLabyrinthTrials, null, false),
                 new(MechanicIds.CraftingRecipes, "Crafting Recipes", settings.ClickCraftingRecipes, null, true),
-                new(MechanicIds.Doors, "Regular Doors", settings.ClickDoors, "doors", false, DoorsSubgroupRegular),
+                new(MechanicIds.Doors, "Other", settings.ClickDoors, "doors", false),
                 new(MechanicIds.AbyssDoors, "Abyss Door", settings.ClickAbyssDoors, "doors", false, "Abyss"),
                 new(MechanicIds.TreasuryDoors, "Treasury", settings.ClickTreasuryDoors, "doors", true, "Conquerors"),
                 new(MechanicIds.HeistDoors, "Doors", settings.ClickHeistDoors, "heist", false, HeistSubgroupDoors),
                 new(MechanicIds.Levers, "Levers", settings.ClickLevers, null, false),
-                new(MechanicIds.AlvaTempleDoors, "Alva Temple Doors", settings.ClickAlvaTempleDoors, "doors", true, DoorsSubgroupAlvaTemple),
+                new(MechanicIds.AlvaTempleDoors, "Alva Temple", settings.ClickAlvaTempleDoors, "doors", true),
                 new(MechanicIds.Betrayal, "Betrayal Encounters", settings.ClickBetrayal, "betrayal", false),
                 new(MechanicIds.BetrayalCorpseSculpture, "Corpse Sculpture", settings.ClickBetrayalCorpseSculpture, "betrayal", true, Tooltip: "Click Corpse Sculptures independently of other Betrayal interactions."),
                 new(MechanicIds.Blight, "Start Encounter", settings.ClickBlightPump, "blight", true, Tooltip: "Click the Blight pump to start the encounter. Disable this to start encounters manually."),
                 new(MechanicIds.BlightTowers, "Build Towers", settings.ClickBlightTowers, "blight", false, Tooltip: "Build towers during an active Blight encounter using the selected strategy."),
                 new(MechanicIds.BreachNodes, "Breach Nodes", settings.ClickBreachNodes, null, false),
                 new(MechanicIds.VaalBeacon, "Vaal Beacon", settings.ClickVaalBeacon, null, true),
-                new(MechanicIds.SummoningCircles, "Summoning Circles", settings.ClickSummoningCircles, null, true),
+                new(MechanicIds.SummoningCircles, "Rocks", settings.ClickSummoningCircles, MechanicIds.SummoningCircles, true, Tooltip: "Click Summoning Circle rocks."),
                 new(MechanicIds.ConquerorsCorpse, "Search Corpse", settings.ClickConquerorsCorpse, "conquerors", true),
                 new(MechanicIds.ExpeditionShatterRemnants, "Shatter Remnants", settings.ClickExpeditionShatterRemnants, "expedition", true),
+                new(MechanicIds.StoneAltar, "Stone Altar", settings.ClickStoneAltar, "miscellaneous", true),
+                new(MechanicIds.PrecursorRelay, "Precursor Relay", settings.ClickPrecursorRelay, "miscellaneous", true, Tooltip: "Gives an Atlas point."),
                 new(MechanicIds.ConquerorsWarProvisions, "War Provisions", settings.ClickConquerorsWarProvisions, "conquerors", true),
                 new(MechanicIds.LegionPillars, "Legion Pillars", settings.ClickLegionPillars, null, true),
                 new(MechanicIds.Beyond, "Beyond", settings.ClickBeyond, null, false),

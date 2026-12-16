@@ -159,14 +159,18 @@ namespace ClickIt.Tests.Core.Runtime
 
             while (coroutine.MoveNext()) { }
 
-            reads.Should().Be(1, "the overall time limit must stop before opening the second section");
+            reads.Should().BeInRange(0, 1, "the overall time limit must stop before opening the second section, including when setup exhausts the budget");
             string status = coordinator.GetStatusMessage();
             status.Should().Contain("Partial dump written to").And.Contain("10 ms time limit");
             string path = status["Partial dump written to ".Length..status.LastIndexOf(" (10 ms time limit)", StringComparison.Ordinal)];
             try
             {
                 string report = File.ReadAllText(path);
-                report.Should().Contain("=== Cache ===").And.Contain("overall 10 ms time limit");
+                report.Should().Contain("overall 10 ms time limit");
+                if (reads == 1)
+                    report.Should().Contain("=== Cache ===");
+                else
+                    report.Should().NotContain("=== Cache ===");
                 report.Should().NotContain("=== GameController ===");
             }
             finally

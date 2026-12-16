@@ -200,6 +200,8 @@ public class LinqHotPathBenchmarksTests
         var settings = new ClickItSettings();
         settings.ClickItems.Value = false;
         settings.ItemTypeWhitelistIds.Clear();
+        settings.ItemTypeWhitelistSubtypeIds.Clear();
+        settings.ItemTypeBlacklistSubtypeIds.Clear();
         settings.StrongboxClickIds.Clear();
         if (matchLast)
         {

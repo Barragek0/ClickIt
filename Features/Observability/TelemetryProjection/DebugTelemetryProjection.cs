@@ -18,7 +18,8 @@ namespace ClickIt.Features.Observability.TelemetryProjection
             TimeCache<List<LabelOnGround>>? cachedLabels,
             ErrorHandler? errorHandler,
             LinkAutomationService? skillAutomationService = null,
-            ContingencyPlanAutomationService? contingencyPlanAutomationService = null)
+            ContingencyPlanAutomationService? contingencyPlanAutomationService = null,
+            CooldownSkillAutomationService? cooldownSkillAutomationService = null)
         {
             List<string> projectionErrors = [];
             T Capture<T>(string section, Func<T> read, T fallback)
@@ -49,7 +50,8 @@ namespace ClickIt.Features.Observability.TelemetryProjection
             HoveredItemMetadataTelemetrySnapshot hoveredItemTelemetry = Capture("Hovered Item", () => BuildHoveredItemMetadataTelemetry(gameController), HoveredItemMetadataTelemetrySnapshot.Empty);
             SkillAutomationTelemetrySnapshot skillAutomationTelemetry = Capture("Skill Automation", () => contingencyPlanAutomationService?.GetDebugSnapshot()
                 ?? skillAutomationService?.GetDebugSnapshot()
-                ?? SkillAutomationTelemetrySnapshot.Empty, SkillAutomationTelemetrySnapshot.Empty);
+                ?? SkillAutomationTelemetrySnapshot.Empty, SkillAutomationTelemetrySnapshot.Empty) with
+            { CooldownSkills = cooldownSkillAutomationService?.GetDiagnostic() };
             IReadOnlyList<string> craftingTrail = Capture("Crafting", () => clickAutomationSupport?.GetCraftingTrail() ?? [], (IReadOnlyList<string>)[]);
             DelveTelemetrySnapshot delveTelemetry = Capture("Delve", () => renderingState?.DelveRevealOverlay is { } delve
                 ? settings?.Enable.Value == true ? delve.GetTelemetry() : DelveTelemetrySnapshot.Inactive

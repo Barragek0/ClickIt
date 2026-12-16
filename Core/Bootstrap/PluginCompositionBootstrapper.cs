@@ -20,12 +20,23 @@ namespace ClickIt.Core.Bootstrap
             PublishCompositionState(context, settings, parts);
             RegisterCompositionShutdownActions(context);
 
-            if (HostGame.IsPoE2)
+            MechanicClassifier.PrepareForFirstUse();
+            _ = settings.GetMechanicPrioritySettings();
+            _ = settings.GetItemTypeMetadataIdentifiers();
+            _ = settings.GetStrongboxMetadataIdentifiers();
+            if (settings.Enable.Value)
             {
-                MechanicClassifier.PrepareForFirstUse();
-                _ = settings.GetMechanicPrioritySettings();
-                _ = settings.GetItemTypeMetadataIdentifiers();
-                _ = settings.GetStrongboxMetadataIdentifiers();
+                long started = Stopwatch.GetTimestamp();
+                try
+                {
+                    // Run after publishing the Blight callbacks and before the host starts the click coroutine.
+                    parts.ClickAutomationPort.PrepareForFirstUse();
+                }
+                catch (Exception ex)
+                {
+                    parts.Core.ErrorHandler.LogMessage($"Click startup preparation deferred ({ex.GetType().Name}).");
+                }
+                parts.Core.PerformanceMonitor.ClickStartupPreparationMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             }
         }
 
