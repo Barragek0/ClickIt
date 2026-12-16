@@ -502,6 +502,27 @@ namespace ClickIt.Tests.UI
         }
 
         [DataTestMethod]
+        [DataRow(MechanicIds.SummoningCircles)]
+        [DataRow(MechanicIds.Fates)]
+        [TestCategory("Regression")]
+        public void DependentAction_RequiresItsParentAndPreservesItsSavedChoice(string groupId)
+        {
+            var settings = new ClickItSettings();
+            var entries = settings.GetMechanicTableEntries().Where(entry => entry.GroupId == groupId).ToArray();
+            var parent = entries.Single(entry => entry.Id == groupId);
+            parent.Node.Value = true;
+            var child = MechanicsTablePanelRenderer.GetDependentAction(settings, groupId, entries);
+            child.Should().NotBeNull();
+            child!.Node.Value = false;
+            MechanicsTablePanelRenderer.GetDependentAction(settings, groupId, entries)!.Node.Value.Should().BeFalse();
+            parent.Node.Value = false;
+            MechanicsTablePanelRenderer.GetDependentAction(settings, groupId, entries).Should().BeNull();
+            parent.Node.Value = true;
+            MechanicsTablePanelRenderer.GetDependentAction(settings, groupId, entries)!.Node.Value.Should().BeFalse();
+            MechanicsTablePanelRenderer.GetDependentAction(settings, groupId, []).Should().BeNull();
+        }
+
+        [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow("items", false)]
         [DataRow("strongboxes", false)]

@@ -561,6 +561,8 @@ namespace ClickIt.UI.Settings.Panels
             {
                 // Capture both sides before drawing either column so a transferred entry appears once per frame.
                 (MechanicToggleTableEntry[] click, MechanicToggleTableEntry[] dontClick) = SplitChestSectionEntries(section.Entries);
+                var child = GetDependentAction(_settings, groupId, section.Entries);
+                bool childEnabled = child?.Node.Value == true;
                 if (section.Name.Length > 0)
                 {
                     ImGui.TableNextRow();
@@ -581,6 +583,7 @@ namespace ClickIt.UI.Settings.Panels
                     if (firstSection && section.Name.Length == 0)
                         _basicChestOutlineMin = ImGui.GetCursorScreenPos() - ImGui.GetStyle().CellPadding;
                     DrawActionTransferColumn(groupId, click, false);
+                    DrawDependentAction(groupId, child, childEnabled, false);
                     if (groupId == "heist")
                         _embeddedSettingsPanelRenderer.DrawMechanicSubgroupExtraSettings(groupId, section.Name);
                     if (groupId == "harvest" && click.AsValueEnumerable().Any(entry => entry.Id == MechanicIds.Harvest))
@@ -593,6 +596,7 @@ namespace ClickIt.UI.Settings.Panels
                         _basicChestOutlineMax.X = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X
                             - ImGui.GetStyle().IndentSpacing + ImGui.GetStyle().CellPadding.X;
                     DrawActionTransferColumn(groupId, dontClick, true);
+                    DrawDependentAction(groupId, child, childEnabled, true);
                 }
                 firstSection = false;
             }
@@ -603,7 +607,7 @@ namespace ClickIt.UI.Settings.Panels
                 _basicChestOutlineMax.Y = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y;
                 ImGui.Indent();
                 _embeddedSettingsPanelRenderer.DrawMechanicGroupExtraSettings(groupId);
-                if (groupId is "simulacrum" or "blight" or "fates" or MechanicIds.SummoningCircles)
+                if (groupId is "simulacrum" or "blight")
                     _embeddedSettingsPanelRenderer.DrawMechanicEntrySubmenu(groupId);
                 ImGui.Unindent();
             }
@@ -716,6 +720,39 @@ namespace ClickIt.UI.Settings.Panels
                     ImGui.Unindent();
                 }
             }
+        }
+
+        internal sealed record DependentAction(string Id, string Label, ToggleNode Node, bool Available, string Tooltip);
+
+        internal static DependentAction? GetDependentAction(ClickItSettings settings, string groupId, IReadOnlyList<MechanicToggleTableEntry> entries)
+        {
+            if (groupId == MechanicIds.SummoningCircles && settings.ClickSummoningCircles.Value
+                && entries.Any(entry => entry.Id == MechanicIds.SummoningCircles))
+                return new("summoning-circle-runes", "Runes", settings.ClickSummoningCircleRunes, true,
+                    "Click runes that modify Summoning Circles, such as granting an additional use.");
+            if (groupId == MechanicIds.Fates && settings.ClickFates.Value
+                && entries.Any(entry => entry.Id == MechanicIds.Fates))
+                return new("fates-recommendations", "Choose AutoAugury Recommendations", settings.ClickRecommendedFates,
+                    settings.TransientState.RuntimeCache.AutoAuguryPluginAvailable,
+                    "Follow AutoAugury's recommended Fates while the click key is active. Requires AutoAugury to be enabled and running.");
+            return null;
+        }
+
+        private static void DrawDependentAction(string groupId, DependentAction? child, bool enabled, bool moveToClick)
+        {
+            if (child == null || enabled == moveToClick)
+                return;
+            ImGui.Indent();
+            ImGui.BeginDisabled(!child.Available);
+            if (SettingsUiRenderHelpers.DrawTransferListRow($"{groupId}_{(moveToClick ? DontClickMechanicsListId : ClickMechanicsListId)}",
+                child.Id, child.Label, moveToClick,
+                moveToClick ? SettingsUiPalette.BlacklistTextColor : SettingsUiPalette.WhitelistTextColor, child.Tooltip,
+                moveToClick ? ImGui.GetStyle().IndentSpacing : 0f))
+                child.Node.Value = moveToClick;
+            ImGui.EndDisabled();
+            if (!child.Available)
+                ImGui.TextDisabled("Requires AutoAugury to be enabled and running. You can download it via PluginUpdater.");
+            ImGui.Unindent();
         }
 
         private static List<MechanicToggleTableEntry> CollectMechanicGroupEntries(

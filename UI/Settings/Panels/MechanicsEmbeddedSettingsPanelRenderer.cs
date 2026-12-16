@@ -46,19 +46,6 @@ namespace ClickIt.UI.Settings.Panels
             if (string.Equals(entryId, MechanicIds.Items, StringComparison.OrdinalIgnoreCase))
                 _itemTypeFiltersPanelRenderer.DrawPanel();
 
-            else if (string.Equals(entryId, MechanicIds.SummoningCircles, StringComparison.OrdinalIgnoreCase))
-            {
-                if (_settings.ClickSummoningCircles.Value)
-                {
-                    ImGui.Indent();
-                    SettingsUiRenderHelpers.DrawToggleNodeControl(
-                        "Runes##SummoningCirclesRunes", _settings.ClickSummoningCircleRunes,
-                        "Click runes that modify Summoning Circles, such as granting an additional use.",
-                        GetSettingTextColor(_settings.ClickSummoningCircleRunes.Value));
-                    ImGui.Unindent();
-                }
-            }
-
             else if (string.Equals(entryId, MechanicIds.Essences, StringComparison.OrdinalIgnoreCase))
             {
                 SettingsUiRenderHelpers.DrawToggleNodeControl(
@@ -81,22 +68,6 @@ namespace ClickIt.UI.Settings.Panels
                 if (_settings.ShowEssenceCorruptionTablePanel)
                     _essenceCorruptionPanelRenderer.DrawPanel();
 
-            }
-            else if (string.Equals(entryId, MechanicIds.Fates, StringComparison.OrdinalIgnoreCase))
-            {
-                if (_settings.ClickFates.Value)
-                {
-                    bool available = _settings.TransientState.RuntimeCache.AutoAuguryPluginAvailable;
-                    ImGui.BeginDisabled(!available);
-                    SettingsUiRenderHelpers.DrawToggleNodeControl(
-                        "Choose AutoAugury Recommendations##FatesAutoAugury",
-                        _settings.ClickRecommendedFates,
-                        "Follow AutoAugury's recommended Fates while the click key is active. Requires AutoAugury to be enabled and running.",
-                        GetSettingTextColor(available && AutoAuguryFatesClickService.IsEnabledBySettings(_settings)));
-                    ImGui.EndDisabled();
-                    if (!available)
-                        ImGui.TextDisabled("Requires AutoAugury to be enabled and running. You can download it via PluginUpdater.");
-                }
             }
             else if (string.Equals(entryId, MechanicIds.Strongboxes, StringComparison.OrdinalIgnoreCase))
                 DrawStrongboxSettings();
