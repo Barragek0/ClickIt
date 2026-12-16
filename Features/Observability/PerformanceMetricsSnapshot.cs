@@ -201,7 +201,8 @@ namespace ClickIt.Features.Observability
         TimingMetricsSnapshot ClickSleepTiming = default,
         IReadOnlyDictionary<IntervalKind, IntervalTimingSnapshot>? Intervals = null,
         double? PluginUptimeSeconds = null,
-        double? ClickStartupPreparationMs = null)
+        double? ClickStartupPreparationMs = null,
+        IReadOnlyList<string>? SlowClickRuns = null)
     {
         public GcAllocationSnapshot GetAllocationSection(ProcessingSection section)
             => Allocations != null && Allocations.TryGetValue(section, out GcAllocationSnapshot value)

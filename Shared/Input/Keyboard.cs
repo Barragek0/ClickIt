@@ -23,7 +23,10 @@ namespace ClickIt.Shared.Input
         public static void KeyPress(Keys key, int delay)
         {
             KeyDown(key);
-            Thread.Sleep(delay);
+            if (delay > 0)
+                ClickPipelineTiming.Sleep(delay);
+            else
+                Thread.Sleep(delay);
             KeyUp(key);
         }
 

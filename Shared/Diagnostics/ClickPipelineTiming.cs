@@ -1,4 +1,4 @@
-namespace ClickIt.Features.Click.Runtime
+namespace ClickIt.Shared.Diagnostics
 {
     // Accumulates intentional safety sleeps so click processing time excludes deliberate waits.
     // PoE2 restores this thread-local value around each coroutine step, including after a worker change.
@@ -18,8 +18,9 @@ namespace ClickIt.Features.Click.Runtime
         {
             if (milliseconds <= 0)
                 return;
-            s_sleepTicks += milliseconds * TimeSpan.TicksPerMillisecond;
-            Thread.Sleep(milliseconds);
+            long start = Stopwatch.GetTimestamp();
+            try { Thread.Sleep(milliseconds); }
+            finally { s_sleepTicks += (Stopwatch.GetTimestamp() - start) * TimeSpan.TicksPerSecond / Stopwatch.Frequency; }
         }
 
         internal static void ResetSleepTime()

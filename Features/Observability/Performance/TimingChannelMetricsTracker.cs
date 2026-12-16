@@ -152,6 +152,7 @@ namespace ClickIt.Features.Observability.Performance
             _renderTimer.Stop();
             _renderTimings.Clear();
             _successfulClickTimings.Clear();
+            _clickSleepTimings.Clear();
 
             foreach (ChannelTiming channelTiming in _channels)
             {

@@ -3,6 +3,20 @@ namespace ClickIt.Tests.UI;
 [TestClass]
 public class ImGuiDebugOverlayHelperTests
 {
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void BenchmarkLine_ContainsAllCopySectionsOnOneLine()
+    {
+        var overlay = new ImGuiDebugOverlay(new ClickItSettings());
+        string line = overlay.BuildBenchmarkLine();
+        line.Should().NotContain("\r").And.NotContain("\n")
+            .And.Contain("--- Status ---").And.Contain("--- Performance ---")
+            .And.Contain("--- Click ---").And.Contain("--- Labels ---")
+            .And.Contain("--- Pathfinding ---").And.Contain("--- Skill Automation ---")
+            .And.Contain("--- Inventory ---").And.Contain("--- Blight ---")
+            .And.Contain("--- Delve ---");
+    }
+
     [DataTestMethod]
     [TestCategory("Regression")]
     [DataRow(0d)]

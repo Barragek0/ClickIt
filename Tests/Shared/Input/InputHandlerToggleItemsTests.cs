@@ -5,6 +5,24 @@ namespace ClickIt.Tests.Shared.Input
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void TriggerToggleItems_AccountsForBothKeypressWaits()
+        {
+            var settings = new ClickItSettings();
+            settings.ToggleItems.Value = true;
+            int taps = 0;
+            var controller = new ToggleItemsController(settings, (_, delay) => { taps++; ClickPipelineTiming.Sleep(delay); });
+            ClickPipelineTiming.ResetSleepTime();
+            try
+            {
+                controller.TriggerToggleItems(() => true).Should().BeTrue();
+                taps.Should().Be(2);
+                ClickPipelineTiming.ReadSleepTimeMs().Should().BeGreaterThan(0);
+            }
+            finally { ClickPipelineTiming.ResetSleepTime(); }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void TriggerToggleItems_RechecksAuthorizationBeforeEachTap()
         {
             var settings = new ClickItSettings();

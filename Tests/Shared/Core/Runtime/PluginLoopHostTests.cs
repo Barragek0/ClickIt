@@ -53,7 +53,7 @@ namespace ClickIt.Tests.Core.Runtime
             work.MoveNext().Should().BeTrue();
             ClickPipelineTiming.ReadSleepTimeMs().Should().Be(0);
             work.MoveNext().Should().BeFalse();
-            timer.SleepMs.Should().Be(2);
+            timer.SleepMs.Should().BeGreaterThan(0);
             ClickPipelineTiming.ReadSleepTimeMs().Should().Be(0);
         }
 

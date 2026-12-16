@@ -5,6 +5,37 @@
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void SlowClickRuns_RecordOnlyRunsAboveTarget()
+        {
+            var monitor = new PerformanceMonitor(new ClickItSettings());
+            monitor.FinishClickRun(60, 20, 80, false);
+            monitor.GetDebugSnapshot().SlowClickRuns.Should().BeEmpty();
+            monitor.FinishClickRun(61, 20, 80, true);
+            monitor.GetDebugSnapshot().SlowClickRuns.Should().ContainSingle()
+                .Which.Should().Contain("total=81.00ms").And.Contain("processing=61.00ms").And.Contain("target=80.00ms")
+                .And.Contain("dispatched=True");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void BenchmarkSlowRuns_RetainsEveryEventUntilDrainedAndStopsCapturing()
+        {
+            var monitor = new PerformanceMonitor(new ClickItSettings());
+            monitor.StartSlowClickCapture();
+            for (int i = 0; i < 25; i++)
+                monitor.FinishClickRun(81, 0, 80, false);
+
+            monitor.GetDebugSnapshot().SlowClickRuns.Should().HaveCount(20);
+            monitor.DrainSlowClickCapture().Should().HaveCount(25);
+            monitor.DrainSlowClickCapture().Should().BeEmpty();
+            monitor.FinishClickRun(1, 0, 80, false);
+            monitor.DrainSlowClickCapture(stop: true).Should().BeEmpty();
+            monitor.FinishClickRun(81, 0, 80, false);
+            monitor.DrainSlowClickCapture().Should().BeEmpty();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void SectionBuffers_AreIndependentAndUseTheConfiguredCapacity()
         {
             var method = typeof(PerformanceMonitor).GetMethod("CreateSectionBuffers", BindingFlags.Static | BindingFlags.NonPublic)!;

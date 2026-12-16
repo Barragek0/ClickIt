@@ -391,11 +391,11 @@ namespace ClickIt.Core.Runtime
             long lastDispatch = _state.Services.PerformanceMonitor.LastClickDispatchTimestampMs;
             _state.Services.PerformanceMonitor.MarkClickRunStart();
             ClickPipelineTiming.ResetSleepTime();
+            var stepTimer = new CoroutineStepTimer();
             bool runRegularClick;
             using (new DlrReadScope(ProcessingSection.Click))
                 runRegularClick = !ultimatumHoverEnabled
                     || !clickPort.TryProbeUltimatumHoverDuringClick(false, () => CanHoverWhileClicking(false));
-            var stepTimer = new CoroutineStepTimer();
             _ = ClickPipelineTiming.ConsumeSleepTimeMs();
             double beforeIteratorMs;
             if (runRegularClick)
@@ -409,8 +409,11 @@ namespace ClickIt.Core.Runtime
             double clickSleepMs = stepTimer.SleepMs;
             _state.Services.PerformanceMonitor.RecordClickSleepTiming(clickSleepMs);
             double activeMs = beforeIteratorMs + stepTimer.ElapsedMs;
-            _state.Services.PerformanceMonitor.RecordProcessingTiming(ProcessingSection.Click, SystemMath.Max(0, activeMs - clickSleepMs));
+            double processingMs = SystemMath.Max(0, activeMs - clickSleepMs);
+            _state.Services.PerformanceMonitor.RecordProcessingTiming(ProcessingSection.Click, processingMs);
             _state.Services.PerformanceMonitor.RecordCoroutineTiming(TimingChannel.Click, activeMs);
+            _state.Services.PerformanceMonitor.FinishClickRun(processingMs, clickSleepMs,
+                frequencyTargetMs, lastDispatch != _state.Services.PerformanceMonitor.LastClickDispatchTimestampMs);
 
             _state.Runtime.WorkFinished = true;
             // A no-target scan does not advance the click-frequency gate. Yield briefly so
@@ -457,11 +460,13 @@ namespace ClickIt.Core.Runtime
             long hoverAllocStart = GC.GetAllocatedBytesForCurrentThread();
             ClickPipelineTiming.ResetSleepTime();
             _state.Services.PerformanceMonitor.MarkClickRunStart();
+            long lastDispatch = _state.Services.PerformanceMonitor.LastClickDispatchTimestampMs;
             using (new DlrReadScope(ProcessingSection.ManualUiHover))
-            {
                 clickPort.TryClickManualUiHoverLabel(labels);
-            }
             double hoverSleepMs = ClickPipelineTiming.ConsumeSleepTimeMs();
+            _state.Services.PerformanceMonitor.FinishClickRun(SystemMath.Max(0, GetElapsedMs(hoverStart) - hoverSleepMs),
+                hoverSleepMs, _settings.ClickFrequencyTarget.Value,
+                lastDispatch != _state.Services.PerformanceMonitor.LastClickDispatchTimestampMs, "manual hover");
             _state.Services.PerformanceMonitor.RecordClickSleepTiming(hoverSleepMs);
             RecordProcessing(ProcessingSection.ManualUiHover, hoverStart, hoverAllocStart, hoverSleepMs);
             _state.Services.PerformanceMonitor.StopCoroutineTiming(TimingChannel.Click);

@@ -95,6 +95,7 @@ namespace ClickIt.Tests.Features.Observability.Performance
             tracker.StopRenderTiming();
             tracker.StartCoroutineTiming(TimingChannel.Flare);
             tracker.StopCoroutineTiming(TimingChannel.Flare);
+            tracker.RecordClickSleepTiming(40);
 
             tracker.Clear();
 
@@ -103,6 +104,8 @@ namespace ClickIt.Tests.Features.Observability.Performance
             tracker.GetLastTiming(TimingChannel.Render).Should().Be(0);
             tracker.GetMaxTiming(TimingChannel.Flare).Should().Be(0);
             tracker.GetRenderTimingsSnapshot().Should().BeEmpty();
+            tracker.GetClickSleepTimingStats().SampleCount.Should().Be(0);
+            tracker.GetAverageClickSleepMs().Should().Be(0);
         }
 
         [TestMethod]

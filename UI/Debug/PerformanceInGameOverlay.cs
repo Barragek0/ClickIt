@@ -6,7 +6,7 @@ namespace ClickIt.UI.Debug
     /// Draws into the deferred text queue every frame with per-cell X positions so the proportional
     /// game font does not break column alignment. Mirrors the debug UI's two-column layout.
     /// </summary>
-    internal sealed class PerformanceInGameOverlay(Func<PerformanceMetricsSnapshot> getSnapshot, Func<bool>? isInMapProvider = null, Action? copyAll = null) : IOverlay
+    internal sealed class PerformanceInGameOverlay(Func<PerformanceMetricsSnapshot> getSnapshot, Func<bool>? isInMapProvider = null, Action? copyAll = null, Func<string>? benchmarkReport = null, PerformanceMonitor? monitor = null) : IOverlay, IDisposable
     {
         private static readonly Color HeaderColor = Color.Orange;
         private static readonly Color LabelColor = Color.White;
@@ -18,6 +18,7 @@ namespace ClickIt.UI.Debug
         private readonly Func<PerformanceMetricsSnapshot> _getSnapshot = getSnapshot ?? throw new ArgumentNullException(nameof(getSnapshot));
         private readonly Func<bool>? _isInMapProvider = isInMapProvider;
         private readonly Action? _copyAll = copyAll;
+        private readonly PerformanceBenchmarkLog? _benchmark = benchmarkReport == null ? null : new(benchmarkReport, monitor);
 
         // Rebuild the performance snapshot at most every 200ms (the buffers it aggregates only change at that cadence) so the per-frame draw does not reallocate snapshot arrays/dictionaries on the render thread.
         private const long SnapshotCacheIntervalMs = 200;
@@ -63,12 +64,28 @@ namespace ClickIt.UI.Debug
             if (perf.Fps.Max <= 0)
                 return;
 
-            if (ctx.Settings.ShowPerformanceCopyAllButton.Value && _copyAll != null)
+            if (_copyAll != null)
             {
-                ImGui.SetNextWindowPos(new System.Numerics.Vector2(ctx.WindowArea.X + 5f, ctx.WindowArea.Y + 70f));
+                ImGui.SetNextWindowPos(new System.Numerics.Vector2(ctx.WindowArea.X + 5f, ctx.WindowArea.Y + 5f));
                 ImGui.Begin("##PerformanceCopyAllWindow", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoBackground);
                 if (ImGui.Button("Copy All##PerformanceInGame"))
                     _copyAll();
+                if (_benchmark != null)
+                {
+                    ImGui.SameLine();
+                    if (_benchmark.IsRunning)
+                        ImGui.PushStyleColor(ImGuiCol.Button, new System.Numerics.Vector4(0.15f, 0.6f, 0.2f, 1f));
+                    bool clicked = ImGui.Button("Benchmark##PerformanceInGame");
+                    if (_benchmark.IsRunning)
+                        ImGui.PopStyleColor();
+                    if (clicked)
+                        _benchmark.Toggle();
+                    if (_benchmark.Error is { } error)
+                    {
+                        ImGui.SameLine();
+                        ImGui.TextUnformatted(error);
+                    }
+                }
                 ImGui.End();
             }
 
@@ -129,6 +146,8 @@ namespace ClickIt.UI.Debug
             _cachedVisibleTables = visibleTables;
             ctx.DrawQueue.EnqueueCachedItems(_cachedTableItems);
         }
+
+        public void Dispose() => _benchmark?.Dispose();
 
         // Per-feature DLR ms/f table; row order mirrors the GC table.
         private static void RenderDlrTable(TextBlock b, PerformanceMetricsSnapshot perf)

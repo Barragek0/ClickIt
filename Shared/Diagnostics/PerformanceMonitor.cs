@@ -69,6 +69,50 @@ namespace ClickIt.Shared.Diagnostics
         internal const int ClickActivationStageIndex = 13;
         internal const int ClickDispatchStageIndex = 14;
         internal const int ClickDebugStageIndex = 15;
+        private readonly Lock _slowClickLock = new();
+        private readonly Queue<string> _slowClicks = new();
+        private Queue<string>? _benchmarkSlowClicks;
+
+        internal void FinishClickRun(double processingMs, double sleepMs, double targetMs, bool dispatched, string mode = "automatic")
+        {
+            double totalMs = processingMs + sleepMs;
+            if (totalMs <= targetMs)
+                return;
+            string entry = $"Slow click run: time={DateTime.Now:HH:mm:ss.fff} mode={mode} total={totalMs:F2}ms target={targetMs:F2}ms processing={processingMs:F2}ms sleep={sleepMs:F2}ms dispatched={dispatched}";
+            lock (_slowClickLock)
+            {
+                _slowClicks.Enqueue(entry);
+                _benchmarkSlowClicks?.Enqueue(entry);
+                while (_slowClicks.Count > 20)
+                    _slowClicks.Dequeue();
+            }
+        }
+
+        private string[] GetSlowClickRuns()
+        {
+            lock (_slowClickLock)
+                return _slowClicks.ToArray();
+        }
+
+        internal void StartSlowClickCapture()
+        {
+            lock (_slowClickLock)
+                _benchmarkSlowClicks = new Queue<string>();
+        }
+
+        internal string[] DrainSlowClickCapture(bool stop = false)
+        {
+            lock (_slowClickLock)
+            {
+                if (_benchmarkSlowClicks == null)
+                    return [];
+                string[] result = _benchmarkSlowClicks.ToArray();
+                _benchmarkSlowClicks.Clear();
+                if (stop)
+                    _benchmarkSlowClicks = null;
+                return result;
+            }
+        }
         private readonly FpsTracker _fpsTracker = new();
         private readonly RenderSectionMetricsStore _renderSectionMetrics = new();
         private readonly ProcessingSectionMetricsStore _processingMetrics = new();
@@ -90,7 +134,7 @@ namespace ClickIt.Shared.Diagnostics
             [ProcessingSection.Altar] = new BreakdownStageStore(trackTiming: true, "Labels", "Build"),
             [ProcessingSection.Strongbox] = new BreakdownStageStore(trackTiming: true, "Metadata", "Resolve", "Scan"),
             [ProcessingSection.Click] = new BreakdownStageStore(trackTiming: true, "Context", "MechanicScan", "LabelScan", "Rank",
-                "Resolve", "Input", "Post", "Traversal", "Mechanic actions", "Blight actions", "Special labels", "After click",
+                "Resolve", "Input", "Post", "Traversal", "Mechanic", "Blight", "Special labels", "After click",
                 "Readiness", "Activation to step", "Dispatch", "Click debug"),
         };
 
@@ -272,7 +316,8 @@ namespace ClickIt.Shared.Diagnostics
                 Intervals: _intervalTiming.GetSnapshots(),
                 PluginUptimeSeconds: Volatile.Read(ref _startupTimestamp) is long startup && startup > 0
                     ? Stopwatch.GetElapsedTime(startup).TotalSeconds : null,
-                ClickStartupPreparationMs: ClickStartupPreparationMs);
+                ClickStartupPreparationMs: ClickStartupPreparationMs,
+                SlowClickRuns: GetSlowClickRuns());
         }
 
         internal void RecordFpsSample(double fps)

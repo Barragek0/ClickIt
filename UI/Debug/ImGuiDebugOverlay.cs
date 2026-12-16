@@ -417,9 +417,6 @@ internal sealed partial class ImGuiDebugOverlay(
         if (ImGui.Checkbox("Only in map", ref onlyInMap))
             _settings.OnlyShowPerformanceInGameWhileInMap.Value = onlyInMap;
         ImGui.SameLine();
-        bool copyAll = _settings.ShowPerformanceCopyAllButton.Value;
-        if (ImGui.Checkbox("Copy All##PerformanceCopyAll", ref copyAll))
-            _settings.ShowPerformanceCopyAllButton.Value = copyAll;
         ImGui.SameLine(summaryColX);
         if (ImGui.Button("Reset setup flag"))
         {
@@ -1818,20 +1815,24 @@ internal sealed partial class ImGuiDebugOverlay(
 
     internal void CopyAllToClipboard()
     {
-        if (_telemetrySource != null)
-            _lastSnapshot = _telemetrySource.GetSnapshot();
-        _lastBlockedUiReason = _areaService?.BlockedUiReadFailure;
-        if (_performanceMonitor != null)
-            _lastPerformance = _performanceMonitor.GetDebugSnapshot();
-        // Give each background report its own captured snapshots so later draws or copy requests cannot replace them mid-report.
-        var report = new ImGuiDebugOverlay(_settings, _performanceMonitor, _blight, _telemetrySource, _areaService, _isInMapProvider)
-        {
-            _lastSnapshot = _lastSnapshot,
-            _lastPerformance = _lastPerformance,
-            _lastBlockedUiReason = _lastBlockedUiReason,
-        };
+        var report = CaptureReport();
         _ = System.Threading.Tasks.Task.Run(report.CopyAllToClipboardCore);
     }
+
+    private ImGuiDebugOverlay CaptureReport()
+    {
+        // Give each background report its own captured snapshots so later draws or copy requests cannot replace them mid-report.
+        return new ImGuiDebugOverlay(_settings, _performanceMonitor, _blight, _telemetrySource, _areaService, _isInMapProvider)
+        {
+            _lastSnapshot = _telemetrySource?.GetSnapshot() ?? _lastSnapshot,
+            _lastPerformance = _performanceMonitor?.GetDebugSnapshot() ?? _lastPerformance,
+            _lastBlockedUiReason = _areaService?.BlockedUiReadFailure,
+        };
+    }
+
+    internal string BuildBenchmarkLine()
+        => string.Join(" | ", CaptureReport().BuildReport().Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Replace("\u2028", " ").Replace("\u2029", " ");
 
     private void CopyAllToClipboardCore()
     {
@@ -1839,31 +1840,7 @@ internal sealed partial class ImGuiDebugOverlay(
         long allocStart = GC.GetAllocatedBytesForCurrentThread();
         try
         {
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine($"ClickIt Debug Information");
-            sb.AppendLine($"Generated: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            sb.AppendLine();
-
-            // Copy All includes every section regardless of the visible toggles.
-            AppendReportSection(sb, "Status", AppendStatus);
-            AppendReportSection(sb, "Performance", AppendPerformance);
-            AppendReportSection(sb, "Recent Errors", AppendErrors);
-            AppendReportSection(sb, "Click", AppendClick);
-            AppendReportSection(sb, "Crafting", AppendCrafting);
-            AppendReportSection(sb, "Labels", AppendLabels);
-            AppendReportSection(sb, "Pathfinding", AppendPathfinding);
-            AppendReportSection(sb, "Skill Automation", AppendSkillAutomation);
-            sb.AppendLine("--- Delve Flare ---");
-            sb.AppendLine($"  {_lastSnapshot?.FlareDebug ?? "unavailable"}");
-            sb.AppendLine();
-            AppendReportSection(sb, "Ultimatum", AppendUltimatum);
-            AppendReportSection(sb, "Altar", AppendAltar);
-            AppendReportSection(sb, "Hovered Item", AppendHoveredItem);
-            AppendReportSection(sb, "Inventory", AppendInventory);
-            AppendReportSection(sb, "Blight", AppendBlight);
-            AppendReportSection(sb, "Delve", AppendDelve);
-
-            _ = ClipboardText.TryCopy(sb.ToString());
+            _ = ClipboardText.TryCopy(BuildReport());
         }
         finally
         {
@@ -1876,6 +1853,35 @@ internal sealed partial class ImGuiDebugOverlay(
                     GC.GetAllocatedBytesForCurrentThread() - allocStart);
             }
         }
+    }
+
+    private string BuildReport()
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"ClickIt Debug Information");
+        sb.AppendLine($"Generated: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine();
+
+        // Copy All includes every section regardless of the visible toggles.
+        AppendReportSection(sb, "Status", AppendStatus);
+        AppendReportSection(sb, "Performance", AppendPerformance);
+        AppendReportSection(sb, "Recent Errors", AppendErrors);
+        AppendReportSection(sb, "Click", AppendClick);
+        AppendReportSection(sb, "Crafting", AppendCrafting);
+        AppendReportSection(sb, "Labels", AppendLabels);
+        AppendReportSection(sb, "Pathfinding", AppendPathfinding);
+        AppendReportSection(sb, "Skill Automation", AppendSkillAutomation);
+        sb.AppendLine("--- Delve Flare ---");
+        sb.AppendLine($"  {_lastSnapshot?.FlareDebug ?? "unavailable"}");
+        sb.AppendLine();
+        AppendReportSection(sb, "Ultimatum", AppendUltimatum);
+        AppendReportSection(sb, "Altar", AppendAltar);
+        AppendReportSection(sb, "Hovered Item", AppendHoveredItem);
+        AppendReportSection(sb, "Inventory", AppendInventory);
+        AppendReportSection(sb, "Blight", AppendBlight);
+        AppendReportSection(sb, "Delve", AppendDelve);
+
+        return sb.ToString();
     }
 
     internal static void AppendReportSection(StringBuilder sb, string name, Action<StringBuilder> append)
@@ -2033,6 +2039,12 @@ internal sealed partial class ImGuiDebugOverlay(
             sb.AppendLine($"  Plugin uptime: {uptime:F1} s");
         if (perf.ClickStartupPreparationMs is double preparation)
             sb.AppendLine($"  Click startup preparation: {preparation:F1} ms");
+        if (perf.SlowClickRuns is { Count: > 0 } slowRuns)
+        {
+            sb.AppendLine("  Recent slow click runs:");
+            foreach (string run in slowRuns)
+                sb.AppendLine($"    {run}");
+        }
         AppendIntervalLines(sb, perf);
 
         sb.AppendLine();
