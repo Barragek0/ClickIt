@@ -221,7 +221,7 @@ namespace ClickIt.UI.Settings.Panels
             bool hasEntries = false;
             foreach (UltimatumModifierGroupEntry group in UltimatumModifierGroups)
             {
-                if (!ShouldRenderUltimatumModifierGroup(group, sourceSet, filter))
+                if (!ShouldRenderUltimatumModifierGroup(group, sourceSet, filter, IsExpandedUltimatumTakeRewardRow(listId, group.Id)))
                     continue;
 
                 hasEntries = true;
@@ -299,7 +299,9 @@ namespace ClickIt.UI.Settings.Panels
                 label,
                 IsExpandedUltimatumTakeRewardRow(listId, group.Id),
                 moveToTakeReward,
-                textColor);
+                textColor,
+                canTransfer: group.Members.Any(member => (moveToTakeReward
+                    ? _settings.UltimatumContinueModifierNames : _settings.UltimatumTakeRewardModifierNames).Contains(member)));
         }
 
         private void DrawUltimatumModifierGroupSubmenu(string listId, UltimatumModifierGroupEntry group, bool moveToTakeReward)
@@ -342,13 +344,13 @@ namespace ClickIt.UI.Settings.Panels
             return (enabledForList, rowColor);
         }
 
-        private static bool ShouldRenderUltimatumModifierGroup(UltimatumModifierGroupEntry group, HashSet<string> sourceSet, string filter)
+        internal static bool ShouldRenderUltimatumModifierGroup(UltimatumModifierGroupEntry group, HashSet<string> sourceSet, string filter, bool expanded)
         {
             bool matchesGroup = SettingsUiRenderHelpers.MatchesSearch(filter, group.DisplayName);
             for (int i = 0; i < group.Members.Length; i++)
             {
                 string member = group.Members[i];
-                if (!sourceSet.Contains(member))
+                if (!expanded && !sourceSet.Contains(member))
                     continue;
                 if (matchesGroup || SettingsUiRenderHelpers.MatchesSearch(filter, member))
                     return true;

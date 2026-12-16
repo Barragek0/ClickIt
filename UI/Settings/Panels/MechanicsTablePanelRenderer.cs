@@ -12,6 +12,8 @@ namespace ClickIt.UI.Settings.Panels
         private NumVector2 _basicChestOutlineMax;
         private readonly List<float> _basicChestSeparators = [];
         private string? _pendingExpandedMechanicsRowId;
+        private string? _sharedLayoutAnchorRowId;
+        private bool _sharedLayoutAnchorClick;
         private (string Id, bool Enabled, bool IsGroup)? _pendingTransfer;
 
         private const string ClickMechanicsListId = "Click##Mechanics";
@@ -84,22 +86,20 @@ namespace ClickIt.UI.Settings.Panels
                 IReadOnlyList<MechanicToggleTableEntry> entries = GetVisibleEntries();
                 bool anchorClick = _settings.UiState.ExpandedMechanicsTableRowId.StartsWith(ClickMechanicsListId + ":", StringComparison.Ordinal);
                 MechanicsLayoutRow marker = new(sharedRowId!, IsMechanicGroup(sharedRowId!));
-                if (marker.IsGroup)
+                if (marker.Id == MechanicIds.Essences)
                 {
-                    var group = MechanicToggleGroups.AsValueEnumerable().First(group => group.Id == marker.Id);
-                    if (!ClickItSettings.ShouldRenderMechanicGroup(group, entries, !anchorClick, _settings.UiState.MechanicsSearchFilter))
+                    _sharedLayoutAnchorRowId = null;
+                    var entry = entries.AsValueEnumerable().First(entry => entry.Id == marker.Id);
+                    if (!ShouldRenderStandaloneEntry(entry, !anchorClick) && ShouldRenderStandaloneEntry(entry, anchorClick))
                         anchorClick = !anchorClick;
                 }
                 else
-                {
-                    var entry = entries.AsValueEnumerable().First(entry => entry.Id == marker.Id);
-                    if (!ShouldRenderStandaloneEntry(entry, !anchorClick)
-                        && ShouldRenderStandaloneEntry(entry, anchorClick))
-                        anchorClick = !anchorClick;
-                }
+                    anchorClick = GetSharedLayoutAnchor(sharedRowId!, anchorClick);
                 (clickLayout, dontClickLayout) = PlanSharedMechanicLayout(
                     GetMechanicsLayoutRows(entries, false, marker), GetMechanicsLayoutRows(entries, true, marker), anchorClick, marker);
             }
+            else if (GetSharedFilterRowId() == null)
+                _sharedLayoutAnchorRowId = null;
 
             SettingsUiRenderHelpers.DrawDualTransferTable(
                 tableId: "MechanicsFilterLists",
@@ -341,6 +341,16 @@ namespace ClickIt.UI.Settings.Panels
                 anchorSlot++;
 
             return (SplitSharedMechanicRows(clickRows, marker, anchorSlot), SplitSharedMechanicRows(dontClickRows, marker, anchorSlot));
+        }
+
+        internal bool GetSharedLayoutAnchor(string rowId, bool currentClickColumn)
+        {
+            if (!string.Equals(_sharedLayoutAnchorRowId, rowId, StringComparison.Ordinal))
+            {
+                _sharedLayoutAnchorRowId = rowId;
+                _sharedLayoutAnchorClick = currentClickColumn;
+            }
+            return _sharedLayoutAnchorClick;
         }
 
         private static MechanicsColumnLayout SplitSharedMechanicRows(IReadOnlyList<MechanicsLayoutRow> rows, MechanicsLayoutRow marker, int anchorSlot)
@@ -831,6 +841,7 @@ namespace ClickIt.UI.Settings.Panels
             if (IsSharedExpandedRow(rowId) && IsExpandedMechanicTableRow(listId, rowId))
             {
                 _settings.UiState.ExpandedMechanicsTableRowId = string.Empty;
+                _sharedLayoutAnchorRowId = null;
                 return;
             }
             _settings.UiState.ExpandedMechanicsTableRowId = SettingsUiRenderHelpers.ToggleExpandedRowKey(_settings.UiState.ExpandedMechanicsTableRowId, listId, rowId);

@@ -4,6 +4,9 @@
     {
         private const string ClickList = "Click##ItemType";
         private const string DontClickList = "Don't Click##ItemType";
+        private string? _anchorCategoryId;
+        private bool _anchorClick;
+        private int _anchorSlot;
 
         internal readonly record struct SubtypeSides(
             ClickItSettings.ItemSubtypeDefinition[] Click, ClickItSettings.ItemSubtypeDefinition[] DontClick);
@@ -83,12 +86,14 @@
             NumVector2 max = default;
             if (expanded is null)
             {
+                if (string.IsNullOrEmpty(settings.UiState.ExpandedItemTypeRowKey))
+                    _anchorCategoryId = null;
                 DrawPair(() => DrawCategories(click, 0, click.Count, true),
                     () => DrawCategories(dontClick, 0, dontClick.Count, false));
             }
             else
             {
-                (int leftSplit, int rightSplit) = GetExpandedSplit(click.IndexOf(expanded), dontClick.IndexOf(expanded),
+                (int leftSplit, int rightSplit) = GetStableExpandedSplit(expanded.Category.Id, click.IndexOf(expanded), dontClick.IndexOf(expanded),
                     click.Count, dontClick.Count, anchorClick);
                 click.Remove(expanded);
                 dontClick.Remove(expanded);
@@ -166,6 +171,8 @@
                 }
                 else if (state.RowClicked && row.HasSubtypes)
                 {
+                    if (isExpanded)
+                        _anchorCategoryId = null;
                     settings.UiState.ExpandedItemTypeRowKey = isExpanded
                         ? string.Empty : SettingsUiRenderHelpers.BuildExpandedRowKey(listId, id);
                 }
@@ -197,13 +204,29 @@
         }
 
         internal static (int Click, int DontClick) GetExpandedSplit(int clickIndex, int dontClickIndex,
-            int clickCount, int dontClickCount, bool anchorClick)
+            int clickCount, int dontClickCount, bool anchorClick, int? preservedSlot = null)
         {
             int preferred = anchorClick ? clickIndex : dontClickIndex;
             int alternate = anchorClick ? dontClickIndex : clickIndex;
-            int slot = preferred >= 0 ? preferred : SystemMath.Max(0, alternate);
+            int slot = preservedSlot ?? (preferred >= 0 ? preferred : SystemMath.Max(0, alternate));
             return (SystemMath.Min(slot, clickCount - (clickIndex >= 0 ? 1 : 0)),
                 SystemMath.Min(slot, dontClickCount - (dontClickIndex >= 0 ? 1 : 0)));
+        }
+
+        internal (int Click, int DontClick) GetStableExpandedSplit(string categoryId, int clickIndex, int dontClickIndex,
+            int clickCount, int dontClickCount, bool currentClickColumn)
+        {
+            if (!string.Equals(_anchorCategoryId, categoryId, StringComparison.OrdinalIgnoreCase))
+            {
+                _anchorCategoryId = categoryId;
+                _anchorClick = currentClickColumn;
+                _anchorSlot = SystemMath.Max(0, _anchorClick ? clickIndex : dontClickIndex);
+            }
+
+            int currentIndex = _anchorClick ? clickIndex : dontClickIndex;
+            if (currentIndex >= 0)
+                _anchorSlot = currentIndex;
+            return GetExpandedSplit(clickIndex, dontClickIndex, clickCount, dontClickCount, _anchorClick, _anchorSlot);
         }
 
         internal static SubtypeSides SplitSubtypes(ClickItSettings.ItemSubtypeDefinition[] definitions, HashSet<string>? selection, bool parentClicks)

@@ -335,6 +335,43 @@ namespace ClickIt.Tests.UI
         [DataRow(true)]
         [DataRow(false)]
         [TestCategory("Regression")]
+        public void ExpandedItemCategory_KeepsItsSlotAfterLastSubtypeMoves(bool startsInClick)
+        {
+            var settings = new ClickItSettings();
+            var renderer = new ItemTypeFiltersPanelRenderer(settings);
+            const string category = "armour";
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            settings.ItemTypeWhitelistIds.Remove(category);
+            settings.ItemTypeBlacklistIds.Remove(category);
+            settings.ItemTypeWhitelistSubtypeIds.Remove(category);
+            settings.ItemTypeBlacklistSubtypeIds.Remove(category);
+            (startsInClick ? settings.ItemTypeWhitelistIds : settings.ItemTypeBlacklistIds).Add(category);
+            settings.UiState.ExpandedItemTypeRowKey = $"{(startsInClick ? "Click##ItemType" : "Don't Click##ItemType")}:{category}";
+            ClickItSettings.TryGetSubtypeDefinitions(category, out var subtypes).Should().BeTrue();
+            var initial = renderer.GetStableExpandedSplit(category, startsInClick ? 3 : 1, startsInClick ? 1 : 3, 7, 7, startsInClick);
+            foreach (var subtype in subtypes)
+                renderer.MoveSubtype(category, subtype.Id, !startsInClick);
+            (startsInClick ? settings.ItemTypeBlacklistIds : settings.ItemTypeWhitelistIds).Should().Contain(category);
+            var after = renderer.GetStableExpandedSplit(category, startsInClick ? -1 : 1, startsInClick ? 1 : -1, 6, 7, !startsInClick);
+            after.Should().Be(initial);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UltimatumGroup_RemainsVisibleWhenLastMemberMovesWhileExpanded()
+        {
+            var group = new UltimatumModifierGroupEntry("group", "Group", ["First", "Second"]);
+            var source = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            UltimatumSettingsPanelRenderer.ShouldRenderUltimatumModifierGroup(group, source, "", true).Should().BeTrue();
+            UltimatumSettingsPanelRenderer.ShouldRenderUltimatumModifierGroup(group, source, "First", true).Should().BeTrue();
+            UltimatumSettingsPanelRenderer.ShouldRenderUltimatumModifierGroup(group, source, "unmatched", true).Should().BeFalse();
+            UltimatumSettingsPanelRenderer.ShouldRenderUltimatumModifierGroup(group, source, "", false).Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        [TestCategory("Regression")]
         public void ItemsRow_AccountsForMixedSubtypesWhenMovingTheWholeGroup(bool moveToClick)
         {
             const string category = "wombgifts";
@@ -429,6 +466,55 @@ namespace ClickIt.Tests.UI
                 right.Before.Should().BeEquivalentTo(rightRows.Take(slot));
                 right.After.Should().BeEquivalentTo(rightRows.Skip(slot));
             }
+        }
+
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        [TestCategory("Regression")]
+        public void ExpandedGroupLayout_KeepsItsOriginalAnchorWhenTheGroupChangesColumns(bool anchorClick)
+        {
+            var renderer = new MechanicsTablePanelRenderer(new ClickItSettings(), null!);
+            var marker = new MechanicsTablePanelRenderer.MechanicsLayoutRow(MechanicIds.SummoningCircles, true);
+            var clickRows = Enumerable.Range(0, 10)
+                .Select(i => new MechanicsTablePanelRenderer.MechanicsLayoutRow($"click{i}", false))
+                .Append(marker).ToArray();
+            var dontClickRows = new[] { new MechanicsTablePanelRenderer.MechanicsLayoutRow("other", false), marker };
+
+            bool initialAnchor = renderer.GetSharedLayoutAnchor(marker.Id, anchorClick);
+            bool transferredAnchor = renderer.GetSharedLayoutAnchor(marker.Id, !anchorClick);
+            var initial = MechanicsTablePanelRenderer.PlanSharedMechanicLayout(clickRows, dontClickRows, initialAnchor, marker);
+            var transferred = MechanicsTablePanelRenderer.PlanSharedMechanicLayout(clickRows, dontClickRows, transferredAnchor, marker);
+
+            transferredAnchor.Should().Be(anchorClick);
+            transferred.Click.Before.Should().BeEquivalentTo(initial.Click.Before).And.HaveCount(anchorClick ? 10 : 1);
+            transferred.DontClick.Before.Should().BeEquivalentTo(initial.DontClick.Before);
+            renderer.GetSharedLayoutAnchor("another-group", false).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ExpandedGroupLayout_ReanchorsWhenClosedAndReopened()
+        {
+            var renderer = new MechanicsTablePanelRenderer(new ClickItSettings(), null!);
+            var toggle = typeof(MechanicsTablePanelRenderer).GetMethod("ToggleExpandedMechanicTableRow", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            const string group = MechanicIds.SummoningCircles;
+            toggle.Invoke(renderer, ["Click##Mechanics", group]);
+            renderer.GetSharedLayoutAnchor(group, true).Should().BeTrue();
+            toggle.Invoke(renderer, ["DontClick##Mechanics", group]);
+            toggle.Invoke(renderer, ["DontClick##Mechanics", group]);
+            renderer.GetSharedLayoutAnchor(group, false).Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [DataRow(MechanicIds.Items)]
+        [DataRow(MechanicIds.Strongboxes)]
+        [TestCategory("Regression")]
+        public void ExpandedStandaloneFilter_KeepsItsAnchorAfterMovingSides(string rowId)
+        {
+            var renderer = new MechanicsTablePanelRenderer(new ClickItSettings(), null!);
+            renderer.GetSharedLayoutAnchor(rowId, true).Should().BeTrue();
+            renderer.GetSharedLayoutAnchor(rowId, false).Should().BeTrue();
         }
 
         [TestMethod]
