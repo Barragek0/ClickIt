@@ -78,7 +78,7 @@ namespace ClickIt.UI.Settings.Panels
 
             if (changes.Count == 0 && !s_forceShowSetup)
             {
-                _settings.ShownPerformanceConfirmation.Value = true;
+                ConfirmSetup();
                 return;
             }
 
@@ -109,7 +109,7 @@ namespace ClickIt.UI.Settings.Panels
             }
             else if (!open && !ImGui.IsKeyPressed(ImGuiKey.Escape))
             {
-                _settings.ShownPerformanceConfirmation.Value = true;
+                ConfirmSetup();
             }
         }
 
@@ -142,12 +142,18 @@ namespace ClickIt.UI.Settings.Panels
             ImGui.Spacing();
             if (DrawRedButton("Skip"))
             {
-                _settings.ShownPerformanceConfirmation.Value = true;
+                ConfirmSetup();
                 _showSkipConfirmation = false;
             }
             ImGui.SameLine();
             if (DrawGreenButton("Cancel"))
                 _showSkipConfirmation = false;
+        }
+
+        private void ConfirmSetup()
+        {
+            _settings.ShownPerformanceConfirmation.Value = true;
+            _settings.TransientState.UiPersistence.MarkOverlayChange();
         }
 
         private static void CenterPopupOnScreen()

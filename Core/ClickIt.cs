@@ -98,12 +98,60 @@ namespace ClickIt
                 {
                     State.Rendering.IsRendering = false;
                 }
+
+                if (Volatile.Read(ref _closeStarted) == 0
+                    && Settings is { } settings && settings.TransientState.UiPersistence is { HasChanges: true } persistence
+                    && !ImGui.GetCurrentContext().IsNull
+                    && ImGui.GetFrameCount() - persistence.LastSettingsFrame > 1)
+                {
+                    // The edit may finish after the host stops drawing the settings window.
+                    SaveEditedSettings(settings, ImGuiP.GetActiveID());
+                }
             }
         }
 
         public override void DrawSettings()
         {
-            ClickItSettings settings = EffectiveSettings;
+            lock (_renderLifecycleLock)
+            {
+                if (State.Runtime.IsShuttingDown || Volatile.Read(ref _closeStarted) != 0)
+                    return;
+
+                if (Settings is not { } settings || ImGui.GetCurrentContext().IsNull)
+                    return;
+
+                SettingsUiPersistence persistence = settings.TransientState.UiPersistence;
+                persistence.BeginSettingsFrame(settings, ImGui.GetFrameCount(), Environment.TickCount64, ReportSettingsPersistenceError);
+                try
+                {
+                    DrawSettingsContents(settings);
+                }
+                catch
+                {
+                    persistence.RejectSettingsFrame();
+                    throw;
+                }
+                finally
+                {
+                    uint activeItem = ImGuiP.GetActiveID();
+                    persistence.EndSettingsFrame(settings, activeItem, Environment.TickCount64, ReportSettingsPersistenceError);
+                }
+                SaveEditedSettings(settings, ImGuiP.GetActiveID());
+            }
+        }
+
+        private void SaveEditedSettings(ClickItSettings settings, uint activeItem)
+        {
+            SettingsUiPersistence persistence = settings.TransientState.UiPersistence;
+            if (Volatile.Read(ref _closeStarted) == 0 && persistence.HasChanges)
+                persistence.SaveIfReady(settings, activeItem, Environment.TickCount64, _SaveSettings, ReportSettingsPersistenceError);
+        }
+
+        private void ReportSettingsPersistenceError(Exception exception)
+            => LogError($"ClickIt settings persistence failed: {exception.Message}");
+
+        private void DrawSettingsContents(ClickItSettings settings)
+        {
             settings.TransientState.RuntimeCache.AutoAuguryPluginAvailable =
                 State.Services.ClickAutomationPort?.IsAutoAuguryPluginAvailable() == true;
 

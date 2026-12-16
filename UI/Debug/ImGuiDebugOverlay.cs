@@ -109,6 +109,7 @@ internal sealed partial class ImGuiDebugOverlay(
         if (!_settings.DebugMode.Value)
         {
             _settings.DebugWindowVisible.Value = false;
+            _settings.TransientState.UiPersistence.MarkOverlayChange();
             return;
         }
 
@@ -131,13 +132,17 @@ internal sealed partial class ImGuiDebugOverlay(
             new NumVec2(2000f, 2000f));
 
         bool visible = _settings.DebugWindowVisible.Value;
-        if (!ImGui.Begin(WindowTitle, ref visible, ImGuiWindowFlags.NoCollapse))
+        bool drawContents = ImGui.Begin(WindowTitle, ref visible, ImGuiWindowFlags.NoCollapse);
+        if (_settings.DebugWindowVisible.Value != visible)
+        {
+            _settings.DebugWindowVisible.Value = visible;
+            _settings.TransientState.UiPersistence.MarkOverlayChange();
+        }
+        if (!drawContents)
         {
             ImGui.End();
             return;
         }
-        _settings.DebugWindowVisible.Value = visible;
-
         DrawToolbar();
         ImGui.Separator();
 
@@ -193,6 +198,7 @@ internal sealed partial class ImGuiDebugOverlay(
             {
                 _leftColWidth = newLeftW;
                 _settings.DebugWindowSplitterWidth.Value = _leftColWidth.ToString("F0");
+                _settings.TransientState.UiPersistence.MarkOverlayChange(ImGuiP.GetActiveID());
             }
         }
 
@@ -243,15 +249,19 @@ internal sealed partial class ImGuiDebugOverlay(
         {
             _settings.DebugShowAltarDetection.Value = v;
             _settings.DebugShowAltarService.Value = v;
+            _settings.TransientState.UiPersistence.MarkOverlayChange();
         }
     }
 
-    private static void ToolbarToggle(string label, ToggleNode node)
+    private void ToolbarToggle(string label, ToggleNode node)
     {
         ImGui.SameLine();
         bool v = node.Value;
         if (ImGui.Checkbox(label, ref v))
+        {
             node.Value = v;
+            _settings.TransientState.UiPersistence.MarkOverlayChange();
+        }
     }
 
     private static void DataRows(ReadOnlySpan<(string Label, string Value, NumVec4 Color)> items)
@@ -411,15 +421,23 @@ internal sealed partial class ImGuiDebugOverlay(
         ImGui.Spacing();
         bool renderInGame = _settings.RenderPerformanceInGame.Value;
         if (ImGui.Checkbox("Render in-game", ref renderInGame))
+        {
             _settings.RenderPerformanceInGame.Value = renderInGame;
+            _settings.TransientState.UiPersistence.MarkOverlayChange();
+        }
         ImGui.SameLine();
         bool onlyInMap = _settings.OnlyShowPerformanceInGameWhileInMap.Value;
         if (ImGui.Checkbox("Only in map", ref onlyInMap))
+        {
             _settings.OnlyShowPerformanceInGameWhileInMap.Value = onlyInMap;
+            _settings.TransientState.UiPersistence.MarkOverlayChange();
+        }
         ImGui.SameLine();
         ImGui.SameLine(summaryColX);
         if (ImGui.Button("Reset setup flag"))
         {
+            if (_settings.ShownPerformanceConfirmation.Value)
+                _settings.TransientState.UiPersistence.MarkOverlayChange();
             _settings.ShownPerformanceConfirmation.Value = false;
             ExileCorePerformanceApplier.SetSuppressSetupUntilReload(true);
             PerformanceSettingsPanelRenderer.ForceShowSetup();
@@ -498,9 +516,12 @@ internal sealed partial class ImGuiDebugOverlay(
         if (ImGui.TableSetColumnIndex(4))
         {
             if (ImGui.Checkbox($"##Visible_{id}", ref visible))
+            {
                 _settings.VisiblePerformanceTables = visible
                     ? _settings.VisiblePerformanceTables | table
                     : _settings.VisiblePerformanceTables & ~table;
+                _settings.TransientState.UiPersistence.MarkOverlayChange();
+            }
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip($"Show {title} in the panel and in-game.");
         }
@@ -1660,7 +1681,10 @@ internal sealed partial class ImGuiDebugOverlay(
                 DrawLiteralColored(CHeader, $"Coverage: {segCovered}/{segTotal} covered, {segUncovered} uncovered");
                 ImGui.SameLine();
                 if (ImGui.Button(_settings.BlightDebugShowLaneLabels.Value ? "Lane labels: ON" : "Lane labels: OFF"))
+                {
                     _settings.BlightDebugShowLaneLabels.Value = !_settings.BlightDebugShowLaneLabels.Value;
+                    _settings.TransientState.UiPersistence.MarkOverlayChange();
+                }
 
                 if (!ReferenceEquals(coverage, _covTreeCoverage))
                 {

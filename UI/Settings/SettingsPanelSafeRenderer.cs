@@ -37,6 +37,7 @@ namespace ClickIt.UI.Settings
             }
             catch (Exception ex)
             {
+                _settings.TransientState.UiPersistence.RejectSettingsFrame();
                 _settings.UiState.LastSettingsUiError = $"{panelName}: {ex.GetType().Name}: {ex.Message}";
                 System.Diagnostics.Debug.WriteLine($"[ClickItSettings UI Error] {_settings.UiState.LastSettingsUiError}{Environment.NewLine}{ex}");
 

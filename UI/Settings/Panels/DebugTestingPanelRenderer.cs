@@ -21,12 +21,10 @@ namespace ClickIt.UI.Settings.Panels
                 bool visible = _settings.DebugWindowVisible.Value;
                 if (ImGui.Checkbox("Show Debug Overlay Window", ref visible))
                     _settings.DebugWindowVisible.Value = visible;
-                ImGui.Spacing();
 
                 bool showUnclickableScreenRegions = _settings.DebugShowUnclickableScreenRegions.Value;
                 if (ImGui.Checkbox("Display Unclickable Screen Regions", ref showUnclickableScreenRegions))
                     _settings.DebugShowUnclickableScreenRegions.Value = showUnclickableScreenRegions;
-                ImGui.Spacing();
 
                 SettingsUiRenderHelpers.DrawRangeNodeControl(
                     "Freeze Successful Interaction Debug (ms)",
@@ -34,7 +32,6 @@ namespace ClickIt.UI.Settings.Panels
                     0,
                     20000,
                     "When greater than 0, ClickIt holds the current debug telemetry snapshot for this many milliseconds after a successful automated click or offscreen traversal.");
-                ImGui.Spacing();
 
                 SettingsUiRenderHelpers.DrawToggleNodeControl(
                     "Log messages",
