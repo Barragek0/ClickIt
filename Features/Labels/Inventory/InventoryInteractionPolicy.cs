@@ -11,6 +11,12 @@ namespace ClickIt.Features.Labels.Inventory
         private readonly InventoryPickupPolicyEngine _pickupPolicy = pickupPolicy;
         private readonly string _stoneOfPassageMetadataIdentifier = stoneOfPassageMetadataIdentifier;
 
+        internal void PrepareForFirstUse()
+        {
+            RuntimeMethodPreparation.Prepare((Func<Entity, GameController?, bool>)ShouldAllowWorldItemWhenInventoryFull);
+            _pickupPolicy.PrepareForFirstUse();
+        }
+
         public bool ShouldAllowWorldItemWhenInventoryFull(Entity groundItem, GameController? gameController)
             => _pickupPolicy.ShouldAllowWorldItemWhenInventoryFull(groundItem, gameController);
 

@@ -25,6 +25,19 @@ namespace ClickIt.Features.Labels.Inventory
         public void PublishDebug(InventoryDebugSnapshot snapshot)
             => _diagnosticsChannel.Publish(snapshot);
 
+        internal void WarmForFirstUse(GameController? gameController)
+        {
+            try
+            {
+                _ = _dependencies.TryBuildInventorySnapshot(gameController);
+            }
+            finally
+            {
+                // Warm host accessors without retaining an inventory decision from startup.
+                _dependencies.LayoutCache.Clear();
+            }
+        }
+
         public bool IsInventoryFull(GameController? gameController, out InventoryFullProbe probe)
         {
             long now = Environment.TickCount64;

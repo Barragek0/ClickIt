@@ -4,6 +4,31 @@ namespace ClickIt.Tests.Features.Labels.Inventory
     public class InventoryProbeServiceTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void WarmForFirstUse_DoesNotRetainStartupInventoryDecisionOrLayout()
+        {
+            int reads = 0;
+            object inventory = new();
+            var layout = new InventoryLayoutCache(cacheWindowMs: 10000);
+            var service = new InventoryProbeService(new InventoryProbeServiceDependencies(
+                CacheWindowMs: 10000,
+                DebugTrailCapacity: 8,
+                TryBuildInventorySnapshot: _ =>
+                {
+                    reads++;
+                    layout.Set(inventory, Environment.TickCount64, 12, 5, InventoryLayoutSnapshot.Empty);
+                    return (true, InventorySnapshot.Empty with { HasPrimaryInventory = true });
+                },
+                LayoutCache: layout));
+
+            service.WarmForFirstUse(null);
+            layout.TryGet(inventory, Environment.TickCount64, 12, 5, out _).Should().BeFalse();
+            service.IsInventoryFull(null, out _);
+            service.IsInventoryFull(null, out _);
+            reads.Should().Be(2, "the first real probe must read current inventory state");
+        }
+
+        [TestMethod]
         public void GetLatestDebug_ReturnsEmpty_WhenNoDebugWasPublished()
         {
             InventoryProbeService service = CreateProbeService();

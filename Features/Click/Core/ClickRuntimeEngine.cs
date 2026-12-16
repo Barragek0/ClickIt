@@ -50,15 +50,6 @@ namespace ClickIt.Features.Click.Core
         private readonly CandidateAcquisitionEngine _acquisitionPhase = new(dependencies);
         private readonly InteractionExecutionEngine _executionPhase = new(dependencies);
 
-        internal void PrepareForFirstUse()
-        {
-            IEnumerator iterator = Run();
-            RuntimeMethodPreparation.Prepare((Func<bool>)iterator.MoveNext);
-            RuntimeMethodPreparation.Prepare((Func<ClickTickContext, ClickCandidates>)_acquisitionPhase.Collect);
-            RuntimeMethodPreparation.Prepare((Func<ClickTickContext, ClickCandidates, DecisionResult, ExecutionResult>)_executionPhase.Execute);
-            _dependencies.Selection.TickContextFactory.PrepareForFirstUse();
-        }
-
         private static IEnumerator RunPostClickActions(InputHandler inputHandler, ExecutionResult executionResult)
         {
             if (!executionResult.ShouldRunPostActions)

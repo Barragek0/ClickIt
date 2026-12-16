@@ -86,7 +86,7 @@ namespace ClickIt.Features.Labels.Inventory.Composition
 
         private (bool Success, InventorySnapshot Snapshot) TryBuildInventorySnapshot(GameController? gameController)
         {
-            bool success = _snapshotProvider!.TryBuild(gameController, out InventorySnapshot snapshot);
+            bool success = _snapshotProvider!.TryBuild(gameController, out InventorySnapshot snapshot, includeInventoryItems: false);
             return (success, snapshot);
         }
 
@@ -163,7 +163,7 @@ namespace ClickIt.Features.Labels.Inventory.Composition
             if (requiredWidth <= 0 || requiredHeight <= 0)
                 return new(InventoryFitStatus.ItemSizeUnavailable);
 
-            if (!_snapshotProvider!.TryBuild(gameController, out InventorySnapshot snapshot))
+            if (!_snapshotProvider!.TryBuild(gameController, out InventorySnapshot snapshot, includeInventoryItems: false))
                 return new(InventoryFitStatus.InventoryUnavailable, requiredWidth, requiredHeight);
 
             if (!snapshot.HasPrimaryInventory)

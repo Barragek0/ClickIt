@@ -43,6 +43,12 @@ namespace ClickIt.Features.Labels
         public bool ShouldCorruptEssence(LabelOnGround label)
             => _essenceService.ShouldCorruptEssence(label.Label);
 
+        internal void PrepareInventoryForFirstUse()
+            => InventoryInteractionPolicy.PrepareForFirstUse();
+
+        internal void WarmInventoryForFirstUse()
+            => InventoryProbeService.WarmForFirstUse(_gameController);
+
         private bool ShouldCaptureLabelDebug()
             => _settings.DebugMode.Value && _settings.DebugShowLabels.Value;
     }

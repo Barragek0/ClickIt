@@ -18,13 +18,6 @@ namespace ClickIt.Features.Click.Selection
     {
         private readonly OffscreenTraversalTargetResolverDependencies _dependencies = dependencies;
 
-        internal void PrepareForFirstUse()
-        {
-            RuntimeMethodPreparation.Prepare((Func<Entity?>)ResolveNearestOffscreenWalkTarget);
-            RuntimeMethodPreparation.Prepare((Func<TraversalProbe, Entity?>)ResolveNearestOffscreenWalkTargetCore);
-            RuntimeMethodPreparation.Prepare((Func<TraversalProbe, (Entity?, string?)>)ResolveNearestOffscreenLabelBackedTarget);
-        }
-
         // EntityEventHub retains offscreen structures with one subscription and one path read per event. Their live state is re-read during resolution. Cursed Currency is checked ahead of the short cached result so an unrelated sticky walk cannot continue once an Ultimatum target appears.
         private Entity? _cachedWalkTarget;
         private long _cachedWalkTargetAtMs;

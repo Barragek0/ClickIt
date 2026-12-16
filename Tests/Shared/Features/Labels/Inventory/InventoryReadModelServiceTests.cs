@@ -30,6 +30,7 @@ namespace ClickIt.Tests.Features.Labels.Inventory
             object primaryInventory = new();
             InventoryLayoutEntry[] entries = [new(1, 1, 1, 1)];
             Entity[] inventoryItems = [(Entity)RuntimeHelpers.GetUninitializedObject(typeof(Entity))];
+            int enumerations = 0;
             var service = CreateService(
                 tryGetPrimaryServerInventory: _ => (true, primaryInventory),
                 tryResolveInventoryCapacity: _ => (true, 60),
@@ -48,7 +49,7 @@ namespace ClickIt.Tests.Features.Labels.Inventory
                     IsFull: isFull,
                     Source: source,
                     Notes: "from-flag"),
-                tryEnumeratePrimaryInventoryItemEntitiesFast: _ => (true, inventoryItems));
+                tryEnumeratePrimaryInventoryItemEntitiesFast: _ => { enumerations++; return (true, inventoryItems); });
 
             bool success = service.TryBuild(null, out InventorySnapshot snapshot);
 
@@ -58,6 +59,11 @@ namespace ClickIt.Tests.Features.Labels.Inventory
             snapshot.FullProbe.Source.Should().Be("IsFull");
             snapshot.InventoryItems.Should().HaveCount(1);
             snapshot.OccupiedCells.Should().Be(0);
+            service.TryBuild(null, out InventorySnapshot fitSnapshot, includeInventoryItems: false).Should().BeTrue();
+            enumerations.Should().Be(1, "fit-only snapshots do not need inventory item entities");
+            fitSnapshot.InventoryItems.Should().BeEmpty();
+            fitSnapshot.Layout.Should().Be(snapshot.Layout);
+            fitSnapshot.FullProbe.Should().Be(snapshot.FullProbe);
         }
 
         [TestMethod]

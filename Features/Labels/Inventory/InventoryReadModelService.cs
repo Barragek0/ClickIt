@@ -21,7 +21,7 @@ namespace ClickIt.Features.Labels.Inventory
     {
         private readonly InventorySnapshotProviderDependencies _dependencies = dependencies;
 
-        public bool TryBuild(GameController? gameController, out InventorySnapshot snapshot)
+        public bool TryBuild(GameController? gameController, out InventorySnapshot snapshot, bool includeInventoryItems = true)
         {
             snapshot = InventorySnapshot.Empty;
 
@@ -80,7 +80,7 @@ namespace ClickIt.Features.Labels.Inventory
                     Layout: layoutSnapshot,
                     OccupiedCells: 0,
                     FullProbe: fullFlagProbe,
-                    InventoryItems: ResolveInventoryItems(primaryInventory));
+                    InventoryItems: includeInventoryItems ? ResolveInventoryItems(primaryInventory) : []);
                 return true;
             }
 
@@ -104,7 +104,7 @@ namespace ClickIt.Features.Labels.Inventory
                     Layout: layoutSnapshot,
                     OccupiedCells: 0,
                     FullProbe: unreliableProbe,
-                    InventoryItems: ResolveInventoryItems(primaryInventory));
+                    InventoryItems: includeInventoryItems ? ResolveInventoryItems(primaryInventory) : []);
                 return true;
             }
 
@@ -129,7 +129,7 @@ namespace ClickIt.Features.Labels.Inventory
                     Layout: layoutSnapshot,
                     OccupiedCells: 0,
                     FullProbe: occupiedCellFailureProbe,
-                    InventoryItems: ResolveInventoryItems(primaryInventory));
+                    InventoryItems: includeInventoryItems ? ResolveInventoryItems(primaryInventory) : []);
                 return true;
             }
 
@@ -156,7 +156,7 @@ namespace ClickIt.Features.Labels.Inventory
                 Layout: layoutSnapshot,
                 OccupiedCells: occupiedCellCount,
                 FullProbe: occupancyProbe,
-                InventoryItems: ResolveInventoryItems(primaryInventory));
+                InventoryItems: includeInventoryItems ? ResolveInventoryItems(primaryInventory) : []);
             return true;
         }
 

@@ -220,21 +220,20 @@ namespace ClickIt.Features.Click
 
         internal void PrepareForFirstUse()
         {
-            IEnumerator iterator = ProcessRegularClick();
-            RuntimeMethodPreparation.Prepare((Func<bool>)iterator.MoveNext);
-            RegularClick.PrepareForFirstUse();
             RuntimeMethodPreparation.Prepare(
                 (Func<IReadOnlyList<LabelOnGround>?, Func<Entity?, string?, bool>?, (LabelOnGround?, string?)>)LabelSelectionScan.ResolveNextLabelCandidate);
-            if (_settings.WalkTowardOffscreenLabels.Value)
-                OffscreenTraversalTargets.PrepareForFirstUse();
             if (_labelSelectionService is LabelSelectionService selection)
                 selection.PrepareForFirstUse();
+            if (_labelInteractionPort is LabelFilterPort filter)
+                filter.PrepareInventoryForFirstUse();
             _mechanicPriorityContextProvider.Refresh();
 
             if (_gameController.InGame != true)
                 return;
 
             EntityEventHub.Instance.EnsureSubscribed(_gameController);
+            if (_labelInteractionPort is LabelFilterPort labelFilter)
+                labelFilter.WarmInventoryForFirstUse();
             if (!HostGame.IsPoE2 && _settings.IsOtherUltimatumClickEnabled())
                 _ = UltimatumPanelUiQuery.TryGetVisiblePanel(_gameController, false, static _ => { }, out _);
             if (_labelSelectionService is LabelSelectionService liveSelection)

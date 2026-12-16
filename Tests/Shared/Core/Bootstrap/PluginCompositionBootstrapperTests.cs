@@ -58,6 +58,29 @@ namespace ClickIt.Tests.Core.Bootstrap
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        [DoNotParallelize]
+        public void EmbeddedDependencyLoader_OverlappingLifecyclesReleaseResolverAfterLastClose()
+        {
+            Type loader = typeof(global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader);
+            FieldInfo registered = loader.GetField("_registered", BindingFlags.NonPublic | BindingFlags.Static)!;
+            global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader.Acquire();
+            global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader.Acquire();
+            try
+            {
+                registered.GetValue(null).Should().Be(true);
+                global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader.Release();
+                registered.GetValue(null).Should().Be(true, "the next lifecycle may start before the previous one finishes");
+                global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader.Release();
+                registered.GetValue(null).Should().Be(false);
+            }
+            finally
+            {
+                global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader.Initialize();
+            }
+        }
+
+        [TestMethod]
         public void ApplyPorts_PublishesCurrentDirectServices_AndRenderingSlots()
         {
             var settings = new ClickItSettings();

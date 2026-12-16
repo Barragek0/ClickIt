@@ -20,13 +20,13 @@ namespace ClickIt.Core.Bootstrap
             PublishCompositionState(context, settings, parts);
             RegisterCompositionShutdownActions(context);
 
+            long started = Stopwatch.GetTimestamp();
             MechanicClassifier.PrepareForFirstUse();
             _ = settings.GetMechanicPrioritySettings();
             _ = settings.GetItemTypeMetadataIdentifiers();
             _ = settings.GetStrongboxMetadataIdentifiers();
             if (settings.Enable.Value)
             {
-                long started = Stopwatch.GetTimestamp();
                 try
                 {
                     // Run after publishing the Blight callbacks and before the host starts the click coroutine.

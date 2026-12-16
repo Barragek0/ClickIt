@@ -30,6 +30,17 @@ namespace ClickIt.Features.Labels.Inventory
     {
         private readonly InventoryPickupPolicyDependencies _dependencies = dependencies;
 
+        internal void PrepareForFirstUse()
+        {
+            RuntimeMethodPreparation.Prepare((Func<Entity, GameController?, InventoryPickupSnapshot>)Build);
+            RuntimeMethodPreparation.Prepare(_dependencies.IsInventoryFull);
+            RuntimeMethodPreparation.Prepare(_dependencies.TryGetWorldItemEntity);
+            RuntimeMethodPreparation.Prepare(_dependencies.GetWorldItemBaseName);
+            RuntimeMethodPreparation.Prepare(_dependencies.IsGroundItemStackable);
+            RuntimeMethodPreparation.Prepare(_dependencies.HasMatchingPartialStackInInventory);
+            RuntimeMethodPreparation.Prepare(_dependencies.EvaluateInventorySpaceForGroundItem);
+        }
+
         public InventoryPickupSnapshot Build(Entity groundItem, GameController? gameController)
         {
             (bool inventoryFull, InventoryFullProbe probe) = _dependencies.IsInventoryFull(gameController);
@@ -69,6 +80,12 @@ namespace ClickIt.Features.Labels.Inventory
     {
         private readonly InventoryPickupPolicyDependencies _dependencies = dependencies;
         private readonly InventoryPickupSnapshotBuilder _snapshotBuilder = new(dependencies);
+
+        internal void PrepareForFirstUse()
+        {
+            RuntimeMethodPreparation.Prepare((Func<Entity, GameController?, bool>)ShouldAllowWorldItemWhenInventoryFull);
+            _snapshotBuilder.PrepareForFirstUse();
+        }
 
         public bool ShouldAllowWorldItemWhenInventoryFull(Entity groundItem, GameController? gameController)
         {
