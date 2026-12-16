@@ -78,39 +78,10 @@ namespace ClickIt.UI.Settings.Panels
                     continue;
                 if (!TryGetMechanicPriorityEntry(mechanicId, out MechanicPriorityEntry? entry) || entry == null)
                     continue;
-                if (!IsMechanicPriorityMechanicEnabled(mechanicId))
-                    continue;
-
                 rows.Add(new VisibleMechanicPriorityRow(orderIndex, mechanicId, entry));
             }
 
             return rows;
-        }
-
-        private bool IsMechanicPriorityMechanicEnabled(string mechanicId)
-        {
-            if (mechanicId == MechanicIds.Conquerors)
-                return _settings.ClickConquerorsCorpse.Value || _settings.ClickConquerorsWarProvisions.Value;
-            if (mechanicId == MechanicIds.Betrayal)
-                return _settings.ClickBetrayal.Value || _settings.ClickBetrayalCorpseSculpture.Value;
-            if (mechanicId == MechanicIds.Harvest)
-                return _settings.ClickHarvest.Value || _settings.HarvestBossSeeds.Value;
-            if (mechanicId == MechanicIds.Blight)
-                return _settings.ClickBlightPump.Value || _settings.ClickBlightTowers.Value;
-            if (mechanicId == MechanicIds.Fates)
-                return _settings.ClickFates.Value;
-
-            _ = _settings.GetMechanicTableEntries();
-            Dictionary<string, ToggleNode>? nodesById = _settings.TransientState.RuntimeCache.MechanicToggleNodeByIdCache;
-
-            if (nodesById != null
-                && nodesById.TryGetValue(mechanicId, out ToggleNode? node)
-                && node != null)
-            {
-                return node.Value;
-            }
-
-            return true;
         }
 
         private bool TryDrawMechanicPriorityMoveRow(

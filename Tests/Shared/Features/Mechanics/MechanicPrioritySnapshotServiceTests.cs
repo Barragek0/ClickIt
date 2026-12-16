@@ -24,18 +24,15 @@ namespace ClickIt.Tests.Features.Mechanics
             var service = new MechanicPrioritySnapshotService();
 
             MechanicPrioritySnapshot snapshot = service.Refresh(
-                new[] { MechanicIds.LeagueChests, MechanicIds.Doors, MechanicIds.Items },
+                new[] { MechanicIds.LeagueChests, MechanicIds.Doors, MechanicIds.Items, MechanicIds.HeistSecureLocker },
                 [],
                 new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase));
 
-            snapshot.PriorityIndexMap[MechanicIds.HeistHazards].Should().Be(snapshot.PriorityIndexMap[MechanicIds.LeagueChests]);
-            snapshot.PriorityIndexMap[MechanicIds.BlightCyst].Should().Be(snapshot.PriorityIndexMap[MechanicIds.LeagueChests]);
-            snapshot.PriorityIndexMap[MechanicIds.LegionChest].Should().Be(snapshot.PriorityIndexMap[MechanicIds.LeagueChests]);
-            snapshot.PriorityIndexMap[MechanicIds.BreachGraspingCoffers].Should().Be(snapshot.PriorityIndexMap[MechanicIds.LeagueChests]);
+            snapshot.PriorityIndexMap[MechanicIds.HeistHazards].Should().Be(snapshot.PriorityIndexMap[MechanicIds.HeistSecureLocker]);
             snapshot.PriorityIndexMap[MechanicIds.AllflameCursedTreasure].Should().Be(snapshot.PriorityIndexMap[MechanicIds.LeagueChests]);
             snapshot.PriorityIndexMap[MechanicIds.AllflameBrinerotPlunder].Should().Be(snapshot.PriorityIndexMap[MechanicIds.LeagueChests]);
             snapshot.PriorityIndexMap[MechanicIds.AllflameCoralNest].Should().Be(snapshot.PriorityIndexMap[MechanicIds.LeagueChests]);
-            snapshot.PriorityIndexMap[MechanicIds.HeistDoors].Should().Be(snapshot.PriorityIndexMap[MechanicIds.Doors]);
+            snapshot.PriorityIndexMap[MechanicIds.HeistDoors].Should().Be(snapshot.PriorityIndexMap[MechanicIds.HeistSecureLocker]);
             snapshot.PriorityIndexMap[MechanicIds.AlvaTempleDoors].Should().Be(snapshot.PriorityIndexMap[MechanicIds.Doors]);
         }
 
@@ -49,7 +46,39 @@ namespace ClickIt.Tests.Features.Mechanics
                 new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase));
 
             snapshot.PriorityIndexMap[MechanicIds.UltimatumCursedCurrency]
-                .Should().Be(snapshot.PriorityIndexMap[MechanicIds.UltimatumWindow] + (HostGame.IsPoE2 ? 0 : 1));
+                .Should().Be(snapshot.PriorityIndexMap[MechanicIds.UltimatumWindow]);
+        }
+
+        [DataTestMethod]
+        [DataRow(MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumEntrancePedestal)]
+        [DataRow(MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumWaveRewardChest)]
+        [DataRow(MechanicIds.RitualInitiate, MechanicIds.RitualCompleted)]
+        [DataRow(MechanicIds.SettlersCrimsonIron, MechanicIds.SettlersVerisium)]
+        [DataRow(MechanicIds.DelveSulphiteVeins, MechanicIds.DelveEncounterInitiators)]
+        [DataRow(MechanicIds.AltarsSearingExarch, MechanicIds.AltarsEaterOfWorlds)]
+        [DataRow(MechanicIds.ExpeditionShatterRemnants, MechanicIds.ExpeditionCurrencyChests)]
+        [DataRow(MechanicIds.Conquerors, MechanicIds.ConquerorsSmallChests)]
+        [DataRow(MechanicIds.DelveSulphiteVeins, MechanicIds.DelveFossil)]
+        [DataRow(MechanicIds.Blight, MechanicIds.BlightCyst)]
+        [DataRow(MechanicIds.LegionPillars, MechanicIds.LegionChest)]
+        [DataRow(MechanicIds.BreachNodes, MechanicIds.BreachGraspingCoffers)]
+        [DataRow(MechanicIds.Sanctum, MechanicIds.SanctumBasicChests)]
+        [DataRow(MechanicIds.VaalBeacon, MechanicIds.VaalBeaconChests)]
+        [DataRow(MechanicIds.StoneAltar, MechanicIds.PrecursorRelay)]
+        [DataRow(MechanicIds.BasicChests, MechanicIds.SetAblaze)]
+        [DataRow(MechanicIds.SettlersCrimsonIron, MechanicIds.LostShipment)]
+        [DataRow(MechanicIds.HeistSecureLocker, MechanicIds.HeistDoors)]
+        [DataRow(MechanicIds.HeistSecureLocker, MechanicIds.HeistHazards)]
+        [DataRow(MechanicIds.DelveSulphiteVeins, MechanicIds.IceCavesFossil)]
+        [DataRow(MechanicIds.Fates, MechanicIds.FatesBoss)]
+        [TestCategory("Regression")]
+        public void Refresh_GroupPriorityAndDistanceApplyToAllActions(string group, string action)
+        {
+            var service = new MechanicPrioritySnapshotService();
+            var snapshot = service.Refresh([group], [group], new Dictionary<string, int> { [group] = 73 });
+            snapshot.PriorityIndexMap[action].Should().Be(snapshot.PriorityIndexMap[group]);
+            snapshot.IgnoreDistanceSet.Should().Contain(action);
+            snapshot.IgnoreDistanceWithinByMechanicId[action].Should().Be(73);
         }
 
         [TestMethod]
@@ -60,12 +89,13 @@ namespace ClickIt.Tests.Features.Mechanics
             var ignoreDistanceWithin = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
             {
                 [MechanicIds.LeagueChests] = 77,
-                [MechanicIds.Doors] = 33
+                [MechanicIds.Doors] = 33,
+                [MechanicIds.HeistSecureLocker] = 55
             };
 
             MechanicPrioritySnapshot snapshot = service.Refresh(
-                new[] { MechanicIds.LeagueChests, MechanicIds.Doors },
-                new HashSet<string>([MechanicIds.LeagueChests, MechanicIds.Doors], StringComparer.OrdinalIgnoreCase),
+                new[] { MechanicIds.LeagueChests, MechanicIds.Doors, MechanicIds.HeistSecureLocker },
+                new HashSet<string>([MechanicIds.LeagueChests, MechanicIds.Doors, MechanicIds.HeistSecureLocker], StringComparer.OrdinalIgnoreCase),
                 ignoreDistanceWithin);
 
             snapshot.IgnoreDistanceSet.Should().Contain(MechanicIds.HeistHazards);
@@ -76,12 +106,12 @@ namespace ClickIt.Tests.Features.Mechanics
             snapshot.IgnoreDistanceSet.Should().Contain(MechanicIds.HeistDoors);
             snapshot.IgnoreDistanceSet.Should().Contain(MechanicIds.AlvaTempleDoors);
 
-            snapshot.IgnoreDistanceWithinByMechanicId[MechanicIds.HeistHazards].Should().Be(77);
+            snapshot.IgnoreDistanceWithinByMechanicId[MechanicIds.HeistHazards].Should().Be(55);
             snapshot.IgnoreDistanceWithinByMechanicId[MechanicIds.MirageGoldenDjinnCache].Should().Be(77);
             snapshot.IgnoreDistanceWithinByMechanicId[MechanicIds.AllflameCursedTreasure].Should().Be(77);
             snapshot.IgnoreDistanceWithinByMechanicId[MechanicIds.AllflameBrinerotPlunder].Should().Be(77);
             snapshot.IgnoreDistanceWithinByMechanicId[MechanicIds.AllflameCoralNest].Should().Be(77);
-            snapshot.IgnoreDistanceWithinByMechanicId[MechanicIds.HeistDoors].Should().Be(33);
+            snapshot.IgnoreDistanceWithinByMechanicId[MechanicIds.HeistDoors].Should().Be(55);
             snapshot.IgnoreDistanceWithinByMechanicId[MechanicIds.AlvaTempleDoors].Should().Be(33);
         }
 
@@ -91,12 +121,13 @@ namespace ClickIt.Tests.Features.Mechanics
         {
             var service = new MechanicPrioritySnapshotService();
             string[] priorities = [MechanicIds.LeagueChests, MechanicIds.HeistHazards, MechanicIds.Doors, MechanicIds.HeistDoors];
-            string[] ignoreDistance = [MechanicIds.LeagueChests, MechanicIds.Doors];
+            string[] ignoreDistance = [MechanicIds.LeagueChests, MechanicIds.Doors, MechanicIds.HeistSecureLocker];
             var ignoreDistanceWithin = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
             {
                 [MechanicIds.LeagueChests] = 77,
                 [MechanicIds.HeistHazards] = 11,
-                [MechanicIds.Doors] = 33
+                [MechanicIds.Doors] = 33,
+                [MechanicIds.HeistSecureLocker] = 55
             };
 
             MechanicPrioritySnapshot first = service.Refresh(priorities, ignoreDistance, ignoreDistanceWithin);
@@ -109,7 +140,7 @@ namespace ClickIt.Tests.Features.Mechanics
             first.IgnoreDistanceSet.Should().Contain(MechanicIds.HeistHazards);
             first.IgnoreDistanceSet.Should().Contain(MechanicIds.HeistDoors);
             first.IgnoreDistanceWithinByMechanicId[MechanicIds.HeistHazards].Should().Be(11);
-            first.IgnoreDistanceWithinByMechanicId[MechanicIds.HeistDoors].Should().Be(33);
+            first.IgnoreDistanceWithinByMechanicId[MechanicIds.HeistDoors].Should().Be(55);
             second.PriorityIndexMap.Should().BeSameAs(first.PriorityIndexMap);
             second.IgnoreDistanceSet.Should().BeSameAs(first.IgnoreDistanceSet);
             second.IgnoreDistanceWithinByMechanicId.Should().BeSameAs(first.IgnoreDistanceWithinByMechanicId);
@@ -134,12 +165,6 @@ namespace ClickIt.Tests.Features.Mechanics
                 MechanicIds.MirageGoldenDjinnCache,
                 MechanicIds.MirageSilverDjinnCache,
                 MechanicIds.MirageBronzeDjinnCache,
-                MechanicIds.HeistSecureLocker,
-                MechanicIds.HeistSecureRepository,
-                MechanicIds.HeistHazards,
-                MechanicIds.BlightCyst,
-                MechanicIds.LegionChest,
-                MechanicIds.BreachGraspingCoffers,
                 MechanicIds.SynthesisSynthesisedStash,
                 MechanicIds.AllflameCursedTreasure,
                 MechanicIds.AllflameBrinerotPlunder,
@@ -149,7 +174,7 @@ namespace ClickIt.Tests.Features.Mechanics
             foreach (string specificId in specificLeagueChestIds)
                 snapshot.PriorityIndexMap[specificId].Should().Be(leagueChestsIndex, $"{specificId} must inherit the League Chests priority");
 
-            snapshot.PriorityIndexMap[MechanicIds.HeistDoors].Should().Be(doorsIndex);
+            snapshot.PriorityIndexMap[MechanicIds.HeistDoors].Should().Be(snapshot.PriorityIndexMap[MechanicIds.HeistSecureLocker]);
             snapshot.PriorityIndexMap[MechanicIds.AlvaTempleDoors].Should().Be(doorsIndex);
         }
     }

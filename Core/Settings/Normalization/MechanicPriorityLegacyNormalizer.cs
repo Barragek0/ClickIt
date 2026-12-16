@@ -17,8 +17,11 @@ namespace ClickIt.Core.Settings.Normalization
                 return;
 
             Dictionary<string, int> normalizedWithinById = new(StringComparer.OrdinalIgnoreCase);
-            foreach ((string id, int value) in settings.MechanicPriorityIgnoreDistanceWithinById)
+            // Prefer the first saved priority when several old rows collapse into one.
+            foreach (string id in settings.MechanicPriorityOrder.Concat(settings.MechanicPriorityIgnoreDistanceWithinById.Keys))
             {
+                if (string.IsNullOrWhiteSpace(id) || !settings.MechanicPriorityIgnoreDistanceWithinById.TryGetValue(id, out int value))
+                    continue;
                 foreach (string expandedId in ExpandLegacyMechanicId(id))
                 {
                     if (string.IsNullOrWhiteSpace(expandedId))
@@ -37,18 +40,10 @@ namespace ClickIt.Core.Settings.Normalization
             if (string.IsNullOrWhiteSpace(mechanicId))
                 yield break;
 
-            if (mechanicId.Equals("altars", StringComparison.OrdinalIgnoreCase))
+            string groupedId = MechanicPriorityCatalog.GetPriorityGroupId(mechanicId);
+            if (!string.Equals(groupedId, mechanicId, StringComparison.OrdinalIgnoreCase))
             {
-                yield return MechanicIds.AltarsSearingExarch;
-                yield return MechanicIds.AltarsEaterOfWorlds;
-                yield break;
-            }
-
-            if (mechanicId.Equals("ultimatum", StringComparison.OrdinalIgnoreCase))
-            {
-                yield return MechanicIds.UltimatumInitialOverlay;
-                yield return MechanicIds.UltimatumWindow;
-                yield return MechanicIds.UltimatumCursedCurrency;
+                yield return groupedId;
                 yield break;
             }
 
@@ -60,24 +55,13 @@ namespace ClickIt.Core.Settings.Normalization
 
             if (mechanicId.Equals("azurite-veins", StringComparison.OrdinalIgnoreCase))
             {
-                yield return MechanicIds.DelveAzuriteVeins;
+                yield return MechanicIds.DelveSulphiteVeins;
                 yield break;
             }
 
             if (mechanicId.Equals("delve-spawners", StringComparison.OrdinalIgnoreCase))
             {
-                yield return MechanicIds.DelveEncounterInitiators;
-                yield break;
-            }
-
-            if (mechanicId.Equals("settlers-ore", StringComparison.OrdinalIgnoreCase))
-            {
-                yield return MechanicIds.SettlersCrimsonIron;
-                yield return MechanicIds.SettlersCopper;
-                yield return MechanicIds.SettlersPetrifiedWood;
-                yield return MechanicIds.SettlersBismuth;
-                yield return MechanicIds.SettlersHourglass;
-                yield return MechanicIds.SettlersVerisium;
+                yield return MechanicIds.DelveSulphiteVeins;
                 yield break;
             }
 

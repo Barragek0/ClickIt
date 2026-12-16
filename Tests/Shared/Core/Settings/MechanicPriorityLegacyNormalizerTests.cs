@@ -19,8 +19,7 @@ namespace ClickIt.Tests.Core.Settings
 
             settings.MechanicPriorityIgnoreDistanceIds.Should().BeEquivalentTo(new[]
             {
-                MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumWindow,
-                MechanicIds.UltimatumCursedCurrency, "shrines"
+                MechanicIds.UltimatumInitialOverlay, "shrines"
             });
             settings.MechanicPriorityIgnoreDistanceIds.Contains("SHRINES").Should().BeTrue();
         }
@@ -59,11 +58,11 @@ namespace ClickIt.Tests.Core.Settings
         }
 
         [TestMethod]
-        public void ExpandLegacyMechanicId_CollapsesDoorVariantsIntoDoors()
+        public void ExpandLegacyMechanicId_UsesTheParentMechanicForDoors()
         {
             MechanicPriorityLegacyNormalizer.ExpandLegacyMechanicId(MechanicIds.HeistDoors)
                 .Should()
-                .Equal(MechanicIds.Doors);
+                .Equal(MechanicIds.HeistSecureLocker);
 
             MechanicPriorityLegacyNormalizer.ExpandLegacyMechanicId(MechanicIds.AlvaTempleDoors)
                 .Should()
@@ -71,14 +70,22 @@ namespace ClickIt.Tests.Core.Settings
         }
 
         [TestMethod]
-        public void ExpandLegacyUltimatumGroup_IncludesCursedCurrencyMechanic()
+        public void ExpandLegacyUltimatumGroup_UsesOnePriority()
         {
             MechanicPriorityLegacyNormalizer.ExpandLegacyMechanicId("ultimatum")
                 .Should()
-                .Equal(
-                    MechanicIds.UltimatumInitialOverlay,
-                    MechanicIds.UltimatumWindow,
-                    MechanicIds.UltimatumCursedCurrency);
+                .Equal(MechanicIds.UltimatumInitialOverlay);
+        }
+
+        [DataTestMethod]
+        [DataRow(MechanicIds.PrecursorRelay, MechanicIds.StoneAltar)]
+        [DataRow(MechanicIds.SetAblaze, MechanicIds.BasicChests)]
+        [DataRow(MechanicIds.LostShipment, MechanicIds.SettlersCrimsonIron)]
+        [DataRow(MechanicIds.HeistDoors, MechanicIds.HeistSecureLocker)]
+        [TestCategory("Regression")]
+        public void ExpandLegacyMechanicId_MigratesChildPrioritiesToTheirParent(string oldId, string parentId)
+        {
+            MechanicPriorityLegacyNormalizer.ExpandLegacyMechanicId(oldId).Should().Equal(parentId);
         }
     }
 }

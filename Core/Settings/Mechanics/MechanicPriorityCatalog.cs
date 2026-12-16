@@ -74,25 +74,43 @@ namespace ClickIt.Core.Settings.Mechanics
         internal static bool IsAvailable(string id, bool isPoE2)
             => isPoE2 ? !PoE1Only.Contains(id) && !PoE2WithoutMetadata.Contains(id) : !PoE2Only.Contains(id);
 
+        internal static string GetPriorityGroupId(string id)
+            => id.ToLowerInvariant() switch
+            {
+                "ultimatum" or MechanicIds.UltimatumInitialOverlay or MechanicIds.UltimatumWindow
+                    or MechanicIds.UltimatumCursedCurrency or MechanicIds.UltimatumEntrancePedestal
+                    or MechanicIds.UltimatumCorruptionTrial or MechanicIds.UltimatumSoulCores
+                    or MechanicIds.UltimatumTrialRewards or MechanicIds.UltimatumWaveRewardChest => MechanicIds.UltimatumInitialOverlay,
+                "ritual" or "ritual-altars" or MechanicIds.RitualInitiate or MechanicIds.RitualCompleted => MechanicIds.RitualInitiate,
+                "settlers" or "settlers-ore" or MechanicIds.SettlersCrimsonIron or MechanicIds.SettlersCopper
+                    or MechanicIds.SettlersPetrifiedWood or MechanicIds.SettlersBismuth
+                    or MechanicIds.SettlersHourglass or MechanicIds.SettlersVerisium or MechanicIds.LostShipment => MechanicIds.SettlersCrimsonIron,
+                "delve" or MechanicIds.DelveSulphiteVeins or MechanicIds.DelveAzuriteVeins
+                    or MechanicIds.DelveAzuriteOnGround or MechanicIds.DelveEncounterInitiators
+                    or MechanicIds.DelveCrawler => MechanicIds.DelveSulphiteVeins,
+                "altars" or MechanicIds.AltarsSearingExarch or MechanicIds.AltarsEaterOfWorlds => MechanicIds.AltarsSearingExarch,
+                "miscellaneous" or MechanicIds.StoneAltar or MechanicIds.PrecursorRelay => MechanicIds.StoneAltar,
+                "expedition" or MechanicIds.ExpeditionShatterRemnants => MechanicIds.ExpeditionShatterRemnants,
+                MechanicIds.SetAblaze => MechanicIds.BasicChests,
+                "heist" or MechanicIds.HeistSecureLocker or MechanicIds.HeistSecureRepository
+                    or MechanicIds.HeistHazards or MechanicIds.HeistDoors => MechanicIds.HeistSecureLocker,
+                MechanicIds.ConquerorsCorpse or MechanicIds.ConquerorsWarProvisions => MechanicIds.Conquerors,
+                MechanicIds.BetrayalCorpseSculpture => MechanicIds.Betrayal,
+                MechanicIds.HarvestBossSeeds => MechanicIds.Harvest,
+                MechanicIds.BlightTowers => MechanicIds.Blight,
+                _ => id
+            };
+
         public static readonly MechanicPriorityEntry[] Entries =
         [
-            new(MechanicIds.AltarsSearingExarch, "Searing Exarch"),
-            new(MechanicIds.AltarsEaterOfWorlds, "Eater of Worlds"),
+            new(MechanicIds.AltarsSearingExarch, "Altars"),
             new(MechanicIds.Shrines, "Shrines"),
-            new(MechanicIds.LostShipment, "Lost Shipment"),
-            new(MechanicIds.UltimatumInitialOverlay, "Initial Ultimatum Overlay"),
-            new(MechanicIds.UltimatumWindow, "Ultimatum Window"),
-            new(MechanicIds.UltimatumCursedCurrency, "Cursed Currency"),
-            new(MechanicIds.UltimatumEntrancePedestal, "Ultimatum Entrance Pedestal"),
-            new(MechanicIds.UltimatumCorruptionTrial, "Ultimatum Corruption Trial"),
-            new(MechanicIds.UltimatumSoulCores, "Ultimatum Soul Cores"),
-            new(MechanicIds.UltimatumTrialRewards, "Ultimatum Trial Rewards"),
+            new(MechanicIds.UltimatumInitialOverlay, HostGame.IsPoE2 ? "Trial of Chaos" : "Ultimatum"),
             new(MechanicIds.Essences, "Essences"),
             new(MechanicIds.Items, "Items"),
             new(MechanicIds.Strongboxes, "Strongboxes"),
-            new(MechanicIds.ExpeditionShatterRemnants, "Expedition: Shatter Remnants"),
-            new(MechanicIds.StoneAltar, "Stone Altar"),
-            new(MechanicIds.PrecursorRelay, "Precursor Relay"),
+            new(MechanicIds.ExpeditionShatterRemnants, "Expedition"),
+            new(MechanicIds.StoneAltar, "Miscellaneous"),
             new(MechanicIds.BasicChests, "Basic & Campaign Chests"),
             new(MechanicIds.LeagueChests, "League Mechanic Chests"),
             new(MechanicIds.Doors, "Doors"),
@@ -100,32 +118,24 @@ namespace ClickIt.Core.Settings.Mechanics
             new(MechanicIds.AreaTransitions, "Area Transitions"),
             new(MechanicIds.LabyrinthTrials, "Labyrinth Trials"),
             new(MechanicIds.CraftingRecipes, "Crafting Recipes"),
-            new(MechanicIds.Harvest, "Harvest Encounter"),
-            new(MechanicIds.Sanctum, "Sanctum"),
+            new(MechanicIds.Harvest, "Harvest"),
+            new(MechanicIds.Sanctum, HostGame.IsPoE2 ? "Trial of the Sekhemas" : "Sanctum"),
             new(MechanicIds.Betrayal, "Betrayal"),
             new(MechanicIds.Blight, "Blight"),
             new(MechanicIds.BreachNodes, "Breach Nodes"),
             new(MechanicIds.VaalBeacon, "Vaal Beacon"),
             new(MechanicIds.SummoningCircles, "Summoning Circles"),
-            new(MechanicIds.SetAblaze, "Set Ablaze"),
             new(MechanicIds.Conquerors, "Conquerors"),
             new(MechanicIds.LegionPillars, "Legion Pillars"),
             new(MechanicIds.Beyond, "Beyond"),
             new(MechanicIds.Sentinel, "Sentinel"),
             new(MechanicIds.Fates, "Fates"),
+            new(MechanicIds.Simulacrum, "Simulacrum"),
+            new(MechanicIds.HeistSecureLocker, "Heist"),
             new(MechanicIds.Memories, "Memories"),
-            new(MechanicIds.SettlersCrimsonIron, "Settlers Crimson Iron"),
-            new(MechanicIds.SettlersCopper, "Settlers Copper"),
-            new(MechanicIds.SettlersPetrifiedWood, "Settlers Petrified Wood"),
-            new(MechanicIds.SettlersBismuth, "Settlers Bismuth"),
-            new(MechanicIds.SettlersHourglass, "Settlers Hourglass"),
-            new(MechanicIds.SettlersVerisium, "Settlers Verisium"),
-            new(MechanicIds.RitualInitiate, "Ritual (Initiate)"),
-            new(MechanicIds.RitualCompleted, "Ritual (Completed)"),
-            new(MechanicIds.DelveSulphiteVeins, "Sulphite Veins"),
-            new(MechanicIds.DelveAzuriteVeins, "Azurite Veins"),
-            new(MechanicIds.DelveAzuriteOnGround, "Azurite on Ground"),
-            new(MechanicIds.DelveEncounterInitiators, "Delve Encounter Initiators")
+            new(MechanicIds.SettlersCrimsonIron, "Settlers"),
+            new(MechanicIds.RitualInitiate, "Ritual"),
+            new(MechanicIds.DelveSulphiteVeins, "Delve"),
         ];
 
         public static readonly IReadOnlyDictionary<string, MechanicPriorityEntry> EntriesById =
@@ -134,24 +144,14 @@ namespace ClickIt.Core.Settings.Mechanics
         public static readonly string[] DefaultOrderIds =
         [
             MechanicIds.Shrines,
-            MechanicIds.LostShipment,
             MechanicIds.Items,
             MechanicIds.AltarsSearingExarch,
-            MechanicIds.AltarsEaterOfWorlds,
             MechanicIds.Essences,
             MechanicIds.Strongboxes,
             MechanicIds.ExpeditionShatterRemnants,
             MechanicIds.StoneAltar,
-            MechanicIds.PrecursorRelay,
             MechanicIds.RitualInitiate,
-            MechanicIds.RitualCompleted,
             MechanicIds.UltimatumInitialOverlay,
-            MechanicIds.UltimatumWindow,
-            MechanicIds.UltimatumCursedCurrency,
-            MechanicIds.UltimatumEntrancePedestal,
-            MechanicIds.UltimatumCorruptionTrial,
-            MechanicIds.UltimatumSoulCores,
-            MechanicIds.UltimatumTrialRewards,
             MechanicIds.Harvest,
             MechanicIds.CraftingRecipes,
             MechanicIds.LeagueChests,
@@ -166,23 +166,16 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.BreachNodes,
             MechanicIds.VaalBeacon,
             MechanicIds.SummoningCircles,
-            MechanicIds.SetAblaze,
             MechanicIds.Conquerors,
             MechanicIds.LegionPillars,
             MechanicIds.Beyond,
             MechanicIds.Sentinel,
             MechanicIds.Fates,
+            MechanicIds.Simulacrum,
+            MechanicIds.HeistSecureLocker,
             MechanicIds.Memories,
             MechanicIds.SettlersCrimsonIron,
-            MechanicIds.SettlersCopper,
-            MechanicIds.SettlersPetrifiedWood,
-            MechanicIds.SettlersBismuth,
-            MechanicIds.SettlersHourglass,
-            MechanicIds.SettlersVerisium,
             MechanicIds.DelveSulphiteVeins,
-            MechanicIds.DelveAzuriteVeins,
-            MechanicIds.DelveAzuriteOnGround,
-            MechanicIds.DelveEncounterInitiators
         ];
 
         public static readonly IReadOnlySet<string> Ids = Entries.AsValueEnumerable().Select(static x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);

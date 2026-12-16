@@ -48,28 +48,38 @@ namespace ClickIt.Tests.Core.Settings
             priorities.Should().Contain("sanctum");
             priorities.Should().Contain("essences");
             priorities.Should().Contain("altars-searing-exarch");
-            priorities.Should().Contain("altars-eater-of-worlds");
             priorities.Should().Contain("ultimatum-initial-overlay");
-            priorities.Should().Contain("ultimatum-window");
             priorities.Should().Contain("shrines");
-            priorities.Should().Contain("lost-shipment");
             priorities.Should().Contain("strongboxes");
             priorities.Should().Contain("items");
             priorities.Should().Contain("delve-sulphite-veins");
-            priorities.Should().Contain("delve-azurite-veins");
-            priorities.Should().Contain("delve-encounter-initiators");
             priorities.Should().Contain("settlers-crimson-iron");
-            priorities.Should().Contain("settlers-copper");
-            priorities.Should().Contain("settlers-petrified-wood");
-            priorities.Should().Contain("settlers-bismuth");
-            priorities.Should().Contain("settlers-hourglass");
-            priorities.Should().Contain("settlers-verisium");
             var priorityList = priorities.ToList();
-            priorityList.IndexOf("shrines").Should().BeLessThan(priorityList.IndexOf("lost-shipment"));
-            priorityList.IndexOf("lost-shipment").Should().BeLessThan(priorityList.IndexOf("items"));
+            priorityList.IndexOf("shrines").Should().BeLessThan(priorityList.IndexOf("items"));
             priorities.Count.Should().Be(priorities.Distinct(StringComparer.OrdinalIgnoreCase).Count());
             ignoreDistanceWithinById.Keys.Should().Contain(priorities);
             ignoreDistanceWithinById.Values.Should().OnlyContain(v => v == 100);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void MechanicPriority_MergesSavedRowsAtFirstPositionAndKeepsTheirDistanceSettings()
+        {
+            var settings = new ClickItSettings
+            {
+                MechanicPriorityOrder = [MechanicIds.UltimatumSoulCores, MechanicIds.Items, MechanicIds.UltimatumWindow, MechanicIds.RitualCompleted, MechanicIds.RitualInitiate],
+                MechanicPriorityIgnoreDistanceIds = new(StringComparer.OrdinalIgnoreCase) { MechanicIds.UltimatumWindow },
+                MechanicPriorityIgnoreDistanceWithinById = new(StringComparer.OrdinalIgnoreCase)
+                {
+                    [MechanicIds.UltimatumInitialOverlay] = 100,
+                    [MechanicIds.UltimatumSoulCores] = 175
+                }
+            };
+            var priorities = settings.GetMechanicPriorityOrder();
+            priorities.Take(3).Should().Equal(MechanicIds.UltimatumInitialOverlay, MechanicIds.Items, MechanicIds.RitualInitiate);
+            priorities.Should().NotContain(MechanicIds.UltimatumWindow).And.NotContain(MechanicIds.RitualCompleted);
+            settings.GetMechanicPriorityIgnoreDistanceIds().Should().Contain(MechanicIds.UltimatumInitialOverlay);
+            settings.GetMechanicPriorityIgnoreDistanceWithinById()[MechanicIds.UltimatumInitialOverlay].Should().Be(175);
         }
 
         [TestMethod]
@@ -138,13 +148,11 @@ namespace ClickIt.Tests.Core.Settings
             var ignoreDistanceWithinById = restored.GetMechanicPriorityIgnoreDistanceWithinById();
 
             priorities[0].Should().Be("essences");
-            priorities.Should().ContainInOrder("essences", "ultimatum-initial-overlay", "ultimatum-window", "items");
+            priorities.Should().ContainInOrder("essences", "ultimatum-initial-overlay", "items");
             ignoreDistance.Should().Contain("essences");
             ignoreDistance.Should().Contain("ultimatum-initial-overlay");
-            ignoreDistance.Should().Contain("ultimatum-window");
             ignoreDistanceWithinById["essences"].Should().Be(75);
             ignoreDistanceWithinById["ultimatum-initial-overlay"].Should().Be(125);
-            ignoreDistanceWithinById["ultimatum-window"].Should().Be(125);
         }
 
         [TestMethod]
@@ -162,21 +170,17 @@ namespace ClickIt.Tests.Core.Settings
 
             priorities.Should().ContainInOrder(
                 "altars-searing-exarch",
-                "altars-eater-of-worlds",
                 "ultimatum-initial-overlay",
-                "ultimatum-window",
                 "essences",
                 "items",
                 "shrines");
             ignoreDistance.Should().Contain("ultimatum-initial-overlay");
-            ignoreDistance.Should().Contain("ultimatum-window");
             ignoreDistanceWithinById["ultimatum-initial-overlay"].Should().Be(100);
-            ignoreDistanceWithinById["ultimatum-window"].Should().Be(100);
             ignoreDistanceWithinById["items"].Should().Be(100);
         }
 
         [TestMethod]
-        public void MechanicPriority_MigratesLegacySettlersOreIds_ToSplitSettlersIds()
+        public void MechanicPriority_MigratesLegacySettlersOreIds_ToGroupedSettlersId()
         {
             const string legacyJson = "{\"MechanicPriorityOrder\":[\"settlers-ore\",\"items\"],\"MechanicPriorityIgnoreDistanceIds\":[\"settlers-ore\"],\"MechanicPriorityIgnoreDistanceWithinById\":{\"settlers-ore\":90}}";
 
@@ -190,26 +194,11 @@ namespace ClickIt.Tests.Core.Settings
 
             priorities.Should().ContainInOrder(
                 "settlers-crimson-iron",
-                "settlers-copper",
-                "settlers-petrified-wood",
-                "settlers-bismuth",
-                "settlers-hourglass",
-                "settlers-verisium",
                 "items");
 
             ignoreDistance.Should().Contain("settlers-crimson-iron");
-            ignoreDistance.Should().Contain("settlers-copper");
-            ignoreDistance.Should().Contain("settlers-petrified-wood");
-            ignoreDistance.Should().Contain("settlers-bismuth");
-            ignoreDistance.Should().Contain("settlers-hourglass");
-            ignoreDistance.Should().Contain("settlers-verisium");
 
             ignoreDistanceWithinById["settlers-crimson-iron"].Should().Be(90);
-            ignoreDistanceWithinById["settlers-copper"].Should().Be(90);
-            ignoreDistanceWithinById["settlers-petrified-wood"].Should().Be(90);
-            ignoreDistanceWithinById["settlers-bismuth"].Should().Be(90);
-            ignoreDistanceWithinById["settlers-hourglass"].Should().Be(90);
-            ignoreDistanceWithinById["settlers-verisium"].Should().Be(90);
         }
 
         [TestMethod]

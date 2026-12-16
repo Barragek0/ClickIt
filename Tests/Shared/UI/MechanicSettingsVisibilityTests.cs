@@ -5,6 +5,69 @@ namespace ClickIt.Tests.UI
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void ChestAndStrongboxLabels_OmitRedundantTypeNames()
+        {
+            var settings = new ClickItSettings();
+            foreach (var entry in settings.GetMechanicTableEntries().Where(entry => entry.GroupId == "league-chests"))
+                entry.DisplayName.Should().NotMatchRegex(@"(?i)\bchests?\b");
+            foreach (var entry in ClickItSettings.StrongboxTableEntries)
+            {
+                entry.GetDisplayName(false).Should().NotMatchRegex(@"(?i)\bstrongbox(?:es)?\b");
+                entry.GetDisplayName(true).Should().NotMatchRegex(@"(?i)\bstrongbox(?:es)?\b");
+            }
+        }
+
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [TestCategory("Regression")]
+        public void PriorityTable_ShowsOneRowPerGroupedMechanic(bool isPoE2)
+        {
+            var rows = MechanicPriorityCatalog.Entries.Where(entry => MechanicSettingsVisibility.IsPriorityVisible(entry.Id, isPoE2)).ToArray();
+            rows.Count(entry => entry.Id == MechanicIds.UltimatumInitialOverlay).Should().Be(1);
+            rows.Count(entry => entry.DisplayName == "Ritual").Should().Be(1);
+            rows.Should().NotContain(entry => entry.DisplayName.Contains("Ultimatum ", StringComparison.Ordinal));
+            rows.Should().NotContain(entry => entry.DisplayName.StartsWith("Ritual (", StringComparison.Ordinal));
+            rows.Any(entry => entry.DisplayName == "Expedition").Should().Be(isPoE2);
+        }
+
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [TestCategory("Regression")]
+        public void PriorityCatalog_MatchesEveryVisibleMechanicTableRow(bool isPoE2)
+        {
+            var settings = new ClickItSettings();
+            var expected = settings.GetMechanicTableEntries()
+                .Where(entry => MechanicSettingsVisibility.IsVisible(entry, isPoE2))
+                .Select(entry => MechanicPriorityCatalog.GetPriorityGroupId(entry.GroupId ?? entry.Id))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var actual = MechanicPriorityCatalog.Entries
+                .Where(entry => MechanicSettingsVisibility.IsPriorityVisible(entry.Id, isPoE2))
+                .Select(entry => entry.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            actual.Should().BeEquivalentTo(expected);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PriorityPanel_ShowsAllHostRowsWhenActionsAreDisabled()
+        {
+            var settings = new ClickItSettings();
+            foreach (var entry in settings.GetMechanicTableEntries())
+                entry.Node.Value = false;
+            _ = settings.GetMechanicPriorityOrder();
+            var renderer = new MechanicPriorityTablePanelRenderer(settings);
+            var method = typeof(MechanicPriorityTablePanelRenderer).GetMethod("GetVisibleMechanicPriorityRows", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var rows = ((IEnumerable)method.Invoke(renderer, null)!).Cast<object>()
+                .Select(row => (string)row.GetType().GetProperty("MechanicId")!.GetValue(row)!).ToArray();
+            var expected = MechanicPriorityCatalog.Entries.Where(entry => MechanicSettingsVisibility.IsPriorityVisible(entry.Id, HostGame.IsPoE2))
+                .Select(entry => entry.Id).ToArray();
+            rows.Should().BeEquivalentTo(expected);
+            rows.Should().Contain(MechanicIds.UltimatumInitialOverlay);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void HarvestTargetPolicy_PreventsDisablingLastEnabledTarget()
         {
             var first = new ToggleNode(true);
