@@ -972,7 +972,7 @@ namespace ClickIt.Tests.UI
 
             entry.GroupId.Should().Be("league-chests");
             entry.Subgroup.Should().Be("Trial of Chaos");
-            entry.DisplayName.Should().Be("Wave Reward Chest");
+            entry.DisplayName.Should().Be("Wave Reward");
             entry.DefaultEnabled.Should().BeTrue();
             entry.Node.Value.Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
@@ -1928,7 +1928,7 @@ namespace ClickIt.Tests.UI
             const string path = "Metadata/Chests/Sanctum/SmallChest";
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.SanctumBasicChests);
-            entry.DisplayName.Should().Be("Basic Chest");
+            entry.DisplayName.Should().Be("Basic");
             entry.GroupId.Should().Be("league-chests");
             entry.Subgroup.Should().Be("Trial of the Sekhemas");
             entry.DefaultEnabled.Should().BeFalse();
@@ -1986,7 +1986,7 @@ namespace ClickIt.Tests.UI
             const string warPath = "Metadata/Chests/Conquerors/Spoils";
             var settings = new ClickItSettings();
             var entries = settings.GetMechanicTableEntries().Where(x => x.GroupId == "league-chests" && x.Subgroup == "Conquerors").ToArray();
-            entries.Select(x => x.DisplayName).Should().Equal("Supplies", "Small Chest", "Treasury Chests", "War Chests");
+            entries.Select(x => x.DisplayName).Should().Equal("Supplies", "Small", "Treasury", "War");
             var entry = entries.Single(x => x.Id == MechanicIds.ConquerorsSmallChests);
             entry.Node.Value.Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
@@ -2019,7 +2019,7 @@ namespace ClickIt.Tests.UI
             const string suppliesPath = "Metadata/Chests/Conquerors/Supplies";
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.ConquerorsTreasuryChests);
-            entry.DisplayName.Should().Be("Treasury Chests");
+            entry.DisplayName.Should().Be("Treasury");
             entry.Subgroup.Should().Be("Conquerors");
             entry.Node.Value.Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
@@ -2050,7 +2050,7 @@ namespace ClickIt.Tests.UI
             const string suppliesPath = "Metadata/Chests/Conquerors/Supplies";
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.ConquerorsSpoilsChests);
-            entry.DisplayName.Should().Be("War Chests");
+            entry.DisplayName.Should().Be("War");
             entry.Subgroup.Should().Be("Conquerors");
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
@@ -2144,7 +2144,7 @@ namespace ClickIt.Tests.UI
         {
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbyssWeaponChests);
-            entry.DisplayName.Should().Be("Weapon Chest");
+            entry.DisplayName.Should().Be("Weapon");
             entry.Subgroup.Should().Be("Abyss");
             entry.Node.Value.Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
@@ -2192,7 +2192,7 @@ namespace ClickIt.Tests.UI
         {
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbyssFinalDepthsChests);
-            entry.DisplayName.Should().Be("Final Depths Chests");
+            entry.DisplayName.Should().Be("Final Depths");
             entry.Subgroup.Should().Be("Abyss");
             entry.Node.Value.Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
@@ -2213,7 +2213,7 @@ namespace ClickIt.Tests.UI
             var settings = new ClickItSettings();
             var entries = settings.GetMechanicTableEntries().Where(x => x.Subgroup == "Abyss" && x.GroupId == "league-chests").ToArray();
             var entry = entries.Single(x => x.Id == MechanicIds.AbyssJewelleryChests);
-            entry.DisplayName.Should().Be("Jewellery Chest");
+            entry.DisplayName.Should().Be("Jewellery");
             entries.Select(x => x.Id).ToArray().Should().ContainInOrder(MechanicIds.AbyssWeaponChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssChests);
             entry.Node.Value.Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
@@ -2232,7 +2232,7 @@ namespace ClickIt.Tests.UI
         {
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbyssCurrencyChests);
-            entry.DisplayName.Should().Be("Currency Chest");
+            entry.DisplayName.Should().Be("Currency");
             entry.Subgroup.Should().Be("Abyss");
             entry.Node.Value.Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
@@ -2252,7 +2252,7 @@ namespace ClickIt.Tests.UI
         {
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbyssArmourChests);
-            entry.DisplayName.Should().Be("Armour Chest");
+            entry.DisplayName.Should().Be("Armour");
             entry.Subgroup.Should().Be("Abyss");
             entry.Node.Value.Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
@@ -2272,7 +2272,7 @@ namespace ClickIt.Tests.UI
         {
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbyssGenericChests);
-            entry.DisplayName.Should().Be("Generic Chest");
+            entry.DisplayName.Should().Be("Generic");
             entry.Subgroup.Should().Be("Abyss");
             entry.Node.Value.Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
@@ -2292,7 +2292,7 @@ namespace ClickIt.Tests.UI
         {
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbyssChests);
-            entry.DisplayName.Should().Be("Normal Depths Chests");
+            entry.DisplayName.Should().Be("Normal Depths");
             entry.Subgroup.Should().Be("Abyss");
             entry.Node.Value.Should().BeFalse();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
