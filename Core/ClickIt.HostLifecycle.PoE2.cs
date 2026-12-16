@@ -10,6 +10,7 @@ namespace ClickIt
         private bool _runnerAwaitingPredecessor;
         private bool _deferredInitialiseFailed;
         private ClickItSettings? _deferredInitialiseSettings;
+        private int _dependencyResolverLeases;
 
         private void OnHostLoad()
         {
@@ -22,6 +23,8 @@ namespace ClickIt
                 var runner = new PoE2CoroutineRunner(TimeProvider.System, error => LogError($"[Scheduler] {error}"));
                 try
                 {
+                    global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader.Acquire();
+                    _dependencyResolverLeases++;
                     _runnerAwaitingPredecessor = _deferredCoroutineCleanup || !PoE2CoroutineRuntime.TryBindAfterShutdown(runner);
                     if (_runnerAwaitingPredecessor)
                         _pendingCoroutineRunner = runner;
@@ -39,6 +42,7 @@ namespace ClickIt
                     _pendingCoroutineRunner = null;
                     _runnerAwaitingPredecessor = false;
                     runner.Dispose();
+                    ReleaseDependencyResolver();
                     throw;
                 }
             }
@@ -50,10 +54,15 @@ namespace ClickIt
                 return;
             PoE2CoroutineRunner? runner = _coroutineRunner;
             _coroutineRunner = null;
-            if (runner == null)
-                return;
-            PoE2CoroutineRuntime.Unbind(runner);
-            runner.Dispose();
+            try
+            {
+                if (runner != null)
+                {
+                    PoE2CoroutineRuntime.Unbind(runner);
+                    runner.Dispose();
+                }
+            }
+            finally { ReleaseDependencyResolver(); }
         }
 
         private void CancelPendingHostStartup()
@@ -62,7 +71,16 @@ namespace ClickIt
             _pendingCoroutineRunner = null;
             _runnerAwaitingPredecessor = false;
             _deferredInitialiseSettings = null;
-            runner?.Dispose();
+            try { runner?.Dispose(); }
+            finally { ReleaseDependencyResolver(); }
+        }
+
+        private void ReleaseDependencyResolver()
+        {
+            if (_dependencyResolverLeases == 0)
+                return;
+            _dependencyResolverLeases--;
+            global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader.Release();
         }
 
         private bool DeferInitialiseForPreviousRunner(ClickItSettings settings)
