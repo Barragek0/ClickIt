@@ -87,10 +87,16 @@ jobs:
 
       - name: Build and test PoE1 and PoE2
         shell: pwsh
+        env:
+          CLICKIT_RELEASE_TAG: ${{ steps.draft.outputs.tag }}
         run: |
-          & ./Tests/Scripts/invoke-build-and-test.ps1 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
+          $tagArguments = @{}
+          if ((Get-Command ./Tests/Scripts/invoke-build-and-test.ps1).Parameters.ContainsKey('ClickItReleaseTag')) {
+            $tagArguments.ClickItReleaseTag = $env:CLICKIT_RELEASE_TAG
+          }
+          & ./Tests/Scripts/invoke-build-and-test.ps1 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild @tagArguments
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & ./Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE2 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild
+          & ./Tests/Scripts/invoke-build-and-test.ps1 -ClickItHost PoE2 -Configuration Debug -BuildTool dotnet -NoIncrementalBuild @tagArguments
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Attach DLLs and publish draft release

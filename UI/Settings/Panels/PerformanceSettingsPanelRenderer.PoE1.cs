@@ -27,7 +27,7 @@ namespace ClickIt.UI.Settings.Panels
         {
             bool applied = ExileCorePerformanceApplier.TryApplyRecommended();
             if (applied)
-                s_forceShowSetup = false;
+                ClearForcedSetup();
             _applyResult = applied ? "" : "Could not apply the settings automatically; please set them manually in the ExileAPI menu.";
         }
 

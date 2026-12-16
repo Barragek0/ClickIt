@@ -53,6 +53,9 @@ namespace ClickIt
                     }
                     finally
                     {
+                        _changelogService?.Dispose();
+                        _changelogService = null;
+                        _changelogRenderer = null;
 #if CLICKIT_POE2
                         if (_runnerAwaitingPredecessor)
                             CancelPendingHostStartup();

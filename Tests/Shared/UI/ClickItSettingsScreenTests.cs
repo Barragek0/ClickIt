@@ -3,6 +3,21 @@ namespace ClickIt.Tests.UI
     [TestClass]
     public class ClickItSettingsScreenTests
     {
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void PerformanceSetupResetSurvivesHostSettingsRoundTrip()
+        {
+            var settings = new ClickItSettings();
+            settings.ShownPerformanceConfirmation.Value = false;
+            settings.ForcePerformanceSetupOnNextLoad = true;
+
+            string json = JsonConvert.SerializeObject(settings, SettingsContainer.jsonSettings);
+            var restored = JsonConvert.DeserializeObject<ClickItSettings>(json, SettingsContainer.jsonSettings)!;
+            restored.ShownPerformanceConfirmation.Value.Should().BeFalse();
+            restored.ForcePerformanceSetupOnNextLoad.Should().BeTrue();
+            new ClickItSettings().ForcePerformanceSetupOnNextLoad.Should().BeFalse();
+        }
+
         [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow(70f, true, 70f)]

@@ -21,22 +21,21 @@ namespace ClickIt.UI.Settings.Panels
         private const string ProcessLassoWarning = "If you use Process Lasso and have the CPU -> 'ProBalance' feature enabled, you must exclude Loader.exe (ExileAPI) from it, otherwise, ExileAPI may sometimes hang when used with ClickIt.";
 
         private static Func<PerformanceSettingsPanelRenderer?>? s_current;
-        // Set by the debug-box "Reset setup flag" button so the setup popup shows again after reload even when every recommended setting is already correct (otherwise the empty-changes auto-confirm silently swallows the reset). Cleared once the popup is confirmed.
-        private static bool s_forceShowSetup;
-
         private readonly ClickItSettings _settings = settings;
         private string? _applyResult;
         private bool _showSkipConfirmation;
+        private bool _setupPopupOpen;
 
         internal static void SetCurrent(Func<PerformanceSettingsPanelRenderer?>? current)
             => s_current = current;
 
-        internal static void ForceShowSetup()
-            => s_forceShowSetup = true;
-
         // Main-render hook: draws the first-run setup popup from the active panel renderer, if any.
         internal static void DrawStartupSetupFlow()
             => s_current?.Invoke()?.DrawSetupFlow();
+
+        internal static bool StartupSetupFinished(ClickItSettings settings)
+            => settings.ShownPerformanceConfirmation.Value
+                || ExileCorePerformanceApplier.SuppressSetupUntilReload;
 
         // Settings-section entry point: the post-confirm performance guide.
         public void Draw()
@@ -68,7 +67,7 @@ namespace ClickIt.UI.Settings.Panels
         {
             if (_settings.ShownPerformanceConfirmation.Value)
             {
-                s_forceShowSetup = false;
+                CloseSetupPopup();
                 return;
             }
 
@@ -76,15 +75,19 @@ namespace ClickIt.UI.Settings.Panels
             if (changes is null)
                 return; // game not ready yet; retry next frame
 
-            if (changes.Count == 0 && !s_forceShowSetup)
+            if (changes.Count == 0 && !_settings.ForcePerformanceSetupOnNextLoad)
             {
                 ConfirmSetup();
+                CloseSetupPopup();
                 return;
             }
 
             // A debug-box reset only takes effect after ExileAPI reloads, not immediately.
             if (ExileCorePerformanceApplier.SuppressSetupUntilReload)
+            {
+                CloseSetupPopup();
                 return;
+            }
 
             DrawSetupPopup(changes);
         }
@@ -93,6 +96,7 @@ namespace ClickIt.UI.Settings.Panels
         {
             CenterPopupOnScreen();
             ImGui.OpenPopup(SetupPopupTitle);
+            _setupPopupOpen = true;
 
             // One modal only; the skip confirmation swaps in as the same window's content so no second popup is stacked on top. X closes it as confirm; ESC leaves it open.
             bool open = true;
@@ -105,10 +109,16 @@ namespace ClickIt.UI.Settings.Panels
                 else
                     DrawSetupContent(changes);
 
+                if (_settings.ShownPerformanceConfirmation.Value)
+                {
+                    ImGui.CloseCurrentPopup();
+                    _setupPopupOpen = false;
+                }
                 ImGui.EndPopup();
             }
             else if (!open && !ImGui.IsKeyPressed(ImGuiKey.Escape))
             {
+                _setupPopupOpen = false;
                 ConfirmSetup();
             }
         }
@@ -153,7 +163,27 @@ namespace ClickIt.UI.Settings.Panels
         private void ConfirmSetup()
         {
             _settings.ShownPerformanceConfirmation.Value = true;
+            _settings.ForcePerformanceSetupOnNextLoad = false;
             _settings.TransientState.UiPersistence.MarkOverlayChange();
+        }
+
+        private void ClearForcedSetup()
+        {
+            if (!_settings.ForcePerformanceSetupOnNextLoad)
+                return;
+            _settings.ForcePerformanceSetupOnNextLoad = false;
+            _settings.TransientState.UiPersistence.MarkOverlayChange();
+        }
+
+        private void CloseSetupPopup()
+        {
+            if (!_setupPopupOpen)
+                return;
+            _setupPopupOpen = false;
+            if (!ImGui.BeginPopupModal(SetupPopupTitle, ImGuiWindowFlags.AlwaysAutoResize))
+                return;
+            ImGui.CloseCurrentPopup();
+            ImGui.EndPopup();
         }
 
         private static void CenterPopupOnScreen()

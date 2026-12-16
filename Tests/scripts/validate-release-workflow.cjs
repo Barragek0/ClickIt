@@ -11,6 +11,42 @@ const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 const context = { repo: { owner: 'example', repo: 'clickit' } };
 const sha = 'a'.repeat(40);
 
+assert.match(workflow, /CLICKIT_RELEASE_TAG:\s*\$\{\{\s*steps\.draft\.outputs\.tag\s*\}\}/,
+  'release builds must receive the resolved draft tag');
+assert.match(workflow, /\.Parameters\.ContainsKey\('ClickItReleaseTag'\)/,
+  'older draft targets without the tag parameter must remain buildable');
+assert.match(workflow, /\$tagArguments\.ClickItReleaseTag\s*=\s*\$env:CLICKIT_RELEASE_TAG/,
+  'supported builds must receive the resolved release tag');
+assert.equal((workflow.match(/invoke-build-and-test\.ps1[^\r\n]*@tagArguments/g) || []).length, 2,
+  'both host builds must receive the selected tag arguments');
+
+function testBuildArguments() {
+  const block = workflow.match(/- name: Build and test PoE1 and PoE2[\s\S]*?run: \|\r?\n((?:^          .+\r?\n)+)/m)?.[1];
+  assert.ok(block, 'release build commands must be present');
+  const commands = block.replace(/^          /gm, '');
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'clickit-release-args-'));
+  try {
+    const scriptsDir = path.join(temp, 'Tests', 'Scripts');
+    fs.mkdirSync(scriptsDir, { recursive: true });
+    const fake = path.join(scriptsDir, 'invoke-build-and-test.ps1');
+    for (const supportsTag of [true, false]) {
+      fs.writeFileSync(fake, `param([string]$Configuration,[string]$BuildTool,[switch]$NoIncrementalBuild,[string]$ClickItHost${supportsTag ? ',[string]$ClickItReleaseTag' : ''})\n` +
+        `Write-Output "host=$ClickItHost tag=${supportsTag ? '$ClickItReleaseTag' : 'legacy'}"\nexit 0\n`);
+      const result = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', commands], {
+        cwd: temp, encoding: 'utf8', env: { ...process.env, CLICKIT_RELEASE_TAG: 'v4.0.0' }
+      });
+      assert.equal(result.status, 0, result.stderr);
+      const expectedTag = supportsTag ? 'v4.0.0' : 'legacy';
+      assert.match(result.stdout, new RegExp(`host= tag=${expectedTag}`));
+      assert.match(result.stdout, new RegExp(`host=PoE2 tag=${expectedTag}`));
+    }
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+testBuildArguments();
+
 assert.ok(workflow.indexOf('Find draft release and resolve target') < workflow.indexOf('Checkout draft target'));
 assert.match(workflow, /ref: \$\{\{ steps\.draft\.outputs\.sha \}\}/);
 assert.doesNotMatch(workflow, /inputs\.(?:version|target|title|notes|release_type)/);

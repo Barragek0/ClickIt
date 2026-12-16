@@ -436,11 +436,11 @@ internal sealed partial class ImGuiDebugOverlay(
         ImGui.SameLine(summaryColX);
         if (ImGui.Button("Reset setup flag"))
         {
-            if (_settings.ShownPerformanceConfirmation.Value)
+            if (_settings.ShownPerformanceConfirmation.Value || !_settings.ForcePerformanceSetupOnNextLoad)
                 _settings.TransientState.UiPersistence.MarkOverlayChange();
             _settings.ShownPerformanceConfirmation.Value = false;
+            _settings.ForcePerformanceSetupOnNextLoad = true;
             ExileCorePerformanceApplier.SetSuppressSetupUntilReload(true);
-            PerformanceSettingsPanelRenderer.ForceShowSetup();
         }
         ImGui.SameLine();
         DrawLiteralColored(GcPauseColor(mem.GcPauseMaxMs), $"  GC Pause: {mem.GcPauseLastMs:F0}/{mem.GcPauseAvgMs:F0}/{mem.GcPauseMaxMs:F0} ms");

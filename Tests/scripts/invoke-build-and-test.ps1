@@ -26,7 +26,8 @@ param(
     [switch] $NoIncrementalBuild,
     [switch] $CollectCoverage,
     [string] $ClickItHost = 'PoE1',
-    [string] $ExileCore2PackagePath = ''
+    [string] $ExileCore2PackagePath = '',
+    [string] $ClickItReleaseTag = ''
 )
 
 Set-StrictMode -Version Latest
@@ -88,6 +89,10 @@ function Invoke-Build {
 
         $buildArgs += $context.MSBuildArgs
 
+        if ($ClickItReleaseTag) {
+            $buildArgs += "/p:ClickItReleaseTag=$ClickItReleaseTag"
+        }
+
         if (-not $BuildProjectReferences) {
             $buildArgs += '/p:BuildProjectReferences=false'
         }
@@ -112,6 +117,10 @@ function Invoke-Build {
     }
 
     $buildArgs += $context.MSBuildArgs
+
+    if ($ClickItReleaseTag) {
+        $buildArgs += "/p:ClickItReleaseTag=$ClickItReleaseTag"
+    }
 
     if (-not $BuildProjectReferences) {
         $buildArgs += '/p:BuildProjectReferences=false'

@@ -46,6 +46,15 @@ namespace ClickIt.UI.Settings.Panels
             SettingsUiRenderHelpers.DrawToggleNodeControl("UIHover Verification (non-lazy)##ControlsVerifyUiHoverWhenNotLazy", _settings.VerifyUIHoverWhenNotLazy, "When enabled, the plugin verifies UIHover before clicking while not in Lazy Mode.\n\nThis extra verification step can make clicking slower and less frequent, however, enabling this helps prevent accidentally picking up blacklisted items.\n\nI'd recommend keeping this disabled unless you frequently encounter issues with blacklisted items being picked up.");
             SettingsUiRenderHelpers.DrawToggleNodeControl("Avoid Overlapping Labels when Clicking##ControlsAvoidOverlappingLabels", _settings.AvoidOverlappingLabelClickPoints, "When enabled, the plugin attempts to click a visible, non-overlapped part of the target label instead of always clicking center. Helps when one label partially covers another.");
             SettingsUiRenderHelpers.DrawRangeNodeControl("Blocked UI Refresh Interval (ms)##ControlsBlockedUiRefreshInterval", _settings.BlockedUiRefreshIntervalMs, 50, 5000, "How often ClickIt refreshes blocked UI rectangles such as buffs, debuffs, quest tracker panels, chat, map, altar, ritual, and similar overlays.\n\nLower values react faster to UI changes but use more CPU. Higher values reduce CPU usage but increase the chance that a newly appeared UI element lags behind for a short time.");
+            bool showChangelog = _settings.ShowChangelogOnUpdate.Value;
+            if (ImGui.Checkbox("Show changelog when a new version is loaded", ref showChangelog))
+            {
+                _settings.ShowChangelogOnUpdate.Value = showChangelog;
+                _settings.ChangelogPreferenceInitialized = true;
+            }
+            ImGui.SameLine();
+            if (ImGui.Button("Show Changelog##ControlsShowChangelog"))
+                _settings.TransientState.ChangelogOpenRequested = true;
         }
 
         private void DrawPathfindingSection()

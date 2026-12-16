@@ -23,7 +23,7 @@ namespace ClickIt.UI.Settings.Panels
         {
             bool queued = ExileCorePerformanceApplier.TryQueueRecommended();
             if (queued)
-                s_forceShowSetup = false;
+                ClearForcedSetup();
             _applyResult = queued ? "Settings queued for the next update." : "Could not queue the settings; please set them manually in the ExileAPI menu.";
         }
 

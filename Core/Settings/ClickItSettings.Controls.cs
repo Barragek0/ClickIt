@@ -81,6 +81,18 @@ namespace ClickIt
         public RangeNode<int> BlockedUiRefreshIntervalMs { get; set; } = new RangeNode<int>(250, 50, 5000);
 
         [IgnoreMenu]
+        public ToggleNode ShowChangelogOnUpdate { get; set; } = new ToggleNode(false);
+
+        [IgnoreMenu]
+        public bool ChangelogPreferenceInitialized { get; set; }
+
+        [IgnoreMenu]
+        public string ChangelogAcknowledgedRelease { get; set; } = string.Empty;
+
+        [IgnoreMenu]
+        public DateTimeOffset? ChangelogAcknowledgedPublishedAt { get; set; }
+
+        [IgnoreMenu]
         public EmptyNode PathfindingCategory { get; set; } = new EmptyNode();
 
         [IgnoreMenu]
