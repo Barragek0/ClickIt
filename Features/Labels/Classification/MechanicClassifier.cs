@@ -181,6 +181,10 @@ namespace ClickIt.Features.Labels.Classification
                 return settings.ClickPrecursorRelay ? MechanicIds.PrecursorRelay : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.RunicSealPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickRunicSeal ? MechanicIds.RunicSeal : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && path.Contains(MechanicIds.SummoningCircleRunesPath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickSummoningCircles && settings.ClickSummoningCircleRunes ? MechanicIds.SummoningCircles : null;
 

@@ -1483,6 +1483,21 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void RunicSeal_UsesItsOwnSettingAndMetadata()
+        {
+            const string path = "Metadata/Terrain/Objects/BossChainAnchor_01";
+            var settings = new ClickItSettings();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Monster);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.RunicSeal);
+            settings.ClickRunicSeal.Value = false;
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ExpeditionShatterRemnants_UsesEncounterMetadataAndSetting()
         {
             const string path = "Metadata/Terrain/Expedition2/Expedition2Encounter";

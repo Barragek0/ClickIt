@@ -192,6 +192,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.ExpeditionShatterRemnants, "Shatter Remnants", settings.ClickExpeditionShatterRemnants, "expedition", true),
                 new(MechanicIds.StoneAltar, "Stone Altar", settings.ClickStoneAltar, "miscellaneous", true),
                 new(MechanicIds.PrecursorRelay, "Precursor Relay", settings.ClickPrecursorRelay, "miscellaneous", true, Tooltip: "Gives an Atlas point."),
+                new(MechanicIds.RunicSeal, "Runic Seal", settings.ClickRunicSeal, "miscellaneous", true),
                 new(MechanicIds.ConquerorsWarProvisions, "War Provisions", settings.ClickConquerorsWarProvisions, "conquerors", true),
                 new(MechanicIds.LegionPillars, "Legion Pillars", settings.ClickLegionPillars, null, true),
                 new(MechanicIds.Beyond, "Beyond", settings.ClickBeyond, null, false),

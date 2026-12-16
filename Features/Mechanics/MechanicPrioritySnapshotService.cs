@@ -99,6 +99,7 @@ namespace ClickIt.Features.Mechanics
             (MechanicIds.SettlersCrimsonIron, MechanicIds.SettlersVerisium),
             (MechanicIds.SettlersCrimsonIron, MechanicIds.LostShipment),
             (MechanicIds.StoneAltar, MechanicIds.PrecursorRelay),
+            (MechanicIds.StoneAltar, MechanicIds.RunicSeal),
             (MechanicIds.BasicChests, MechanicIds.SetAblaze),
             (MechanicIds.HeistSecureLocker, MechanicIds.HeistSecureRepository),
             (MechanicIds.HeistSecureLocker, MechanicIds.HeistHazards),
