@@ -67,9 +67,8 @@ namespace ClickIt.Features.Area
             return rectangles;
         }
 
-        internal static readonly int[] PoE2BuffsPath = [1, 17, 6, 0];
-        internal static readonly int[] PoE2Buffs2Path = [1, 17, 2, 0];
-        internal static readonly int[] PoE2DebuffsPath = [1, 18, 1, 0];
+        internal static readonly int[] PoE2BuffsPath = [1, 17];
+        internal static readonly int[] PoE2DebuffsPath = [1, 18];
 
         internal static (RectangleF Buffs, RectangleF Debuffs) ResolveBuffsAndDebuffsBlockedRectangles(GameController gameController)
             => ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(AreaUiSnapshotReader.TryGetIngameUiProperty(gameController, "Root"), HostGame.IsPoE2);

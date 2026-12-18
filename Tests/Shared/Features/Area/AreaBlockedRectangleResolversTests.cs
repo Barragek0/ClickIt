@@ -132,19 +132,22 @@ namespace ClickIt.Tests.Features.Area
         public void PoE2BuffsAndDebuffs_UseSuppliedPathsAndIndependentVisibility()
         {
             var root = new AreaUiNodeTraversalTests.FakeNode();
-            var buff = EnsurePath(root, [1, 17, 6, 0]);
+            var buff = EnsurePath(root, [1, 17]);
             buff.ClientRect = new RectangleF(3, 4, 100, 20);
-            var buff2 = EnsurePath(root, [1, 17, 2, 0]);
-            buff2.ClientRect = new RectangleF(5, 8, 60, 20);
-            var debuff = EnsurePath(root, [1, 18, 1, 0]);
+            EnsurePath(root, [1, 17, 6, 0]).ClientRect = new RectangleF(4, 5, 10, 10);
+            EnsurePath(root, [1, 17, 2, 0]).ClientRect = new RectangleF(5, 8, 10, 10);
+            var debuff = EnsurePath(root, [1, 18]);
             debuff.ClientRect = new RectangleF(10, 30, 90, 20);
-            EnsurePath(root, [1, 24]).ClientRect = new RectangleF(20, 30, 50, 50);
-            EnsurePath(root, [1, 25]).ClientRect = new RectangleF(50, 30, 50, 50);
+            EnsurePath(root, [1, 18, 1, 0]).ClientRect = new RectangleF(11, 31, 10, 10);
+            var poe1Buff = EnsurePath(root, [1, 24]);
+            var poe1Debuff = EnsurePath(root, [1, 25]);
+            poe1Buff.ClientRect = new RectangleF(20, 30, 50, 50);
+            poe1Debuff.ClientRect = new RectangleF(50, 30, 50, 50);
 
+            AreaBlockedRectangleCollectionResolver.ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(root, isPoE2: false)
+                .Should().Be((poe1Buff.ClientRect, poe1Debuff.ClientRect));
             AreaBlockedRectangleCollectionResolver.ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(root, isPoE2: true)
                 .Should().Be((buff.ClientRect, debuff.ClientRect));
-            AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, AreaBlockedRectangleCollectionResolver.PoE2Buffs2Path)
-                .Should().Be(buff2.ClientRect);
             buff.IsVisible = false;
             AreaBlockedRectangleCollectionResolver.ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(root, isPoE2: true)
                 .Should().Be((RectangleF.Empty, debuff.ClientRect));
@@ -230,6 +233,20 @@ namespace ClickIt.Tests.Features.Area
             AreaBlockedRectangleCollectionResolver.ResolveQuestTrackerBlockedRectanglesFromRoot(root, true, out bool complete)
                 .Should().Equal(first, second);
             complete.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PoE2ChatInvis_UsesChatPanelChildEvenWhenHidden()
+        {
+            RectangleF chatInvis = new(10, 200, 100, 20);
+            var root = CreatePathRoot(chatInvis, 1, 2, 2);
+            EnsurePath(root, [1, 2, 2]).IsVisible = false;
+            EnsurePath(root, [1, 2, 1]).ClientRect = new RectangleF(10, 230, 100, 20);
+
+            AreaBlockedRectangleResolver.ResolveBlockedRectangleFromRoot(root, AreaBlockedRectangleKind.ChatInvis, isPoE2: true)
+                .Should().Be(chatInvis);
+            AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.ChatInvis).Should().Be("ChatInvis");
         }
 
         [TestMethod]

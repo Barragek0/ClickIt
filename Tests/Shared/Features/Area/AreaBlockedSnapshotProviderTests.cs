@@ -200,24 +200,22 @@ namespace ClickIt.Tests.Features.Area
 
         [TestMethod]
         [TestCategory("Regression")]
-        public void Buffs2_IsBlockedPublishedAndRetainedWhenUnreadable()
+        public void BuffAndDebuffParents_ArePublishedAndRetainedWhenUnreadable()
         {
             var state = new AreaBlockedState();
             RectangleF buffs = new(1, 2, 30, 10);
             RectangleF debuffs = new(1, 20, 30, 10);
-            RectangleF buffs2 = new(50, 2, 30, 10);
-            AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(state, buffs, debuffs, buffs2);
-            state.BuffsAndDebuffsRectangles.Should().Equal(buffs, debuffs, buffs2);
-            AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(state, null, null, null);
-            state.Buffs2Rectangle.Should().Be(buffs2);
+            AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(state, buffs, debuffs);
+            state.BuffsAndDebuffsRectangles.Should().Equal(buffs, debuffs);
+            AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(state, null, null);
+            state.BuffsRectangle.Should().Be(buffs);
             var snapshot = state.CreateSnapshot();
-            snapshot.Buffs2Rectangle.Should().Be(buffs2);
+            snapshot.BuffsRectangle.Should().Be(buffs);
             var restored = new AreaBlockedState();
             restored.ApplySnapshot(snapshot);
-            restored.Buffs2Rectangle.Should().Be(buffs2);
-            restored.BuffsAndDebuffsRectangles.Should().Contain(buffs2);
-            AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(restored, null, null, RectangleF.Empty);
-            restored.BuffsAndDebuffsRectangles.Should().NotContain(buffs2);
+            restored.BuffsAndDebuffsRectangles.Should().Equal(buffs, debuffs);
+            AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(restored, RectangleF.Empty, null);
+            restored.BuffsAndDebuffsRectangles.Should().Equal(debuffs);
         }
 
         [TestMethod]

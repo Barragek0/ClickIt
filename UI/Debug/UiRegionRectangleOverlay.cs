@@ -41,6 +41,8 @@ namespace ClickIt.UI.Debug
             DrawRect(draw, _areaService.ManaSquareRectangle, SkillsColor, "Mana Orb");
             DrawRects(draw, _areaService.NotificationChildRectangles, ButtonsColor, "Notification");
             DrawRect(draw, _areaService.ChatPanelBlockedRectangle, ChatColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.ChatPanel));
+            if (HostGame.IsPoE2)
+                DrawRect(draw, _areaService.ChatInvisBlockedRectangle, ChatColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.ChatInvis));
             DrawRect(draw, _areaService.NotificationButtonsBlockedRectangle, ButtonsColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.NotificationButtons));
             DrawRect(draw, _areaService.MapPanelBlockedRectangle, MapColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.MapPanel));
             DrawRect(draw, _areaService.XpBarBlockedRectangle, XpBarColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.XpBar));
@@ -48,7 +50,6 @@ namespace ClickIt.UI.Debug
             DrawRects(draw, _areaService.ButtonRectangles, ButtonsColor, "Button");
 
             DrawRect(draw, _areaService.BuffsRectangle, BuffsColor, "Buffs");
-            DrawRect(draw, _areaService.Buffs2Rectangle, BuffsColor, "Buffs 2");
             DrawRect(draw, _areaService.DebuffsRectangle, DebuffsColor, "Debuffs");
             DrawRects(draw, _areaService.QuestTrackerBlockedRectangles, QuestTrackerColor, "Quest Tracker");
         }

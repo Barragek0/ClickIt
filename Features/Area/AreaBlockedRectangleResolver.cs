@@ -7,6 +7,7 @@ namespace ClickIt.Features.Area
         XpBar,
         Delve,
         NotificationButtons,
+        ChatInvis,
     }
 
     internal static class AreaBlockedRectangleResolver
@@ -19,12 +20,16 @@ namespace ClickIt.Features.Area
             ("XP Bar", "GameUI", [0], false),
             ("Delve", "SkillBar.Skills", [13, 0], false),
             ("Notifications", "NotificationButtonContainer", [4], true),
+            ("ChatInvis", "ChatPanel", [1, 2, 2], false),
         ];
 
         private static readonly (string Label, string RootProperty, int[] Path, bool RequireVisible) PoE2Chat = ("Chat", "GameUI", [11], false);
 
         internal static RectangleF ResolveBlockedRectangle(GameController gameController, AreaBlockedRectangleKind kind)
         {
+            if (kind == AreaBlockedRectangleKind.ChatInvis && !HostGame.IsPoE2)
+                return RectangleF.Empty;
+
             (_, string rootProperty, _, _) = GetMapping(kind, HostGame.IsPoE2);
             return ResolveBlockedRectangleFromRoot(AreaUiSnapshotReader.TryGetIngameUiProperty(gameController, rootProperty), kind, HostGame.IsPoE2);
         }

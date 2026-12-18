@@ -3,7 +3,6 @@ namespace ClickIt.Features.Area
     internal sealed class AreaBlockedSnapshot
     {
         internal bool BuffsWithoutRectangle { get; init; }
-        internal bool Buffs2WithoutRectangle { get; init; }
         internal bool DebuffsWithoutRectangle { get; init; }
         internal bool NotificationsWithoutRectangle { get; init; }
         internal bool QuestWithoutRectangle { get; init; }
@@ -16,7 +15,7 @@ namespace ClickIt.Features.Area
         internal bool XpWithoutRectangle { get; init; }
         internal bool MapWithoutRectangle { get; init; }
         internal bool RefreshFailed { get; init; }
-        internal bool HasUnreadableVisibleOverlay => BuffsWithoutRectangle || Buffs2WithoutRectangle || DebuffsWithoutRectangle || NotificationsWithoutRectangle || QuestWithoutRectangle
+        internal bool HasUnreadableVisibleOverlay => BuffsWithoutRectangle || DebuffsWithoutRectangle || NotificationsWithoutRectangle || QuestWithoutRectangle
             || QuestRootUnavailable || BuffRootUnavailable || NotificationRootUnavailable || GameUiRootUnavailable || RefreshFailed
             || NotificationChildrenWithoutRectangle || ChatWithoutRectangle || XpWithoutRectangle || MapWithoutRectangle;
         internal long LastBlockedUiRectanglesRefreshTimestampMs { get; init; }
@@ -31,11 +30,11 @@ namespace ClickIt.Features.Area
         internal RectangleF SkillsTertiaryRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF ManaSquareRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF BuffsRectangle { get; init; } = RectangleF.Empty;
-        internal RectangleF Buffs2Rectangle { get; init; } = RectangleF.Empty;
         internal RectangleF DebuffsRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF BuffsAndDebuffsRectangle { get; init; } = RectangleF.Empty;
         internal IReadOnlyList<RectangleF> NotificationChildRectangles { get; init; } = [];
         internal RectangleF ChatPanelBlockedRectangle { get; init; } = RectangleF.Empty;
+        internal RectangleF ChatInvisBlockedRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF NotificationButtonsBlockedRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF MapPanelBlockedRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF XpBarBlockedRectangle { get; init; } = RectangleF.Empty;

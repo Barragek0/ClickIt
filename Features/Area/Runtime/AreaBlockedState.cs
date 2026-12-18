@@ -3,7 +3,6 @@ namespace ClickIt.Features.Area.Runtime
     internal sealed class AreaBlockedState
     {
         internal bool BuffsWithoutRectangle { get; set; }
-        internal bool Buffs2WithoutRectangle { get; set; }
         internal bool DebuffsWithoutRectangle { get; set; }
         internal bool NotificationsWithoutRectangle { get; set; }
         internal bool QuestWithoutRectangle { get; set; }
@@ -26,12 +25,12 @@ namespace ClickIt.Features.Area.Runtime
         public RectangleF SkillsTertiaryRectangle { get; set; }
         public RectangleF ManaSquareRectangle { get; set; }
         public RectangleF BuffsRectangle { get; set; }
-        public RectangleF Buffs2Rectangle { get; set; }
         public RectangleF DebuffsRectangle { get; set; }
         public RectangleF BuffsAndDebuffsRectangle { get; set; }
         public List<RectangleF> BuffsAndDebuffsRectangles { get; } = [];
         public List<RectangleF> NotificationChildRectangles { get; } = [];
         public RectangleF ChatPanelBlockedRectangle { get; set; }
+        internal RectangleF ChatInvisBlockedRectangle { get; set; }
         public RectangleF NotificationButtonsBlockedRectangle { get; set; }
         public RectangleF MapPanelBlockedRectangle { get; set; }
         public RectangleF XpBarBlockedRectangle { get; set; }
@@ -48,7 +47,6 @@ namespace ClickIt.Features.Area.Runtime
             return new AreaBlockedSnapshot
             {
                 BuffsWithoutRectangle = BuffsWithoutRectangle,
-                Buffs2WithoutRectangle = Buffs2WithoutRectangle,
                 DebuffsWithoutRectangle = DebuffsWithoutRectangle,
                 NotificationsWithoutRectangle = NotificationsWithoutRectangle,
                 QuestWithoutRectangle = QuestWithoutRectangle,
@@ -73,11 +71,11 @@ namespace ClickIt.Features.Area.Runtime
                 SkillsTertiaryRectangle = SkillsTertiaryRectangle,
                 ManaSquareRectangle = ManaSquareRectangle,
                 BuffsRectangle = BuffsRectangle,
-                Buffs2Rectangle = Buffs2Rectangle,
                 DebuffsRectangle = DebuffsRectangle,
                 BuffsAndDebuffsRectangle = BuffsAndDebuffsRectangle,
                 NotificationChildRectangles = [.. NotificationChildRectangles],
                 ChatPanelBlockedRectangle = ChatPanelBlockedRectangle,
+                ChatInvisBlockedRectangle = ChatInvisBlockedRectangle,
                 NotificationButtonsBlockedRectangle = NotificationButtonsBlockedRectangle,
                 MapPanelBlockedRectangle = MapPanelBlockedRectangle,
                 XpBarBlockedRectangle = XpBarBlockedRectangle,
@@ -91,7 +89,6 @@ namespace ClickIt.Features.Area.Runtime
         internal void ApplySnapshot(AreaBlockedSnapshot snapshot)
         {
             BuffsWithoutRectangle = snapshot.BuffsWithoutRectangle;
-            Buffs2WithoutRectangle = snapshot.Buffs2WithoutRectangle;
             DebuffsWithoutRectangle = snapshot.DebuffsWithoutRectangle;
             NotificationsWithoutRectangle = snapshot.NotificationsWithoutRectangle;
             QuestWithoutRectangle = snapshot.QuestWithoutRectangle;
@@ -116,12 +113,12 @@ namespace ClickIt.Features.Area.Runtime
             SkillsTertiaryRectangle = snapshot.SkillsTertiaryRectangle;
             ManaSquareRectangle = snapshot.ManaSquareRectangle;
             BuffsRectangle = snapshot.BuffsRectangle;
-            Buffs2Rectangle = snapshot.Buffs2Rectangle;
             DebuffsRectangle = snapshot.DebuffsRectangle;
             BuffsAndDebuffsRectangle = snapshot.BuffsAndDebuffsRectangle;
             NotificationChildRectangles.Clear();
             NotificationChildRectangles.AddRange(snapshot.NotificationChildRectangles);
             ChatPanelBlockedRectangle = snapshot.ChatPanelBlockedRectangle;
+            ChatInvisBlockedRectangle = snapshot.ChatInvisBlockedRectangle;
             NotificationButtonsBlockedRectangle = snapshot.NotificationButtonsBlockedRectangle;
             MapPanelBlockedRectangle = snapshot.MapPanelBlockedRectangle;
             XpBarBlockedRectangle = snapshot.XpBarBlockedRectangle;

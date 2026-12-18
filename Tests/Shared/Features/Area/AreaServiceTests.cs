@@ -383,6 +383,22 @@ namespace ClickIt.Tests.Features.Area
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ChatInvisBlocksPointAndRectangleOnlyInPoE2()
+        {
+            var service = new AreaService();
+            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot
+            {
+                FullScreenRectangle = new RectangleF(0, 0, 400, 300),
+                ChatInvisBlockedRectangle = new RectangleF(40, 220, 100, 40)
+            });
+
+            service.PointIsInClickableArea(new Vector2(80, 240)).Should().Be(!HostGame.IsPoE2);
+            service.IsClientRectangleClickable(null, new RectangleF(80, 240, 20, 20)).Should().Be(!HostGame.IsPoE2);
+            service.PointIsInClickableArea(new Vector2(200, 240)).Should().BeTrue();
+        }
+
+        [TestMethod]
         public void PointIsInClickableArea_ReturnsFalse_InMapPanelBlockedRectangle()
         {
             var svc = new AreaService();
