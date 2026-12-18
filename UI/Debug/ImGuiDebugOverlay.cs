@@ -1,6 +1,3 @@
-using System.Globalization;
-using NumVec2 = System.Numerics.Vector2;
-using NumVec4 = System.Numerics.Vector4;
 using static ClickIt.Shared.Diagnostics.DebugUiPalette;
 
 namespace ClickIt.UI.Debug;
@@ -11,18 +8,19 @@ internal sealed partial class ImGuiDebugOverlay(
     BlightService? blight = null,
     IDebugTelemetrySource? telemetrySource = null,
     AreaService? areaService = null,
-    Func<bool>? isInMapProvider = null)
+    Func<bool>? isInMapProvider = null,
+    Func<string>? offscreenDiagnostics = null)
 {
     private const string WindowTitle = "ClickIt Debug Info";
     private const float WindowMinWidth = 1240f;
     private const float WindowMinHeight = 400f;
 
-    private static readonly NumVec4 CLime = Vec4(Color.Lime);
-    private static readonly NumVec4 CGold = Vec4(Color.Gold);
-    private static readonly NumVec4 CLightBlue = Vec4(Color.LightBlue);
-    private static readonly NumVec4 CBuildAction = Vec4(HostColor.Rgba(0, 190, 0));     // deep green â€” plan BUILD
-    private static readonly NumVec4 CUpgradeAction = Vec4(HostColor.Rgba(255, 80, 80)); // red â€” plan UPGRADE
-    private static readonly NumVec4 CSpecialAction = Vec4(HostColor.Rgba(0, 200, 200)); // cyan â€” plan 3->4 SPECIALIZATION
+    private static readonly Vector4 CLime = Vec4(Color.Lime);
+    private static readonly Vector4 CGold = Vec4(Color.Gold);
+    private static readonly Vector4 CLightBlue = Vec4(Color.LightBlue);
+    private static readonly Vector4 CBuildAction = Vec4(HostColor.Rgba(0, 190, 0));     // deep green â€” plan BUILD
+    private static readonly Vector4 CUpgradeAction = Vec4(HostColor.Rgba(255, 80, 80)); // red â€” plan UPGRADE
+    private static readonly Vector4 CSpecialAction = Vec4(HostColor.Rgba(0, 200, 200)); // cyan â€” plan 3->4 SPECIALIZATION
 
     private readonly ClickItSettings _settings = settings;
     private readonly PerformanceMonitor? _performanceMonitor = performanceMonitor;
@@ -30,6 +28,7 @@ internal sealed partial class ImGuiDebugOverlay(
     private readonly IDebugTelemetrySource? _telemetrySource = telemetrySource;
     private readonly AreaService? _areaService = areaService;
     private readonly Func<bool>? _isInMapProvider = isInMapProvider;
+    private readonly Func<string>? _offscreenDiagnostics = offscreenDiagnostics;
     private string? _lastBlockedUiReason;
     private DebugTelemetrySnapshot? _lastSnapshot;
     private PerformanceMetricsSnapshot _lastPerformance;
@@ -128,8 +127,8 @@ internal sealed partial class ImGuiDebugOverlay(
         }
 
         ImGui.SetNextWindowSizeConstraints(
-            new NumVec2(WindowMinWidth, WindowMinHeight),
-            new NumVec2(2000f, 2000f));
+            new NumericsVector2(WindowMinWidth, WindowMinHeight),
+            new NumericsVector2(2000f, 2000f));
 
         bool visible = _settings.DebugWindowVisible.Value;
         bool drawContents = ImGui.Begin(WindowTitle, ref visible, ImGuiWindowFlags.NoCollapse);
@@ -159,7 +158,7 @@ internal sealed partial class ImGuiDebugOverlay(
 
         if (!hasRight)
         {
-            ImGui.BeginChild("LeftCol", new NumVec2(availW, 0));
+            ImGui.BeginChild("LeftCol", new NumericsVector2(availW, 0));
             for (int i = 0; i < sectionCount; i++)
             {
                 SectionAccent();
@@ -178,7 +177,7 @@ internal sealed partial class ImGuiDebugOverlay(
                 : (availW - spacing) * 0.6f;
         float leftW = Math.Clamp(_leftColWidth, minColW, availW - minColW - spacing * 2);
 
-        ImGui.BeginChild("LeftCol", new NumVec2(leftW, 0));
+        ImGui.BeginChild("LeftCol", new NumericsVector2(leftW, 0));
         for (int i = 0; i < split; i++)
         {
             SectionAccent();
@@ -186,9 +185,9 @@ internal sealed partial class ImGuiDebugOverlay(
         }
         ImGui.EndChild();
 
-        ImGui.SetCursorPos(new NumVec2(leftW + spacing, colStartY));
-        NumVec2 splitterOrigin = ImGui.GetWindowPos() + ImGui.GetCursorPos();
-        ImGui.InvisibleButton("##colSplitter", new NumVec2(splitterW, availH));
+        ImGui.SetCursorPos(new NumericsVector2(leftW + spacing, colStartY));
+        NumericsVector2 splitterOrigin = ImGui.GetWindowPos() + ImGui.GetCursorPos();
+        ImGui.InvisibleButton("##colSplitter", new NumericsVector2(splitterW, availH));
         if (ImGui.IsItemHovered())
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
         if (ImGui.IsItemActive())
@@ -204,14 +203,14 @@ internal sealed partial class ImGuiDebugOverlay(
 
         float splitterLineX = splitterOrigin.X + splitterW * 0.5f;
         ImGui.GetWindowDrawList().AddLine(
-            new NumVec2(splitterLineX, splitterOrigin.Y),
-            new NumVec2(splitterLineX, splitterOrigin.Y + availH),
+            new NumericsVector2(splitterLineX, splitterOrigin.Y),
+            new NumericsVector2(splitterLineX, splitterOrigin.Y + availH),
             ImGui.GetColorU32(ImGuiCol.Separator));
 
         float rightX = leftW + spacing + splitterW + spacing;
         float rightW = availW - rightX;
-        ImGui.SetCursorPos(new NumVec2(rightX, colStartY));
-        ImGui.BeginChild("RightCol", new NumVec2(rightW, 0));
+        ImGui.SetCursorPos(new NumericsVector2(rightX, colStartY));
+        ImGui.BeginChild("RightCol", new NumericsVector2(rightW, 0));
         for (int i = split; i < sectionCount; i++)
         {
             SectionAccent();
@@ -264,7 +263,7 @@ internal sealed partial class ImGuiDebugOverlay(
         }
     }
 
-    private static void DataRows(ReadOnlySpan<(string Label, string Value, NumVec4 Color)> items)
+    private static void DataRows(ReadOnlySpan<(string Label, string Value, Vector4 Color)> items)
     {
         for (int i = 0; i < items.Length; i++)
         {
@@ -273,7 +272,7 @@ internal sealed partial class ImGuiDebugOverlay(
         }
     }
 
-    private static void InlineRow(params (string Label, string Value, NumVec4 Color)[] items)
+    private static void InlineRow(params (string Label, string Value, Vector4 Color)[] items)
     {
         if (items.Length == 0) return;
         for (int i = 0; i < items.Length; i++)
@@ -288,7 +287,7 @@ internal sealed partial class ImGuiDebugOverlay(
         }
     }
 
-    private static void DrawLiteralColored(NumVec4 color, string text)
+    private static void DrawLiteralColored(Vector4 color, string text)
     {
         ImGui.PushStyleColor(ImGuiCol.Text, color);
         ImGui.TextUnformatted(text);
@@ -403,7 +402,7 @@ internal sealed partial class ImGuiDebugOverlay(
         if (perf.Fps.Max > 0)
         {
             double fps = perf.Fps.Current;
-            NumVec4 fpsCol = fps >= 144f ? CGreen : fps >= 60f ? CWarn : CError;
+            Vector4 fpsCol = fps >= 144f ? CGreen : fps >= 60f ? CWarn : CError;
             DrawLiteralColored(fpsCol, $"FPS: {fps:F1} (avg: {perf.Fps.Average:F1}, max: {perf.Fps.Max:F1})");
         }
         else
@@ -558,7 +557,7 @@ internal sealed partial class ImGuiDebugOverlay(
     }
 
     // Cadence-relative coloring: up to 25% over expected is on-cadence (green, 200->250), 25-49% is delayed (yellow, 251->299), 50%+ is red (300+).
-    private static NumVec4 IntervalColor(double ms, double expectedMs)
+    private static Vector4 IntervalColor(double ms, double expectedMs)
         => expectedMs <= 0 || ms <= expectedMs * 1.25 ? CGreen
         : ms < expectedMs * 1.50 ? CWarn
         : CError;
@@ -663,7 +662,7 @@ internal sealed partial class ImGuiDebugOverlay(
     }
 
     // ms/click coloring relative to the click frequency target: green within the target, yellow up to +25% over it, red beyond that.
-    private static NumVec4 ClickTargetColor(double msPerClick, double targetMs)
+    private static Vector4 ClickTargetColor(double msPerClick, double targetMs)
         => targetMs <= 0 ? FrameColor(msPerClick)
             : msPerClick <= targetMs ? CGreen
             : msPerClick <= targetMs * 1.25 ? CWarn
@@ -802,18 +801,18 @@ internal sealed partial class ImGuiDebugOverlay(
             s.BytesLastPerSec, s.BytesAvgPerSec, s.BytesMaxPerSec, GcColor, FormatBytes);
 
     // Per-value ms/f coloring: each Last/Avg/Max column is colored by its own value (<=3 green, <=6 yellow, >6 red).
-    private static NumVec4 FrameColor(double ms)
+    private static Vector4 FrameColor(double ms)
         => ms <= 3.0 ? CGreen : ms <= 6.0 ? CWarn : CError;
 
     // Per-feature allocation rate: <=10MB/s healthy, <=25MB/s tolerable, above that eats the whole budget.
-    private static NumVec4 GcColor(double allocPerSecond)
+    private static Vector4 GcColor(double allocPerSecond)
     {
         double mb = 1024.0 * 1024.0;
         return allocPerSecond > 25 * mb ? CError : allocPerSecond > 10 * mb ? CWarn : CGreen;
     }
 
     // Table-wide timing totals: last/avg/max summed across every row beneath.
-    private static void RenderTimingTotalRow(string label, TimingMetricsSnapshot total, Func<double, NumVec4> color, string fLast, string fAvg, string fMax)
+    private static void RenderTimingTotalRow(string label, TimingMetricsSnapshot total, Func<double, Vector4> color, string fLast, string fAvg, string fMax)
     {
         bool hasData = total.SampleCount > 0;
         ImGui.TableNextRow();
@@ -837,7 +836,7 @@ internal sealed partial class ImGuiDebugOverlay(
     }
 
     // Whole-plugin allocation rate: <=25MB/s healthy, <=50MB/s tolerable, above that too much.
-    private static NumVec4 GcTotalColor(double allocPerSecond)
+    private static Vector4 GcTotalColor(double allocPerSecond)
     {
         double mb = 1024.0 * 1024.0;
         return allocPerSecond > 50 * mb ? CError : allocPerSecond > 25 * mb ? CWarn : CGreen;
@@ -846,14 +845,14 @@ internal sealed partial class ImGuiDebugOverlay(
     internal static string FormatMemoryMb(double mb)
         => mb >= 1024.0 ? $"{mb / 1024.0:F1} GB" : $"{mb:F0} MB";
 
-    private static NumVec4 SizeColor(double mb)
+    private static Vector4 SizeColor(double mb)
         => mb > 2048 ? CError : mb > 1228.8 ? CWarn : CGreen;
 
-    private static NumVec4 FragmentationColor(double mb)
+    private static Vector4 FragmentationColor(double mb)
         => mb > 400 ? CError : mb > 100 ? CWarn : CGreen;
 
     // Blocking GC pause coloring: >100ms pauses hitch all threads; above ~16ms (a frame) is a warning.
-    private static NumVec4 GcPauseColor(double maxPauseMs)
+    private static Vector4 GcPauseColor(double maxPauseMs)
         => maxPauseMs > 100 ? CError : maxPauseMs > 16 ? CWarn : CGreen;
 
     internal static string FormatBytes(double bytes)
@@ -883,7 +882,7 @@ internal sealed partial class ImGuiDebugOverlay(
     private static void RenderTimingRow(string label, TimingMetricsSnapshot stats)
         => RenderValueRow(label, true, stats.LastMs, stats.AverageMs, stats.MaxMs, FrameColor, FormatF2);
 
-    private static void FreqTargetRow(string label, string value, NumVec4 color)
+    private static void FreqTargetRow(string label, string value, Vector4 color)
     {
         ImGui.TableNextRow();
         _ = ImGui.TableNextColumn(); ImGui.TextUnformatted(label);
@@ -892,7 +891,7 @@ internal sealed partial class ImGuiDebugOverlay(
 
     // One 4-column table row: label + three colored values; a row with no data renders a plain dash in each value column.
     private static void RenderValueRow(string label, bool hasData, double last, double avg, double max,
-        Func<double, NumVec4> color, Func<double, string> format)
+        Func<double, Vector4> color, Func<double, string> format)
     {
         ImGui.TableNextRow();
         _ = ImGui.TableNextColumn(); ImGui.TextUnformatted(label);
@@ -965,7 +964,7 @@ internal sealed partial class ImGuiDebugOverlay(
         ClickDebugSnapshot cd = click.Click;
         if (cd.HasData)
         {
-            NumVec4 stageColor = cd.Resolved && cd.ResolvedClickable ? CGreen : CWarn;
+            Vector4 stageColor = cd.Resolved && cd.ResolvedClickable ? CGreen : CWarn;
             DrawLiteralColored(stageColor, $"Stage: {cd.Stage}  Seq: {cd.Sequence}");
 
             InlineRow(
@@ -1034,7 +1033,7 @@ internal sealed partial class ImGuiDebugOverlay(
         LabelDebugSnapshot ld = label.Label;
         if (ld.HasData)
         {
-            NumVec4 stageColor = ld.Stage is "SelectionReturned" or "SelectionScanSelected" ? CGreen : CWarn;
+            Vector4 stageColor = ld.Stage is "SelectionReturned" or "SelectionScanSelected" ? CGreen : CWarn;
             InlineRow(
                 ("Stage", ld.Stage, stageColor),
                 ("Seq", ld.Sequence.ToString(), CWhite)
@@ -1247,7 +1246,7 @@ internal sealed partial class ImGuiDebugOverlay(
             return;
         }
 
-        NumVec4 stageColor = u.ClickedTakeRewards
+        Vector4 stageColor = u.ClickedTakeRewards
             ? CGold
             : (u.ClickedConfirm || u.ClickedChoice) ? CGreen : CWarn;
         DrawLiteralColored(stageColor, $"Stage: {u.Stage}  Seq: {u.Sequence}  Source: {u.Source}");
@@ -1694,7 +1693,7 @@ internal sealed partial class ImGuiDebugOverlay(
                     _covTreeForests.Clear();
                     _covTreeUnassigned.Clear();
 
-                    (List<NumVector2> positions, List<(PumpBranch Branch, List<int> Segments)> branchData, List<int> unassignedSegments, List<List<int>>? children, List<List<BlightLaneNode>>? forests) = _blight.GetBranchDebug();
+                    (List<NumericsVector2> positions, List<(PumpBranch Branch, List<int> Segments)> branchData, List<int> unassignedSegments, List<List<int>>? children, List<List<BlightLaneNode>>? forests) = _blight.GetBranchDebug();
                     _covTreePositions.AddRange(positions);
                     _covTreeBranchData.AddRange(branchData);
                     _covTreeUnassigned.AddRange(unassignedSegments);
@@ -1741,7 +1740,7 @@ internal sealed partial class ImGuiDebugOverlay(
 
     private void RenderCoverageTree(
         LaneCoverageResult[] coverage,
-        List<NumVector2> positions,
+        List<NumericsVector2> positions,
         List<(PumpBranch Branch, List<int> Segments)> branchData,
         List<List<BlightLaneNode>> forests,
         List<int> unassigned)
@@ -1753,9 +1752,9 @@ internal sealed partial class ImGuiDebugOverlay(
         bool havePositions = positions.Count == coverage.Length;
         IBlightTowerStrategy strategy = blight.CurrentStrategy;
         IReadOnlySet<BlightTowerType> coverageTypes = BlightCoverageFlags.ForStrategy(strategy);
-        string Pt(NumVector2 p) => havePositions ? $"({p.X:F0},{p.Y:F0})" : "";
+        string Pt(NumericsVector2 p) => havePositions ? $"({p.X:F0},{p.Y:F0})" : "";
         string Flags(LaneCoverageResult r) => BlightCoverageFlags.Format(r, coverageTypes);
-        NumVec4 SegTextColor(LaneCoverageResult seg)
+        Vector4 SegTextColor(LaneCoverageResult seg)
         {
             if (seg.IsPhantom) return CWhite;
             Color c = BlightCoverageFlags.GetLaneColor(seg, strategy);
@@ -1825,7 +1824,7 @@ internal sealed partial class ImGuiDebugOverlay(
                 {
                     int segment = unassigned[u];
                     LaneCoverageResult seg = coverage[segment];
-                    NumVector2 pos = havePositions ? positions[segment] : seg.Midpoint;
+                    NumericsVector2 pos = havePositions ? positions[segment] : seg.Midpoint;
                     ImGui.PushStyleColor(ImGuiCol.Text, SegTextColor(seg));
                     ImGui.TreeNodeEx(
                         $"U{u + 1} {Pt(pos)} {Flags(seg)}##covsegU{u}",
@@ -1840,13 +1839,13 @@ internal sealed partial class ImGuiDebugOverlay(
     internal void CopyAllToClipboard()
     {
         var report = CaptureReport();
-        _ = System.Threading.Tasks.Task.Run(report.CopyAllToClipboardCore);
+        _ = Task.Run(report.CopyAllToClipboardCore);
     }
 
     private ImGuiDebugOverlay CaptureReport()
     {
         // Give each background report its own captured snapshots so later draws or copy requests cannot replace them mid-report.
-        return new ImGuiDebugOverlay(_settings, _performanceMonitor, _blight, _telemetrySource, _areaService, _isInMapProvider)
+        return new ImGuiDebugOverlay(_settings, _performanceMonitor, _blight, _telemetrySource, _areaService, _isInMapProvider, _offscreenDiagnostics)
         {
             _lastSnapshot = _telemetrySource?.GetSnapshot() ?? _lastSnapshot,
             _lastPerformance = _performanceMonitor?.GetDebugSnapshot() ?? _lastPerformance,
@@ -1864,7 +1863,7 @@ internal sealed partial class ImGuiDebugOverlay(
         long allocStart = GC.GetAllocatedBytesForCurrentThread();
         try
         {
-            _ = ClipboardText.TryCopy(BuildReport());
+            _ = ClipboardText.TryCopy(BuildReport(includeOffscreenDiagnostics: true));
         }
         finally
         {
@@ -1879,9 +1878,9 @@ internal sealed partial class ImGuiDebugOverlay(
         }
     }
 
-    private string BuildReport()
+    private string BuildReport(bool includeOffscreenDiagnostics = false)
     {
-        var sb = new System.Text.StringBuilder();
+        var sb = new StringBuilder();
         sb.AppendLine($"ClickIt Debug Information");
         sb.AppendLine($"Generated: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         sb.AppendLine();
@@ -1893,6 +1892,8 @@ internal sealed partial class ImGuiDebugOverlay(
         AppendReportSection(sb, "Click", AppendClick);
         AppendReportSection(sb, "Crafting", AppendCrafting);
         AppendReportSection(sb, "Labels", AppendLabels);
+        if (includeOffscreenDiagnostics && _offscreenDiagnostics != null)
+            AppendReportSection(sb, "Offscreen candidates", output => output.AppendLine(_offscreenDiagnostics()));
         AppendReportSection(sb, "Pathfinding", AppendPathfinding);
         AppendReportSection(sb, "Skill Automation", AppendSkillAutomation);
         sb.AppendLine("--- Delve Flare ---");
@@ -1921,7 +1922,7 @@ internal sealed partial class ImGuiDebugOverlay(
         }
     }
 
-    private void AppendStatus(System.Text.StringBuilder sb)
+    private void AppendStatus(StringBuilder sb)
     {
         sb.AppendLine("--- Status ---");
         StatusTelemetrySnapshot? s = _lastSnapshot?.Status;
@@ -1940,7 +1941,7 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine();
     }
 
-    private void AppendPerformance(System.Text.StringBuilder sb)
+    private void AppendPerformance(StringBuilder sb)
     {
         sb.AppendLine("--- Performance ---");
         PerformanceMetricsSnapshot perf = _lastPerformance;
@@ -2176,12 +2177,12 @@ internal sealed partial class ImGuiDebugOverlay(
         }
     }
 
-    private static void AppendTimingLine(System.Text.StringBuilder sb, string label, TimingMetricsSnapshot stats)
+    private static void AppendTimingLine(StringBuilder sb, string label, TimingMetricsSnapshot stats)
     {
         sb.AppendLine($"{label}: last={stats.LastMs:F2} avg={stats.AverageMs:F2} max={stats.MaxMs:F2}");
     }
 
-    private static void AppendTimingTotalLine(System.Text.StringBuilder sb, string label, TimingMetricsSnapshot stats)
+    private static void AppendTimingTotalLine(StringBuilder sb, string label, TimingMetricsSnapshot stats)
     {
         if (stats.SampleCount <= 0)
             return;
@@ -2189,7 +2190,7 @@ internal sealed partial class ImGuiDebugOverlay(
     }
 
     // Processing rows: per-frame cost (scaled by FPS) followed by the raw per-run cost.
-    private static void AppendGcStageLine(System.Text.StringBuilder sb, string label, AllocationStageSnapshot stats, double periodMs)
+    private static void AppendGcStageLine(StringBuilder sb, string label, AllocationStageSnapshot stats, double periodMs)
     {
         periodMs = stats.SamplePeriodMs ?? periodMs;
         double allocPerSecond = stats.AllocPerSecond ?? (periodMs > 0 ? stats.AvgBytesPerRun * 1000.0 / periodMs : 0);
@@ -2198,7 +2199,7 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine($"{label}: {averageRate} (avg {FormatBytes(stats.AvgBytesPerRun)}/run, last {FormatBytes(stats.LastBytesPerRun)}/run, max {peak}, max run {FormatBytes(stats.MaxBytesPerRun)})");
     }
 
-    private static void AppendGcTotalLine(System.Text.StringBuilder sb, string label, PerformanceMetricsSnapshot perf)
+    private static void AppendGcTotalLine(StringBuilder sb, string label, PerformanceMetricsSnapshot perf)
     {
         double totalPerSecond = perf.Memory.GcSectionSum.BytesAvgPerSec;
         if (totalPerSecond <= 0)
@@ -2208,7 +2209,7 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine($"{label}: {perFrame}/f | {FormatAllocRate(totalPerSecond)} | max {FormatAllocRate(perf.Memory.GcSectionSum.BytesMaxPerSec)} (section sum; scopes may overlap)");
     }
 
-    private static void AppendGcLine(System.Text.StringBuilder sb, string label, GcAllocationSnapshot stats, GcSectionSnapshot rate, double fps)
+    private static void AppendGcLine(StringBuilder sb, string label, GcAllocationSnapshot stats, GcSectionSnapshot rate, double fps)
     {
         if (stats.SampleCount <= 0)
             return;
@@ -2216,7 +2217,7 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine($"{label}: {perFrame}/f | {FormatAllocRate(rate.BytesAvgPerSec)} | avg {FormatBytes(stats.AvgBytesPerRun)}/run | max {FormatAllocRate(rate.BytesMaxPerSec)} | max run {FormatBytes(stats.MaxBytesPerRun)}");
     }
 
-    private static void AppendCoroLine(System.Text.StringBuilder sb, string label, TimingMetricsSnapshot stats, double fps)
+    private static void AppendCoroLine(StringBuilder sb, string label, TimingMetricsSnapshot stats, double fps)
     {
         double scale = stats.PerFrameScale(fps);
         if (scale > 0)
@@ -2225,7 +2226,7 @@ internal sealed partial class ImGuiDebugOverlay(
             sb.AppendLine($"{label}: {stats.LastMs:F0}/{stats.AverageMs:F1}/{stats.MaxMs:F0} ms/run");
     }
 
-    private static void AppendCoroSubLine(System.Text.StringBuilder sb, string label, TimingMetricsSnapshot stats, double scale)
+    private static void AppendCoroSubLine(StringBuilder sb, string label, TimingMetricsSnapshot stats, double scale)
     {
         if (stats.SampleCount <= 0)
             return;
@@ -2235,7 +2236,7 @@ internal sealed partial class ImGuiDebugOverlay(
             sb.AppendLine($"{label}: {stats.LastMs:F0}/{stats.AverageMs:F1}/{stats.MaxMs:F0} ms/run");
     }
 
-    private static void AppendIntervalLines(System.Text.StringBuilder sb, PerformanceMetricsSnapshot perf)
+    private static void AppendIntervalLines(StringBuilder sb, PerformanceMetricsSnapshot perf)
     {
         if (perf.Intervals == null || perf.Intervals.Count == 0)
             return;
@@ -2244,14 +2245,14 @@ internal sealed partial class ImGuiDebugOverlay(
             AppendIntervalLine(sb, $"    {label}", perf, kind);
     }
 
-    private static void AppendIntervalLine(System.Text.StringBuilder sb, string label, PerformanceMetricsSnapshot perf, IntervalKind kind)
+    private static void AppendIntervalLine(StringBuilder sb, string label, PerformanceMetricsSnapshot perf, IntervalKind kind)
     {
         if (perf.Intervals == null || !perf.Intervals.TryGetValue(kind, out IntervalTimingSnapshot s) || s.SampleCount <= 0)
             return;
         sb.AppendLine($"{label}: {s.LastMs:F0}/{s.AvgMs:F0}/{s.MaxMs:F0} ms");
     }
 
-    private void AppendErrors(System.Text.StringBuilder sb)
+    private void AppendErrors(StringBuilder sb)
     {
         sb.AppendLine("--- Recent Errors ---");
         IReadOnlyList<string>? errors = _lastSnapshot?.Errors.RecentErrors;
@@ -2282,7 +2283,7 @@ internal sealed partial class ImGuiDebugOverlay(
             RenderTrail("Recent actions", trail, 20);
     }
 
-    private void AppendCrafting(System.Text.StringBuilder sb)
+    private void AppendCrafting(StringBuilder sb)
     {
         sb.AppendLine("--- Crafting ---");
         sb.AppendLine($"  {GetCraftingSettingsText()}");
@@ -2297,7 +2298,7 @@ internal sealed partial class ImGuiDebugOverlay(
     private string GetCraftingSettingsText()
         => $"Harvest: {_settings.ClickHarvest.Value} | Upgrade Magic: {_settings.HarvestIdentifyScourAlchMagic.Value} | Alch Normal: {_settings.HarvestAlchNormal.Value} | Essences: {_settings.ClickEssences.Value}";
 
-    private void AppendClick(System.Text.StringBuilder sb)
+    private void AppendClick(StringBuilder sb)
     {
         sb.AppendLine("--- Click ---");
         if (_lastSnapshot != null)
@@ -2328,7 +2329,7 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine();
     }
 
-    private void AppendLabels(System.Text.StringBuilder sb)
+    private void AppendLabels(StringBuilder sb)
     {
         sb.AppendLine("--- Labels ---");
         if (_lastSnapshot != null)
@@ -2356,7 +2357,7 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine();
     }
 
-    private void AppendPathfinding(System.Text.StringBuilder sb)
+    private void AppendPathfinding(StringBuilder sb)
     {
         sb.AppendLine("--- Pathfinding ---");
         if (_lastSnapshot != null)
@@ -2411,7 +2412,7 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine();
     }
 
-    private void AppendSkillAutomation(System.Text.StringBuilder sb)
+    private void AppendSkillAutomation(StringBuilder sb)
     {
         sb.AppendLine("--- Skill Automation ---");
         SkillAutomationTelemetrySnapshot data = (_lastSnapshot ?? DebugTelemetrySnapshot.Empty).SkillAutomation;
@@ -2455,7 +2456,7 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine();
     }
 
-    private void AppendUltimatum(System.Text.StringBuilder sb)
+    private void AppendUltimatum(StringBuilder sb)
     {
         sb.AppendLine("--- Ultimatum ---");
         if (_lastSnapshot != null)
@@ -2490,7 +2491,7 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine();
     }
 
-    private void AppendAltar(System.Text.StringBuilder sb)
+    private void AppendAltar(StringBuilder sb)
     {
         sb.AppendLine("--- Altar ---");
         if (_lastSnapshot != null)
@@ -2541,7 +2542,7 @@ internal sealed partial class ImGuiDebugOverlay(
     }
 
     private static void AppendAltarMods(
-        System.Text.StringBuilder sb,
+        StringBuilder sb,
         string label,
         IReadOnlyList<AltarWeightedModTelemetrySnapshot> catalogMods,
         IReadOnlyList<string> matchTrace,
@@ -2563,7 +2564,7 @@ internal sealed partial class ImGuiDebugOverlay(
             ? "(empty)"
             : text.Replace("\r", " ").Replace("\n", " | ").Trim();
 
-    private void AppendHoveredItem(System.Text.StringBuilder sb)
+    private void AppendHoveredItem(StringBuilder sb)
     {
         sb.AppendLine("--- Hovered Item ---");
         if (_lastSnapshot != null)
@@ -2582,7 +2583,7 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine();
     }
 
-    private void AppendInventory(System.Text.StringBuilder sb)
+    private void AppendInventory(StringBuilder sb)
     {
         sb.AppendLine("--- Inventory ---");
         if (_lastSnapshot != null)
@@ -2607,7 +2608,7 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine();
     }
 
-    private void AppendBlight(System.Text.StringBuilder sb)
+    private void AppendBlight(StringBuilder sb)
     {
         sb.AppendLine("--- Blight ---");
         if (_blight == null) { sb.AppendLine("(unavailable)"); sb.AppendLine(); return; }
@@ -2661,12 +2662,12 @@ internal sealed partial class ImGuiDebugOverlay(
                 int realSegments = coverage.AsValueEnumerable().Count(BlightLaneTopology.IsRealLaneSegment);
                 sb.AppendLine($"Coverage: {realSegments} segments");
 
-                (List<NumVector2>? positions, List<(PumpBranch Branch, List<int> Segments)>? branchData, List<int>? unassignedSegments, List<List<int>>? _, List<List<BlightLaneNode>>? forests) = _blight.GetBranchDebug();
+                (List<NumericsVector2>? positions, List<(PumpBranch Branch, List<int> Segments)>? branchData, List<int>? unassignedSegments, List<List<int>>? _, List<List<BlightLaneNode>>? forests) = _blight.GetBranchDebug();
                 if (branchData != null && branchData.Count > 0 && forests != null)
                 {
                     bool havePositions = positions != null && positions.Count == coverage.Length;
                     IReadOnlySet<BlightTowerType> coverageTypes = BlightCoverageFlags.ForStrategy(_blight.CurrentStrategy);
-                    string Pt(NumVector2 p) => havePositions ? $"({p.X:F0},{p.Y:F0})" : "";
+                    string Pt(NumericsVector2 p) => havePositions ? $"({p.X:F0},{p.Y:F0})" : "";
 
                     void AppendLane(BlightLaneNode lane, int depth)
                     {
@@ -2726,7 +2727,7 @@ internal sealed partial class ImGuiDebugOverlay(
                         {
                             int segment = unassignedSegments[u];
                             LaneCoverageResult seg = coverage[segment];
-                            NumVector2 pos = havePositions ? positions![segment] : seg.Midpoint;
+                            NumericsVector2 pos = havePositions ? positions![segment] : seg.Midpoint;
                             sb.AppendLine($"    U{u + 1} {Pt(pos)} {BlightCoverageFlags.Format(seg, coverageTypes)}");
                         }
                     }
@@ -2773,7 +2774,7 @@ internal sealed partial class ImGuiDebugOverlay(
 
     internal static string BoolStr(bool v) => v ? "Yes" : "No";
 
-    private static NumVec4 BoolColor(bool v) => v ? CGreen : CError;
+    private static Vector4 BoolColor(bool v) => v ? CGreen : CError;
 
     private bool TryLoadSplitterWidth(out float width)
     {
@@ -2784,7 +2785,7 @@ internal sealed partial class ImGuiDebugOverlay(
             && width > 0f;
     }
 
-    private static void AppendTrailSb(System.Text.StringBuilder sb, string header, IReadOnlyList<string> trail, int maxRows)
+    private static void AppendTrailSb(StringBuilder sb, string header, IReadOnlyList<string> trail, int maxRows)
     {
         if (trail.Count == 0) return;
         sb.AppendLine($"{header}:");
@@ -2798,7 +2799,7 @@ internal sealed partial class ImGuiDebugOverlay(
 
     // Coverage-tree render cache rebuilt only when the underlying coverage reference changes.
     private LaneCoverageResult[]? _covTreeCoverage;
-    private readonly List<NumVector2> _covTreePositions = [];
+    private readonly List<NumericsVector2> _covTreePositions = [];
     private readonly List<(PumpBranch Branch, List<int> Segments)> _covTreeBranchData = [];
     private readonly List<List<BlightLaneNode>> _covTreeForests = [];
     private readonly List<int> _covTreeUnassigned = [];

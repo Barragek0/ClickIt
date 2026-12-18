@@ -97,6 +97,11 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
             || typeof(ParameterInfo).IsAssignableFrom(type)
             || typeof(CustomAttributeData).IsAssignableFrom(type);
 
+    internal static int GetGameControllerCollectionLimit(string path)
+        => (path is "Root.Entities" or "Root.EntityListWrapper.Entities")
+            || path.EndsWith(".TileEntities", StringComparison.Ordinal)
+            ? DumpOptions.MaxTotalNodes : 1024;
+
     private static string? SummarizeActorSkillOwner(Type type, string memberName, object value)
     {
         if (!typeof(ActorSkill).IsAssignableFrom(type)
@@ -216,7 +221,7 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
 
             try
             {
-                _ = ExileCoreApi.ParallelRunner.Run(runtime.GameStateDumpCoroutine);
+                _ = CoroutineRuntime.ParallelRunner.Run(runtime.GameStateDumpCoroutine);
             }
             catch (Exception error)
             {
@@ -256,7 +261,7 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
 
         try
         {
-            using System.Threading.Timer breadcrumbTimer = new(_ => WriteReadBreadcrumb(breadcrumbPath), null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+            using ThreadingTimer breadcrumbTimer = new(_ => WriteReadBreadcrumb(breadcrumbPath), null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
             using (writer)
             {
                 int totalNodes = 0;
@@ -313,7 +318,7 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
                             PriorityMembers = ["GameUI", "Window", "Settings", "Area", "IngameState"],
                             ExtraChildrenProvider = value => ExtractEntityComponents(value, sampledComponentTypes),
                             SummarizeMember = SummarizeActorSkillOwner,
-                            GetCollectionLimit = static path => path is "Root.Entities" or "Root.EntityListWrapper.Entities" ? DumpOptions.MaxTotalNodes : 1024
+                            GetCollectionLimit = GetGameControllerCollectionLimit
                         },
                         _ => DumpOptions,
                     };
@@ -602,7 +607,7 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
         while (pending.Count > 0 && result.Count < 40)
         {
             (object node, string path, int depth) = pending.Dequeue();
-            int count = DynamicAccess.TryReadInt(node, static element => element.ChildCount, out int children) ? Math.Clamp(children, 0, 40) : 0;
+            int count = DynamicAccess.TryReadInt(node, static element => element.ChildCount, out int children) ? SystemMath.Clamp(children, 0, 40) : 0;
             string text = DynamicAccess.TryReadString(node, static element => element.TextNoTags, out string plain) ? plain
                 : DynamicAccess.TryReadString(node, static element => element.Text, out string raw) ? raw : "<unreadable>";
             string texture = DynamicAccess.TryReadString(node, static element => element.TextureName, out string name) ? name : "<unreadable>";

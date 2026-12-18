@@ -5,6 +5,17 @@ namespace ClickIt.Tests.Core.Runtime
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void GameControllerCollectionLimit_AllowsAllTileEntitiesWithoutExpandingOtherCollections()
+        {
+            int fullLimit = GameStateDumpCoordinator.DumpOptions.MaxTotalNodes;
+            GameStateDumpCoordinator.GetGameControllerCollectionLimit("Root.Area.TheGameState.IngameState.Data.TileEntities")
+                .Should().Be(fullLimit).And.BeGreaterThan(2700);
+            GameStateDumpCoordinator.GetGameControllerCollectionLimit("Root.EntityListWrapper.Entities").Should().Be(fullLimit);
+            GameStateDumpCoordinator.GetGameControllerCollectionLimit("Root.Area.Unrelated").Should().Be(1024);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void DumpAllTargets_PrioritizesHoverDataAndIncludesEveryTargetOnce()
         {
             var field = typeof(GameStateDumpCoordinator).GetField("AllDumpTargets", BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -69,10 +80,10 @@ namespace ClickIt.Tests.Core.Runtime
         {
             var entity = (DumpComponentProbe)RuntimeHelpers.GetUninitializedObject(typeof(DumpComponentProbe));
             entity.CacheComp = new Dictionary<string, long> { ["zUnknown"] = 0, ["aUnknown"] = 0, ["AUnknown"] = 0 };
-            Type dumper = typeof(global::ClickIt.Shared.Diagnostics.ElementTree.ElementTreeDumper);
+            Type dumper = typeof(ElementTreeDumper);
             Type budgetType = dumper.GetNestedType("NodeBudget", BindingFlags.NonPublic)!;
             object budget = Activator.CreateInstance(budgetType, nonPublic: true)!;
-            var nodes = new List<global::ClickIt.Shared.Diagnostics.ElementTree.ElementNodeSnapshot>();
+            var nodes = new List<ElementNodeSnapshot>();
             dumper.GetMethod("AddEntityComponents", BindingFlags.Static | BindingFlags.NonPublic)!
                 .Invoke(null, ["root", entity, 0, budget, nodes]);
 

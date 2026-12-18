@@ -17,6 +17,19 @@ public class ImGuiDebugOverlayHelperTests
             .And.Contain("--- Delve ---");
     }
 
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void OffscreenDiagnostics_RunOnlyForCopyReport()
+    {
+        int calls = 0;
+        var overlay = new ImGuiDebugOverlay(new ClickItSettings(), offscreenDiagnostics: () => { calls++; return "candidate diagnostic"; });
+        overlay.BuildBenchmarkLine().Should().NotContain("candidate diagnostic");
+        calls.Should().Be(0);
+        string report = (string)typeof(ImGuiDebugOverlay).GetMethod("BuildReport", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(overlay, [true])!;
+        report.Should().Contain("candidate diagnostic");
+        calls.Should().Be(1);
+    }
+
     [DataTestMethod]
     [TestCategory("Regression")]
     [DataRow(0d)]
@@ -29,7 +42,7 @@ public class ImGuiDebugOverlayHelperTests
             Fps = new FpsMetricsSnapshot(fps, 0, 0),
             Memory = default(MemoryMetricsSnapshot) with { GcSectionSum = new GcSectionSnapshot(BytesAvgPerSec: 1024, BytesMaxPerSec: 2048) }
         };
-        var buffer = new System.Text.StringBuilder();
+        var buffer = new StringBuilder();
         typeof(ImGuiDebugOverlay).GetMethod("AppendGcTotalLine", BindingFlags.Static | BindingFlags.NonPublic)!
             .Invoke(null, [buffer, "Total", perf]);
 
@@ -45,7 +58,7 @@ public class ImGuiDebugOverlayHelperTests
             Fps = new FpsMetricsSnapshot(2, 0, 0),
             Memory = default(MemoryMetricsSnapshot) with { GcSectionSum = new GcSectionSnapshot(BytesAvgPerSec: 1024) }
         };
-        var buffer = new System.Text.StringBuilder();
+        var buffer = new StringBuilder();
         typeof(ImGuiDebugOverlay).GetMethod("AppendGcTotalLine", BindingFlags.Static | BindingFlags.NonPublic)!
             .Invoke(null, [buffer, "Total", perf]);
 
@@ -68,7 +81,7 @@ public class ImGuiDebugOverlayHelperTests
         ];
         RuntimeMemberAccessor.SetRequiredMember(cache, "_cachedCoverage", coverage);
         var overlay = new ImGuiDebugOverlay(settings, blight: service);
-        var buffer = new System.Text.StringBuilder();
+        var buffer = new StringBuilder();
 
         typeof(ImGuiDebugOverlay).GetMethod("AppendBlight", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(overlay, [buffer]);
@@ -82,7 +95,7 @@ public class ImGuiDebugOverlayHelperTests
     {
         var overlay = new ImGuiDebugOverlay(new ClickItSettings());
         RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", DebugTelemetrySnapshot.Empty);
-        var buffer = new System.Text.StringBuilder();
+        var buffer = new StringBuilder();
         foreach (string method in new[] { "AppendErrors", "AppendLabels", "AppendInventory", "AppendSkillAutomation" })
             typeof(ImGuiDebugOverlay).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(overlay, [buffer]);
 
@@ -105,7 +118,7 @@ public class ImGuiDebugOverlayHelperTests
                 "No ready binding (entries=8, onCooldown=1)", "Disabled")
         };
         RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", DebugTelemetrySnapshot.Empty with { SkillAutomation = data });
-        var buffer = new System.Text.StringBuilder();
+        var buffer = new StringBuilder();
         typeof(ImGuiDebugOverlay).GetMethod("AppendSkillAutomation", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(overlay, [buffer]);
 
@@ -138,7 +151,7 @@ public class ImGuiDebugOverlayHelperTests
         };
         var overlay = new ImGuiDebugOverlay(settings);
         RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastPerformance", perf);
-        var buffer = new System.Text.StringBuilder();
+        var buffer = new StringBuilder();
         typeof(ImGuiDebugOverlay).GetMethod("AppendPerformance", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(overlay, [buffer]);
 
@@ -168,7 +181,7 @@ public class ImGuiDebugOverlayHelperTests
         };
         var overlay = new ImGuiDebugOverlay(new ClickItSettings());
         RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastPerformance", snapshot);
-        var buffer = new System.Text.StringBuilder();
+        var buffer = new StringBuilder();
         typeof(ImGuiDebugOverlay).GetMethod("AppendPerformance", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(overlay, [buffer]);
 
@@ -180,7 +193,7 @@ public class ImGuiDebugOverlayHelperTests
     [TestCategory("Regression")]
     public void AppendReportSection_ContinuesAfterAnUnreadableSection()
     {
-        var buffer = new System.Text.StringBuilder();
+        var buffer = new StringBuilder();
         ImGuiDebugOverlay.AppendReportSection(buffer, "Blight", _ => throw new InvalidOperationException());
         ImGuiDebugOverlay.AppendReportSection(buffer, "Delve", sb => sb.AppendLine("Delve data"));
 
@@ -197,7 +210,7 @@ public class ImGuiDebugOverlayHelperTests
         var overlay = new ImGuiDebugOverlay(new ClickItSettings(), areaService: area);
         RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", DebugTelemetrySnapshot.Empty);
         RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastBlockedUiReason", area.BlockedUiReadFailure);
-        var buffer = new System.Text.StringBuilder();
+        var buffer = new StringBuilder();
         typeof(ImGuiDebugOverlay).GetMethod("AppendStatus", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(overlay, [buffer]);
         if (HostGame.IsPoE2)
             buffer.ToString().Should().Contain("Clicking Paused: Quest tracker unavailable");
@@ -217,7 +230,7 @@ public class ImGuiDebugOverlayHelperTests
                 UltimatumOptionPreview = [new UltimatumOptionPreviewSnapshot(new RectangleF(10, 20, 20, 10), "Ruin", 2, true)],
             },
         });
-        var buffer = new System.Text.StringBuilder();
+        var buffer = new StringBuilder();
         typeof(ImGuiDebugOverlay).GetMethod("AppendUltimatum", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(overlay, [buffer]);
 
@@ -228,14 +241,14 @@ public class ImGuiDebugOverlayHelperTests
     [TestCategory("Regression")]
     public void CopyAllUltimatum_EnumeratesCustomReadOnlyOptions()
     {
-        var options = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<UltimatumOptionPreviewSnapshot>(
+        var options = new EnumeratorOnlyReadOnlyList<UltimatumOptionPreviewSnapshot>(
             new UltimatumOptionPreviewSnapshot(new RectangleF(0, 0, 2, 2), "First", 1, false));
         var overlay = new ImGuiDebugOverlay(new ClickItSettings());
         RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", DebugTelemetrySnapshot.Empty with
         {
             Click = ClickTelemetrySnapshot.Empty with { UltimatumOptionPreview = options },
         });
-        var buffer = new System.Text.StringBuilder();
+        var buffer = new StringBuilder();
 
         typeof(ImGuiDebugOverlay).GetMethod("AppendUltimatum", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(overlay, [buffer]);
@@ -259,7 +272,7 @@ public class ImGuiDebugOverlayHelperTests
                     new UltimatumOptionPreviewSnapshot(new RectangleF(0, 0, 2, 2), "Fourth", 4, false)],
             },
         });
-        var buffer = new System.Text.StringBuilder();
+        var buffer = new StringBuilder();
         typeof(ImGuiDebugOverlay).GetMethod("AppendUltimatum", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(overlay, [buffer]);
 
@@ -292,8 +305,8 @@ public class ImGuiDebugOverlayHelperTests
                 UltimatumTrail = store.GetLatestUltimatumDebugTrail(),
             },
         });
-        var buffer = new System.Text.StringBuilder();
-        typeof(ImGuiDebugOverlay).GetMethod("AppendUltimatum", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+        var buffer = new StringBuilder();
+        typeof(ImGuiDebugOverlay).GetMethod("AppendUltimatum", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(overlay, [buffer]);
 
         string[] expectedLines =
@@ -398,8 +411,8 @@ public class ImGuiDebugOverlayHelperTests
         var overlay = new ImGuiDebugOverlay(new ClickItSettings());
         if (snapshot != null)
             RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", snapshot);
-        var buffer = new System.Text.StringBuilder();
-        typeof(ImGuiDebugOverlay).GetMethod("AppendDelve", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+        var buffer = new StringBuilder();
+        typeof(ImGuiDebugOverlay).GetMethod("AppendDelve", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(overlay, [buffer]);
         return buffer.ToString();
     }

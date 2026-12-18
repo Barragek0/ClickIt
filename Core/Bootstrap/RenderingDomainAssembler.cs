@@ -47,7 +47,8 @@ namespace ClickIt.Core.Bootstrap
             overlayRenderHost.Register(new PathfindingOverlay(core.PathfindingService));
             if (core.BlightService is { } blightService)
                 overlayRenderHost.Register(new BlightOverlay(blightService));
-            ImGuiDebugOverlay guiDebugOverlay = new(settings, core.PerformanceMonitor, core.BlightService, new PluginDebugTelemetrySource(plugin), core.AreaService, () => AreaService.IsInMap(plugin.GameController));
+            ImGuiDebugOverlay guiDebugOverlay = new(settings, core.PerformanceMonitor, core.BlightService, new PluginDebugTelemetrySource(plugin), core.AreaService, () => AreaService.IsInMap(plugin.GameController),
+                () => OffscreenCandidateDiagnostics.Capture(plugin.GameController, core.CachedLabels, core.LabelFilterPort));
             overlayRenderHost.Register(new PerformanceInGameOverlay(core.PerformanceMonitor.GetDebugSnapshot, () => AreaService.IsInMap(plugin.GameController), guiDebugOverlay.CopyAllToClipboard, guiDebugOverlay.BuildBenchmarkLine, core.PerformanceMonitor));
 
             UiRegionRectangleOverlay uiRegionRectangleOverlay = new(settings, core.AreaService);

@@ -24,7 +24,7 @@ namespace ClickIt.Core.Runtime
                 return;
 
             string[] lines = debugLines;
-            _ = System.Threading.Tasks.Task.Run(() =>
+            _ = Task.Run(() =>
             {
                 long start = Stopwatch.GetTimestamp();
                 long allocStart = GC.GetAllocatedBytesForCurrentThread();
