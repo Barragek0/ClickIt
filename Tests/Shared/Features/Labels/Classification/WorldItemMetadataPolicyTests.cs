@@ -7,8 +7,8 @@ namespace ClickIt.Tests.Features.Labels.Classification
         [TestCategory("Regression")]
         public void UniqueSelection_EnumeratesReadOnlyFilterLists()
         {
-            var allow = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>("SPECIAL:UNIQUE-ITEMS");
-            var block = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>();
+            var allow = new EnumeratorOnlyReadOnlyList<string>("SPECIAL:UNIQUE-ITEMS");
+            var block = new EnumeratorOnlyReadOnlyList<string>();
 
             WorldItemMetadataPolicy.AllowsItemByCategory("Metadata/Items/Armours/Gloves/Gloves1", "", null, "", allow, block, true, true)
                 .Should().BeTrue();
@@ -18,8 +18,8 @@ namespace ClickIt.Tests.Features.Labels.Classification
         [TestCategory("Regression")]
         public void QuestSelection_EnumeratesReadOnlyFilterLists()
         {
-            var allow = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>("items/questitems");
-            var block = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>("ITEMS/QUESTITEMS");
+            var allow = new EnumeratorOnlyReadOnlyList<string>("items/questitems");
+            var block = new EnumeratorOnlyReadOnlyList<string>("ITEMS/QUESTITEMS");
 
             WorldItemMetadataPolicy.AllowsItemByCategory("Metadata/Items/QuestItems/Test", "", null, "", allow, block, false, true)
                 .Should().BeFalse();
@@ -29,8 +29,8 @@ namespace ClickIt.Tests.Features.Labels.Classification
         [TestCategory("Regression")]
         public void UniqueSpecialCategory_EnumeratesReadOnlyWhitelist()
         {
-            var allow = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>("Items/Maps/MapKey");
-            var block = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>("special:unique-items");
+            var allow = new EnumeratorOnlyReadOnlyList<string>("Items/Maps/MapKey");
+            var block = new EnumeratorOnlyReadOnlyList<string>("special:unique-items");
 
             WorldItemMetadataPolicy.AllowsItemByCategory("Metadata/Items/Maps/MapKeyTier1", "", null, "", allow, block, true, true)
                 .Should().BeTrue();

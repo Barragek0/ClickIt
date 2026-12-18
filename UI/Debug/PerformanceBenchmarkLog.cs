@@ -3,7 +3,7 @@ namespace ClickIt.UI.Debug;
 internal sealed class PerformanceBenchmarkLog(Func<string> capture, PerformanceMonitor? monitor = null) : IDisposable
 {
     private readonly Lock _gate = new();
-    private System.Threading.Timer? _timer;
+    private ThreadingTimer? _timer;
     private StreamWriter? _writer;
     private int _sampling;
     private long _generation;
@@ -29,7 +29,7 @@ internal sealed class PerformanceBenchmarkLog(Func<string> capture, PerformanceM
                 _writer = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
                 monitor?.StartSlowClickCapture();
                 Volatile.Write(ref _error, null);
-                _timer = new System.Threading.Timer(Sample, ++_generation, 1000, 1000);
+                _timer = new ThreadingTimer(Sample, ++_generation, 1000, 1000);
             }
             catch (Exception ex)
             {

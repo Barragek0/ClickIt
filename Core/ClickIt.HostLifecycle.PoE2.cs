@@ -1,4 +1,3 @@
-using ClickIt.Core.Runtime.Scheduling;
 
 namespace ClickIt
 {
@@ -23,7 +22,7 @@ namespace ClickIt
                 var runner = new PoE2CoroutineRunner(TimeProvider.System, error => LogError($"[Scheduler] {error}"));
                 try
                 {
-                    global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader.Acquire();
+                    EmbeddedDependencyLoader.Acquire();
                     _dependencyResolverLeases++;
                     _runnerAwaitingPredecessor = _deferredCoroutineCleanup || !PoE2CoroutineRuntime.TryBindAfterShutdown(runner);
                     if (_runnerAwaitingPredecessor)
@@ -80,7 +79,7 @@ namespace ClickIt
             if (_dependencyResolverLeases == 0)
                 return;
             _dependencyResolverLeases--;
-            global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader.Release();
+            EmbeddedDependencyLoader.Release();
         }
 
         private bool DeferInitialiseForPreviousRunner(ClickItSettings settings)

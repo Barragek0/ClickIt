@@ -1,4 +1,3 @@
-using NumVec4 = System.Numerics.Vector4;
 using static ClickIt.Shared.Diagnostics.DebugUiPalette;
 
 namespace ClickIt.Shared.Diagnostics.ElementTree;

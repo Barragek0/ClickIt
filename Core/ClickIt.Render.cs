@@ -2,7 +2,7 @@ namespace ClickIt
 {
     public partial class ClickIt
     {
-        private global::ClickIt.Features.Changelog.ChangelogService? _changelogService;
+        private ChangelogService? _changelogService;
         private ChangelogPopupRenderer? _changelogRenderer;
         private bool _changelogManuallyRequested;
         private long _nextChangelogPreferenceCheck;
@@ -34,8 +34,8 @@ namespace ClickIt
                 if (now >= _nextChangelogPreferenceCheck)
                 {
                     _nextChangelogPreferenceCheck = now + 1000;
-                    var status = global::ClickIt.Features.Changelog.PluginUpdaterLookup.Find(PluginManager, out _);
-                    global::ClickIt.Features.Changelog.ChangelogPreference.TryInitialize(settings, status);
+                    var status = PluginUpdaterLookup.Find(PluginManager, out _);
+                    ChangelogPreference.TryInitialize(settings, status);
                 }
                 if (!settings.ChangelogPreferenceInitialized && !_changelogManuallyRequested)
                     return;
@@ -45,9 +45,9 @@ namespace ClickIt
                 return;
             if (_changelogService == null)
             {
-                var updaterStatus = global::ClickIt.Features.Changelog.PluginUpdaterLookup.Find(PluginManager, out var checkout);
-                _changelogService = new global::ClickIt.Features.Changelog.ChangelogService();
-                _changelogService.Start(updaterStatus == global::ClickIt.Features.Changelog.UpdaterAvailability.Managed
+                var updaterStatus = PluginUpdaterLookup.Find(PluginManager, out var checkout);
+                _changelogService = new ChangelogService();
+                _changelogService.Start(updaterStatus == UpdaterAvailability.Managed
                     ? checkout.Path : DirectoryFullName);
             }
             bool completed = _changelogService.TryGetResult(out var release);
@@ -62,7 +62,7 @@ namespace ClickIt
                 return;
             }
 
-            bool unseen = global::ClickIt.Features.Changelog.ReleaseIdentity.ShouldShow(release,
+            bool unseen = ReleaseIdentity.ShouldShow(release,
                 settings.ChangelogAcknowledgedRelease, settings.ChangelogAcknowledgedPublishedAt);
             if (!_changelogManuallyRequested && !unseen && _changelogRenderer?.IsShowing != true)
                 return;

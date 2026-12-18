@@ -73,7 +73,7 @@ namespace ClickIt.Features.Click.Runtime
                     && FindSimulacrumStarterAddress(_dependencies.GetSimulacrumLabels?.Invoke()) == 0)
                     return;
                 _simulacrumFirstStarterObservedAt ??= now;
-                if (now - _simulacrumFirstStarterObservedAt.Value < Math.Max(0, settings.SimulacrumInitialDelayMs.Value))
+                if (now - _simulacrumFirstStarterObservedAt.Value < SystemMath.Max(0, settings.SimulacrumInitialDelayMs.Value))
                     return;
             }
 

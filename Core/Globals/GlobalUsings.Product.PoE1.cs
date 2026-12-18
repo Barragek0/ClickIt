@@ -1,7 +1,7 @@
 #pragma warning disable IDE0005
 
 // Existing PoE1 product-specific import aliases.
-global using ExileCoreCoreSettings = ExileCore.CoreSettings;
+global using ExileCoreSettings = ExileCore.CoreSettings;
 global using PoEMemory = ExileCore.PoEMemory;
 global using PoEComponents = ExileCore.PoEMemory.Components;
 global using PoEElements = ExileCore.PoEMemory.Elements;
@@ -24,7 +24,7 @@ global using MemoryObjects = ExileCore.PoEMemory.MemoryObjects;
 global using AncestorObjects = ExileCore.PoEMemory.MemoryObjects.Ancestor;
 global using HeistObjects = ExileCore.PoEMemory.MemoryObjects.Heist;
 global using MetamorphObjects = ExileCore.PoEMemory.MemoryObjects.Metamorph;
-global using PoeModels = ExileCore.PoEMemory.Models;
+global using PoEModels = ExileCore.PoEMemory.Models;
 global using RenderQ = ExileCore.RenderQ;
 global using AtlasHelper = ExileCore.Shared.AtlasHelper;
 global using ExileCache = ExileCore.Shared.Cache;
@@ -36,6 +36,6 @@ global using ExileStatic = ExileCore.Shared.Static;
 global using OffsetsComponents = GameOffsets.Components;
 global using NativeOffsets = GameOffsets.Native;
 global using OffsetsObjects = GameOffsets.Objects;
-global using PMUInternal = ProcessMemoryUtilities.Internal;
-global using PMUManaged = ProcessMemoryUtilities.Managed;
-global using PMUNative = ProcessMemoryUtilities.Native;
+global using ProcessMemoryUtilitiesInternal = ProcessMemoryUtilities.Internal;
+global using ProcessMemoryUtilitiesManaged = ProcessMemoryUtilities.Managed;
+global using ProcessMemoryUtilitiesNative = ProcessMemoryUtilities.Native;

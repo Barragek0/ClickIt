@@ -10,7 +10,7 @@ namespace ClickIt.Tests.Features.Pathfinding
             var camera = new CameraProbe();
             var start = new PathfindingService.GridPoint(4, 7);
             PathfindingService.GridPoint[] path = [start, new(5, 7), new(5, 8)];
-            var world = new System.Numerics.Vector3(100f, 200f, 5f);
+            var world = new NumericsVector3(100f, 200f, 5f);
 
             List<Vector2> projected = ScreenPathProjector.BuildCameraProjectedPath(camera, path, start, world);
 
@@ -30,18 +30,18 @@ namespace ClickIt.Tests.Features.Pathfinding
         public void CameraProjection_RejectsUnavailableOrInvalidProjection()
         {
             PathfindingService.GridPoint[] path = [new(0, 0), new(1, 1)];
-            ScreenPathProjector.BuildCameraProjectedPath(null, path, path[0], System.Numerics.Vector3.Zero).Should().BeEmpty();
+            ScreenPathProjector.BuildCameraProjectedPath(null, path, path[0], NumericsVector3.Zero).Should().BeEmpty();
             ScreenPathProjector.BuildCameraProjectedPath(new CameraProbe(), path, path[0],
-                new System.Numerics.Vector3(float.NaN, 0f, 0f)).Should().BeEmpty();
+                new NumericsVector3(float.NaN, 0f, 0f)).Should().BeEmpty();
             ScreenPathProjector.BuildCameraProjectedPath(new InvalidCameraProbe(), path, path[0],
-                System.Numerics.Vector3.Zero).Should().BeEmpty();
+                NumericsVector3.Zero).Should().BeEmpty();
         }
 
         public sealed class CameraProbe
         {
             public int Calls { get; private set; }
 
-            public System.Numerics.Vector2 WorldToScreen(System.Numerics.Vector3 point)
+            public NumericsVector2 WorldToScreen(NumericsVector3 point)
             {
                 Calls++;
                 return new((2f * point.X) + (3f * point.Y), (-4f * point.X) + (5f * point.Y));
@@ -50,7 +50,7 @@ namespace ClickIt.Tests.Features.Pathfinding
 
         public sealed class InvalidCameraProbe
         {
-            public System.Numerics.Vector2 WorldToScreen(System.Numerics.Vector3 point)
+            public NumericsVector2 WorldToScreen(NumericsVector3 point)
                 => new(float.NaN, 0f);
         }
     }

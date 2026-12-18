@@ -60,7 +60,7 @@ namespace ClickIt.UI.Settings.Panels
                     ImGui.EndDisabled();
                     if (dumpState.InProgress)
                     {
-                        ImGui.ProgressBar(dumpState.ProgressPercent / 100f, new NumVector2(300f, 0f));
+                        ImGui.ProgressBar(dumpState.ProgressPercent / 100f, new NumericsVector2(300f, 0f));
                         ImGui.SameLine();
                         ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.65f, 0.10f, 0.10f, 1f));
                         ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.80f, 0.15f, 0.15f, 1f));

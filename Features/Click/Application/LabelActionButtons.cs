@@ -80,7 +80,7 @@ internal static class LabelActionButtons
             return $"row {rowIndex}: unreadable";
 
         List<string> buttons = [];
-        for (int i = 0; i < Math.Min(count, 16); i++)
+        for (int i = 0; i < SystemMath.Min(count, 16); i++)
         {
             DynamicAccess.TryGetChildAtIndex(row, i, out object? button);
             bool visible = DynamicAccess.TryReadBool(button, DynamicAccessProfiles.IsVisible, out bool value) && value;

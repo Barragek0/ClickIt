@@ -92,7 +92,7 @@ namespace ClickIt.UI.Settings.Panels
                 if (_settings.HarvestRerollTargetMods.Value)
                 {
                     ImGui.Indent();
-                    int method = Math.Clamp(_settings.HarvestRerollMethod.Value, 0, 1);
+                    int method = SystemMath.Clamp(_settings.HarvestRerollMethod.Value, 0, 1);
                     string[] methods = ["Chaos Orbs", "Scour > Alch"];
                     ImGui.TextUnformatted("Reroll Method");
                     ImGui.SetNextItemWidth(150f);
@@ -161,7 +161,7 @@ namespace ClickIt.UI.Settings.Panels
                 float arrowX = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - arrowWidth - (ImGui.GetStyle().ItemSpacing.X * 1.5f);
                 ImGui.PushID(andColumn ? "and" : "or");
                 ImGui.PushID(target.Id);
-                if (!andColumn && ImGui.Button("<-", new NumVector2(arrowWidth, 0)))
+                if (!andColumn && ImGui.Button("<-", new NumericsVector2(arrowWidth, 0)))
                     _settings.HarvestRerollAndTargets.Add(target.Id);
                 if (!andColumn)
                     ImGui.SameLine();
@@ -178,7 +178,7 @@ namespace ClickIt.UI.Settings.Panels
                     ImGui.SameLine();
                     if (target.Slider)
                     {
-                        int value = Math.Clamp(target.Minimum.Value, target.Min, target.Max);
+                        int value = SystemMath.Clamp(target.Minimum.Value, target.Min, target.Max);
                         ImGui.SetNextItemWidth(120f);
                         if (ImGui.SliderInt("##minimum", ref value, target.Min, target.Max, "%d%%"))
                             target.Minimum.Value = value;
@@ -190,7 +190,7 @@ namespace ClickIt.UI.Settings.Panels
                 if (andColumn)
                 {
                     ImGui.SameLine(arrowX);
-                    if (ImGui.Button("->", new NumVector2(arrowWidth, 0)))
+                    if (ImGui.Button("->", new NumericsVector2(arrowWidth, 0)))
                         _settings.HarvestRerollAndTargets.Remove(target.Id);
                 }
                 ImGui.PopID();
@@ -200,10 +200,10 @@ namespace ClickIt.UI.Settings.Panels
 
         private static void DrawIntegerStepper(string id, RangeNode<int> node, int minimum, int maximum)
         {
-            int value = Math.Clamp(node.Value, minimum, maximum);
+            int value = SystemMath.Clamp(node.Value, minimum, maximum);
             ImGui.SetNextItemWidth(70f);
             bool changed = ImGui.InputInt(id, ref value, 1, 1);
-            value = Math.Clamp(value, minimum, maximum);
+            value = SystemMath.Clamp(value, minimum, maximum);
             if (changed || value != node.Value)
                 node.Value = value;
         }
@@ -294,7 +294,7 @@ namespace ClickIt.UI.Settings.Panels
             }
         }
 
-        internal (NumVector2 Min, NumVector2 Max) DrawSharedItemRows()
+        internal (NumericsVector2 Min, NumericsVector2 Max) DrawSharedItemRows()
             => _itemTypeFiltersPanelRenderer.DrawRows(embedded: true);
 
         internal void PrepareSharedStrongboxColumns()
@@ -367,7 +367,7 @@ namespace ClickIt.UI.Settings.Panels
                 "Instant encounters complete as soon as you arrive. Azurite I and II are faster than most other encounters. Tick a row to favor that encounter and move it up to increase its discount.",
                 new Vector4(0.7f, 0.7f, 0.7f, 1f));
 
-            float width = Math.Clamp(ImGui.GetContentRegionAvail().X, 160f, 460f);
+            float width = SystemMath.Clamp(ImGui.GetContentRegionAvail().X, 160f, 460f);
             if (SettingsUiRenderHelpers.BeginSingleColumnPriorityTable("DelvePriorityTable", "Encounter / Route Score Discount", width))
             {
                 try
@@ -552,10 +552,10 @@ namespace ClickIt.UI.Settings.Panels
             if (ImGui.Checkbox($"Show warning when less than##DelveWarning{supply}", ref value))
                 enabled.Value = value;
             ImGui.SameLine();
-            int count = Math.Clamp(threshold.Value, 1, 10);
+            int count = SystemMath.Clamp(threshold.Value, 1, 10);
             ImGui.SetNextItemWidth(78f);
             if (ImGui.InputInt($"##DelveWarningThreshold{supply}", ref count, 1, 1))
-                threshold.Value = Math.Clamp(count, 1, 10);
+                threshold.Value = SystemMath.Clamp(count, 1, 10);
             ImGui.SameLine();
             ImGui.TextUnformatted(supply);
         }

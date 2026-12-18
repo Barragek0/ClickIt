@@ -468,7 +468,7 @@ namespace ClickIt.Tests.UI
         public void SharedFilterVisibility_EnumeratesReadOnlyEntries()
         {
             var entry = new MechanicToggleTableEntry("test-entry", "Test Entry", new ToggleNode(true));
-            var entries = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<MechanicToggleTableEntry>(entry);
+            var entries = new EnumeratorOnlyReadOnlyList<MechanicToggleTableEntry>(entry);
 
             MechanicsTablePanelRenderer.IsSharedFilterVisible(entries, "test-entry", "test").Should().BeTrue();
         }

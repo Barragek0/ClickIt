@@ -169,17 +169,17 @@ namespace ClickIt.Tests.Behavior.Click
 
         private static void SetLabelAddress(LabelOnGround label, long address)
         {
-            System.Reflection.PropertyInfo addressProperty = typeof(RemoteMemoryObject).GetProperty(
+            PropertyInfo addressProperty = typeof(RemoteMemoryObject).GetProperty(
                 nameof(RemoteMemoryObject.Address),
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!;
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
             addressProperty!.SetValue(label, address);
         }
 
         internal static void SetElementAddress(Element element, long address)
         {
-            System.Reflection.PropertyInfo addressProperty = typeof(RemoteMemoryObject).GetProperty(
+            PropertyInfo addressProperty = typeof(RemoteMemoryObject).GetProperty(
                 nameof(RemoteMemoryObject.Address),
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!;
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
             addressProperty!.SetValue(element, address);
         }
 

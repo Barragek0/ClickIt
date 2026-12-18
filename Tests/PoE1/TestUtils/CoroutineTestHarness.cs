@@ -29,12 +29,12 @@ namespace ClickIt.Tests.Shared.TestUtils
                 return;
             }
 
-            FieldInfo? backingField = typeof(ExileCoreApi).GetField("<ParallelRunner>k__BackingField", Flags)
-                ?? typeof(ExileCoreApi).GetField("parallelRunner", Flags)
-                ?? typeof(ExileCoreApi).GetField("_parallelRunner", Flags);
+            FieldInfo? backingField = typeof(CoroutineRuntime).GetField("<ParallelRunner>k__BackingField", Flags)
+                ?? typeof(CoroutineRuntime).GetField("parallelRunner", Flags)
+                ?? typeof(CoroutineRuntime).GetField("_parallelRunner", Flags);
 
             if (backingField == null)
-                throw new InvalidOperationException("ExileCoreApi.ParallelRunner is not writable in the current runtime surface.");
+                throw new InvalidOperationException("CoroutineRuntime.ParallelRunner is not writable in the current runtime surface.");
 
             backingField.SetValue(null, value);
         }
@@ -46,8 +46,8 @@ namespace ClickIt.Tests.Shared.TestUtils
 
             public ParallelRunnerScope(IReadOnlyCollection<Coroutine> coroutines)
             {
-                _parallelRunnerProperty = typeof(ExileCoreApi).GetProperty("ParallelRunner", Flags)
-                    ?? throw new InvalidOperationException("ExileCoreApi.ParallelRunner was not found.");
+                _parallelRunnerProperty = typeof(CoroutineRuntime).GetProperty("ParallelRunner", Flags)
+                    ?? throw new InvalidOperationException("CoroutineRuntime.ParallelRunner was not found.");
 
                 _originalParallelRunner = _parallelRunnerProperty.GetValue(null);
 
@@ -76,7 +76,7 @@ namespace ClickIt.Tests.Shared.TestUtils
                 object collection = Activator.CreateInstance(collectionType, nonPublic: true)
                     ?? throw new InvalidOperationException($"Unable to create collection of type '{collectionType.FullName}'.");
 
-                if (collection is System.Collections.IList list)
+                if (collection is IList list)
                 {
                     foreach (Coroutine coroutine in coroutines)
                         list.Add(coroutine);
@@ -102,8 +102,8 @@ namespace ClickIt.Tests.Shared.TestUtils
 
             public ParallelRunnerValueScope(object? parallelRunner)
             {
-                _parallelRunnerProperty = typeof(ExileCoreApi).GetProperty("ParallelRunner", Flags)
-                    ?? throw new InvalidOperationException("ExileCoreApi.ParallelRunner was not found.");
+                _parallelRunnerProperty = typeof(CoroutineRuntime).GetProperty("ParallelRunner", Flags)
+                    ?? throw new InvalidOperationException("CoroutineRuntime.ParallelRunner was not found.");
 
                 _originalParallelRunner = _parallelRunnerProperty.GetValue(null);
                 SetStaticProperty(_parallelRunnerProperty, parallelRunner);

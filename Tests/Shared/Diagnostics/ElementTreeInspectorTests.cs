@@ -7,15 +7,15 @@ public sealed class ElementTreeInspectorTests
     [TestCategory("Regression")]
     public void ApplyDiff_EnumeratesRootAndChildLists()
     {
-        var child = new global::ClickIt.Shared.Diagnostics.ElementTree.ElementNodeSnapshot("root.child", "child", "", 0, [], []);
-        var children = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<global::ClickIt.Shared.Diagnostics.ElementTree.ElementNodeSnapshot>(child);
-        var root = new global::ClickIt.Shared.Diagnostics.ElementTree.ElementNodeSnapshot("root", "root", "", 0, [], children);
-        var roots = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<global::ClickIt.Shared.Diagnostics.ElementTree.ElementNodeSnapshot>(root);
-        var method = typeof(global::ClickIt.Shared.Diagnostics.ElementTree.ElementTreeInspector)
+        var child = new ElementNodeSnapshot("root.child", "child", "", 0, [], []);
+        var children = new EnumeratorOnlyReadOnlyList<ElementNodeSnapshot>(child);
+        var root = new ElementNodeSnapshot("root", "root", "", 0, [], children);
+        var roots = new EnumeratorOnlyReadOnlyList<ElementNodeSnapshot>(root);
+        var method = typeof(ElementTreeInspector)
             .GetMethod("ApplyDiff", BindingFlags.Static | BindingFlags.NonPublic)!;
 
-        var result = (List<global::ClickIt.Shared.Diagnostics.ElementTree.ElementNodeSnapshot>)method.Invoke(null,
-            [Array.Empty<global::ClickIt.Shared.Diagnostics.ElementTree.ElementNodeSnapshot>(), roots])!;
+        var result = (List<ElementNodeSnapshot>)method.Invoke(null,
+            [Array.Empty<ElementNodeSnapshot>(), roots])!;
 
         result.Should().ContainSingle().Which.Nodes.Should().ContainSingle().Which.Name.Should().Be("child");
     }
@@ -24,7 +24,7 @@ public sealed class ElementTreeInspectorTests
     [TestCategory("Regression")]
     public void Capture_PreservesNestedNodeOrderAndReportsPreviousValues()
     {
-        var inspector = new global::ClickIt.Shared.Diagnostics.ElementTree.ElementTreeInspector();
+        var inspector = new ElementTreeInspector();
         var root = new InspectionProbe
         {
             Value = "before",

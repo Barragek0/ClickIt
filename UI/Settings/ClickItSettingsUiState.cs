@@ -41,7 +41,7 @@ namespace ClickIt.UI.Settings
 
         internal void CompleteAlertSoundTest(TimeSpan playbackDuration)
         {
-            double ticks = Math.Ceiling(playbackDuration.TotalSeconds * Stopwatch.Frequency);
+            double ticks = SystemMath.Ceiling(playbackDuration.TotalSeconds * Stopwatch.Frequency);
             long durationTicks = ticks >= long.MaxValue ? long.MaxValue : (long)ticks;
             long now = Stopwatch.GetTimestamp();
             long endTimestamp = durationTicks > long.MaxValue - now ? long.MaxValue : now + durationTicks;

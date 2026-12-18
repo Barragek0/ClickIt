@@ -19,7 +19,7 @@ namespace ClickIt.Features.Changelog
             foreach (string raw in markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
             {
                 string line = raw.TrimStart();
-                int indent = Math.Min((raw.Length - line.Length) / 2, 4);
+                int indent = SystemMath.Min((raw.Length - line.Length) / 2, 4);
                 if (line.Length == 0)
                 {
                     lines.Add(new ChangelogLine(ChangelogLineKind.Blank, string.Empty, 0, 0, []));

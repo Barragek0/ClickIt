@@ -69,32 +69,32 @@ namespace ClickIt.Core.Runtime
             if (!HostGame.IsPoE2)
             {
                 _state.Runtime.AltarCoroutine = new Coroutine(MainScanForAltarsLogic(), plugin, PluginCoroutineNames.AltarScan, false);
-                _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.AltarCoroutine);
+                _ = CoroutineRuntime.ParallelRunner.Run(_state.Runtime.AltarCoroutine);
                 _state.Runtime.AltarCoroutine.Priority = CoroutinePriority.Normal;
             }
 
             _state.Runtime.AreaBlockedUiRefreshCoroutine = new Coroutine(MainAreaBlockedUiRefreshCoroutine(), plugin, PluginCoroutineNames.BlockedUiRefresh, true);
-            _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.AreaBlockedUiRefreshCoroutine);
+            _ = CoroutineRuntime.ParallelRunner.Run(_state.Runtime.AreaBlockedUiRefreshCoroutine);
             _state.Runtime.AreaBlockedUiRefreshCoroutine.Priority = CoroutinePriority.Normal;
 
             _state.Runtime.ClickLabelCoroutine = new Coroutine(MainClickLabelCoroutine(), plugin, PluginCoroutineNames.ClickLogic, false);
-            _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.ClickLabelCoroutine);
+            _ = CoroutineRuntime.ParallelRunner.Run(_state.Runtime.ClickLabelCoroutine);
             _state.Runtime.ClickLabelCoroutine.Priority = CoroutinePriority.High;
 
             _state.Runtime.ManualUiHoverCoroutine = new Coroutine(MainManualUiHoverClickCoroutine(), plugin, PluginCoroutineNames.ManualUiHover, false);
-            _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.ManualUiHoverCoroutine);
+            _ = CoroutineRuntime.ParallelRunner.Run(_state.Runtime.ManualUiHoverCoroutine);
             _state.Runtime.ManualUiHoverCoroutine.Priority = CoroutinePriority.High;
 
             if (!HostGame.IsPoE2)
             {
                 _state.Runtime.DelveFlareCoroutine = new Coroutine(FlareCoroutine(), plugin, PluginCoroutineNames.DelveFlare, true);
-                _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.DelveFlareCoroutine);
+                _ = CoroutineRuntime.ParallelRunner.Run(_state.Runtime.DelveFlareCoroutine);
                 _state.Runtime.DelveFlareCoroutine.Priority = CoroutinePriority.Normal;
 
             }
 
             _state.Runtime.LinkAutomationCoroutine = new Coroutine(LinkAutomationCoroutine(), plugin, PluginCoroutineNames.LinkAutomation, true);
-            _ = ExileCoreApi.ParallelRunner.Run(_state.Runtime.LinkAutomationCoroutine);
+            _ = CoroutineRuntime.ParallelRunner.Run(_state.Runtime.LinkAutomationCoroutine);
             _state.Runtime.LinkAutomationCoroutine.Priority = CoroutinePriority.Normal;
 
             // Overlay API: owns the per-overlay refresh coroutines (cadence + timing + error routing).

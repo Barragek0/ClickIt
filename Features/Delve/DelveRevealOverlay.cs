@@ -38,7 +38,7 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
     private (GameController? Controller, long Chart, DelveRouteTarget Targets, DelveRouteOptions Options) _tripScope;
     private DelveCombinedRoutePlanner.RememberedStop[] _rememberedStops = [];
     // Chart coordinates survive pan and cell address changes. Only the refresh loop mutates the set.
-    private readonly HashSet<NumVector2> _excludedTargets = [];
+    private readonly HashSet<NumericsVector2> _excludedTargets = [];
     private long _exclusionChartAddress;
     private TargetToggle? _pendingTargetToggle;
     private bool _rightButtonDown;
@@ -67,27 +67,27 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
     internal enum WallApproach { None, North, East, South, West }
 
     internal readonly record struct ChartCell(RectangleF Rect, long[] Links, bool Hidden = true, bool BehindWall = false,
-        NumVector2? Anchor = null, bool HasEncounter = false, bool Explored = false, DelveRouteTarget Target = DelveRouteTarget.None,
+        NumericsVector2? Anchor = null, bool HasEncounter = false, bool Explored = false, DelveRouteTarget Target = DelveRouteTarget.None,
         WallApproach WallSide = WallApproach.None, bool Visited = false, int EncounterKind = 0, bool TimeLostCavern = false,
         bool StonewoodHollow = false, bool AvoidAzurite3 = false)
     {
         internal bool NeedsRouteOverlay => Hidden || BehindWall;
-        internal NumVector2? RouteAnchor => HasEncounter ? Anchor : null;
+        internal NumericsVector2? RouteAnchor => HasEncounter ? Anchor : null;
     }
     internal readonly record struct CellLink(long Start, long End, bool Horizontal);
     internal readonly record struct RouteLines(ScreenLine[] Revealed, ScreenLine[] Target, ScreenLine[] FracturedWalls,
         IReadOnlyDictionary<long, string>? TargetCounts = null, IReadOnlySet<long>? RouteEncounterAddresses = null,
         IReadOnlyDictionary<long, DelveTargetRoutes.Detour>? Detours = null, ScreenLine[][]? LegLines = null,
         CombinedLegDrawing? LegDrawing = null);
-    internal readonly record struct LegStart(NumVector2 Position, int Stop);
+    internal readonly record struct LegStart(NumericsVector2 Position, int Stop);
     internal sealed record CombinedLegDrawing(ScreenLine[][] Lines, LegStart[] Starts);
-    internal readonly record struct ChartMarker(RectangleF Rect, NumVector2 Anchor, DelveNodeIcon Icon, string? HoverText = null,
+    internal readonly record struct ChartMarker(RectangleF Rect, NumericsVector2 Anchor, DelveNodeIcon Icon, string? HoverText = null,
         DelveRouteTarget Target = DelveRouteTarget.None, long Address = 0, bool DrawIcon = true);
-    internal readonly record struct Node(NumVector2 Center, float Radius, DelveNodeIcon Icon,
+    internal readonly record struct Node(NumericsVector2 Center, float Radius, DelveNodeIcon Icon,
         string? HoverText = null, Task<DelveNodeIcon.TextureResult>? TextureFile = null,
         string? RemainingNodeCount = null, bool DrawIcon = true, string? StopOrder = null, string? DetourLabel = null, int Leg = 0,
-        NumVector2? ToggleTarget = null);
-    private sealed record TargetToggle(long ChartAddress, NumVector2 Position);
+        NumericsVector2? ToggleTarget = null);
+    private sealed record TargetToggle(long ChartAddress, NumericsVector2 Position);
     private readonly record struct LegStartLabel(string Text, Vector2 Position, Color Color);
     private sealed record ChartSnapshot(ScreenLine[] Connections, ScreenLine[] TargetRoutes, ScreenLine[] FracturedWalls,
         Node[] Nodes, RectangleF Clip, ScreenLine[][] LegLines, long ChartAddress, LegStartLabel[] LegStarts);
@@ -132,7 +132,7 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
                 cell.Width * _scaleX, cell.Height * _scaleY);
         }
 
-        internal NumVector2 Project(NumVector2 point) => new(
+        internal NumericsVector2 Project(NumericsVector2 point) => new(
             CurrentGrid.X + (point.X - OriginalGrid.X) * _scaleX,
             CurrentGrid.Y + (point.Y - OriginalGrid.Y) * _scaleY);
 
@@ -268,7 +268,7 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
         {
             foreach (LegStart start in drawing.Starts)
             {
-                NumVector2 anchor = projection.Project(start.Position);
+                NumericsVector2 anchor = projection.Project(start.Position);
                 var position = new Vector2(anchor.X, anchor.Y + 10f);
                 if (clip.Contains(anchor.X, anchor.Y) && clip.Contains(position.X, position.Y))
                     legStarts.Add(new LegStartLabel($"#{start.Stop} Start", position, RouteLegColors[(start.Stop - 1) % RouteLegColors.Length]));
@@ -326,7 +326,7 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
 
     internal static RouteLines BuildRouteLines(IReadOnlyDictionary<long, ChartCell> cells, DelveRouteTarget targets,
         bool showTargetCounts = false, DelveRouteOptions routeOptions = default, RectangleF? goalViewport = null,
-        DelveTargetRoutes.DelveRouteDiagnostics? diagnostics = null, IReadOnlySet<NumVector2>? excludedTargets = null,
+        DelveTargetRoutes.DelveRouteDiagnostics? diagnostics = null, IReadOnlySet<NumericsVector2>? excludedTargets = null,
         IReadOnlyList<DelveCombinedRoutePlanner.RememberedStop>? rememberedStops = null)
     {
         const float tolerance = 0.75f;
@@ -424,8 +424,8 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
                 : onTargetRoute
                 ? targetLines
                 : startCell.BehindWall || endCell.BehindWall ? wallLines : connections;
-            NumVector2 start = GetLanePosition(link.Start);
-            NumVector2 end = GetLanePosition(link.End);
+            NumericsVector2 start = GetLanePosition(link.Start);
+            NumericsVector2 end = GetLanePosition(link.End);
 
             int firstSegment = lines.Count;
             if (start.X == end.X || start.Y == end.Y)
@@ -436,16 +436,16 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
             else if (link.Horizontal)
             {
                 float edge = (startCell.Rect.Right + endCell.Rect.Left) * 0.5f;
-                lines.Add(new ScreenLine(start, new NumVector2(edge, start.Y)));
-                lines.Add(new ScreenLine(new NumVector2(edge, start.Y), new NumVector2(edge, end.Y)));
-                lines.Add(new ScreenLine(new NumVector2(edge, end.Y), end));
+                lines.Add(new ScreenLine(start, new NumericsVector2(edge, start.Y)));
+                lines.Add(new ScreenLine(new NumericsVector2(edge, start.Y), new NumericsVector2(edge, end.Y)));
+                lines.Add(new ScreenLine(new NumericsVector2(edge, end.Y), end));
             }
             else
             {
                 float edge = (startCell.Rect.Bottom + endCell.Rect.Top) * 0.5f;
-                lines.Add(new ScreenLine(start, new NumVector2(start.X, edge)));
-                lines.Add(new ScreenLine(new NumVector2(start.X, edge), new NumVector2(end.X, edge)));
-                lines.Add(new ScreenLine(new NumVector2(end.X, edge), end));
+                lines.Add(new ScreenLine(start, new NumericsVector2(start.X, edge)));
+                lines.Add(new ScreenLine(new NumericsVector2(start.X, edge), new NumericsVector2(end.X, edge)));
+                lines.Add(new ScreenLine(new NumericsVector2(end.X, edge), end));
             }
 
             if (layer >= 0 && IsExplored(startCell) && IsExplored(endCell))
@@ -485,10 +485,10 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
         return new RouteLines([.. connections], [.. targetLines], [.. wallLines], counts, routeEncounterAddresses,
             detours, legLines == null ? null : legLines.AsValueEnumerable().Select(static lines => lines.ToArray()).ToArray(), drawing);
 
-        NumVector2 GetLanePosition(long address)
+        NumericsVector2 GetLanePosition(long address)
         {
             var center = cells[address].Rect.Center;
-            return new NumVector2(laneX.GetValueOrDefault(address, center.X), laneY.GetValueOrDefault(address, center.Y));
+            return new NumericsVector2(laneX.GetValueOrDefault(address, center.X), laneY.GetValueOrDefault(address, center.Y));
         }
 
         static bool IsExplored(ChartCell cell) => cell.Visited || cell.Explored;
@@ -586,7 +586,7 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
         {
             long address = anchors[i].Address;
             ChartCell cell = cells[address];
-            NumVector2 anchor = cell.RouteAnchor.GetValueOrDefault();
+            NumericsVector2 anchor = cell.RouteAnchor.GetValueOrDefault();
             positions.Add(address, horizontal
                 ? cell.Rect.Y + cell.Rect.Height * anchor.Y
                 : cell.Rect.X + cell.Rect.Width * anchor.X);
@@ -635,15 +635,15 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
         // The captured graph spans the chart. Allocate for lines in the viewport
         // so a small visible slice does not churn a chart-sized array when panning.
         List<ScreenLine>? visible = null;
-        var clipStart = new NumVector2(clip.Left, clip.Top);
-        var clipEnd = new NumVector2(clip.Right, clip.Bottom);
+        var clipStart = new NumericsVector2(clip.Left, clip.Top);
+        var clipEnd = new NumericsVector2(clip.Right, clip.Bottom);
         for (int i = 0; i < connections.Count; i++)
         {
             ScreenLine connection = connections[i];
-            NumVector2 start = projection.Project(connection.Start);
-            NumVector2 end = projection.Project(connection.End);
-            NumVector2 min = NumVector2.Max(NumVector2.Min(start, end), clipStart);
-            NumVector2 max = NumVector2.Min(NumVector2.Max(start, end), clipEnd);
+            NumericsVector2 start = projection.Project(connection.Start);
+            NumericsVector2 end = projection.Project(connection.End);
+            NumericsVector2 min = NumericsVector2.Max(NumericsVector2.Min(start, end), clipStart);
+            NumericsVector2 max = NumericsVector2.Min(NumericsVector2.Max(start, end), clipEnd);
             if (min.X <= max.X && min.Y <= max.Y && min != max)
                 (visible ??= new List<ScreenLine>(SystemMath.Min(connections.Count, 32))).Add(new ScreenLine(min, max));
         }
@@ -651,15 +651,15 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
         return visible?.ToArray() ?? [];
     }
 
-    internal static NumVector2? NormalizeAnchor(NumVector2 position, float width, float height)
+    internal static NumericsVector2? NormalizeAnchor(NumericsVector2 position, float width, float height)
     {
         // These default values occur on both named and unnamed cells with no usable layout anchor.
-        if (position == new NumVector2(27, 27)
+        if (position == new NumericsVector2(27, 27)
             || !(position.X > 0 && position.X < width && position.Y > 0 && position.Y < height)
             || !float.IsFinite(width) || !float.IsFinite(height))
             return null;
 
-        return new NumVector2(position.X / width, position.Y / height);
+        return new NumericsVector2(position.X / width, position.Y / height);
     }
 
     private static WallApproach ReadWallApproach(object? feature)
@@ -682,7 +682,7 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
     internal static Node[] BuildMarkers(ChartMarker[] markers, RectangleF clip, ChartProjection projection,
         bool revealFullMap = true, DelveRouteTarget targets = DelveRouteTarget.None,
         IReadOnlyDictionary<long, string>? targetCounts = null, IReadOnlySet<long>? routeEncounterAddresses = null,
-        IReadOnlyDictionary<long, DelveTargetRoutes.Detour>? detours = null, IReadOnlySet<NumVector2>? excludedTargets = null)
+        IReadOnlyDictionary<long, DelveTargetRoutes.Detour>? detours = null, IReadOnlySet<NumericsVector2>? excludedTargets = null)
     {
         if (markers.Length == 0)
             return [];
@@ -694,7 +694,7 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
         {
             ChartMarker marker = markers[i];
             bool selected = (marker.Target & targets) != 0;
-            NumVector2? toggleTarget = selected && excludedTargets != null ? new NumVector2(marker.Rect.X, marker.Rect.Y) : null;
+            NumericsVector2? toggleTarget = selected && excludedTargets != null ? new NumericsVector2(marker.Rect.X, marker.Rect.Y) : null;
             string? remaining = selected ? targetCounts?.GetValueOrDefault(marker.Address) : null;
             bool isDetour = detours?.ContainsKey(marker.Address) == true;
             if ((!revealFullMap && !selected && routeEncounterAddresses?.Contains(marker.Address) != true)
@@ -702,7 +702,7 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
                 continue;
 
             RectangleF rect = projection.Project(marker.Rect);
-            var anchor = new NumVector2(rect.X + rect.Width * marker.Anchor.X,
+            var anchor = new NumericsVector2(rect.X + rect.Width * marker.Anchor.X,
                 rect.Y + rect.Height * (marker.Anchor.Y - 0.06f) - MarkerLiftPixels);
             float radius = MathF.Min(SystemMath.Min(rect.Width, rect.Height) * 0.42f, 32f) * zoomCorrection;
             if (clip.Contains(anchor.X - radius, anchor.Y - radius) && clip.Contains(anchor.X + radius, anchor.Y + radius))
@@ -812,7 +812,7 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
         if (snapshot.Nodes.Length > 0)
         {
             SystemDrawingPoint cursor = Mouse.GetCursorPosition();
-            var mouse = new NumVector2(cursor.X - ctx.WindowArea.X, cursor.Y - ctx.WindowArea.Y);
+            var mouse = new NumericsVector2(cursor.X - ctx.WindowArea.X, cursor.Y - ctx.WindowArea.Y);
             if (snapshot.Clip.Contains(mouse.X, mouse.Y) && FindHoveredNode(snapshot.Nodes, mouse) is { } hovered)
             {
                 if (rightClicked && hovered.ToggleTarget is { } position
@@ -833,7 +833,7 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
     internal static Vector2 PositionRemainingNodeCount(Node node, float textHeight)
         => new(node.Center.X, node.Center.Y + node.Radius - textHeight - 2f);
 
-    internal static (Vector2 Position, FontAlign Align) PositionHoverTooltip(NumVector2 cursor, RectangleF clip, float textHeight)
+    internal static (Vector2 Position, FontAlign Align) PositionHoverTooltip(NumericsVector2 cursor, RectangleF clip, float textHeight)
     {
         bool nearRight = cursor.X > clip.Center.X;
         // Leave room for the text and its shadow, even at the top edge of the chart.
@@ -841,7 +841,7 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
             nearRight ? FontAlign.Right : FontAlign.Left);
     }
 
-    internal static Node? FindHoveredNode(Node[] nodes, NumVector2 cursor)
+    internal static Node? FindHoveredNode(Node[] nodes, NumericsVector2 cursor)
     {
         float nearest = float.PositiveInfinity;
         Node? hovered = null;
@@ -851,7 +851,7 @@ internal sealed partial class DelveRevealOverlay(Func<string> getConfigDirectory
                 || MathF.Abs(cursor.Y - node.Center.Y) > node.Radius)
                 continue;
 
-            float distance = NumVector2.DistanceSquared(cursor, node.Center);
+            float distance = NumericsVector2.DistanceSquared(cursor, node.Center);
             if (distance < nearest)
             {
                 nearest = distance;

@@ -2,7 +2,7 @@ namespace ClickIt.Features.Skills;
 
 internal sealed class MonsterDistancePreviewOverlay : IOverlay
 {
-    private sealed record PlayerPosition(System.Numerics.Vector3 Center, long TimestampMs);
+    private sealed record PlayerPosition(NumericsVector3 Center, long TimestampMs);
     private PlayerPosition? _playerPosition;
 
     public string Name => "MonsterDistancePreview";
@@ -27,10 +27,10 @@ internal sealed class MonsterDistancePreviewOverlay : IOverlay
                 Volatile.Write(ref _playerPosition, null);
                 return;
             }
-            NumVector2 grid = player.GetClickItGridPosition();
+            NumericsVector2 grid = player.GetClickItGridPosition();
             float z = player.GetClickItWorldPosition().Z;
             const float scale = 1f / PoeMapExtension.WorldToGridConversion;
-            Volatile.Write(ref _playerPosition, new PlayerPosition(new System.Numerics.Vector3(grid.X * scale, grid.Y * scale, z), Environment.TickCount64));
+            Volatile.Write(ref _playerPosition, new PlayerPosition(new NumericsVector3(grid.X * scale, grid.Y * scale, z), Environment.TickCount64));
         }
         catch
         {

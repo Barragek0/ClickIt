@@ -119,11 +119,11 @@ namespace ClickIt.UI.Settings
             uint color = ImGui.GetColorU32(ImGuiCol.TextDisabled);
             float middle = (top + bottom) * 0.5f;
             float textWidth = ImGui.CalcTextSize(label).X;
-            drawList.AddLine(new NumVector2(x, top), new NumVector2(x, bottom), color, 1f);
-            drawList.AddLine(new NumVector2(x, top), new NumVector2(x + 7f, top), color, 1f);
-            drawList.AddLine(new NumVector2(x, bottom), new NumVector2(x + 7f, bottom), color, 1f);
-            drawList.AddLine(new NumVector2(x - 5f, middle), new NumVector2(x, middle), color, 1f);
-            drawList.AddText(new NumVector2(x - textWidth - 9f, middle - (ImGui.GetTextLineHeight() * 0.5f)), color, label);
+            drawList.AddLine(new NumericsVector2(x, top), new NumericsVector2(x, bottom), color, 1f);
+            drawList.AddLine(new NumericsVector2(x, top), new NumericsVector2(x + 7f, top), color, 1f);
+            drawList.AddLine(new NumericsVector2(x, bottom), new NumericsVector2(x + 7f, bottom), color, 1f);
+            drawList.AddLine(new NumericsVector2(x - 5f, middle), new NumericsVector2(x, middle), color, 1f);
+            drawList.AddText(new NumericsVector2(x - textWidth - 9f, middle - (ImGui.GetTextLineHeight() * 0.5f)), color, label);
         }
 
         internal static void DrawInlineTooltip(string tooltip)
@@ -150,7 +150,7 @@ namespace ClickIt.UI.Settings
             }
         }
 
-        internal static bool DrawSelectableText(string label, bool selected, ImGuiSelectableFlags flags, Vector4 textColor, NumVector2 size)
+        internal static bool DrawSelectableText(string label, bool selected, ImGuiSelectableFlags flags, Vector4 textColor, NumericsVector2 size)
         {
             ImGui.PushStyleColor(ImGuiCol.Text, textColor);
             bool clicked = ImGui.Selectable(label, selected, flags, size);
@@ -233,7 +233,7 @@ namespace ClickIt.UI.Settings
 
         private static unsafe float DrawWord(ImDrawListPtr drawList, ImFontPtr font, float fontSize, float x, float y, Vector4 color, string word)
         {
-            drawList.AddText(font, fontSize, new NumVector2(x, y), ImGui.GetColorU32(color), word);
+            drawList.AddText(font, fontSize, new NumericsVector2(x, y), ImGui.GetColorU32(color), word);
             return x + ImGui.CalcTextSize(word).X;
         }
 

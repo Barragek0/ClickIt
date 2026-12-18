@@ -7,9 +7,9 @@ namespace ClickIt.Tests.Features.Click
         [TestCategory("Regression")]
         public void ExpeditionManualClick_RechecksActionVisibilityBoundsAndSetting()
         {
-            var action = new global::ClickIt.Tests.Features.Click.Interaction.LabelClickPointResolverTests.ExpeditionElementProbe { Rect = new RectangleF(100, 120, 40, 20) };
-            var section = new global::ClickIt.Tests.Features.Click.Interaction.LabelClickPointResolverTests.ExpeditionElementProbe { Children = [action] };
-            var root = new global::ClickIt.Tests.Features.Click.Interaction.LabelClickPointResolverTests.ExpeditionElementProbe { Children = [null, null, section] };
+            var action = new LabelClickPointResolverTests.ExpeditionElementProbe { Rect = new RectangleF(100, 120, 40, 20) };
+            var section = new LabelClickPointResolverTests.ExpeditionElementProbe { Children = [action] };
+            var root = new LabelClickPointResolverTests.ExpeditionElementProbe { Children = [null, null, section] };
             var label = new LabelProbe { Label = root, ItemOnGround = EntityProbeFactory.Create(path: "Metadata/Terrain/Expedition2/Expedition2Encounter") };
             var settings = new ClickItSettings();
             var service = CreateService(request => request.CanDispatchClick?.Invoke() != false,
@@ -261,7 +261,7 @@ namespace ClickIt.Tests.Features.Click
                 request.CanDispatchClick.Should().NotBeNull();
                 request.CanDispatchClick!().Should().BeTrue();
                 if (moveWithZeroForce)
-                    ((EntityProbe)shard).PosNum = new System.Numerics.Vector3(3, 5, 0);
+                    ((EntityProbe)shard).PosNum = new NumericsVector3(3, 5, 0);
                 else
                     magnetic.Force = 1;
                 return request.CanDispatchClick();

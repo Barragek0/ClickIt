@@ -53,7 +53,7 @@ namespace ClickIt.Features.Click.Interaction
 
         internal static RectangleF GetVirtualScreenBounds()
         {
-            System.Drawing.Rectangle vs = SystemInformation.VirtualScreen;
+            SystemDrawingRectangle vs = SystemInformation.VirtualScreen;
             return new RectangleF(vs.Left, vs.Top, vs.Width, vs.Height);
         }
 

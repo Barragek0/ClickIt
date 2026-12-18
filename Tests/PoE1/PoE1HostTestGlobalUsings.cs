@@ -19,7 +19,6 @@ global using FilesInMemoryMetamorph = ExileCore.PoEMemory.FilesInMemory.Metamorp
 global using FilesInMemorySanctum = ExileCore.PoEMemory.FilesInMemory.Sanctum;
 global using FilesInMemoryUltimatum = ExileCore.PoEMemory.FilesInMemory.Ultimatum;
 global using FilesInMemoryVillage = ExileCore.PoEMemory.FilesInMemory.Village;
-global using PoEMemoryMemoryObjects = ExileCore.PoEMemory.MemoryObjects;
 global using MemoryObjectsAncestor = ExileCore.PoEMemory.MemoryObjects.Ancestor;
 global using MemoryObjectsHeist = ExileCore.PoEMemory.MemoryObjects.Heist;
 global using MemoryObjectsMetamorph = ExileCore.PoEMemory.MemoryObjects.Metamorph;

@@ -8,11 +8,11 @@ namespace ClickIt.Tests.Shared.Features.Changelog
         public void WaitsForUpdaterAndInitializesAccordingToManagedEntry()
         {
             var settings = new ClickItSettings();
-            global::ClickIt.Features.Changelog.ChangelogPreference.TryInitialize(settings,
-                global::ClickIt.Features.Changelog.UpdaterAvailability.Waiting).Should().BeFalse();
+            ChangelogPreference.TryInitialize(settings,
+                UpdaterAvailability.Waiting).Should().BeFalse();
             settings.ChangelogPreferenceInitialized.Should().BeFalse();
-            global::ClickIt.Features.Changelog.ChangelogPreference.TryInitialize(settings,
-                global::ClickIt.Features.Changelog.UpdaterAvailability.Managed).Should().BeTrue();
+            ChangelogPreference.TryInitialize(settings,
+                UpdaterAvailability.Managed).Should().BeTrue();
             settings.ChangelogPreferenceInitialized.Should().BeTrue();
             settings.ShowChangelogOnUpdate.Value.Should().BeTrue();
         }
@@ -25,9 +25,9 @@ namespace ClickIt.Tests.Shared.Features.Changelog
             {
                 var settings = new ClickItSettings { ChangelogPreferenceInitialized = true };
                 settings.ShowChangelogOnUpdate.Value = enabled;
-                foreach (var availability in Enum.GetValues<global::ClickIt.Features.Changelog.UpdaterAvailability>())
+                foreach (var availability in Enum.GetValues<UpdaterAvailability>())
                 {
-                    global::ClickIt.Features.Changelog.ChangelogPreference.TryInitialize(settings, availability).Should().BeTrue();
+                    ChangelogPreference.TryInitialize(settings, availability).Should().BeTrue();
                     settings.ShowChangelogOnUpdate.Value.Should().Be(enabled);
                 }
             }
@@ -38,8 +38,8 @@ namespace ClickIt.Tests.Shared.Features.Changelog
         public void DefaultsOffWithoutUpdaterAndRoundTripsAcknowledgement()
         {
             var settings = new ClickItSettings();
-            global::ClickIt.Features.Changelog.ChangelogPreference.TryInitialize(settings,
-                global::ClickIt.Features.Changelog.UpdaterAvailability.Unavailable).Should().BeTrue();
+            ChangelogPreference.TryInitialize(settings,
+                UpdaterAvailability.Unavailable).Should().BeTrue();
             settings.ShowChangelogOnUpdate.Value.Should().BeFalse();
             settings.ChangelogAcknowledgedRelease = "v4.1.0";
             settings.ChangelogAcknowledgedPublishedAt = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);

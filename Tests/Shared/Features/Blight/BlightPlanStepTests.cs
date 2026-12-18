@@ -4,7 +4,7 @@ namespace ClickIt.Tests.Features.Blight;
 public class BlightPlanStepTests
 {
     private static BlightPlanStep Step(BlightPlanAction action, int targetLevel)
-        => new(action, NumVector2.Zero, BlightTowerType.Chilling, targetLevel);
+        => new(action, NumericsVector2.Zero, BlightTowerType.Chilling, targetLevel);
 
     [TestMethod]
     public void ActionLabel_BuildStep_IsBuild()

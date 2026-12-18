@@ -406,7 +406,7 @@ namespace ClickIt.Tests.Features.Strongboxes
             overlay.Refresh(CreateRefreshContext(settings, labels, window));
             object holder = typeof(StrongboxOverlay).GetField("_snapshot", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(overlay)!;
             PropertyInfo current = holder.GetType().GetProperty("Current")!;
-            var original = (System.Collections.IList)current.GetValue(holder)!;
+            var original = (IList)current.GetValue(holder)!;
             original.Count.Should().Be(1);
 
             overlay.Refresh(CreateRefreshContext(settings, labels, window));
@@ -414,7 +414,7 @@ namespace ClickIt.Tests.Features.Strongboxes
             chest.IsLocked = true;
             overlay.Refresh(CreateRefreshContext(settings, labels, window));
 
-            var updated = (System.Collections.IList)current.GetValue(holder)!;
+            var updated = (IList)current.GetValue(holder)!;
             updated.Should().NotBeSameAs(original);
             PropertyInfo locked = original[0]!.GetType().GetProperty("IsLocked")!;
             ((bool)locked.GetValue(original[0])!).Should().BeFalse();

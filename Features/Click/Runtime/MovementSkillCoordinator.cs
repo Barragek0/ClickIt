@@ -99,7 +99,7 @@ namespace ClickIt.Features.Click.Runtime
             if (!Mouse.DisableNativeInput)
             {
                 Vector2 position = castPoint;
-                if (!DispatchInput(() => Input.SetCursorPos(new NumVector2(position.X, position.Y)), canContinueMovement))
+                if (!DispatchInput(() => Input.SetCursorPos(new NumericsVector2(position.X, position.Y)), canContinueMovement))
                     return false;
                 ClickPipelineTiming.Sleep(10);
             }

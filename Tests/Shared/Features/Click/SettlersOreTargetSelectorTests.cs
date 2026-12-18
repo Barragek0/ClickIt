@@ -36,7 +36,7 @@ namespace ClickIt.Tests.Features.Click
             isTargetable.Should().BeTrue();
             type.Should().Be(EntityType.Monster);
             distancePlayer.Should().Be(15f);
-            gridPos.Should().Be(new System.Numerics.Vector2(6f, 9f));
+            gridPos.Should().Be(new NumericsVector2(6f, 9f));
         }
 
         [TestMethod]

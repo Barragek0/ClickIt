@@ -22,7 +22,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
     private CurrencyWarning? _warning;
 
     internal enum UpgradeStep { Wait, Open, Identify, Scour, Alchemy, Chaos }
-    internal readonly record struct PlayerStationaryObservation(NumVector2? Anchor, long Since, long LastSampleAt);
+    internal readonly record struct PlayerStationaryObservation(NumericsVector2? Anchor, long Since, long LastSampleAt);
 
     private readonly record struct PendingUpgrade(UpgradeStep LastClick, long CheckAfter, int? WisdomBefore, bool StartedNormal);
     private readonly record struct PendingReroll(UpgradeStep LastClick, long CheckAfter, string? PreviousText, int? CurrencyBefore);
@@ -199,7 +199,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
                 UpgradeStep.Alchemy => LabelActionButtons.OrbOfAlchemy,
                 _ => throw new InvalidOperationException($"Unexpected Harvest currency step: {action}"),
             };
-            NumVector2? playerBaseline = ReadPlayerGridPos(gameController);
+            NumericsVector2? playerBaseline = ReadPlayerGridPos(gameController);
             if (playerBaseline == null)
                 return ClickLabelInteractionService.LabelActionResult.Unavailable;
 
@@ -313,7 +313,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
         if (!IsPlayerStationaryForCrafting(gameController))
             return true;
 
-        NumVector2? playerBaseline = ReadPlayerGridPos(gameController);
+        NumericsVector2? playerBaseline = ReadPlayerGridPos(gameController);
         if (playerBaseline == null)
             return true;
 
@@ -347,14 +347,14 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
     /// The player's grid position, or null when it cannot be read. Null is treated as "not still" by
     /// <see cref="IsPlayerStillAt"/>, so an unreadable boundary never grants a click.
     /// </summary>
-    private static NumVector2? ReadPlayerGridPos(GameController? gameController)
+    private static NumericsVector2? ReadPlayerGridPos(GameController? gameController)
     {
         try
         {
             if (gameController?.Player == null)
                 return null;
 
-            NumVector2 position = gameController.Player.GetClickItGridPosition();
+            NumericsVector2 position = gameController.Player.GetClickItGridPosition();
             return float.IsFinite(position.X) && float.IsFinite(position.Y) ? position : null;
         }
         catch
@@ -372,7 +372,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
     }
 
     internal static PlayerStationaryObservation ObservePlayerPosition(
-        PlayerStationaryObservation previous, NumVector2? current, long now)
+        PlayerStationaryObservation previous, NumericsVector2? current, long now)
     {
         if (current is not { } position
             || previous.Anchor is not { } anchor
@@ -400,7 +400,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
     /// caller samples the baseline once per tick and re-asks as often as it likes, so the answer cannot drift just
     /// because it was asked again.
     /// </summary>
-    internal static bool IsPlayerStillAt(NumVector2? current, NumVector2? baseline)
+    internal static bool IsPlayerStillAt(NumericsVector2? current, NumericsVector2? baseline)
         => current is { } now
             && baseline is { } then
             && MathF.Abs(now.X - then.X) <= PlayerStillThreshold
@@ -537,45 +537,45 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
         {
             if (additionalRareTier3SacredFauna)
             {
-                var faunaCount = System.Text.RegularExpressions.Regex.Match(line,
+                var faunaCount = Regex.Match(line,
                     @"^Spawns\s+(\d+)\s+additional\s+Rare\s+Tier\s+3\s+Sacred\s+Fauna$",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                 if (faunaCount.Success && int.TryParse(faunaCount.Groups[1].Value, out int faunaCountValue)
-                    && faunaCountValue >= Math.Clamp(minAdditionalRareTier3SacredFauna, 2, 6))
+                    && faunaCountValue >= SystemMath.Clamp(minAdditionalRareTier3SacredFauna, 2, 6))
                     return true;
             }
             if (rareFaunaChance)
             {
-                var rareChance = System.Text.RegularExpressions.Regex.Match(line,
+                var rareChance = Regex.Match(line,
                     @"^Sacred\s+Fauna\s+have\s+(\d+)\s*%\s+increased\s+chance\s+to\s+be\s+Rare$",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                 if (rareChance.Success && int.TryParse(rareChance.Groups[1].Value, out int chance)
-                    && chance >= Math.Clamp(minRareFaunaChance, 50, 150))
+                    && chance >= SystemMath.Clamp(minRareFaunaChance, 50, 150))
                     return true;
             }
             if (lifeforce)
             {
-                var quantity = System.Text.RegularExpressions.Regex.Match(line,
+                var quantity = Regex.Match(line,
                     @"^Sacred\s+Fauna\s+drop\s+(\d+)\s*%\s+increased\s+Quantity\s+of\s+Lifeforce\s*$",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-                if (quantity.Success && int.TryParse(quantity.Groups[1].Value, out int value) && value >= Math.Clamp(minLifeforce, 50, 150))
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                if (quantity.Success && int.TryParse(quantity.Groups[1].Value, out int value) && value >= SystemMath.Clamp(minLifeforce, 50, 150))
                     return true;
             }
-            if (duplicated && System.Text.RegularExpressions.Regex.IsMatch(line,
+            if (duplicated && Regex.IsMatch(line,
                 @"^Items\s+dropped\s+by\s+Sacred\s+Fauna\s+are\s+Duplicated\s*$",
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
                 return true;
-            var match = System.Text.RegularExpressions.Regex.Match(line,
+            var match = Regex.Match(line,
                 @"^Tier\s*3\s+Sacred\s+Fauna\s+drop\s+(\d+|an)\s+additional\s+(Stacked\s+Decks?|Threads?|Currency\s+Items?|Unique\s+Items?)\s*$",
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             if (!match.Success)
                 continue;
             int count = string.Equals(match.Groups[1].Value, "an", StringComparison.OrdinalIgnoreCase)
                 ? 1 : int.TryParse(match.Groups[1].Value, out int parsed) ? parsed : 0;
             string target = match.Groups[2].Value;
-            if (target.StartsWith("Stacked", StringComparison.OrdinalIgnoreCase) ? decks && count >= Math.Clamp(minDecks, 1, 3)
-                : target.StartsWith("Thread", StringComparison.OrdinalIgnoreCase) ? threads && count >= Math.Clamp(minThreads, 1, 3)
-                : target.StartsWith("Currency", StringComparison.OrdinalIgnoreCase) ? currency && count >= Math.Clamp(minCurrency, 1, 4)
+            if (target.StartsWith("Stacked", StringComparison.OrdinalIgnoreCase) ? decks && count >= SystemMath.Clamp(minDecks, 1, 3)
+                : target.StartsWith("Thread", StringComparison.OrdinalIgnoreCase) ? threads && count >= SystemMath.Clamp(minThreads, 1, 3)
+                : target.StartsWith("Currency", StringComparison.OrdinalIgnoreCase) ? currency && count >= SystemMath.Clamp(minCurrency, 1, 4)
                 : unique && count >= 1)
                 return true;
         }
@@ -645,7 +645,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
             else if (!alchemyOnly && path.EndsWith("/Currency/CurrencyIdentification", StringComparison.OrdinalIgnoreCase))
             {
                 hasWisdom = true;
-                if (DynamicAccess.TryGetComponent<StackComponent>(item, out StackComponent? stack)
+                if (DynamicAccess.TryGetComponent(item, out StackComponent? stack)
                     && DynamicAccess.TryGetDynamicValue(stack, static component => component.Size, out object? size)
                     && size is int count && count > 0)
                     wisdom += count;
@@ -657,7 +657,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
             else if (!alchemyOnly && path.EndsWith("/Currency/CurrencyRerollRare", StringComparison.OrdinalIgnoreCase))
             {
                 chaos = true;
-                if (DynamicAccess.TryGetComponent<StackComponent>(item, out StackComponent? stack)
+                if (DynamicAccess.TryGetComponent(item, out StackComponent? stack)
                     && DynamicAccess.TryGetDynamicValue(stack, static component => component.Size, out object? size)
                     && size is int count && count > 0)
                     chaosCount += count;

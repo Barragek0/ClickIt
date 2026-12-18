@@ -1,4 +1,3 @@
-using ClickIt.Core.Runtime.Scheduling;
 
 namespace ClickIt.Tests.Core.Runtime
 {

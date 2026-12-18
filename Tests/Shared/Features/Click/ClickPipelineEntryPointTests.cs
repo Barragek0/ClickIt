@@ -4,7 +4,7 @@ namespace ClickIt.Tests.Features.Click;
 [TestClass]
 public class ClickPipelineEntryPointTests
 {
-    private static readonly Type PortType = typeof(global::ClickIt.Features.Click.ClickAutomationPort);
+    private static readonly Type PortType = typeof(ClickAutomationPort);
 
     [TestMethod]
     public void Port_ExposesRuntimeClickEntryPoints()

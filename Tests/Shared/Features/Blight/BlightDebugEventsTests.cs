@@ -1,4 +1,3 @@
-using ClickIt.Features.Blight.Debug;
 
 namespace ClickIt.Tests.Features.Blight;
 

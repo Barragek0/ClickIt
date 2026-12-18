@@ -115,7 +115,7 @@ internal sealed class ContingencyPlanAutomationService(ClickItSettings settings,
 
     private static bool IsPlayerBuffAbsent(Entity? player)
     {
-        if (player == null || !player.IsValid || !DynamicAccess.TryGetComponent<Buffs>(player, out Buffs? buffs) || buffs == null)
+        if (player == null || !player.IsValid || !DynamicAccess.TryGetComponent(player, out Buffs? buffs) || buffs == null)
             return false;
         List<Buff>? activeBuffs = buffs.BuffsList;
         return activeBuffs != null && IsBuffAbsent(activeBuffs.Select(static buff => buff?.Name));

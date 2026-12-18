@@ -178,7 +178,7 @@ namespace ClickIt.UI.Settings.Panels
                     float labelWidth = ImGui.CalcTextSize("AND").X;
                     float bracketIndent = (labelWidth * 2f) + 48f;
                     ImGui.Indent(bracketIndent);
-                    NumVector2 start = ImGui.GetCursorScreenPos();
+                    NumericsVector2 start = ImGui.GetCursorScreenPos();
                     DrawVaalPercent("Life", _settings.VaalMoltenShellLifeEnabled, _settings.VaalMoltenShellLifePercent);
                     DrawVaalPercent("Energy Shield", _settings.VaalMoltenShellEnergyShieldEnabled, _settings.VaalMoltenShellEnergyShieldPercent);
                     float thresholdsBottom = ImGui.GetItemRectMax().Y;
@@ -210,7 +210,7 @@ namespace ClickIt.UI.Settings.Panels
             SettingsUiRenderHelpers.DrawToggleNodeControl("Enable##ContingencyPlanEnabled", _settings.ContingencyPlanEnabled, "If no monster conditions are enabled, Contingency Plan will not be used.");
             float indent = ImGui.CalcTextSize("OR").X + 24f;
             ImGui.Indent(indent);
-            NumVector2 start = ImGui.GetCursorScreenPos();
+            NumericsVector2 start = ImGui.GetCursorScreenPos();
             DrawMonsterRule("Contingency", "Magic", _settings.ContingencyPlanMagicEnabled, _settings.ContingencyPlanMagicCount, _settings.ContingencyPlanMagicDistance);
             DrawMonsterRule("Contingency", "Rare", _settings.ContingencyPlanRareEnabled, _settings.ContingencyPlanRareCount, _settings.ContingencyPlanRareDistance);
             DrawMonsterRule("Contingency", "Unique", _settings.ContingencyPlanUniqueEnabled, _settings.ContingencyPlanUniqueCount, _settings.ContingencyPlanUniqueDistance);

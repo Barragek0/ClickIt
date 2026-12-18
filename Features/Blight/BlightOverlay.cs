@@ -28,8 +28,8 @@ namespace ClickIt.Features.Blight
 
         private BlightPlan? _pendingNumbersPlan;
         private int _pendingNumbersCursor = -1;
-        private Dictionary<NumVector2, List<int>>? _pendingNumbersByPosition;
-        private Dictionary<NumVector2, List<string>>? _pendingNumberTextsByPosition;
+        private Dictionary<NumericsVector2, List<int>>? _pendingNumbersByPosition;
+        private Dictionary<NumericsVector2, List<string>>? _pendingNumberTextsByPosition;
         // Grid cells that already drew a tower dot this frame, so overlapping dots never stack.
         private readonly HashSet<(int X, int Y)> _drawnDotKeys = [];
         // Grid cells that already drew a pathway arrow this frame, so overlapping lane arrows never stack.
@@ -46,7 +46,7 @@ namespace ClickIt.Features.Blight
         private LaneCoverageResult[]? _labelCacheCoverage;
         private IBlightTowerStrategy? _labelCacheStrategy;
         private string?[]? _labelCacheText;
-        private System.Numerics.Vector3[]? _labelCacheWorld;
+        private NumericsVector3[]? _labelCacheWorld;
         private bool[]? _labelCacheUnassigned;
 
         internal BlightOverlay(BlightService blightService)
@@ -89,8 +89,8 @@ namespace ClickIt.Features.Blight
             Camera Camera,
             Size2F WindowSize,
             bool LargeMapOpen,
-            NumVector2 PlayerGrid,
-            NumVector2 LargeMapCenter,
+            NumericsVector2 PlayerGrid,
+            NumericsVector2 LargeMapCenter,
             float LargeMapScale);
 
         public void Draw(OverlayRenderContext ctx)
@@ -108,8 +108,8 @@ namespace ClickIt.Features.Blight
                 camera,
                 windowSize,
                 largeMap?.IsVisible ?? false,
-                ctx.GameController?.Player?.GetClickItGridPosition() ?? new NumVector2(),
-                largeMap?.MapCenter ?? new NumVector2(),
+                ctx.GameController?.Player?.GetClickItGridPosition() ?? new NumericsVector2(),
+                largeMap?.MapCenter ?? new NumericsVector2(),
                 largeMap?.MapScale ?? 1f);
 
             DrawIconPathways(rctx, ctx.DrawQueue);
@@ -156,7 +156,7 @@ namespace ClickIt.Features.Blight
 
                 if (ctx.LargeMapOpen && dotsMap)
                 {
-                    NumVector2 mapCenter = ProjectGridToLargeMap(ctx.PlayerGrid, ctx.LargeMapCenter, ctx.LargeMapScale, ft.WorldPosition);
+                    NumericsVector2 mapCenter = ProjectGridToLargeMap(ctx.PlayerGrid, ctx.LargeMapCenter, ctx.LargeMapScale, ft.WorldPosition);
                     float mapRadius = TowerDotRadius * ctx.LargeMapScale;
                     DrawTowerDot(queue, mapCenter, mapRadius, ft, hasTower, strategy);
 
@@ -167,7 +167,7 @@ namespace ClickIt.Features.Blight
                 // In-world: project WORLD (PosNum) with a screen-space radius; restored foundations have no WorldPos3 and draw only on the map.
                 if (dotsGame && ft.WorldPos3 is { } worldPos && BlightHelpers.IsWorldPosOnScreen(ctx.Camera, ctx.WindowSize, worldPos))
                 {
-                    NumVector2 screenCenter = ctx.Camera.WorldToScreen(worldPos);
+                    NumericsVector2 screenCenter = ctx.Camera.WorldToScreen(worldPos);
                     float screenRadius = ScreenRadiusForWorldDot(ctx.Camera, worldPos, BlightHelpers.GridToWorldRadius(TowerDotRadius));
                     DrawTowerDot(queue, screenCenter, screenRadius, ft, hasTower, strategy);
 
@@ -186,7 +186,7 @@ namespace ClickIt.Features.Blight
         internal static Color LaneColorFor(LaneCoverageResult segment, IBlightTowerStrategy strategy)
             => BlightCoverageFlags.GetLaneColor(segment, strategy);
 
-        private static void DrawTowerDot(DeferredDrawQueue queue, NumVector2 center, float radius, BlightCachedTower ft, bool hasTower, IBlightTowerStrategy strategy)
+        private static void DrawTowerDot(DeferredDrawQueue queue, NumericsVector2 center, float radius, BlightCachedTower ft, bool hasTower, IBlightTowerStrategy strategy)
         {
             Color dotColor = hasTower
                 ? strategy.GetFoundationColour(hasTower: true, ft.TowerType)
@@ -194,7 +194,7 @@ namespace ClickIt.Features.Blight
             queue.EnqueueFilledScreenDisc(center, radius, dotColor, TowerDotSegments);
         }
 
-        private static void DrawScreenRing(DeferredDrawQueue queue, NumVector2 center, float radius, int thickness, Color color)
+        private static void DrawScreenRing(DeferredDrawQueue queue, NumericsVector2 center, float radius, int thickness, Color color)
         {
             const int segments = 24;
             for (int i = 0; i < segments; i++)
@@ -202,18 +202,18 @@ namespace ClickIt.Features.Blight
                 float a0 = MathF.PI * 2f * i / segments;
                 float a1 = MathF.PI * 2f * (i + 1) / segments;
                 queue.EnqueueLine(
-                    new NumVector2(center.X + (MathF.Cos(a0) * radius), center.Y + (MathF.Sin(a0) * radius)),
-                    new NumVector2(center.X + (MathF.Cos(a1) * radius), center.Y + (MathF.Sin(a1) * radius)),
+                    new NumericsVector2(center.X + (MathF.Cos(a0) * radius), center.Y + (MathF.Sin(a0) * radius)),
+                    new NumericsVector2(center.X + (MathF.Cos(a1) * radius), center.Y + (MathF.Sin(a1) * radius)),
                     thickness,
                     color);
             }
         }
 
-        private static float ScreenRadiusForWorldDot(Camera camera, System.Numerics.Vector3 worldCenter, float worldRadius)
+        private static float ScreenRadiusForWorldDot(Camera camera, NumericsVector3 worldCenter, float worldRadius)
         {
-            NumVector2 c = camera.WorldToScreen(worldCenter);
-            NumVector2 px = camera.WorldToScreen(new System.Numerics.Vector3(worldCenter.X + worldRadius, worldCenter.Y, worldCenter.Z));
-            NumVector2 py = camera.WorldToScreen(new System.Numerics.Vector3(worldCenter.X, worldCenter.Y + worldRadius, worldCenter.Z));
+            NumericsVector2 c = camera.WorldToScreen(worldCenter);
+            NumericsVector2 px = camera.WorldToScreen(new NumericsVector3(worldCenter.X + worldRadius, worldCenter.Y, worldCenter.Z));
+            NumericsVector2 py = camera.WorldToScreen(new NumericsVector3(worldCenter.X, worldCenter.Y + worldRadius, worldCenter.Z));
             return ((px - c).Length() + (py - c).Length()) * 0.5f;
         }
 
@@ -225,26 +225,26 @@ namespace ClickIt.Features.Blight
 
         private const int CurrentStepRingThickness = 2;
 
-        private static void DrawTextWithShadow(DeferredDrawQueue queue, string text, NumVector2 pos, Color color, FontAlign align)
+        private static void DrawTextWithShadow(DeferredDrawQueue queue, string text, NumericsVector2 pos, Color color, FontAlign align)
         {
             queue.EnqueueText(text, new Vector2(pos.X + 1f, pos.Y + 1f), Color.Black, 0, align);
             queue.EnqueueText(text, new Vector2(pos.X, pos.Y), color, 0, align);
         }
 
-        private static NumVector2 ProjectGridToLargeMap(NumVector2 playerGrid, NumVector2 mapCenter, float mapScale, NumVector2 gridPos)
+        private static NumericsVector2 ProjectGridToLargeMap(NumericsVector2 playerGrid, NumericsVector2 mapCenter, float mapScale, NumericsVector2 gridPos)
         {
             float dx = gridPos.X - playerGrid.X;
             float dy = gridPos.Y - playerGrid.Y;
 
-            return new NumVector2(
+            return new NumericsVector2(
                 mapCenter.X + (mapScale * ((dx - dy) * SubMap.CameraAngleCos)),
                 mapCenter.Y + (mapScale * (-(dx + dy) * SubMap.CameraAngleSin)));
         }
 
         // Whether a grid position projects onto the visible large-map window (with a margin), like the in-game IsGridPosOnScreen cull.
-        private static bool IsOnLargeMapScreen(RenderContext ctx, NumVector2 gridPos)
+        private static bool IsOnLargeMapScreen(RenderContext ctx, NumericsVector2 gridPos)
         {
-            NumVector2 pos = ProjectGridToLargeMap(ctx.PlayerGrid, ctx.LargeMapCenter, ctx.LargeMapScale, gridPos);
+            NumericsVector2 pos = ProjectGridToLargeMap(ctx.PlayerGrid, ctx.LargeMapCenter, ctx.LargeMapScale, gridPos);
             return pos.X >= -MapCullMargin && pos.X <= ctx.WindowSize.Width + MapCullMargin
                 && pos.Y >= -MapCullMargin && pos.Y <= ctx.WindowSize.Height + MapCullMargin;
         }
@@ -267,8 +267,8 @@ namespace ClickIt.Features.Blight
             }
 
             // Use the same per-segment coverage colours on the map and in the world.
-            (NumVector2[] Pathways, LaneCoverageResult[] Coverage)? bundle = _blightService.TryGetRenderBundle();
-            NumVector2[]? beamPaths = null;
+            (NumericsVector2[] Pathways, LaneCoverageResult[] Coverage)? bundle = _blightService.TryGetRenderBundle();
+            NumericsVector2[]? beamPaths = null;
             LaneCoverageResult[]? coverage = null;
             if (bundle != null && bundle.Value.Pathways.Length == icons.Count)
             {
@@ -282,7 +282,7 @@ namespace ClickIt.Features.Blight
             EnsureIconVisArrays(icons.Count);
             for (int i = 0; i < icons.Count; i++)
             {
-                NumVector2 p = beamPaths != null ? beamPaths[i] : icons[i].GridPos;
+                NumericsVector2 p = beamPaths != null ? beamPaths[i] : icons[i].GridPos;
                 _iconMapVis![i] = ctx.LargeMapOpen && IsOnLargeMapScreen(ctx, p);
                 _iconWorldVis![i] = BlightHelpers.IsGridPosOnScreen(ctx.Camera, ctx.WindowSize, p);
             }
@@ -338,7 +338,7 @@ namespace ClickIt.Features.Blight
         }
 
         // Map-only arrows per lane icon colored by visual state (1 red spawning, 2 green sending, 3 none).
-        private void DrawPathwayArrows(RenderContext ctx, DeferredDrawQueue queue, NumVector2[]? beamPaths, LaneCoverageResult[]? coverage)
+        private void DrawPathwayArrows(RenderContext ctx, DeferredDrawQueue queue, NumericsVector2[]? beamPaths, LaneCoverageResult[]? coverage)
         {
             if (!ctx.LargeMapOpen)
                 return;
@@ -366,7 +366,7 @@ namespace ClickIt.Features.Blight
                     continue;
 
                 // The beam is the true lane geometry: anchor the arrow at the beam start like the lane edges.
-                NumVector2 pos = beamPaths != null ? beamPaths[i] : icon.GridPos;
+                NumericsVector2 pos = beamPaths != null ? beamPaths[i] : icon.GridPos;
 
                 // Cull arrows that project outside the visible map region (the web can hold hundreds).
                 if (!_iconMapVis![i])
@@ -377,14 +377,14 @@ namespace ClickIt.Features.Blight
                     continue;
 
                 // Direction of travel is pump-ward: from the beam's outward end toward its start; fall back to the lane's pump-ward parent when the beam could not be read.
-                NumVector2 dir = new(icon.BeamStart.X - icon.BeamEnd.X, icon.BeamStart.Y - icon.BeamEnd.Y);
+                NumericsVector2 dir = new(icon.BeamStart.X - icon.BeamEnd.X, icon.BeamStart.Y - icon.BeamEnd.Y);
                 if (dir.X == 0f && dir.Y == 0f)
                 {
                     int parent = coverage != null ? coverage[i].ParentIndex : -1;
                     if (parent < 0 || parent >= icons.Count)
                         continue;
-                    NumVector2 parentPos = beamPaths != null ? beamPaths[parent] : icons[parent].GridPos;
-                    dir = new NumVector2(parentPos.X - pos.X, parentPos.Y - pos.Y);
+                    NumericsVector2 parentPos = beamPaths != null ? beamPaths[parent] : icons[parent].GridPos;
+                    dir = new NumericsVector2(parentPos.X - pos.X, parentPos.Y - pos.Y);
                     if (dir.X == 0f && dir.Y == 0f)
                         continue;
                 }
@@ -393,7 +393,7 @@ namespace ClickIt.Features.Blight
             }
         }
 
-        private static void EnqueuePathwayArrow(DeferredDrawQueue queue, NumVector2 center, NumVector2 dir, Color color)
+        private static void EnqueuePathwayArrow(DeferredDrawQueue queue, NumericsVector2 center, NumericsVector2 dir, Color color)
         {
             float len = MathF.Sqrt((dir.X * dir.X) + (dir.Y * dir.Y));
             float ux = dir.X / len;
@@ -401,12 +401,12 @@ namespace ClickIt.Features.Blight
             float px = -uy;
             float py = ux;
             float half = PathwayArrowLength * 0.5f;
-            NumVector2 head = new(center.X + (ux * half), center.Y + (uy * half));
-            NumVector2 tail = new(center.X - (ux * half), center.Y - (uy * half));
-            NumVector2 back = new(head.X - (ux * PathwayArrowLength * 0.45f), head.Y - (uy * PathwayArrowLength * 0.45f));
+            NumericsVector2 head = new(center.X + (ux * half), center.Y + (uy * half));
+            NumericsVector2 tail = new(center.X - (ux * half), center.Y - (uy * half));
+            NumericsVector2 back = new(head.X - (ux * PathwayArrowLength * 0.45f), head.Y - (uy * PathwayArrowLength * 0.45f));
             queue.EnqueueLineOnLargeMap(tail, head, PathwayArrowThickness, color);
-            queue.EnqueueLineOnLargeMap(head, new NumVector2(back.X + (px * PathwayArrowHalfWidth), back.Y + (py * PathwayArrowHalfWidth)), PathwayArrowThickness, color);
-            queue.EnqueueLineOnLargeMap(head, new NumVector2(back.X - (px * PathwayArrowHalfWidth), back.Y - (py * PathwayArrowHalfWidth)), PathwayArrowThickness, color);
+            queue.EnqueueLineOnLargeMap(head, new NumericsVector2(back.X + (px * PathwayArrowHalfWidth), back.Y + (py * PathwayArrowHalfWidth)), PathwayArrowThickness, color);
+            queue.EnqueueLineOnLargeMap(head, new NumericsVector2(back.X - (px * PathwayArrowHalfWidth), back.Y - (py * PathwayArrowHalfWidth)), PathwayArrowThickness, color);
         }
 
         // Reuse the per-frame icon visibility arrays; only resize when the icon snapshot changes.
@@ -423,7 +423,7 @@ namespace ClickIt.Features.Blight
         private static void EnqueueLaneEdge(
             RenderContext ctx,
             DeferredDrawQueue queue,
-            NumVector2[]? beamPaths,
+            NumericsVector2[]? beamPaths,
             IReadOnlyList<BlightPathwayIcon> icons,
             int fromIdx,
             int toIdx,
@@ -434,8 +434,8 @@ namespace ClickIt.Features.Blight
             BlightPathwayIcon fromIcon = icons[fromIdx];
             BlightPathwayIcon to = icons[toIdx];
             // Use the beam-anchored positions so lanes follow the beams the monsters walk.
-            NumVector2 from = beamPaths != null ? beamPaths[fromIdx] : fromIcon.GridPos;
-            NumVector2 toPos = beamPaths != null ? beamPaths[toIdx] : to.GridPos;
+            NumericsVector2 from = beamPaths != null ? beamPaths[fromIdx] : fromIcon.GridPos;
+            NumericsVector2 toPos = beamPaths != null ? beamPaths[toIdx] : to.GridPos;
             if (toPos == from)
                 return;  // co-located twin merged into this node — the edge is zero-length
 
@@ -450,7 +450,7 @@ namespace ClickIt.Features.Blight
 
         private void DrawLaneLabels(RenderContext ctx, DeferredDrawQueue queue)
         {
-            (NumVector2[] Pathways, LaneCoverageResult[] Coverage)? bundle = _blightService.TryGetRenderBundle();
+            (NumericsVector2[] Pathways, LaneCoverageResult[] Coverage)? bundle = _blightService.TryGetRenderBundle();
             if (bundle == null || bundle.Value.Coverage.Length == 0)
                 return;
 
@@ -462,7 +462,7 @@ namespace ClickIt.Features.Blight
                 return;
 
             string?[]? text = _labelCacheText;
-            System.Numerics.Vector3[]? world = _labelCacheWorld;
+            NumericsVector3[]? world = _labelCacheWorld;
             bool[]? unassigned = _labelCacheUnassigned;
             if (text == null || world == null || unassigned == null)
                 return;
@@ -474,20 +474,20 @@ namespace ClickIt.Features.Blight
                     continue;
 
                 // Project the cached terrain-midpoint once and cull on the screen position.
-                NumVector2 screen = ctx.Camera.WorldToScreen(world[s]);
+                NumericsVector2 screen = ctx.Camera.WorldToScreen(world[s]);
                 if (!BlightHelpers.IsScreenPosInWindow(screen, ctx.WindowSize, 24f))
                     continue;
                 DrawLaneLabel(queue, label, screen, unassigned[s] ? UnassignedLaneLabelColor : LaneLabelColor);
             }
         }
 
-        private void RebuildLaneLabelCache(LaneCoverageResult[] coverage, NumVector2[] pathways, IBlightTowerStrategy strategy)
+        private void RebuildLaneLabelCache(LaneCoverageResult[] coverage, NumericsVector2[] pathways, IBlightTowerStrategy strategy)
         {
             _labelCacheCoverage = coverage;
             _labelCacheStrategy = strategy;
             _labelCacheText = null;
 
-            (List<NumVector2> Positions, List<(PumpBranch Branch, List<int> Segments)> Branches, List<int> Unassigned, List<List<int>>? _, List<List<BlightLaneNode>>? Forests) =
+            (List<NumericsVector2> Positions, List<(PumpBranch Branch, List<int> Segments)> Branches, List<int> Unassigned, List<List<int>>? _, List<List<BlightLaneNode>>? Forests) =
                 _blightService.GetBranchDebug();
             if (Branches.Count == 0 || Positions.Count != coverage.Length || Forests == null)
                 return;
@@ -510,10 +510,10 @@ namespace ClickIt.Features.Blight
                 labelFor[Unassigned[u]] = $"U{u + 1}";
 
             IReadOnlySet<BlightTowerType> coverageTypes = BlightCoverageFlags.ForStrategy(strategy);
-            IReadOnlyDictionary<NumVector2, System.Numerics.Vector3> worldByGrid = _blightService.PathwayWorldPositions;
+            IReadOnlyDictionary<NumericsVector2, NumericsVector3> worldByGrid = _blightService.PathwayWorldPositions;
 
             string?[] text = new string?[coverage.Length];
-            System.Numerics.Vector3[] world = new System.Numerics.Vector3[coverage.Length];
+            NumericsVector3[] world = new NumericsVector3[coverage.Length];
             bool[] unassigned = new bool[coverage.Length];
             for (int s = 0; s < coverage.Length; s++)
             {
@@ -533,24 +533,24 @@ namespace ClickIt.Features.Blight
             _labelCacheUnassigned = unassigned;
         }
 
-        internal static System.Numerics.Vector3? ResolveSegmentWorldMidpoint(
-            NumVector2[] pathways,
+        internal static NumericsVector3? ResolveSegmentWorldMidpoint(
+            NumericsVector2[] pathways,
             LaneCoverageResult[] coverage,
             int segmentIndex,
-            IReadOnlyDictionary<NumVector2, System.Numerics.Vector3> worldByGrid)
+            IReadOnlyDictionary<NumericsVector2, NumericsVector3> worldByGrid)
         {
             int par = coverage[segmentIndex].ParentIndex;
             if (par < 0 || par >= pathways.Length)
                 return null;
-            if (!worldByGrid.TryGetValue(pathways[par], out System.Numerics.Vector3 a))
+            if (!worldByGrid.TryGetValue(pathways[par], out NumericsVector3 a))
                 return null;
-            if (!worldByGrid.TryGetValue(pathways[segmentIndex], out System.Numerics.Vector3 b))
+            if (!worldByGrid.TryGetValue(pathways[segmentIndex], out NumericsVector3 b))
                 return null;
-            return new System.Numerics.Vector3((a.X + b.X) * 0.5f, (a.Y + b.Y) * 0.5f, (a.Z + b.Z) * 0.5f);
+            return new NumericsVector3((a.X + b.X) * 0.5f, (a.Y + b.Y) * 0.5f, (a.Z + b.Z) * 0.5f);
         }
 
         // Lane labels use a light fill with a dark 2-way shadow to stay readable over the lane colours.
-        private static void DrawLaneLabel(DeferredDrawQueue queue, string text, NumVector2 pos, Color color)
+        private static void DrawLaneLabel(DeferredDrawQueue queue, string text, NumericsVector2 pos, Color color)
         {
             queue.EnqueueText(text, new Vector2(pos.X - 1f, pos.Y - 1f), Color.Black, 0, FontAlign.Center);
             queue.EnqueueText(text, new Vector2(pos.X + 1f, pos.Y + 1f), Color.Black, 0, FontAlign.Center);
@@ -589,7 +589,7 @@ namespace ClickIt.Features.Blight
         }
 
         internal static IReadOnlyList<int> PendingPlanStepNumbers(
-            BlightPlan? plan, int cursor, NumVector2 position)
+            BlightPlan? plan, int cursor, NumericsVector2 position)
         {
             if (plan == null || plan.Steps.Count == 0)
                 return [];
@@ -604,15 +604,15 @@ namespace ClickIt.Features.Blight
             return result;
         }
 
-        internal IReadOnlyList<int> GetPendingPlanStepNumbers(BlightPlan? plan, int cursor, NumVector2 position)
+        internal IReadOnlyList<int> GetPendingPlanStepNumbers(BlightPlan? plan, int cursor, NumericsVector2 position)
             => GetPendingNumbers(plan, cursor, position, EmptyPendingNumbers, static n => n);
 
         // Pre-formatted step-number strings so the per-frame text draw never allocates ToString.
-        internal IReadOnlyList<string> GetPendingNumberTexts(BlightPlan? plan, int cursor, NumVector2 position)
+        internal IReadOnlyList<string> GetPendingNumberTexts(BlightPlan? plan, int cursor, NumericsVector2 position)
             => GetPendingNumbers(plan, cursor, position, EmptyPendingStrings, static n => n.ToString());
 
         private IReadOnlyList<T> GetPendingNumbers<T>(
-            BlightPlan? plan, int cursor, NumVector2 position,
+            BlightPlan? plan, int cursor, NumericsVector2 position,
             IReadOnlyList<T> empty, Func<int, T> convert)
         {
             if (plan == null || plan.Steps.Count == 0)
@@ -626,7 +626,7 @@ namespace ClickIt.Features.Blight
             }
 
             // Re-read the cache AFTER the rebuild (RebuildPendingNumberCaches swaps the dictionaries).
-            Dictionary<NumVector2, List<T>> cache = PendingCache<T>();
+            Dictionary<NumericsVector2, List<T>> cache = PendingCache<T>();
             if (cache.TryGetValue(position, out List<T>? numbers))
                 return numbers;
 
@@ -638,15 +638,15 @@ namespace ClickIt.Features.Blight
             return computed;
         }
 
-        private Dictionary<NumVector2, List<T>> PendingCache<T>()
+        private Dictionary<NumericsVector2, List<T>> PendingCache<T>()
             => typeof(T) == typeof(int)
-                ? (Dictionary<NumVector2, List<T>>)(object)_pendingNumbersByPosition!
-                : (Dictionary<NumVector2, List<T>>)(object)_pendingNumberTextsByPosition!;
+                ? (Dictionary<NumericsVector2, List<T>>)(object)_pendingNumbersByPosition!
+                : (Dictionary<NumericsVector2, List<T>>)(object)_pendingNumberTextsByPosition!;
 
         private void RebuildPendingNumberCaches(BlightPlan plan, int cursor)
         {
-            Dictionary<NumVector2, List<int>> numbers = [];
-            Dictionary<NumVector2, List<string>> texts = [];
+            Dictionary<NumericsVector2, List<int>> numbers = [];
+            Dictionary<NumericsVector2, List<string>> texts = [];
             for (int i = cursor; i < plan.Steps.Count; i++)
             {
                 BlightPlanStep step = plan.Steps[i];
@@ -663,7 +663,7 @@ namespace ClickIt.Features.Blight
             _pendingNumberTextsByPosition = texts;
         }
 
-        internal static bool IsCurrentStepAt(BlightPlan? plan, int cursor, NumVector2 position)
+        internal static bool IsCurrentStepAt(BlightPlan? plan, int cursor, NumericsVector2 position)
         {
             if (plan == null || cursor < 0 || cursor >= plan.Steps.Count)
                 return false;
@@ -675,7 +675,7 @@ namespace ClickIt.Features.Blight
             DeferredDrawQueue queue,
             IReadOnlyList<string> numbers,
             bool isCurrentStep,
-            NumVector2 center)
+            NumericsVector2 center)
         {
             const float lineHeight = 15f;
             const float topPadding = 4f;
@@ -687,9 +687,9 @@ namespace ClickIt.Features.Blight
                 float y = startY + (i * lineHeight);
                 bool current = isCurrentStep && i == 0;
                 Color numberColor = current ? CurrentStepColor : Color.White;
-                DrawTextWithShadow(queue, numbers[i], new NumVector2(center.X, y), numberColor, FontAlign.Center);
+                DrawTextWithShadow(queue, numbers[i], new NumericsVector2(center.X, y), numberColor, FontAlign.Center);
                 if (current)
-                    DrawTextWithShadow(queue, ">", new NumVector2(center.X - markerOffset, y), CurrentStepColor, FontAlign.Center);
+                    DrawTextWithShadow(queue, ">", new NumericsVector2(center.X - markerOffset, y), CurrentStepColor, FontAlign.Center);
             }
         }
     }

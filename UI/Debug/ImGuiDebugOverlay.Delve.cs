@@ -39,7 +39,7 @@ internal sealed partial class ImGuiDebugOverlay
         ImGui.PopTextWrapPos();
     }
 
-    private void AppendDelve(System.Text.StringBuilder sb)
+    private void AppendDelve(StringBuilder sb)
     {
         DelveTelemetrySnapshot delve = (_lastSnapshot ?? DebugTelemetrySnapshot.Empty).Delve;
         sb.AppendLine("--- Delve ---");

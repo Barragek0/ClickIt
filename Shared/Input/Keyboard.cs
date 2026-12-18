@@ -104,7 +104,7 @@ namespace ClickIt.Shared.Input
 #if CLICKIT_POE2
             return IsKeyDown(key);
 #else
-            return global::ExileCore.Input.GetKeyState(key);
+            return ExileCore.Input.GetKeyState(key);
 #endif
         }
     }

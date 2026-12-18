@@ -5,17 +5,17 @@ internal static class DelveCombinedRoutePlanner
     // Limit backtracking outside continuous visited routes that connect to explored encounters.
     internal const int MaxVisitedTilesPerLeg = 5;
 
-    internal readonly record struct StopKey(NumVector2 Position, DelveRouteTarget Target)
+    internal readonly record struct StopKey(NumericsVector2 Position, DelveRouteTarget Target)
     {
         internal static StopKey FromCell(DelveRevealOverlay.ChartCell cell)
-            => new(new NumVector2(cell.Rect.X, cell.Rect.Y), cell.Target);
+            => new(new NumericsVector2(cell.Rect.X, cell.Rect.Y), cell.Target);
     }
 
     internal readonly record struct RememberedStop(StopKey Key, int Number);
 
     internal static RememberedStop[] RememberStops(IReadOnlyDictionary<long, DelveRevealOverlay.ChartCell> cells,
         IReadOnlyDictionary<long, DelveTargetRoutes.Detour>? stops, IReadOnlyList<RememberedStop>? previous,
-        RectangleF viewport, IReadOnlySet<NumVector2>? excluded)
+        RectangleF viewport, IReadOnlySet<NumericsVector2>? excluded)
     {
         RememberedStop[] current = stops == null ? [] : stops.OrderBy(static entry => entry.Value.Stop)
             .Select(entry => new RememberedStop(StopKey.FromCell(cells[entry.Key]), entry.Value.Stop)).ToArray();
@@ -27,10 +27,10 @@ internal static class DelveCombinedRoutePlanner
             return current; // The viewport now shows a different trip.
 
         var positions = previous.Select(static stop => stop.Key.Position).ToHashSet();
-        Dictionary<NumVector2, DelveRevealOverlay.ChartCell> captured = [];
+        Dictionary<NumericsVector2, DelveRevealOverlay.ChartCell> captured = [];
         foreach (var cell in cells.Values)
         {
-            var position = new NumVector2(cell.Rect.X, cell.Rect.Y);
+            var position = new NumericsVector2(cell.Rect.X, cell.Rect.Y);
             if (positions.Contains(position))
                 captured.TryAdd(position, cell);
         }
@@ -145,7 +145,7 @@ internal static class DelveCombinedRoutePlanner
                     routeLegs.TryAdd(edge, i);
                 }
                 stops.Add(leg.Target, new DelveTargetRoutes.Detour(i + 1, leg.Path));
-                counts?.Add(leg.Target, leg.Encounters.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                counts?.Add(leg.Target, leg.Encounters.ToString(CultureInfo.InvariantCulture));
             }
         }
     }

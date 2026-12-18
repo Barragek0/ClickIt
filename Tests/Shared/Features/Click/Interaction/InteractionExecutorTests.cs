@@ -719,7 +719,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 TestWindow,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
-            InvokePrivateVoid(executor, "RestoreCursorIfLazyMode", [new System.Drawing.Point(10, 20), null, false]);
+            InvokePrivateVoid(executor, "RestoreCursorIfLazyMode", [new SystemDrawingPoint(10, 20), null, false]);
 
             messages.Should().BeEmpty();
         }
@@ -740,7 +740,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 TestWindow,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
-            InvokePrivateVoid(executor, "RestoreCursorIfLazyMode", [new System.Drawing.Point(10, 20), null, false]);
+            InvokePrivateVoid(executor, "RestoreCursorIfLazyMode", [new SystemDrawingPoint(10, 20), null, false]);
 
             messages.Should().BeEmpty();
         }
@@ -761,7 +761,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 TestWindow,
                 new ErrorHandler(settings, static (_, _) => { }, (message, _) => messages.Add(message)));
 
-            InvokePrivateVoid(executor, "RestoreCursorIfLazyMode", [new System.Drawing.Point(-5000, -5000), null, false]);
+            InvokePrivateVoid(executor, "RestoreCursorIfLazyMode", [new SystemDrawingPoint(-5000, -5000), null, false]);
 
             messages.Should().BeEmpty();
         }
@@ -778,7 +778,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
             string hoverMismatchMessage,
             bool logExpectedElementMissing,
             out Stopwatch stopwatch,
-            out System.Drawing.Point before)
+            out SystemDrawingPoint before)
         {
             gameController ??= UnpausedInputController.Create();
             object?[] args =
@@ -800,7 +800,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
 
             bool result = InvokePrivate<bool>(executor, "TryPrepareClickExecution", args);
             stopwatch = (Stopwatch)args[9]!;
-            before = (System.Drawing.Point)args[10]!;
+            before = (SystemDrawingPoint)args[10]!;
             return result;
         }
 

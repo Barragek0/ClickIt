@@ -117,7 +117,7 @@ public sealed class PathKeyboardMovementTests
     [TestCategory("Boundary")]
     public void Bindings_EnumerateCustomReadOnlyLists()
     {
-        var shortcuts = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<MovementShortcut>(Bindings);
+        var shortcuts = new EnumeratorOnlyReadOnlyList<MovementShortcut>(Bindings);
 
         PathKeyboardMovement.ResolveBindings(shortcuts, out var bindings).Should().Be(PathMovementMode.Keyboard);
         bindings.Right.Key.Should().Be(Keys.D);

@@ -27,7 +27,7 @@ internal sealed class VaalMoltenShellAutomationService(ClickItSettings settings,
                 if (settings.VaalMoltenShellLifeEnabled.Value || settings.VaalMoltenShellEnergyShieldEnabled.Value)
                 {
                     Entity? player = gameController.Player;
-                    if (player == null || !DynamicAccess.TryGetComponent<Life>(player, out Life? life) || life == null)
+                    if (player == null || !DynamicAccess.TryGetComponent(player, out Life? life) || life == null)
                         return;
                     if (settings.VaalMoltenShellLifeEnabled.Value && !VaalMoltenShellPolicy.BelowPercent(life.Health.Current, life.Health.Max, settings.VaalMoltenShellLifePercent.Value))
                         return;

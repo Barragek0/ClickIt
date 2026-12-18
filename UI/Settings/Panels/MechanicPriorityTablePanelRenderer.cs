@@ -119,7 +119,7 @@ namespace ClickIt.UI.Settings.Panels
                 isExpanded,
                 ImGuiSelectableFlags.AllowDoubleClick,
                 new Vector4(0.95f, 0.95f, 0.95f, 1f),
-                new NumVector2(0, 0));
+                new NumericsVector2(0, 0));
             if (rowClicked)
                 _settings.UiState.ExpandedMechanicPriorityRowId = isExpanded ? string.Empty : mechanicId;
 

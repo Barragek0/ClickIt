@@ -125,7 +125,7 @@ public sealed class AutoAuguryFatesClickServiceTests
     public void PlacementProgress_EnumeratesCustomReadOnlyCards()
     {
         var card = new AutoAuguryFatesClickService.Card("Fate", CardRect, true);
-        var cards = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<AutoAuguryFatesClickService.Card>(card);
+        var cards = new EnumeratorOnlyReadOnlyList<AutoAuguryFatesClickService.Card>(card);
         var advice = new AutoAuguryFatesClickService.Advice(true, true, "Fate", CardRect, ConfirmRect);
         var pending = new AutoAuguryFatesClickService.PendingClick(true, false, "Fate", CardRect, 0);
 

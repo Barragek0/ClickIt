@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 
 namespace ClickIt.UI.Debug.Introspection
 {

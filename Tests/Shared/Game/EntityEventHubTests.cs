@@ -22,7 +22,7 @@ namespace ClickIt.Tests.Shared.Game
                 path: "Metadata/Terrain/Leagues/Delve/Objects/EncounterControlObjects/IceCavesFossil",
                 isValid: fossilValid, distancePlayer: 500, gridX: 30 + distance);
             GameController controller = ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(fossil);
-            var service = global::ClickIt.Tests.Features.Click.ClickTestServiceFactory.CreateLabelInteractionService(
+            var service = ClickTestServiceFactory.CreateLabelInteractionService(
                 gameController: controller, executeInteraction: _ => true);
             var label = new LabelProbe { ItemOnGround = essence };
 

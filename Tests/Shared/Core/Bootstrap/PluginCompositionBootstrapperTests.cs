@@ -39,16 +39,16 @@ namespace ClickIt.Tests.Core.Bootstrap
         [TestCategory("Regression")]
         public void EmbeddedDependencyLoader_LoadsZLinqIntoRequestedContext()
         {
-            var context = new System.Runtime.Loader.AssemblyLoadContext("ClickIt embedded ZLinq test", isCollectible: true);
+            var context = new AssemblyLoadContext("ClickIt embedded ZLinq test", isCollectible: true);
             try
             {
-                MethodInfo resolve = typeof(global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader)
+                MethodInfo resolve = typeof(EmbeddedDependencyLoader)
                     .GetMethod("Resolve", BindingFlags.Static | BindingFlags.NonPublic)!;
                 resolve.Invoke(null, [context, new AssemblyName("unrelated")]).Should().BeNull();
 
                 var loaded = (Assembly)resolve.Invoke(null, [context, new AssemblyName("ZLinq")])!;
                 loaded.GetName().Name.Should().Be("ZLinq");
-                System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(loaded).Should().BeSameAs(context);
+                AssemblyLoadContext.GetLoadContext(loaded).Should().BeSameAs(context);
                 loaded.GetType("ZLinq.ValueEnumerable").Should().NotBeNull();
             }
             finally
@@ -62,21 +62,21 @@ namespace ClickIt.Tests.Core.Bootstrap
         [DoNotParallelize]
         public void EmbeddedDependencyLoader_OverlappingLifecyclesReleaseResolverAfterLastClose()
         {
-            Type loader = typeof(global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader);
+            Type loader = typeof(EmbeddedDependencyLoader);
             FieldInfo registered = loader.GetField("_registered", BindingFlags.NonPublic | BindingFlags.Static)!;
-            global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader.Acquire();
-            global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader.Acquire();
+            EmbeddedDependencyLoader.Acquire();
+            EmbeddedDependencyLoader.Acquire();
             try
             {
                 registered.GetValue(null).Should().Be(true);
-                global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader.Release();
+                EmbeddedDependencyLoader.Release();
                 registered.GetValue(null).Should().Be(true, "the next lifecycle may start before the previous one finishes");
-                global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader.Release();
+                EmbeddedDependencyLoader.Release();
                 registered.GetValue(null).Should().Be(false);
             }
             finally
             {
-                global::ClickIt.Core.Bootstrap.EmbeddedDependencyLoader.Initialize();
+                EmbeddedDependencyLoader.Initialize();
             }
         }
 

@@ -211,7 +211,7 @@ internal sealed class LinkAutomationService(
             PublishDebugSnapshot(debug with { Status = "Skipped: background input is blocked" });
             return;
         }
-        if (!_inputHandler.TryDispatchBackgroundInput(_gameController, () => Input.SetCursorPos(new NumVector2(targetScreenPosition.X, targetScreenPosition.Y))))
+        if (!_inputHandler.TryDispatchBackgroundInput(_gameController, () => Input.SetCursorPos(new NumericsVector2(targetScreenPosition.X, targetScreenPosition.Y))))
             return;
         PublishDebugSnapshot(debug with { Status = _destructive ? "Cursor move requested; casting Destructive Link" : "Cursor move requested; casting Flame Link" });
 
@@ -238,7 +238,7 @@ internal sealed class LinkAutomationService(
         {
             // Skill automation always restores the user's cursor; the lazy-mode cursor setting only applies to ClickIt's item-click flow.
             if (_inputHandler.CanPerformBackgroundAutomation(_gameController))
-                _inputHandler.TryDispatchBackgroundInput(_gameController, () => Input.SetCursorPos(new NumVector2(cursorBefore.X, cursorBefore.Y)), allowWhenDisabled: true);
+                _inputHandler.TryDispatchBackgroundInput(_gameController, () => Input.SetCursorPos(new NumericsVector2(cursorBefore.X, cursorBefore.Y)), allowWhenDisabled: true);
             if (attempted)
                 RecordCastAttempt(targetId);
         }
@@ -263,7 +263,7 @@ internal sealed class LinkAutomationService(
         _locallyOwnedCompanionAddresses.Clear();
 
         Entity? player = _gameController.Player;
-        if (player == null || !DynamicAccess.TryGetComponent<Actor>(player, out Actor? actor) || actor == null)
+        if (player == null || !DynamicAccess.TryGetComponent(player, out Actor? actor) || actor == null)
             return false;
 
         List<DeployedObject>? deployedObjects;
@@ -327,7 +327,7 @@ internal sealed class LinkAutomationService(
         {
             if (!entity.IsValid
                 || !entity.IsTargetable
-                || !DynamicAccess.TryGetComponent<Buffs>(entity, out Buffs? buffs)
+                || !DynamicAccess.TryGetComponent(entity, out Buffs? buffs)
                 || buffs == null)
                 return LinkTargetBuffState.Unknown;
 

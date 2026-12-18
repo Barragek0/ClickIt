@@ -1,4 +1,3 @@
-using System.Globalization;
 
 namespace ClickIt.Shared.Game
 {
@@ -159,7 +158,7 @@ namespace ClickIt.Shared.Game
             return TryGetDynamicValue(source, accessor, out value);
         }
 
-        public static bool TryProjectWorldToScreen(object? camera, System.Numerics.Vector3 position, out object? value)
+        public static bool TryProjectWorldToScreen(object? camera, NumericsVector3 position, out object? value)
             => TryGetDynamicValue(camera, current => current.WorldToScreen(position), out value);
 
         public static bool TryGetComponent<TComponent>(object? source, [NotNullWhen(true)] out TComponent? value)

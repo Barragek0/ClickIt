@@ -249,7 +249,7 @@ namespace ClickIt.Features.Click.Application
 
             try
             {
-                address = Convert.ToInt64(rawAddress, System.Globalization.CultureInfo.InvariantCulture);
+                address = Convert.ToInt64(rawAddress, CultureInfo.InvariantCulture);
                 return true;
             }
             catch

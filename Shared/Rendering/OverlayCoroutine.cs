@@ -31,7 +31,7 @@ namespace ClickIt.Shared.Rendering
             _policy = overlay.RefreshPolicy;
 
             _coroutine = new Coroutine(Run(), plugin, PluginCoroutineNames.OverlayRefresh(overlay.Name), true);
-            _ = ExileCoreApi.ParallelRunner.Run(_coroutine);
+            _ = CoroutineRuntime.ParallelRunner.Run(_coroutine);
             _coroutine.Priority = CoroutinePriority.Normal;
         }
 

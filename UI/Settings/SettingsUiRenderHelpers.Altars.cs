@@ -84,13 +84,13 @@ namespace ClickIt.UI.Settings
         internal static void DrawWeightScale(bool bestAtHigh = true, float width = 400f, float height = 20f)
         {
             ImDrawListPtr drawList = ImGui.GetWindowDrawList();
-            NumVector2 p = ImGui.GetCursorScreenPos();
+            NumericsVector2 p = ImGui.GetCursorScreenPos();
             Vector4 colGood = new(0.2f, 1.0f, 0.2f, 1.0f);
             Vector4 colBad = new(1.0f, 0.2f, 0.2f, 1.0f);
             uint colLeft = ImGui.GetColorU32(bestAtHigh ? colBad : colGood);
             uint colRight = ImGui.GetColorU32(bestAtHigh ? colGood : colBad);
-            NumVector2 rectMin = p;
-            NumVector2 rectMax = new(p.X + width, p.Y + height);
+            NumericsVector2 rectMin = p;
+            NumericsVector2 rectMax = new(p.X + width, p.Y + height);
             drawList.AddRectFilledMultiColor(rectMin, rectMax, colLeft, colRight, colRight, colLeft);
             uint borderCol = ImGui.GetColorU32(ImGuiCol.Border);
             drawList.AddRect(rectMin, rectMax, borderCol);
@@ -102,23 +102,23 @@ namespace ClickIt.UI.Settings
             for (int i = 0; i <= steps; i++)
             {
                 float x = rectMin.X + (i * stepPx);
-                drawList.AddLine(new NumVector2(x, tickTop), new NumVector2(x, tickBottom), ImGui.GetColorU32(ImGuiCol.Text), 1.0f);
+                drawList.AddLine(new NumericsVector2(x, tickTop), new NumericsVector2(x, tickBottom), ImGui.GetColorU32(ImGuiCol.Text), 1.0f);
                 string label = (i == 0 ? 1 : i * 25).ToString();
-                NumVector2 textSize = ImGui.CalcTextSize(label);
-                NumVector2 textPos = new(x - (textSize.X * 0.5f), labelY);
+                NumericsVector2 textSize = ImGui.CalcTextSize(label);
+                NumericsVector2 textPos = new(x - (textSize.X * 0.5f), labelY);
                 drawList.AddText(textPos, ImGui.GetColorU32(ImGuiCol.Text), label);
             }
 
             string leftLegend = bestAtHigh ? "Worst" : "Best";
             string rightLegend = bestAtHigh ? "Best" : "Worst";
-            NumVector2 leftLegendSize = ImGui.CalcTextSize(leftLegend);
-            NumVector2 rightLegendSize = ImGui.CalcTextSize(rightLegend);
+            NumericsVector2 leftLegendSize = ImGui.CalcTextSize(leftLegend);
+            NumericsVector2 rightLegendSize = ImGui.CalcTextSize(rightLegend);
             const float margin = 2f;
-            NumVector2 leftPos = new(rectMin.X + margin, labelY + leftLegendSize.Y + 4f);
-            NumVector2 rightPos = new(rectMax.X - rightLegendSize.X - margin, labelY + rightLegendSize.Y + 4f);
+            NumericsVector2 leftPos = new(rectMin.X + margin, labelY + leftLegendSize.Y + 4f);
+            NumericsVector2 rightPos = new(rectMax.X - rightLegendSize.X - margin, labelY + rightLegendSize.Y + 4f);
             drawList.AddText(leftPos, ImGui.GetColorU32(ImGuiCol.Text), leftLegend);
             drawList.AddText(rightPos, ImGui.GetColorU32(ImGuiCol.Text), rightLegend);
-            ImGui.Dummy(new NumVector2(width, height + 28f + leftLegendSize.Y));
+            ImGui.Dummy(new NumericsVector2(width, height + 28f + leftLegendSize.Y));
         }
 
         internal static void DrawAltarModTable(

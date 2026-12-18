@@ -23,7 +23,7 @@ public sealed class BlightService
     internal static bool AreTowerBuildsEnabled(ClickItSettings settings)
         => settings.ClickBlightTowers.Value;
     internal IReadOnlyList<BlightCachedTower> KnownTowers => _cache.KnownTowers;
-    internal IReadOnlyDictionary<NumVector2, System.Numerics.Vector3> PathwayWorldPositions => _cache.PathwayWorldPositions;
+    internal IReadOnlyDictionary<NumericsVector2, NumericsVector3> PathwayWorldPositions => _cache.PathwayWorldPositions;
 
     internal BlightService(
         ClickItSettings settings,
@@ -70,10 +70,10 @@ public sealed class BlightService
     internal IBlightTowerStrategy CurrentStrategy => BlightStrategyResolver.Resolve(_settings);
 
     internal LaneCoverageResult[]? TryGetCachedCoverage() => _cache.TryGetCachedCoverage();
-    internal (NumVector2[] Pathways, LaneCoverageResult[] Coverage)? TryGetRenderBundle() => _cache.TryGetRenderBundle();
+    internal (NumericsVector2[] Pathways, LaneCoverageResult[] Coverage)? TryGetRenderBundle() => _cache.TryGetRenderBundle();
     internal LaneCoverageResult[] ComputeLaneCoverage() => _cache.ComputeLaneCoverage();
 
-    internal (List<NumVector2> Positions, List<(PumpBranch Branch, List<int> Segments)> Branches, List<int> UnassignedSegments, List<List<int>>? Children, List<List<BlightLaneNode>>? Forests) GetBranchDebug()
+    internal (List<NumericsVector2> Positions, List<(PumpBranch Branch, List<int> Segments)> Branches, List<int> UnassignedSegments, List<List<int>>? Children, List<List<BlightLaneNode>>? Forests) GetBranchDebug()
         => _cache.GetBranchDebugCached();
 
     internal void RefreshEntities(GameController? gameController)
@@ -88,13 +88,13 @@ public sealed class BlightService
     {
         IReadOnlyList<Entity> pathways = _cache.PathwayEntities;
         StringBuilder sb = new();
-        NumVector2? pump = _cache.PumpGridPosition;
+        NumericsVector2? pump = _cache.PumpGridPosition;
 
-        static (NumVector2 Grid, float Dist)? TryResolve(Entity e, NumVector2? pump)
+        static (NumericsVector2 Grid, float Dist)? TryResolve(Entity e, NumericsVector2? pump)
         {
             try
             {
-                NumVector2 g = e.GetClickItGridPosition();
+                NumericsVector2 g = e.GetClickItGridPosition();
                 float d = pump.HasValue
                     ? MathF.Sqrt(((g.X - pump.Value.X) * (g.X - pump.Value.X)) + ((g.Y - pump.Value.Y) * (g.Y - pump.Value.Y)))
                     : -1f;
@@ -106,7 +106,7 @@ public sealed class BlightService
         int show = SystemMath.Min(pathways.Count, 16);
         for (int i = 0; i < show; i++)
         {
-            (NumVector2 Grid, float Dist)? r = TryResolve(pathways[i], pump);
+            (NumericsVector2 Grid, float Dist)? r = TryResolve(pathways[i], pump);
             if (r == null)
                 continue;
             sb.Append($"  [{i}] id={pathways[i].Id} ({r.Value.Grid.X:F0},{r.Value.Grid.Y:F0})");
@@ -121,7 +121,7 @@ public sealed class BlightService
         int nearCount = 0;
         for (int i = 0; i < pathways.Count; i++)
         {
-            (NumVector2 Grid, float Dist)? r = TryResolve(pathways[i], pump);
+            (NumericsVector2 Grid, float Dist)? r = TryResolve(pathways[i], pump);
             if (r == null || r.Value.Dist > 45f)
                 continue;
             sb.Append($"  id={pathways[i].Id} ({r.Value.Grid.X:F0},{r.Value.Grid.Y:F0}) dPump={r.Value.Dist:F1}\n");
@@ -138,10 +138,10 @@ public sealed class BlightService
         LaneCoverageResult[]? coverage = _cache.TryGetCachedCoverage();
         if (coverage is not { Length: > 0 })
             return "(no coverage)";
-        NumVector2[]? positions = _cache.CachedCoveragePathways;
+        NumericsVector2[]? positions = _cache.CachedCoveragePathways;
         if (positions == null || positions.Length != coverage.Length)
             return "(no aligned pathway positions)";
-        NumVector2? pump = _cache.PumpGridPosition;
+        NumericsVector2? pump = _cache.PumpGridPosition;
 
         StringBuilder sb = new();
         sb.AppendLine($"Branch roots (orphan segments, {coverage.Length} total):");
@@ -150,7 +150,7 @@ public sealed class BlightService
         {
             if (coverage[i].ParentIndex != BlightLaneTopology.OrphanSentinel)
                 continue;
-            NumVector2 p = positions[i];
+            NumericsVector2 p = positions[i];
             float d = pump.HasValue
                 ? MathF.Sqrt(((p.X - pump.Value.X) * (p.X - pump.Value.X)) + ((p.Y - pump.Value.Y) * (p.Y - pump.Value.Y)))
                 : -1f;
@@ -310,12 +310,12 @@ public sealed class BlightService
         return entity;
     }
 
-    internal Entity? GetBestEntityAtPosition(NumVector2 pos) => _cache.GetBestEntityAtPosition(pos);
+    internal Entity? GetBestEntityAtPosition(NumericsVector2 pos) => _cache.GetBestEntityAtPosition(pos);
 
     // The tower's dat id at a position (e.g. "MeteorTower"/"FlamethrowerTower" for a specialized Fireball) — read from the cached component data. Unlike the entity path (which is the base type + rank, e.g. "BlightTowerFlameRank4"), the dat id reveals the actual specialization, so the executor can verify a spec click landed on the intended tower.
-    internal string? GetTowerDatIdAt(NumVector2 pos) => _cache.GetTowerDatIdAt(pos);
+    internal string? GetTowerDatIdAt(NumericsVector2 pos) => _cache.GetTowerDatIdAt(pos);
 
-    internal Entity? GetTowerEntityAt(NumVector2 pos) => _cache.GetTowerEntityAt(pos);
+    internal Entity? GetTowerEntityAt(NumericsVector2 pos) => _cache.GetTowerEntityAt(pos);
 
     internal static string? GetEntityPath(Entity entity) => BlightEntityCache.GetEntityPathFresh(entity);
 
@@ -334,7 +334,7 @@ public sealed class BlightService
         return action;
     }
 
-    internal void UpdateKnownTowerLevel(NumVector2 position, BlightTowerType type, int upgradeLevel)
+    internal void UpdateKnownTowerLevel(NumericsVector2 position, BlightTowerType type, int upgradeLevel)
         => _cache.UpdateKnownTowerLevel(position, type, upgradeLevel);
 
     // Called only in the selection phase of a foundation build, after the menu has opened.
@@ -384,13 +384,13 @@ public sealed class BlightService
         }
 
         _planVersion++;
-        NumVector2? pumpPos = _cache.PumpGridPosition;
-        NumVector2? playerPos = _gameController?.Player != null
+        NumericsVector2? pumpPos = _cache.PumpGridPosition;
+        NumericsVector2? playerPos = _gameController?.Player != null
             ? _gameController.Player.GetClickItGridPosition()
             : null;
 
-        List<NumVector2>? pathwayPositions = _cache.GetAlignedPathways(coverage);
-        NumVector2 layoutOffset = default;
+        List<NumericsVector2>? pathwayPositions = _cache.GetAlignedPathways(coverage);
+        NumericsVector2 layoutOffset = default;
 
         // Coordinate-space correction: terrain objects (pump/pathways) can report local-space positions offset from world space by thousands of units — apply the foundation-centroid offset only when it is large.
         IReadOnlyList<BlightCachedTower> towerSnapshot = KnownTowers;
@@ -409,10 +409,10 @@ public sealed class BlightService
             float oy = cy - pumpPos.Value.Y;
             if ((ox * ox) + (oy * oy) > 400f * 400f)
             {
-                layoutOffset = new NumVector2(ox, oy);
+                layoutOffset = new NumericsVector2(ox, oy);
                 for (int i = 0; i < pathwayPositions.Count; i++)
-                    pathwayPositions[i] = new NumVector2(pathwayPositions[i].X + ox, pathwayPositions[i].Y + oy);
-                pumpPos = new NumVector2(pumpPos.Value.X + ox, pumpPos.Value.Y + oy);
+                    pathwayPositions[i] = new NumericsVector2(pathwayPositions[i].X + ox, pathwayPositions[i].Y + oy);
+                pumpPos = new NumericsVector2(pumpPos.Value.X + ox, pumpPos.Value.Y + oy);
             }
         }
 
@@ -421,7 +421,7 @@ public sealed class BlightService
         if (strategy.UsesPhasedLockdown)
         {
             var lanes = BlightLockdownPlanner.FindLanes(_cache.IconPathwaySnapshot, _cache.GetPortalIcons(),
-                coverage, out HashSet<NumVector2> damageSegments, layoutOffset);
+                coverage, out HashSet<NumericsVector2> damageSegments, layoutOffset);
             plan = BlightLockdownPlanner.Build(towerSnapshot, lanes, strategy.Rules.AsValueEnumerable().First(static rule => rule.Specialization >= 0),
                 _planVersion, playerPos ?? pumpPos ?? default, pumpPos, damageSegments,
                 freeConstruction: _encounter.HasFreeTowerConstruction);

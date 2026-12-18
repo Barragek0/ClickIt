@@ -240,7 +240,7 @@ namespace ClickIt.Shared.Input
         private static readonly string[] NpcDialogNames = ["NpcDialog"];
         private static readonly string[] WorldMapNames = ["WorldMap"];
 
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<PropertyCacheKey, PropertyInfo?> PropertyInfoCache = new();
+        private static readonly ConcurrentDictionary<PropertyCacheKey, PropertyInfo?> PropertyInfoCache = new();
 
         private readonly record struct PropertyCacheKey(Type Type, string Name);
 

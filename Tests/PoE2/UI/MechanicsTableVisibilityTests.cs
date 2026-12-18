@@ -316,6 +316,29 @@ namespace ClickIt.Tests.UI
             StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, dontClick, click, false).Should().BeFalse();
         }
 
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("abyssal-trove", "Chests/Abyss/AbyssStrongboxGeneric")]
+        [DataRow("abyssal-trove", "Metadata/Chests/Abyss/AbyssStrongboxGeneric")]
+        [DataRow("abyssal-coffer", "Metadata/Chests/Abyss/AbyssStrongboxCurrency")]
+        [DataRow("abyssal-arsenal", "Metadata/Chests/Abyss/AbyssStrongboxWeapon")]
+        [DataRow("abyssal-armoury", "Metadata/Chests/Abyss/AbyssStrongboxArmour")]
+        [DataRow("abyssal-cache", "Metadata/Chests/Abyss/AbyssStrongboxJewellery")]
+        public void AbyssalStrongboxes_UseTheirOwnFilter(string id, string path)
+        {
+            var settings = new ClickItSettings { StrongboxClickIds = [id], StrongboxDontClickIds = ["regular"] };
+            var click = settings.GetStrongboxClickMetadataIdentifiers();
+            var dontClick = settings.GetStrongboxDontClickMetadataIdentifiers();
+
+            MechanicClassifier.IsStrongboxIdentity(path, string.Empty).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path.ToLowerInvariant(), string.Empty, click).Should().BeTrue();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path.Replace("Chests", "Objects"), string.Empty, click).Should().BeFalse();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, dontClick).Should().BeFalse();
+            StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, click, dontClick, false).Should().BeTrue();
+            StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, dontClick, click, false).Should().BeFalse();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, null, EntityType.Chest, path, string.Empty).Should().BeNull();
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void PoE2Strongboxes_MatchTierSuffixes()
@@ -441,7 +464,7 @@ namespace ClickIt.Tests.UI
             oldSettings.ClickBasicChests.Value = oldEnabled;
             Type container = typeof(GameController).Assembly.GetType("ExileCore2.SettingsContainer", throwOnError: true)!;
             var hostJsonSettings = (JsonSerializerSettings)container.GetField("jsonSettings", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(null)!;
-            var document = Newtonsoft.Json.Linq.JObject.Parse(JsonConvert.SerializeObject(oldSettings, hostJsonSettings));
+            var document = JObject.Parse(JsonConvert.SerializeObject(oldSettings, hostJsonSettings));
             document.Remove(nameof(ClickItSettings.PoE2BasicChestRarityMigrated));
             var migrated = JsonConvert.DeserializeObject<ClickItSettings>(document.ToString(), hostJsonSettings)!;
             migrated.ClickOtherRareBasicChests.Value.Should().Be(oldEnabled);
@@ -1071,7 +1094,7 @@ namespace ClickIt.Tests.UI
             var hostJsonSettings = (JsonSerializerSettings)container.GetField("jsonSettings", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(null)!;
             string json = JsonConvert.SerializeObject(oldSettings, hostJsonSettings);
             json.Should().Contain("ClickUtzaalGloriousIdol");
-            var oldDocument = Newtonsoft.Json.Linq.JObject.Parse(json);
+            var oldDocument = JObject.Parse(json);
             oldDocument.Remove(nameof(ClickItSettings.PoE2IdolSettingsMerged));
             json = oldDocument.ToString();
             var migrated = JsonConvert.DeserializeObject<ClickItSettings>(json, hostJsonSettings)!;

@@ -23,11 +23,11 @@ public class UiRegionRectangleOverlayTests
     public void TryGetDrawRect_ConvertsStandardRectToMinMax()
     {
         bool ok = UiRegionRectangleOverlay.TryGetDrawRect(
-            new RectangleF(100f, 200f, 400f, 400f), out NumVector2 min, out NumVector2 max);
+            new RectangleF(100f, 200f, 400f, 400f), out NumericsVector2 min, out NumericsVector2 max);
 
         ok.Should().BeTrue();
-        min.Should().Be(new NumVector2(100f, 200f), "left/top are the draw-list min");
-        max.Should().Be(new NumVector2(500f, 600f), "right/bottom are left/top plus extents");
+        min.Should().Be(new NumericsVector2(100f, 200f), "left/top are the draw-list min");
+        max.Should().Be(new NumericsVector2(500f, 600f), "right/bottom are left/top plus extents");
     }
 
     [TestMethod]

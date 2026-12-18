@@ -48,7 +48,7 @@ namespace ClickIt.Shared.Game
 
             try
             {
-                ExileCoreCoreSettings? coreSettings = gameController.Settings?.CoreSettings;
+                ExileCoreSettings? coreSettings = gameController.Settings?.CoreSettings;
                 CorePerformanceSettings? performance = coreSettings?.PerformanceSettings;
                 if (performance == null)
                     return false;

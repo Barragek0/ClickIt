@@ -82,7 +82,7 @@ namespace ClickIt.Core.Runtime.Scheduling
 
                 _pumping = true;
                 _pumpNumber++;
-                candidates = Math.Min(_tasks.Count, _maximumCandidatesPerPump);
+                candidates = SystemMath.Min(_tasks.Count, _maximumCandidatesPerPump);
             }
 
             int advanced = 0;
@@ -135,7 +135,7 @@ namespace ClickIt.Core.Runtime.Scheduling
                     return 0;
 
                 _pumpNumber++;
-                int candidates = Math.Min(_tasks.Count, _maximumCandidatesPerPump);
+                int candidates = SystemMath.Min(_tasks.Count, _maximumCandidatesPerPump);
                 while (candidates-- > 0 && _backgroundWorkers < maximumWorkers && _tasks.First != null)
                 {
                     LinkedListNode<WorkItem> node = _tasks.First;
@@ -206,9 +206,9 @@ namespace ClickIt.Core.Runtime.Scheduling
                     TimeSpan remaining = RemainingDelay(task);
                     if (remaining <= TimeSpan.Zero)
                         return 1;
-                    delay = Math.Min(delay, remaining.TotalMilliseconds);
+                    delay = SystemMath.Min(delay, remaining.TotalMilliseconds);
                 }
-                return Math.Clamp((int)Math.Ceiling(delay), 1, 100);
+                return SystemMath.Clamp((int)SystemMath.Ceiling(delay), 1, 100);
             }
         }
 

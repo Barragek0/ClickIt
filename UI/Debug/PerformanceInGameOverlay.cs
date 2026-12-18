@@ -66,7 +66,7 @@ namespace ClickIt.UI.Debug
 
             if (_copyAll != null)
             {
-                ImGui.SetNextWindowPos(new System.Numerics.Vector2(ctx.WindowArea.X + 5f, ctx.WindowArea.Y + 5f));
+                ImGui.SetNextWindowPos(new NumericsVector2(ctx.WindowArea.X + 5f, ctx.WindowArea.Y + 5f));
                 ImGui.Begin("##PerformanceCopyAllWindow", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoBackground);
                 if (ImGui.Button("Copy All##PerformanceInGame"))
                     _copyAll();
@@ -74,7 +74,7 @@ namespace ClickIt.UI.Debug
                 {
                     ImGui.SameLine();
                     if (_benchmark.IsRunning)
-                        ImGui.PushStyleColor(ImGuiCol.Button, new System.Numerics.Vector4(0.15f, 0.6f, 0.2f, 1f));
+                        ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.15f, 0.6f, 0.2f, 1f));
                     bool clicked = ImGui.Button("Benchmark##PerformanceInGame");
                     if (_benchmark.IsRunning)
                         ImGui.PopStyleColor();

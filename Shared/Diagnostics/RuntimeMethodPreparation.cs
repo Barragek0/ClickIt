@@ -6,7 +6,7 @@ internal static class RuntimeMethodPreparation
     {
         try
         {
-            System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(method.Method.MethodHandle);
+            RuntimeHelpers.PrepareMethod(method.Method.MethodHandle);
         }
         catch (NotSupportedException)
         {

@@ -155,7 +155,7 @@ internal sealed partial class DelveRevealOverlay
 
     private static ChartCapture CaptureChart(DelveElement grid, RectangleF coverage, RectangleF routeViewport, long now,
         DelveRouteTarget targets, bool showTargetCounts, DelveRouteOptions routeOptions, bool markersOnly = false, bool captureTelemetry = false,
-        IReadOnlySet<NumVector2>? excludedTargets = null,
+        IReadOnlySet<NumericsVector2>? excludedTargets = null,
         IReadOnlyList<DelveCombinedRoutePlanner.RememberedStop>? rememberedStops = null)
     {
         if (!DynamicAccess.TryGetDynamicValue(grid, static element => element.Cells, out object? rawChunks)
@@ -206,7 +206,7 @@ internal sealed partial class DelveRevealOverlay
                 bool behindWall = !markersOnly && !visited && ReadVisibility(cell, static node => node.IsBehindWall) == true;
                 bool inMarkerCoverage = planRoutes || coverage.Intersects(rect);
 
-                NumVector2? anchor = planRoutes || hidden || behindWall || markVisibleTarget ? ReadAnchor(cell) : null;
+                NumericsVector2? anchor = planRoutes || hidden || behindWall || markVisibleTarget ? ReadAnchor(cell) : null;
                 object? feature = planRoutes || anchor.HasValue || behindWall ? ReadFeature(cell) : null;
                 string name = string.Empty;
                 bool hasEncounter = feature != null && DynamicAccess.TryReadString(feature, static value => value.Name, out name);
@@ -267,7 +267,7 @@ internal sealed partial class DelveRevealOverlay
                 if (!routeEntrances.Contains(cell.Address))
                     continue;
 
-                NumVector2? anchor = ReadAnchor(cell);
+                NumericsVector2? anchor = ReadAnchor(cell);
                 cells[cell.Address] = captured with
                 {
                     Links = links,
@@ -331,8 +331,8 @@ internal sealed partial class DelveRevealOverlay
         return targets[..count].ToArray();
     }
 
-    private static NumVector2? ReadAnchor(DelveCell cell)
-        => DynamicAccess.TryGetDynamicValue(cell, static node => node.IconPos, out object? raw) && raw is NumVector2 position
+    private static NumericsVector2? ReadAnchor(DelveCell cell)
+        => DynamicAccess.TryGetDynamicValue(cell, static node => node.IconPos, out object? raw) && raw is NumericsVector2 position
             ? NormalizeAnchor(position, cell.Width, cell.Height)
             : null;
 

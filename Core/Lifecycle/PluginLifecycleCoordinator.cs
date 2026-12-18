@@ -113,7 +113,7 @@ namespace ClickIt.Core.Lifecycle
         {
             try
             {
-                Coroutine[] coroutines = [.. ExileCoreApi.ParallelRunner.Coroutines.Where(c => c != null && PluginCoroutineNames.IsTrackedName(c.Name))];
+                Coroutine[] coroutines = [.. CoroutineRuntime.ParallelRunner.Coroutines.Where(c => c != null && PluginCoroutineNames.IsTrackedName(c.Name))];
 
                 foreach (Coroutine? coroutine in coroutines)
                     coroutine.Done();
@@ -132,7 +132,7 @@ namespace ClickIt.Core.Lifecycle
                 Stopwatch stopwatch = Stopwatch.StartNew();
                 while (stopwatch.ElapsedMilliseconds < timeoutMs)
                 {
-                    bool anyActive = ExileCoreApi.ParallelRunner.Coroutines
+                    bool anyActive = CoroutineRuntime.ParallelRunner.Coroutines
                         .Any(c => c != null
                             && PluginCoroutineNames.IsTrackedName(c.Name)
                             && !c.IsDone);

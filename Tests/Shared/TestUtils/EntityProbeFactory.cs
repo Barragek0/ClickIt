@@ -31,8 +31,8 @@ namespace ClickIt.Tests.Shared.TestUtils
             entity.IsTargetable = isTargetable;
             entity.Type = type;
             entity.DistancePlayer = distancePlayer;
-            entity.GridPosNum = new System.Numerics.Vector2(gridX, gridY);
-            entity.PosNum = new System.Numerics.Vector3(posX, posY, posZ);
+            entity.GridPosNum = new NumericsVector2(gridX, gridY);
+            entity.PosNum = new NumericsVector3(posX, posY, posZ);
             entity.IsOpened = isOpened;
             entity.Components = new Dictionary<Type, Component>();
             return entity;
@@ -69,16 +69,16 @@ namespace ClickIt.Tests.Shared.TestUtils
         public new float DistancePlayer { get; set; }
 
 #if CLICKIT_POE2
-        public new System.Numerics.Vector2 GridPos { get; set; }
-        public new System.Numerics.Vector3 Pos { get; set; }
-        public new System.Numerics.Vector3 BoundsCenterPos { get; set; }
-        public System.Numerics.Vector2 GridPosNum { get => GridPos; set => GridPos = value; }
-        public System.Numerics.Vector3 PosNum { get => Pos; set => Pos = value; }
-        public System.Numerics.Vector3 BoundsCenterPosNum { get => BoundsCenterPos; set => BoundsCenterPos = value; }
+        public new NumericsVector2 GridPos { get; set; }
+        public new NumericsVector3 Pos { get; set; }
+        public new NumericsVector3 BoundsCenterPos { get; set; }
+        public NumericsVector2 GridPosNum { get => GridPos; set => GridPos = value; }
+        public NumericsVector3 PosNum { get => Pos; set => Pos = value; }
+        public NumericsVector3 BoundsCenterPosNum { get => BoundsCenterPos; set => BoundsCenterPos = value; }
 #else
-        public new System.Numerics.Vector2 GridPosNum { get; set; }
-        public new System.Numerics.Vector3 PosNum { get; set; }
-        public new System.Numerics.Vector3 BoundsCenterPosNum { get; set; }
+        public new NumericsVector2 GridPosNum { get; set; }
+        public new NumericsVector3 PosNum { get; set; }
+        public new NumericsVector3 BoundsCenterPosNum { get; set; }
 #endif
 
         public new bool IsOpened { get; set; }

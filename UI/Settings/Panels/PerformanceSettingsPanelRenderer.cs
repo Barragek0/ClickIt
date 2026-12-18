@@ -190,9 +190,9 @@ namespace ClickIt.UI.Settings.Panels
         {
             ImGuiViewportPtr viewport = ImGui.GetMainViewport();
             ImGui.SetNextWindowPos(
-                new NumVector2(viewport.WorkPos.X + (viewport.WorkSize.X * 0.5f), viewport.WorkPos.Y + (viewport.WorkSize.Y * 0.5f)),
+                new NumericsVector2(viewport.WorkPos.X + (viewport.WorkSize.X * 0.5f), viewport.WorkPos.Y + (viewport.WorkSize.Y * 0.5f)),
                 ImGuiCond.Appearing,
-                new NumVector2(0.5f, 0.5f));
+                new NumericsVector2(0.5f, 0.5f));
         }
 
         private static void DrawRecommendedSettings(List<RecommendedSettingChange>? changes)

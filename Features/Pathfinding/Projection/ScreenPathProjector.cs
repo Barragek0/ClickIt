@@ -21,7 +21,7 @@ namespace ClickIt.Features.Pathfinding.Projection
                         || !DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.IngameState, out object? state)
                         || !DynamicAccess.TryGetDynamicValue(state, DynamicAccessProfiles.Camera, out object? camera)
                         || !DynamicAccess.TryGetDynamicValue(player, DynamicAccessProfiles.PosNum, out object? position)
-                        || position is not System.Numerics.Vector3 playerWorld)
+                        || position is not NumericsVector3 playerWorld)
                         return [];
 
                     return BuildCameraProjectedPath(camera, gridPath, start, playerWorld);
@@ -56,15 +56,15 @@ namespace ClickIt.Features.Pathfinding.Projection
         // without projecting every path node through the host camera.
         internal static List<Vector2> BuildCameraProjectedPath(object? camera,
             IReadOnlyList<PathfindingService.GridPoint> gridPath, PathfindingService.GridPoint start,
-            System.Numerics.Vector3 playerWorld)
+            NumericsVector3 playerWorld)
         {
             if (!float.IsFinite(playerWorld.X) || !float.IsFinite(playerWorld.Y) || !float.IsFinite(playerWorld.Z))
                 return [];
 
             float gridStep = 1f / PoeMapExtension.WorldToGridConversion;
             if (!TryProjectCameraPoint(camera, playerWorld, out Vector2 origin)
-                || !TryProjectCameraPoint(camera, playerWorld + new System.Numerics.Vector3(gridStep, 0f, 0f), out Vector2 xPoint)
-                || !TryProjectCameraPoint(camera, playerWorld + new System.Numerics.Vector3(0f, gridStep, 0f), out Vector2 yPoint))
+                || !TryProjectCameraPoint(camera, playerWorld + new NumericsVector3(gridStep, 0f, 0f), out Vector2 xPoint)
+                || !TryProjectCameraPoint(camera, playerWorld + new NumericsVector3(0f, gridStep, 0f), out Vector2 yPoint))
                 return [];
 
             Vector2 xAxis = xPoint - origin;
@@ -82,7 +82,7 @@ namespace ClickIt.Features.Pathfinding.Projection
             return points;
         }
 
-        private static bool TryProjectCameraPoint(object? camera, System.Numerics.Vector3 world, out Vector2 point)
+        private static bool TryProjectCameraPoint(object? camera, NumericsVector3 world, out Vector2 point)
         {
             point = default;
             if (!DynamicAccess.TryProjectWorldToScreen(camera, world, out object? projected)
@@ -125,7 +125,7 @@ namespace ClickIt.Features.Pathfinding.Projection
             }
 
             if (!DynamicAccess.TryGetDynamicValue(entity, DynamicAccessProfiles.PosNum, out object? rawPosition)
-                || rawPosition is not System.Numerics.Vector3 position
+                || rawPosition is not NumericsVector3 position
                 || !DynamicAccess.TryProjectWorldToScreen(rawCamera, position, out object? rawProjected)
                 || !DynamicAccess.TryReadFloat(rawProjected, DynamicAccessProfiles.X, out float projectedX)
                 || !DynamicAccess.TryReadFloat(rawProjected, DynamicAccessProfiles.Y, out float projectedY))

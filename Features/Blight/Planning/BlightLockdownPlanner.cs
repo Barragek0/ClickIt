@@ -13,16 +13,16 @@ internal static class BlightLockdownPlanner
 {
     private const float PortalMatchDistance = 4f;
 
-    internal sealed record Lane(IReadOnlyList<NumVector2> Segments, bool IsCold, bool IsPhysical = false);
+    internal sealed record Lane(IReadOnlyList<NumericsVector2> Segments, bool IsCold, bool IsPhysical = false);
 
     internal static IReadOnlyList<Lane> FindLanes(
-        IReadOnlyList<BlightPathwayIcon> icons, IReadOnlyDictionary<NumVector2, string> portals,
-        IReadOnlyList<LaneCoverageResult> coverage, out HashSet<NumVector2> damageSegments,
-        NumVector2 layoutOffset = default)
+        IReadOnlyList<BlightPathwayIcon> icons, IReadOnlyDictionary<NumericsVector2, string> portals,
+        IReadOnlyList<LaneCoverageResult> coverage, out HashSet<NumericsVector2> damageSegments,
+        NumericsVector2 layoutOffset = default)
     {
         bool hasAlignedCoverage = coverage.Count == icons.Count;
         bool[] hasChild = FindNonTerminalBeams(icons, coverage, ignoreFinishedChildren: true);
-        NumVector2?[] midpoints = new NumVector2?[icons.Count];
+        NumericsVector2?[] midpoints = new NumericsVector2?[icons.Count];
         damageSegments = [];
         List<Lane> lanes = [];
         for (int i = 0; i < icons.Count; i++)
@@ -30,7 +30,7 @@ internal static class BlightLockdownPlanner
             BlightPathwayIcon icon = icons[i];
             if (icon.BeamStart == default || icon.BeamEnd == default)
                 continue;
-            NumVector2 midpoint = BlightHelpers.WorldToGrid((icon.BeamStart + icon.BeamEnd) / 2f) + layoutOffset;
+            NumericsVector2 midpoint = BlightHelpers.WorldToGrid((icon.BeamStart + icon.BeamEnd) / 2f) + layoutOffset;
             midpoints[i] = midpoint;
             // Keep unknown states; only an explicitly finished beam is excluded.
             // Secondary incoming beams still count for damage coverage.
@@ -46,7 +46,7 @@ internal static class BlightLockdownPlanner
                 continue;
             if (hasChild[i] && !portalLanes.ContainsKey(i))
                 continue;
-            List<NumVector2> segments = [];
+            List<NumericsVector2> segments = [];
             // Raw beam direction identifies portal ends. The coverage tree reconnects
             // detached fragments to their shared pump route, so use it to trace coverage.
             for (int current = i, remaining = icons.Count; current >= 0 && remaining > 0; remaining--)
@@ -71,7 +71,7 @@ internal static class BlightLockdownPlanner
     }
 
     internal static void MarkControlRoutes(
-        IReadOnlyList<BlightPathwayIcon> icons, IReadOnlyDictionary<NumVector2, string> portals,
+        IReadOnlyList<BlightPathwayIcon> icons, IReadOnlyDictionary<NumericsVector2, string> portals,
         LaneCoverageResult[] coverage)
     {
         if (icons.Count != coverage.Length || portals.Count == 0)
@@ -115,11 +115,11 @@ internal static class BlightLockdownPlanner
     }
 
     private static Dictionary<int, (bool Cold, bool Physical)> MatchPortalEnds(
-        IReadOnlyList<BlightPathwayIcon> icons, IReadOnlyDictionary<NumVector2, string> portals)
+        IReadOnlyList<BlightPathwayIcon> icons, IReadOnlyDictionary<NumericsVector2, string> portals)
     {
         // Allow the portal icon's visual offset without jumping to a nearby lane.
         Dictionary<int, (bool Cold, bool Physical)> portalLanes = [];
-        foreach ((NumVector2 portal, string name) in portals)
+        foreach ((NumericsVector2 portal, string name) in portals)
         {
             int best = -1;
             float nearest = PortalMatchDistance * PortalMatchDistance;
@@ -127,7 +127,7 @@ internal static class BlightLockdownPlanner
             {
                 if (icons[i].BeamEnd == default)
                     continue;
-                float distance = NumVector2.DistanceSquared(portal, BlightHelpers.WorldToGrid(icons[i].BeamEnd));
+                float distance = NumericsVector2.DistanceSquared(portal, BlightHelpers.WorldToGrid(icons[i].BeamEnd));
                 if (distance >= nearest)
                     continue;
                 nearest = distance;
@@ -148,9 +148,9 @@ internal static class BlightLockdownPlanner
         IReadOnlyList<Lane> lanes,
         TowerBuildRule damage,
         int version,
-        NumVector2 player,
-        NumVector2? pump = null,
-        IReadOnlySet<NumVector2>? damageSegments = null,
+        NumericsVector2 player,
+        NumericsVector2? pump = null,
+        IReadOnlySet<NumericsVector2>? damageSegments = null,
         bool freeConstruction = false)
     {
         if (lanes.Count == 0)
@@ -159,7 +159,7 @@ internal static class BlightLockdownPlanner
         List<BlightPlanStep> steps = [];
         HashSet<BlightCachedTower> reserved = [];
         BlightCachedTower[] ordered = towers
-            .OrderBy(tower => NumVector2.DistanceSquared(tower.WorldPosition, player))
+            .OrderBy(tower => NumericsVector2.DistanceSquared(tower.WorldPosition, player))
             .ThenBy(tower => tower.WorldPosition.X)
             .ThenBy(tower => tower.WorldPosition.Y).ToArray();
         Lane[] needsChilling = lanes.Where(static lane => !lane.IsCold || lane.IsPhysical).ToArray();
@@ -195,8 +195,8 @@ internal static class BlightLockdownPlanner
         var urgentControl = urgentChilling.AsValueEnumerable().Concat(urgentSeismic.AsValueEnumerable()).ToArray();
         var urgentEmpowering = empowering.AsValueEnumerable().Where(tower =>
         {
-            int radius = BlightService.GetCoverageRadiusForLevel(BlightTowerType.Empowering, Math.Clamp(tower.UpgradeLevel, 1, 3));
-            return urgentControl.AsValueEnumerable().Any(control => NumVector2.DistanceSquared(tower.WorldPosition, control.WorldPosition) <= radius * radius);
+            int radius = BlightService.GetCoverageRadiusForLevel(BlightTowerType.Empowering, SystemMath.Clamp(tower.UpgradeLevel, 1, 3));
+            return urgentControl.AsValueEnumerable().Any(control => NumericsVector2.DistanceSquared(tower.WorldPosition, control.WorldPosition) <= radius * radius);
         }).ToHashSet();
 
         BlightCachedTower[] urgentEmpoweringTowers = empowering.AsValueEnumerable().Where(urgentEmpowering.Contains).ToArray();
@@ -222,7 +222,7 @@ internal static class BlightLockdownPlanner
         {
             // Get damage going early while every route already has its planned control
             // and support placements. Follow the same damage priority as the rest of the plan.
-            NumVector2 firstDamageTower = damageSteps[0].FoundationPosition;
+            NumericsVector2 firstDamageTower = damageSteps[0].FoundationPosition;
             while (nextDamageStep < damageSteps.Count && damageSteps[nextDamageStep].FoundationPosition == firstDamageTower)
                 steps.Add(damageSteps[nextDamageStep++]);
         }
@@ -249,7 +249,7 @@ internal static class BlightLockdownPlanner
             {
                 if (tower.UpgradeLevel == 0 || tower.TowerType != type)
                     continue;
-                int builtRadius = BlightService.GetCoverageRadiusForLevel(type, Math.Min(tower.UpgradeLevel, 3));
+                int builtRadius = BlightService.GetCoverageRadiusForLevel(type, SystemMath.Min(tower.UpgradeLevel, 3));
                 if (uncovered.RemoveAll(lane => Covers(tower, lane, builtRadius * builtRadius)) > 0)
                     selected.Add(tower);
             }
@@ -281,7 +281,7 @@ internal static class BlightLockdownPlanner
 
         (int Covered, int Total) AssignDamage(List<BlightPlanStep> plannedDamage)
         {
-            HashSet<NumVector2> uncovered = damageSegments != null
+            HashSet<NumericsVector2> uncovered = damageSegments != null
                 ? [.. damageSegments]
                 : lanes.SelectMany(static lane => lane.Segments).ToHashSet();
             int total = uncovered.Count;
@@ -289,10 +289,10 @@ internal static class BlightLockdownPlanner
                 ? BlightService.GetCoverageRadius(BlightTowerData.FindRadius(
                     BlightTowerData.GetSpecializationTowerId(damage.TowerType, (TowerSpecialization)damage.Specialization)))
                 : BlightService.GetCoverageRadiusForLevel(damage.TowerType, damage.MaxUpgradeLevel);
-            NumVector2 origin = pump ?? player;
+            NumericsVector2 origin = pump ?? player;
             BlightCachedTower[] byPriority = ordered.AsValueEnumerable()
                 .OrderBy(ControlDistance)
-                .ThenBy(tower => NumVector2.DistanceSquared(tower.WorldPosition, origin))
+                .ThenBy(tower => NumericsVector2.DistanceSquared(tower.WorldPosition, origin))
                 .ThenBy(tower => tower.WorldPosition.X)
                 .ThenBy(tower => tower.WorldPosition.Y).ToArray();
 
@@ -330,17 +330,17 @@ internal static class BlightLockdownPlanner
             float ControlDistance(BlightCachedTower tower)
             {
                 float chill = chilling.Count == 0 ? 0f : chilling.AsValueEnumerable().Min(control =>
-                    NumVector2.DistanceSquared(tower.WorldPosition, control.WorldPosition)) /
+                    NumericsVector2.DistanceSquared(tower.WorldPosition, control.WorldPosition)) /
                     MathF.Pow(BlightService.GetCoverageRadiusForLevel(BlightTowerType.Chilling, 3), 2);
                 float stun = seismic.Count == 0 ? 0f : seismic.AsValueEnumerable().Min(control =>
-                    NumVector2.DistanceSquared(tower.WorldPosition, control.WorldPosition)) /
+                    NumericsVector2.DistanceSquared(tower.WorldPosition, control.WorldPosition)) /
                     MathF.Pow(BlightService.GetCoverageRadiusForLevel(BlightTowerType.Seismic, 3), 2);
-                return Math.Max(chill, stun);
+                return SystemMath.Max(chill, stun);
             }
 
             bool CoverSegments(BlightCachedTower tower, int radius)
                 => uncovered.RemoveWhere(segment =>
-                    NumVector2.DistanceSquared(tower.WorldPosition, segment) <= radius * radius) != 0;
+                    NumericsVector2.DistanceSquared(tower.WorldPosition, segment) <= radius * radius) != 0;
         }
 
         void BuildTierOne(IEnumerable<BlightCachedTower> selected, BlightTowerType type)
@@ -353,7 +353,7 @@ internal static class BlightLockdownPlanner
         void Upgrade(IEnumerable<BlightCachedTower> selected, BlightTowerType type, int maxLevel, List<BlightPlanStep>? destination = null)
         {
             foreach (BlightCachedTower tower in selected)
-                for (int level = Math.Max(2, tower.UpgradeLevel + 1); level <= maxLevel; level++)
+                for (int level = SystemMath.Max(2, tower.UpgradeLevel + 1); level <= maxLevel; level++)
                     (destination ?? steps).Add(new BlightPlanStep(BlightPlanAction.Upgrade, tower.WorldPosition, type, level));
         }
     }
@@ -362,7 +362,7 @@ internal static class BlightLockdownPlanner
     {
         var towerSteps = steps.AsValueEnumerable().Where(step => step.TowerType != damageType)
             .ToLookup(static step => step.FoundationPosition);
-        HashSet<NumVector2> emitted = [];
+        HashSet<NumericsVector2> emitted = [];
         List<BlightPlanStep> ordered = new(steps.Count);
 
         // A cache refresh can replan between ranks. Finish selected towers
@@ -388,5 +388,5 @@ internal static class BlightLockdownPlanner
     }
 
     private static bool Covers(BlightCachedTower tower, Lane lane, float radiusSq)
-        => lane.Segments.Any(segment => NumVector2.DistanceSquared(tower.WorldPosition, segment) <= radiusSq);
+        => lane.Segments.Any(segment => NumericsVector2.DistanceSquared(tower.WorldPosition, segment) <= radiusSq);
 }

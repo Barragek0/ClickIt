@@ -6,12 +6,12 @@ namespace ClickIt.Shared.Game
     // ExileAPI owns persistence; changes are only applied when the user selects Apply.
     internal static partial class ExileCorePerformanceApplier
     {
-        private static Func<ExileCore2.GameController?>? s_gameControllerProvider;
+        private static Func<GameController?>? s_gameControllerProvider;
         private static int s_applyPending;
         private static readonly Lock s_applyLock = new();
         private static PerformanceApplyStatus s_applyStatus;
 
-        internal static void SetGameControllerProvider(Func<ExileCore2.GameController?>? provider)
+        internal static void SetGameControllerProvider(Func<GameController?>? provider)
         {
             s_gameControllerProvider = provider;
             if (provider == null)
@@ -31,7 +31,7 @@ namespace ClickIt.Shared.Game
         {
             try
             {
-                ExileCore2.CorePerformanceSettings? performance = s_gameControllerProvider?.Invoke()?.Settings?.CoreSettings?.PerformanceSettings;
+                CorePerformanceSettings? performance = s_gameControllerProvider?.Invoke()?.Settings?.CoreSettings?.PerformanceSettings;
                 return performance == null ? null : GetRecommendedChanges(performance);
             }
             catch
@@ -40,7 +40,7 @@ namespace ClickIt.Shared.Game
             }
         }
 
-        internal static List<RecommendedSettingChange> GetRecommendedChanges(ExileCore2.CorePerformanceSettings performance)
+        internal static List<RecommendedSettingChange> GetRecommendedChanges(CorePerformanceSettings performance)
         {
             List<RecommendedSettingChange> changes = [];
             AddIntChange(changes, "Target FPS", performance.TargetFps.Value);
@@ -86,7 +86,7 @@ namespace ClickIt.Shared.Game
         {
             try
             {
-                ExileCore2.CorePerformanceSettings? performance = s_gameControllerProvider?.Invoke()?.Settings?.CoreSettings?.PerformanceSettings;
+                CorePerformanceSettings? performance = s_gameControllerProvider?.Invoke()?.Settings?.CoreSettings?.PerformanceSettings;
                 if (performance == null)
                     return false;
                 ApplyRecommended(performance);
@@ -98,7 +98,7 @@ namespace ClickIt.Shared.Game
             }
         }
 
-        internal static void ApplyRecommended(ExileCore2.CorePerformanceSettings performance)
+        internal static void ApplyRecommended(CorePerformanceSettings performance)
         {
             performance.TargetFps.Value = RecommendedTargetFps;
             performance.EntitiesFps.Value = RecommendedTargetFps;

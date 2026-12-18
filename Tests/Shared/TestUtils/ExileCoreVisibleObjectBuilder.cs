@@ -20,7 +20,7 @@ namespace ClickIt.Tests.Shared.TestUtils
             RuntimeMemberAccessor.SetRequiredMember(
                 window,
                 "_lastValid",
-                new System.Drawing.Rectangle(
+                new SystemDrawingRectangle(
                     (int)windowRect.X,
                     (int)windowRect.Y,
                     (int)windowRect.Width,

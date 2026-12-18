@@ -147,7 +147,7 @@ namespace ClickIt.Shared.Game
 
         internal static RectangleF NormalizeWindowRectangle(RectangleF raw)
         {
-            System.Drawing.Rectangle virtualDesktop = SystemInformation.VirtualScreen;
+            SystemDrawingRectangle virtualDesktop = SystemInformation.VirtualScreen;
             RectangleF virtualBounds = new(virtualDesktop.X, virtualDesktop.Y, virtualDesktop.Width, virtualDesktop.Height);
             return NormalizeWindowRectangle(raw, virtualBounds);
         }

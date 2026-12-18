@@ -10,10 +10,10 @@ internal static class BlightPlanner
         LaneCoverageResult[] coverage,
         IReadOnlyList<TowerBuildRule> rules,
         int version,
-        NumVector2? pumpPosition = null,
-        NumVector2? playerPosition = null,
-        IReadOnlyList<NumVector2>? pathwayPositions = null,
-        ConcurrentDictionary<NumVector2, byte>? cachedBranchAnchors = null,
+        NumericsVector2? pumpPosition = null,
+        NumericsVector2? playerPosition = null,
+        IReadOnlyList<NumericsVector2>? pathwayPositions = null,
+        ConcurrentDictionary<NumericsVector2, byte>? cachedBranchAnchors = null,
         bool groupStepsByProximity = true)
     {
         if (rules.Count == 0 || knownTowers.Count == 0)
@@ -26,7 +26,7 @@ internal static class BlightPlanner
             foreach (PumpBranch branch in pumpBranches)
             {
                 bool present = false;
-                foreach (NumVector2 anchor in cachedBranchAnchors.Keys)
+                foreach (NumericsVector2 anchor in cachedBranchAnchors.Keys)
                 {
                     if (SqDist(anchor, branch.Anchor) <= BranchMergeRadiusSq)
                     { present = true; break; }
@@ -56,11 +56,11 @@ internal static class BlightPlanner
             plannedType[type] = (bool[])has.Clone();
         }
 
-        Dictionary<NumVector2, (BlightTowerType Type, int MaxLevel)> assignments = [];
+        Dictionary<NumericsVector2, (BlightTowerType Type, int MaxLevel)> assignments = [];
         HashSet<int> assignedIndices = [];
         int preAssignedBuilt = 0;
         List<CoveragePlacement> coveragePlacements = [];
-        List<NumVector2> orderedFillPositions = [];
+        List<NumericsVector2> orderedFillPositions = [];
 
         for (int i = 0; i < knownTowers.Count; i++)
         {
@@ -173,7 +173,7 @@ internal static class BlightPlanner
         }
 
         // Per-type coverage counts (branchHas -> planned) for the debug summaries.
-        System.Text.StringBuilder covStat = new();
+        StringBuilder covStat = new();
         for (int t = 0; t < coverageTypes.Count; t++)
         {
             BlightTowerType type = coverageTypes[t];
@@ -190,7 +190,7 @@ internal static class BlightPlanner
         }
 
         // Debug summaries — one pass over branches, one over towers, producing all formats.
-        System.Text.StringBuilder branchDbg = new(), anchorDbg = new();
+        StringBuilder branchDbg = new(), anchorDbg = new();
         for (int b = 0; b < branchCount; b++)
         {
             PumpBranch pb = pumpBranches[b];
@@ -207,7 +207,7 @@ internal static class BlightPlanner
             anchorDbg.Append('(').Append(pb.Anchor.X.ToString("F0")).Append(',').Append(pb.Anchor.Y.ToString("F0")).Append(')');
         }
 
-        System.Text.StringBuilder assignDbg = new();
+        StringBuilder assignDbg = new();
         for (int i = 0; i < knownTowers.Count; i++)
         {
             BlightCachedTower t = knownTowers[i];
@@ -223,7 +223,7 @@ internal static class BlightPlanner
         if (groupStepsByProximity)
         {
             // A step is a coverage step when its foundation is a coverage placement (type alone is ambiguous).
-            HashSet<NumVector2> coveragePositions = [];
+            HashSet<NumericsVector2> coveragePositions = [];
             for (int i = 0; i < coveragePlacements.Count; i++)
                 coveragePositions.Add(knownTowers[coveragePlacements[i].KnownTowerIndex].WorldPosition);
             steps = ReorderStepsByProximity(steps, coveragePositions);
@@ -241,7 +241,7 @@ internal static class BlightPlanner
 
     internal static List<BlightPlanStep> ReorderStepsByProximity(
         List<BlightPlanStep> steps,
-        HashSet<NumVector2> coveragePositions)
+        HashSet<NumericsVector2> coveragePositions)
     {
         if (steps.Count <= 1)
             return steps;
@@ -273,7 +273,7 @@ internal static class BlightPlanner
             return steps;
 
         List<List<BlightPlanStep>> clusters = [];
-        List<NumVector2> clusterPositions = [];
+        List<NumericsVector2> clusterPositions = [];
         for (int i = 0; i < steps.Count; i++)
         {
             BlightPlanStep step = steps[i];
@@ -384,9 +384,9 @@ internal static class BlightPlanner
         List<PumpBranch> branches,
         Dictionary<BlightTowerType, bool[]> plannedByType,
         HashSet<int> assignedIndices,
-        Dictionary<NumVector2, (BlightTowerType Type, int MaxLevel)> assignments,
-        NumVector2? pumpPosition,
-        NumVector2? playerPosition,
+        Dictionary<NumericsVector2, (BlightTowerType Type, int MaxLevel)> assignments,
+        NumericsVector2? pumpPosition,
+        NumericsVector2? playerPosition,
         List<CoveragePlacement> coveragePlacements)
     {
         for (int r = 0; r < tierRules.Count; r++)
@@ -415,9 +415,9 @@ internal static class BlightPlanner
         List<PumpBranch> branches,
         bool[] planned,
         HashSet<int> assignedIndices,
-        Dictionary<NumVector2, (BlightTowerType Type, int MaxLevel)> assignments,
-        NumVector2? pumpPosition,
-        NumVector2? playerPosition,
+        Dictionary<NumericsVector2, (BlightTowerType Type, int MaxLevel)> assignments,
+        NumericsVector2? pumpPosition,
+        NumericsVector2? playerPosition,
         List<CoveragePlacement> coveragePlacements)
     {
         int maxBuild = rule.MaxBuildCount;
@@ -448,7 +448,7 @@ internal static class BlightPlanner
             {
                 if (assignedIndices.Contains(i)) continue;
 
-                NumVector2 pos = knownTowers[i].WorldPosition;
+                NumericsVector2 pos = knownTowers[i].WorldPosition;
                 // Count directly-covered segments first; only clone+propagate when a candidate actually covers something, so candidates too far away or already-fully-covered cost nothing.
                 bool[]? local2 = null;
                 int direct = 0;
@@ -534,9 +534,9 @@ internal static class BlightPlanner
         BlightTowerType type,
         TowerBuildRule rule,
         HashSet<int> assignedIndices,
-        Dictionary<NumVector2, (BlightTowerType Type, int MaxLevel)> assignments,
-        NumVector2? pumpPosition,
-        NumVector2? playerPosition,
+        Dictionary<NumericsVector2, (BlightTowerType Type, int MaxLevel)> assignments,
+        NumericsVector2? pumpPosition,
+        NumericsVector2? playerPosition,
         List<CoveragePlacement> coveragePlacements)
     {
         PumpBranch branch = branches[branchIdx];
@@ -575,7 +575,7 @@ internal static class BlightPlanner
         BlightTowerType type,
         int towerIdx,
         float requiredRadiusSq,
-        NumVector2? playerPosition,
+        NumericsVector2? playerPosition,
         List<CoveragePlacement> coveragePlacements)
     {
         float distToPlayerSq = playerPosition.HasValue
@@ -586,10 +586,10 @@ internal static class BlightPlanner
 
     private static (int Index, float DistSq) FindBestFoundationForSegment(
         IReadOnlyList<BlightCachedTower> knownTowers,
-        NumVector2 target,
+        NumericsVector2 target,
         float radiusSq,
         HashSet<int> assignedIndices,
-        NumVector2? pumpPosition,
+        NumericsVector2? pumpPosition,
         BlightPlacementPreference placement = BlightPlacementPreference.Default)
     {
         int bestIdx = -1;

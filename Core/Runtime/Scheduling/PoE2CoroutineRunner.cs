@@ -6,7 +6,7 @@ namespace ClickIt.Core.Runtime.Scheduling
     {
         private readonly object _gate = new();
         private readonly PoE2PluginTaskScheduler _scheduler;
-        private readonly List<PoE2Coroutine> _coroutines = [];
+        private readonly List<Coroutine> _coroutines = [];
         private readonly AutoResetEvent _wake = new(false);
         private readonly CancellationTokenSource _shutdown = new();
         private Task? _dispatcher;
@@ -25,7 +25,7 @@ namespace ClickIt.Core.Runtime.Scheduling
             get { lock (_gate) return _disposed; }
         }
 
-        internal PoE2Coroutine[] Coroutines
+        internal Coroutine[] Coroutines
         {
             get
             {
@@ -37,7 +37,7 @@ namespace ClickIt.Core.Runtime.Scheduling
             }
         }
 
-        internal PoE2Coroutine Run(PoE2Coroutine coroutine)
+        internal Coroutine Run(Coroutine coroutine)
         {
             ArgumentNullException.ThrowIfNull(coroutine);
             lock (_gate)

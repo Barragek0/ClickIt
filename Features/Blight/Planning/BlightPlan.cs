@@ -8,7 +8,7 @@ internal enum BlightPlanAction
 
 internal readonly record struct BlightPlanStep(
     BlightPlanAction Action,
-    NumVector2 FoundationPosition,
+    NumericsVector2 FoundationPosition,
     BlightTowerType TowerType,
     int TargetLevel       // level AFTER this step completes
 )

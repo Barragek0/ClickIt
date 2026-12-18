@@ -14,7 +14,7 @@ namespace ClickIt.Tests.Shared.TestUtils
                 CacheWindowMs: 50,
                 TryGetPrimaryServerInventory: _ => (false, null),
                 TryGetPrimaryServerInventorySlotItems: _ => (false, null),
-                EnumerateObjects: _ => System.Array.Empty<object?>(),
+                EnumerateObjects: _ => Array.Empty<object?>(),
                 TryGetInventoryItemEntityFromEntry: _ => null,
                 ClassifyInventoryItemEntity: _ => (false, string.Empty)));
 

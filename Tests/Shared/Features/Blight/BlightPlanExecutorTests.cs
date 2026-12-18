@@ -4,7 +4,7 @@ namespace ClickIt.Tests.Features.Blight;
 public class BlightPlanExecutorTests
 {
     private static BlightPlanStep Step(BlightPlanAction action, float x, float y, BlightTowerType type, int targetLevel)
-        => new(action, new NumVector2(x, y), type, targetLevel);
+        => new(action, new NumericsVector2(x, y), type, targetLevel);
 
     private static BlightPlan Plan(string name, params BlightPlanStep[] steps)
         => new(steps, version: 1, debugSummary: name);
@@ -17,7 +17,7 @@ public class BlightPlanExecutorTests
         const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
         var cache = (BlightEntityCache)typeof(BlightService).GetField("_cache", fields)!.GetValue(service)!;
         var towers = (List<BlightCachedTower>)typeof(BlightEntityCache).GetField("_knownTowers", fields)!.GetValue(cache)!;
-        towers.Add(new BlightCachedTower(new NumVector2(920, 723), BlightTowerType.Seismic, upgradeLevel: 1));
+        towers.Add(new BlightCachedTower(new NumericsVector2(920, 723), BlightTowerType.Seismic, upgradeLevel: 1));
         var executor = new BlightPlanExecutor();
         BlightPlanStep step = Step(BlightPlanAction.Upgrade, 920, 723, BlightTowerType.Seismic, 2);
         executor.SetPlan(Plan("unavailable control", step));
@@ -49,7 +49,7 @@ public class BlightPlanExecutorTests
         const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
         var cache = (BlightEntityCache)typeof(BlightService).GetField("_cache", fields)!.GetValue(service)!;
         var towers = (List<BlightCachedTower>)typeof(BlightEntityCache).GetField("_knownTowers", fields)!.GetValue(cache)!;
-        towers.Add(new BlightCachedTower(new NumVector2(920, 723), BlightTowerType.Seismic, upgradeLevel: 1));
+        towers.Add(new BlightCachedTower(new NumericsVector2(920, 723), BlightTowerType.Seismic, upgradeLevel: 1));
 
         var executor = new BlightPlanExecutor();
         BlightPlanStep upgrade = Step(BlightPlanAction.Upgrade, 920, 723, BlightTowerType.Seismic, 2);

@@ -155,12 +155,12 @@ namespace ClickIt.Features.Shrines
             screenPos = default;
 
             if (!DynamicAccess.TryGetDynamicValue(shrine, DynamicAccessProfiles.PosNum, out object? rawPosition)
-                || rawPosition is not System.Numerics.Vector3 position)
+                || rawPosition is not NumericsVector3 position)
             {
                 return false;
             }
 
-            NumVector2 screenPosRaw = _camera.WorldToScreen(position);
+            NumericsVector2 screenPosRaw = _camera.WorldToScreen(position);
             screenPos = new(screenPosRaw.X, screenPosRaw.Y);
             return true;
         }

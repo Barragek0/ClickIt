@@ -36,7 +36,7 @@ namespace ClickIt.Features.Click.Runtime.TestSeams
             gridPosition = default;
             try
             {
-                NumVector2 position = entity.GetClickItGridPosition();
+                NumericsVector2 position = entity.GetClickItGridPosition();
                 if (!float.IsFinite(position.X) || !float.IsFinite(position.Y))
                     return false;
                 gridPosition = new Vector2(position.X, position.Y);
@@ -59,7 +59,7 @@ namespace ClickIt.Features.Click.Runtime.TestSeams
             targetScreen = default;
             try
             {
-                NumVector2 raw = gameController.Game.IngameState.Camera.WorldToScreen(target.GetClickItWorldPosition());
+                NumericsVector2 raw = gameController.Game.IngameState.Camera.WorldToScreen(target.GetClickItWorldPosition());
                 if (!float.IsFinite(raw.X) || !float.IsFinite(raw.Y))
                     return false;
                 targetScreen = new Vector2(raw.X, raw.Y);

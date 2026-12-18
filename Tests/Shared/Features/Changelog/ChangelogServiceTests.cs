@@ -7,7 +7,7 @@ namespace ClickIt.Tests.Shared.Features.Changelog
         [TestCategory("Regression")]
         public void DisposedServiceCannotStartAnotherRequest()
         {
-            var service = new global::ClickIt.Features.Changelog.ChangelogService();
+            var service = new ChangelogService();
             service.Dispose();
 
             service.Start(null);

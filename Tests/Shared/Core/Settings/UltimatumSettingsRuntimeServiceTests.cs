@@ -150,8 +150,8 @@ namespace ClickIt.Tests.Core.Settings
         {
             var settings = new ClickItSettings
             {
-                UltimatumTakeRewardModifierNames = new HashSet<string>(new[] { "Ruin I" }, System.StringComparer.OrdinalIgnoreCase),
-                UltimatumContinueModifierNames = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase)
+                UltimatumTakeRewardModifierNames = new HashSet<string>(new[] { "Ruin I" }, StringComparer.OrdinalIgnoreCase),
+                UltimatumContinueModifierNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             };
 
             UltimatumSettingsRuntimeService.ShouldTakeRewardForGruelingGauntletModifier(settings, "Ruin").Should().BeTrue();

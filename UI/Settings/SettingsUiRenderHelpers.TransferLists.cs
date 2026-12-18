@@ -98,7 +98,7 @@ namespace ClickIt.UI.Settings
 
             if (moveToPrimaryList)
             {
-                bool leftArrowClicked = ImGui.Button($"<-##Move_{listId}_{key}", new NumVector2(arrowWidth, 0));
+                bool leftArrowClicked = ImGui.Button($"<-##Move_{listId}_{key}", new NumericsVector2(arrowWidth, 0));
                 ImGui.SameLine();
                 DrawTransferListSelectable(listId, key, displayText, rowWidth, textColor);
                 if (hasTooltip)
@@ -112,7 +112,7 @@ namespace ClickIt.UI.Settings
                 DrawInlineTooltip(tooltip!);
             ImGui.SameLine();
             ImGui.SetCursorPosX(rowStart + arrowOffset);
-            return ImGui.Button($"->##Move_{listId}_{key}", new NumVector2(arrowWidth, 0));
+            return ImGui.Button($"->##Move_{listId}_{key}", new NumericsVector2(arrowWidth, 0));
         }
 
         internal static (float LabelWidth, float ArrowOffset) CalculateTransferRowLayout(
@@ -210,7 +210,7 @@ namespace ClickIt.UI.Settings
             {
                 if (!canTransfer)
                     ImGui.BeginDisabled();
-                bool clicked = ImGui.Button($"{arrow}##{moveButtonId}", new NumVector2(arrowWidth, 0));
+                bool clicked = ImGui.Button($"{arrow}##{moveButtonId}", new NumericsVector2(arrowWidth, 0));
                 bool hovered = ImGui.IsItemHovered();
                 if (!canTransfer)
                     ImGui.EndDisabled();
@@ -220,11 +220,11 @@ namespace ClickIt.UI.Settings
 
         private static void DrawTransferListSelectable(string listId, string key, string displayText, float rowWidth, Vector4 textColor)
         {
-            _ = DrawSelectableText($"{displayText}##{listId}_{key}", false, ImGuiSelectableFlags.None, textColor, new NumVector2(rowWidth, 0));
+            _ = DrawSelectableText($"{displayText}##{listId}_{key}", false, ImGuiSelectableFlags.None, textColor, new NumericsVector2(rowWidth, 0));
         }
 
         private static bool DrawExpandableTransferSelectable(string label, bool isExpanded, float rowWidth, Vector4 textColor)
-            => DrawSelectableText(label, isExpanded, ImGuiSelectableFlags.AllowDoubleClick, textColor, new NumVector2(rowWidth, 0));
+            => DrawSelectableText(label, isExpanded, ImGuiSelectableFlags.AllowDoubleClick, textColor, new NumericsVector2(rowWidth, 0));
 
         private static void SetupTwoColumnFilterTableHeader(
             string leftHeader,

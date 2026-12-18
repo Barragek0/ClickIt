@@ -2,7 +2,7 @@ using static ClickIt.Features.Blight.Planning.BlightGeometry;
 
 namespace ClickIt.Features.Blight.Planning;
 
-internal readonly record struct PumpBranch(int CoverageSegment, NumVector2 Anchor);
+internal readonly record struct PumpBranch(int CoverageSegment, NumericsVector2 Anchor);
 
 internal static class BlightBranches
 {
@@ -17,9 +17,9 @@ internal static class BlightBranches
         int candidateIdx,
         float fallbackMetric,
         BlightPlacementPreference placement,
-        NumVector2? pumpPosition)
+        NumericsVector2? pumpPosition)
     {
-        NumVector2 p = knownTowers[candidateIdx].WorldPosition;
+        NumericsVector2 p = knownTowers[candidateIdx].WorldPosition;
         return placement switch
         {
             BlightPlacementPreference.NearestPump when pumpPosition.HasValue
@@ -36,7 +36,7 @@ internal static class BlightBranches
         int candidateIdx)
     {
         float best = float.MaxValue;
-        NumVector2 p = knownTowers[candidateIdx].WorldPosition;
+        NumericsVector2 p = knownTowers[candidateIdx].WorldPosition;
         foreach (int i in assignedIndices)
         {
             if (i == candidateIdx) continue;
@@ -48,9 +48,9 @@ internal static class BlightBranches
 
     internal static List<PumpBranch> FindPumpBranches(
         LaneCoverageResult[] coverage,
-        NumVector2? pumpPosition,
-        IReadOnlyList<NumVector2>? pathwayPositions,
-        ConcurrentDictionary<NumVector2, byte>? cachedAnchors)
+        NumericsVector2? pumpPosition,
+        IReadOnlyList<NumericsVector2>? pathwayPositions,
+        ConcurrentDictionary<NumericsVector2, byte>? cachedAnchors)
     {
         List<PumpBranch> branches = [];
 
@@ -69,7 +69,7 @@ internal static class BlightBranches
                 continue;
             rootHasBranch[parentSegment] = true;
 
-            NumVector2 anchor = pathwayPositions != null && pathwayPositions.Count == coverage.Length
+            NumericsVector2 anchor = pathwayPositions != null && pathwayPositions.Count == coverage.Length
                 ? pathwayPositions[parentSegment]
                 : coverage[s].Midpoint;
             if (pumpPosition.HasValue && SqDist(anchor, pumpPosition.Value) > PumpBranchMaxDistanceSq)
@@ -80,7 +80,7 @@ internal static class BlightBranches
         // Persist branches from earlier rebuilds even when their pump-near entities streamed out; only attach a CoverageSegment when a segment's midpoint is actually near the anchor.
         if (cachedAnchors != null)
         {
-            foreach (NumVector2 anchor in cachedAnchors.Keys)
+            foreach (NumericsVector2 anchor in cachedAnchors.Keys)
             {
                 bool nearExisting = false;
                 for (int b = 0; b < branches.Count; b++)
@@ -179,7 +179,7 @@ internal static class BlightBranches
         };
 
     internal static bool BuiltTowerCovers(
-        NumVector2 point, BlightTowerType type, IReadOnlyList<BlightCachedTower> knownTowers,
+        NumericsVector2 point, BlightTowerType type, IReadOnlyList<BlightCachedTower> knownTowers,
         bool includeAtMax, int targetLevel)
     {
         for (int i = 0; i < knownTowers.Count; i++)
@@ -206,7 +206,7 @@ internal static class BlightBranches
     }
 
     internal static int FindNearestConnectedSegment(
-        LaneCoverageResult[] coverage, NumVector2 point, float maxDistSq)
+        LaneCoverageResult[] coverage, NumericsVector2 point, float maxDistSq)
     {
         int best = -1;
         float bestD = float.MaxValue;
@@ -255,7 +255,7 @@ internal static class BlightBranches
     // Post-pass over the computed coverage: chains that the normal branch pass left with no branch are attached to the most appropriate branch. The game can split one visual lane into several beam chains, so a split-off chain's head (pump-ward end) sits right at the end of a branch lane; re-parenting it under that lane end makes it the lane's continuation (e.g. A-1.4...). If the head is out of range, walk the chain from its head (furthest from the portal) toward the portal end and attach the first in-range segment. A very close gap (<= closeGapDistance) joins on a looser angle — real continuations can leave the lane end at a noticeable angle, but a lane that far-off the end that far away is separate. Unattachable chains are left untouched so the debug UI can surface them as unassigned.
     internal static bool AttachUnassignedLanes(
         LaneCoverageResult[] coverage,
-        IReadOnlyList<NumVector2> positions,
+        IReadOnlyList<NumericsVector2> positions,
         List<PumpBranch> branches,
         float attachDistance = 35f,
         float alignmentCos = 0.85f,
@@ -308,7 +308,7 @@ internal static class BlightBranches
     // Post-pass over the computed coverage: chains that run PARALLEL to an assigned lane within a small distance are merged into that lane. The game lays one visual lane twice as stacked parallel rows a few units apart (MergeStackedLaneFlags already merges their coverage flags), but a stacked chain's head does not sit at a lane END, so the lane-end attach pass above never attaches it and it stays an unassigned branch. When a chain segment travels parallel to an assigned segment (|cos| >= alignmentCos — the row can be laid either way up) within parallelDistance, re-parent the chain onto that segment so both rows are treated as one lane (e.g. the orange row beside B-1.2/1.3/1.4 and the red row after B-1.21).
     internal static bool AttachParallelLanes(
         LaneCoverageResult[] coverage,
-        IReadOnlyList<NumVector2> positions,
+        IReadOnlyList<NumericsVector2> positions,
         List<PumpBranch> branches,
         float parallelDistance = 9f,
         float alignmentCos = 0.9f)
@@ -330,7 +330,7 @@ internal static class BlightBranches
             {
                 int best = -1;
                 float bestScore = float.MaxValue;
-                NumVector2 chainDir = ChainDirectionAt(coverage, positions, children, seg);
+                NumericsVector2 chainDir = ChainDirectionAt(coverage, positions, children, seg);
                 float chainLen = chainDir.Length();
                 if (chainLen >= 0.001f)
                 {
@@ -342,7 +342,7 @@ internal static class BlightBranches
                         int pa = coverage[a].ParentIndex;
                         if (pa < 0 || pa >= n || pa == a)
                             continue;
-                        NumVector2 laneDir = positions[a] - positions[pa];
+                        NumericsVector2 laneDir = positions[a] - positions[pa];
                         float laneLen = laneDir.Length();
                         if (laneLen < 0.001f)
                             continue;
@@ -350,13 +350,13 @@ internal static class BlightBranches
                         if (d > parallelDistance * parallelDistance || d < 0.0001f)
                             continue;
                         laneDir /= laneLen;
-                        float alignment = NumVector2.Dot(chainDir, laneDir);
+                        float alignment = NumericsVector2.Dot(chainDir, laneDir);
                         if (Math.Abs(alignment) < alignmentCos)
                             continue;
                         if (d < bestScore)
                         {
                             bestScore = d;
-                            float along = NumVector2.Dot(positions[seg] - positions[pa], laneDir);
+                            float along = NumericsVector2.Dot(positions[seg] - positions[pa], laneDir);
                             // If the fragment starts partway along a forward beam, join
                             // its upstream anchor so the synthetic edge doesn't double back.
                             best = alignment >= alignmentCos && along >= 0f && along < laneLen ? pa : a;
@@ -383,9 +383,9 @@ internal static class BlightBranches
     internal static bool AttachBeamEndpointGaps(
         LaneCoverageResult[] coverage,
         IReadOnlyList<BlightPathwayIcon> icons,
-        IReadOnlyList<NumVector2> positions,
+        IReadOnlyList<NumericsVector2> positions,
         List<PumpBranch> branches,
-        NumVector2 pump)
+        NumericsVector2 pump)
     {
         const float maximumGap = 6f;
         const float minimumAlignment = 0.85f;
@@ -400,13 +400,13 @@ internal static class BlightBranches
         {
             if (assigned[root] || icons[root].BeamStart == default || icons[root].BeamEnd == default)
                 continue;
-            NumVector2 start = positions[root];
+            NumericsVector2 start = positions[root];
             if (SqDist(start, pump) <= PumpBranchMaxDistanceSq)
                 continue;
-            NumVector2 heading = BlightHelpers.WorldToGrid(icons[root].BeamEnd) - start;
+            NumericsVector2 heading = BlightHelpers.WorldToGrid(icons[root].BeamEnd) - start;
             if (heading.LengthSquared() < 1f)
                 continue;
-            heading = NumVector2.Normalize(heading);
+            heading = NumericsVector2.Normalize(heading);
 
             int best = -1;
             float bestGap = float.PositiveInfinity;
@@ -415,12 +415,12 @@ internal static class BlightBranches
                 BlightPathwayIcon beam = icons[candidate];
                 if (!assigned[candidate] || beam.BeamStart == default || beam.BeamEnd == default)
                     continue;
-                NumVector2 end = BlightHelpers.WorldToGrid(beam.BeamEnd);
+                NumericsVector2 end = BlightHelpers.WorldToGrid(beam.BeamEnd);
                 float gap = SqDist(start, end);
                 if (gap > maximumGap * maximumGap || gap >= bestGap)
                     continue;
-                NumVector2 direction = end - positions[candidate];
-                if (direction.LengthSquared() < 1f || NumVector2.Dot(heading, NumVector2.Normalize(direction)) < minimumAlignment)
+                NumericsVector2 direction = end - positions[candidate];
+                if (direction.LengthSquared() < 1f || NumericsVector2.Dot(heading, NumericsVector2.Normalize(direction)) < minimumAlignment)
                     continue;
                 best = candidate;
                 bestGap = gap;
@@ -443,22 +443,22 @@ internal static class BlightBranches
             // even if that link was not selected as a coverage-tree parent.
             if (icons[root].Parents.Length != 0 || icons.Any(icon => icon.Parents.AsValueEnumerable().Contains(root)))
                 continue;
-            NumVector2 start = positions[root];
-            NumVector2 direction = BlightHelpers.WorldToGrid(icons[root].BeamEnd) - start;
+            NumericsVector2 start = positions[root];
+            NumericsVector2 direction = BlightHelpers.WorldToGrid(icons[root].BeamEnd) - start;
             if (direction.LengthSquared() < 1f)
                 continue;
-            direction = NumVector2.Normalize(direction);
+            direction = NumericsVector2.Normalize(direction);
             int best = -1;
             float bestDistance = 1.5f * 1.5f;
             for (int candidate = 0; candidate < icons.Count; candidate++)
             {
                 if (!assigned[candidate] || icons[candidate].BeamEnd == default)
                     continue;
-                NumVector2 beam = BlightHelpers.WorldToGrid(icons[candidate].BeamEnd) - positions[candidate];
+                NumericsVector2 beam = BlightHelpers.WorldToGrid(icons[candidate].BeamEnd) - positions[candidate];
                 float lengthSq = beam.LengthSquared();
-                if (lengthSq < 1f || NumVector2.Dot(direction, beam / MathF.Sqrt(lengthSq)) < 0.65f)
+                if (lengthSq < 1f || NumericsVector2.Dot(direction, beam / MathF.Sqrt(lengthSq)) < 0.65f)
                     continue;
-                float along = NumVector2.Dot(start - positions[candidate], beam) / lengthSq;
+                float along = NumericsVector2.Dot(start - positions[candidate], beam) / lengthSq;
                 if (along <= 0.1f || along >= 0.9f)
                     continue;
                 float distance = SqDist(start, positions[candidate] + beam * along);
@@ -482,14 +482,14 @@ internal static class BlightBranches
         {
             if (assigned[root] || icons[root].BeamStart == default || icons[root].BeamEnd == default)
                 continue;
-            NumVector2 start = positions[root];
+            NumericsVector2 start = positions[root];
             if (SqDist(start, pump) <= PumpBranchMaxDistanceSq)
                 continue;
-            NumVector2 end = BlightHelpers.WorldToGrid(icons[root].BeamEnd);
-            NumVector2 heading = end - start;
+            NumericsVector2 end = BlightHelpers.WorldToGrid(icons[root].BeamEnd);
+            NumericsVector2 heading = end - start;
             if (heading.LengthSquared() < 1f)
                 continue;
-            heading = NumVector2.Normalize(heading);
+            heading = NumericsVector2.Normalize(heading);
             bool hasDuplicate = roots.AsValueEnumerable().Any(other => other != root &&
                 icons[other].BeamStart != default && icons[other].BeamEnd != default &&
                 SqDist(start, positions[other]) <= 1f &&
@@ -503,11 +503,11 @@ internal static class BlightBranches
             {
                 if (!junctionCandidates[candidate] || icons[candidate].BeamEnd == default)
                     continue;
-                NumVector2 junction = BlightHelpers.WorldToGrid(icons[candidate].BeamEnd);
-                NumVector2 gap = start - junction;
+                NumericsVector2 junction = BlightHelpers.WorldToGrid(icons[candidate].BeamEnd);
+                NumericsVector2 gap = start - junction;
                 float distance = gap.LengthSquared();
                 if (distance < 1f || distance > bestGap ||
-                    NumVector2.Dot(heading, gap / MathF.Sqrt(distance)) < 0.15f)
+                    NumericsVector2.Dot(heading, gap / MathF.Sqrt(distance)) < 0.15f)
                     continue;
                 // A connected continuation identifies a real junction rather
                 // than an arbitrary beam endpoint near an unrelated lane.
@@ -575,8 +575,8 @@ internal static class BlightBranches
     }
 
     // The chain's travel direction at seg, pointing from the pump-ward head toward the portal end.
-    private static NumVector2 ChainDirectionAt(
-        LaneCoverageResult[] coverage, IReadOnlyList<NumVector2> positions, List<List<int>> children, int seg)
+    private static NumericsVector2 ChainDirectionAt(
+        LaneCoverageResult[] coverage, IReadOnlyList<NumericsVector2> positions, List<List<int>> children, int seg)
     {
         int parent = coverage[seg].ParentIndex;
         if (parent >= 0 && parent < coverage.Length && parent != seg)
@@ -585,7 +585,7 @@ internal static class BlightBranches
         List<int> c = children[seg];
         if (c.Count > 0)
             return positions[c[0]] - positions[seg];
-        return NumVector2.Zero;
+        return NumericsVector2.Zero;
     }
 
     // Re-parent seg under an assigned lane segment and reconnect the head-side (the segments between the chain head and seg) onto seg: the whole chain is one physical lane, so it joins the branch as a single connected run instead of leaving an unassigned stub that shows as a gap.
@@ -619,22 +619,22 @@ internal static class BlightBranches
 
     // Whether the direction from a branch lane end toward an unattached chain head aligns with the lane's own heading at that end (the fragment continues the lane, not a crossing line).
     private static bool AlignedAt(
-        LaneCoverageResult[] coverage, IReadOnlyList<NumVector2> positions, int laneEnd, int fragmentHead, float cos)
+        LaneCoverageResult[] coverage, IReadOnlyList<NumericsVector2> positions, int laneEnd, int fragmentHead, float cos)
     {
         int parent = coverage[laneEnd].ParentIndex;
         if (parent < 0 || parent >= coverage.Length)
             return true; // single-segment branch lane: accept by distance alone
-        NumVector2 laneDir = positions[laneEnd] - positions[parent];
+        NumericsVector2 laneDir = positions[laneEnd] - positions[parent];
         float laneLen = laneDir.Length();
         if (laneLen < 0.001f)
             return true;
         laneDir /= laneLen;
-        NumVector2 fragDir = positions[fragmentHead] - positions[laneEnd];
+        NumericsVector2 fragDir = positions[fragmentHead] - positions[laneEnd];
         float fragLen = fragDir.Length();
         if (fragLen < 0.001f)
             return false;
         fragDir /= fragLen;
-        return NumVector2.Dot(laneDir, fragDir) >= cos;
+        return NumericsVector2.Dot(laneDir, fragDir) >= cos;
     }
 
     private static List<int> CollectSubtree(List<List<int>> children, int root)

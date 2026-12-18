@@ -86,7 +86,7 @@ namespace ClickIt.Tests.Core.Settings
         public void MetadataSignatureHash_EnumeratesCustomReadOnlyLists()
         {
             MethodInfo hash = typeof(ClickItSettings).GetMethod("ComputeCaseInsensitiveSetHash", BindingFlags.Static | BindingFlags.NonPublic)!;
-            var values = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>("alpha", "BETA");
+            var values = new EnumeratorOnlyReadOnlyList<string>("alpha", "BETA");
 
             ((int)hash.Invoke(null, [values])!).Should().Be(
                 StringComparer.OrdinalIgnoreCase.GetHashCode("alpha") ^ StringComparer.OrdinalIgnoreCase.GetHashCode("beta"));

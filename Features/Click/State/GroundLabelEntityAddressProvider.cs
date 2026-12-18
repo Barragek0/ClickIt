@@ -206,7 +206,7 @@ namespace ClickIt.Features.Click.State
 
             try
             {
-                return Convert.ToInt64(rawAddress, System.Globalization.CultureInfo.InvariantCulture);
+                return Convert.ToInt64(rawAddress, CultureInfo.InvariantCulture);
             }
             catch
             {

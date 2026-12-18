@@ -14,7 +14,7 @@ internal readonly record struct BlightBuildAction(
     BlightBuildActionKind Kind,
     Vector2 ClickPosition = default,
     string? DebugMessage = null,
-    NumVector2 GridPosition = default,
+    NumericsVector2 GridPosition = default,
     bool IsMenuClick = false,
     RectangleF? WalkRegion = null,
     Func<Element?, bool>? ValidateHover = null,

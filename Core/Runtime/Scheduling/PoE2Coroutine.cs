@@ -1,5 +1,3 @@
-using System.Collections;
-using ClickIt.Core.Runtime.Scheduling;
 
 namespace ClickIt.Core.Runtime.Scheduling
 {
@@ -10,7 +8,7 @@ namespace ClickIt.Core.Runtime.Scheduling
         private readonly IEnumerator _work = work ?? throw new ArgumentNullException(nameof(work));
         private IPluginTaskHandle? _handle;
         private PoE2PluginTaskScheduler? _scheduler;
-        private PoE2CoroutinePriority _priority;
+        private CoroutinePriority _priority;
         private bool _running = autoStart;
         private bool _finished;
         private Action? _wake;
@@ -19,7 +17,7 @@ namespace ClickIt.Core.Runtime.Scheduling
 
         public string Name { get; } = name ?? throw new ArgumentNullException(nameof(name));
         public object Owner { get; } = owner ?? throw new ArgumentNullException(nameof(owner));
-        public PoE2CoroutinePriority Priority
+        public CoroutinePriority Priority
         {
             get { lock (_gate) return _priority; }
             set
@@ -28,7 +26,7 @@ namespace ClickIt.Core.Runtime.Scheduling
                 {
                     _priority = value;
                     if (_handle != null)
-                        _scheduler?.SetHighPriority(_handle, value == PoE2CoroutinePriority.High);
+                        _scheduler?.SetHighPriority(_handle, value == CoroutinePriority.High);
                 }
             }
         }
@@ -58,7 +56,7 @@ namespace ClickIt.Core.Runtime.Scheduling
                 _handle = scheduler.ScheduleNamed(Name, () => _work, ShouldYield, PreserveThreadContext, DisposeUnstartedWork);
                 _scheduler = scheduler;
                 _wake = wake;
-                scheduler.SetHighPriority(_handle, _priority == PoE2CoroutinePriority.High);
+                scheduler.SetHighPriority(_handle, _priority == CoroutinePriority.High);
                 if (!_running)
                     _handle.Pause();
             }

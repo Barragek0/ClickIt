@@ -14,13 +14,13 @@ public class BlightEntityCachePerformanceTests
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var cache = (BlightEntityCache)typeof(BlightService).GetField("_cache", flags)!.GetValue(service)!;
         var towers = (List<BlightCachedTower>)typeof(BlightEntityCache).GetField("_knownTowers", flags)!.GetValue(cache)!;
-        towers.Add(new BlightCachedTower(NumVector2.Zero, BlightTowerType.Chilling, 1) { Radius = 100 });
-        towers.Add(new BlightCachedTower(new NumVector2(supportX, 0), BlightTowerType.Empowering, supportLevel) { Radius = 100 });
-        var probe = (Func<NumVector2, (bool chilling, bool seismic, bool fireball, bool empowering, bool shockNova, bool summoning,
+        towers.Add(new BlightCachedTower(NumericsVector2.Zero, BlightTowerType.Chilling, 1) { Radius = 100 });
+        towers.Add(new BlightCachedTower(new NumericsVector2(supportX, 0), BlightTowerType.Empowering, supportLevel) { Radius = 100 });
+        var probe = (Func<NumericsVector2, (bool chilling, bool seismic, bool fireball, bool empowering, bool shockNova, bool summoning,
             bool empoweredChilling, bool empoweredSummoning, bool empoweredSeismic)>)typeof(BlightEntityCache)
             .GetMethod("BuildCoverageProbe", flags)!.Invoke(cache, null)!;
 
-        var coverage = probe(NumVector2.Zero);
+        var coverage = probe(NumericsVector2.Zero);
 
         coverage.chilling.Should().BeTrue();
         coverage.empoweredChilling.Should().Be(expected);
@@ -82,12 +82,12 @@ public class BlightEntityCachePerformanceTests
     }
 
     private static BlightPathwayIcon CreateIcon(float x, float y, int id)
-        => new(id, new NumVector2(x, y), 0, default, default, []);
+        => new(id, new NumericsVector2(x, y), 0, default, default, []);
 
     private static (Entity Entity, string TowerId) CreateTowerEntity(float gridX, float gridY)
         => (EntityProbeFactory.Create(gridX: gridX, gridY: gridY, type: EntityType.Chest), "ChillingTower1");
 
     private static BlightCachedTower CreateKnownTower(
         float gridX, float gridY, BlightTowerType type, int level, int radius)
-        => new(new NumVector2(gridX, gridY), type, level) { Radius = radius };
+        => new(new NumericsVector2(gridX, gridY), type, level) { Radius = radius };
 }

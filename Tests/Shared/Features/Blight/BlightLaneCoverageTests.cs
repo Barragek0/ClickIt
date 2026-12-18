@@ -83,7 +83,7 @@ public class BlightLaneCoverageTests
     [TestMethod]
     public void DownwardPropagation_Chain_SingleTowerCoversAll()
     {
-        var positions = new List<NumVector2>
+        var positions = new List<NumericsVector2>
         {
             new(0, 0), new(10, 10), new(20, 20), new(30, 30), new(40, 40), new(50, 50),
         };
@@ -102,14 +102,14 @@ public class BlightLaneCoverageTests
         // Tree: 0(root)->1->2(fork). Arm 3->4 has 2 segments, arm 5->6->7 has 3 — the larger arm continues the lane "A", the smaller one becomes the numbered side lane "A-1".
         LaneCoverageResult[] coverage =
         [
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(0, 0)),
-            new(0, false, new NumVector2(5, 0)),
-            new(1, false, new NumVector2(15, 0)),
-            new(2, false, new NumVector2(25, 0)),
-            new(3, false, new NumVector2(35, 0)),
-            new(2, false, new NumVector2(25, 10)),
-            new(5, false, new NumVector2(35, 10)),
-            new(6, false, new NumVector2(45, 10)),
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(0, 0)),
+            new(0, false, new NumericsVector2(5, 0)),
+            new(1, false, new NumericsVector2(15, 0)),
+            new(2, false, new NumericsVector2(25, 0)),
+            new(3, false, new NumericsVector2(35, 0)),
+            new(2, false, new NumericsVector2(25, 10)),
+            new(5, false, new NumericsVector2(35, 10)),
+            new(6, false, new NumericsVector2(45, 10)),
         ];
 
         List<List<int>> children = BlightLaneTopology.BuildCoverageChildren(coverage);
@@ -128,15 +128,15 @@ public class BlightLaneCoverageTests
         // A deep chain 0->1->2->3->4->5 then a fork at 5: child 6 (1 seg) vs child 7->8 (2 segs). The larger arm (7->8) continues the lane, so the deep chain stays ONE lane "A".
         LaneCoverageResult[] coverage =
         [
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(0, 0)),
-            new(0, false, new NumVector2(5, 0)),
-            new(1, false, new NumVector2(15, 0)),
-            new(2, false, new NumVector2(25, 0)),
-            new(3, false, new NumVector2(35, 0)),
-            new(4, false, new NumVector2(45, 0)),
-            new(5, false, new NumVector2(55, 0)),
-            new(5, false, new NumVector2(55, 10)),
-            new(7, false, new NumVector2(65, 10)),
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(0, 0)),
+            new(0, false, new NumericsVector2(5, 0)),
+            new(1, false, new NumericsVector2(15, 0)),
+            new(2, false, new NumericsVector2(25, 0)),
+            new(3, false, new NumericsVector2(35, 0)),
+            new(4, false, new NumericsVector2(45, 0)),
+            new(5, false, new NumericsVector2(55, 0)),
+            new(5, false, new NumericsVector2(55, 10)),
+            new(7, false, new NumericsVector2(65, 10)),
         ];
 
         List<List<int>> children = BlightLaneTopology.BuildCoverageChildren(coverage);
@@ -152,7 +152,7 @@ public class BlightLaneCoverageTests
     public void ComputeCoverage_StackedParallelRows_MergeCoverage_AndPropagate()
     {
         // The game lays the SAME lane down as two stacked parallel rows.  A tower on the main row (3,4) must cover the stacked row (5,6) too, and coverage must then propagate up the fork at 2 to the trunk (1,0) — without the merge the uncovered stacked row blocks AND-upward propagation (the reported bug).
-        var positions = new List<NumVector2>
+        var positions = new List<NumericsVector2>
         {
             new(0, 0),   // 0 root (pump)
             new(10, 0),  // 1
@@ -182,7 +182,7 @@ public class BlightLaneCoverageTests
     [TestMethod]
     public void ComputeCoverage_StackedRows_SeismicSharesAcrossRows()
     {
-        var positions = new List<NumVector2>
+        var positions = new List<NumericsVector2>
         {
             new(0, 0),   // 0 root (pump)
             new(10, 0),  // 1
@@ -211,13 +211,13 @@ public class BlightLaneCoverageTests
         // Fork at 2 with two equal arms: main 3->4 and a stacked duplicate 5->6 three units away. The stacked duplicate is the same physical lane written twice, so it merges into the lane instead of rendering as a numbered divergence.
         LaneCoverageResult[] coverage =
         [
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(0, 0)),
-            new(0, false, new NumVector2(10, 0)),
-            new(1, false, new NumVector2(20, 0)),
-            new(2, false, new NumVector2(30, 0)),
-            new(3, false, new NumVector2(40, 0)),
-            new(2, false, new NumVector2(30, 3)),
-            new(5, false, new NumVector2(40, 3)),
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(0, 0)),
+            new(0, false, new NumericsVector2(10, 0)),
+            new(1, false, new NumericsVector2(20, 0)),
+            new(2, false, new NumericsVector2(30, 0)),
+            new(3, false, new NumericsVector2(40, 0)),
+            new(2, false, new NumericsVector2(30, 3)),
+            new(5, false, new NumericsVector2(40, 3)),
         ];
 
         List<List<int>> children = BlightLaneTopology.BuildCoverageChildren(coverage);
@@ -233,13 +233,13 @@ public class BlightLaneCoverageTests
         // A parallel arm 15 units away is a genuinely separate lane — the "quite close" merge threshold must NOT absorb it.
         LaneCoverageResult[] coverage =
         [
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(0, 0)),
-            new(0, false, new NumVector2(10, 0)),
-            new(1, false, new NumVector2(20, 0)),
-            new(2, false, new NumVector2(30, 0)),
-            new(3, false, new NumVector2(40, 0)),
-            new(2, false, new NumVector2(30, 15)),
-            new(5, false, new NumVector2(40, 15)),
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(0, 0)),
+            new(0, false, new NumericsVector2(10, 0)),
+            new(1, false, new NumericsVector2(20, 0)),
+            new(2, false, new NumericsVector2(30, 0)),
+            new(3, false, new NumericsVector2(40, 0)),
+            new(2, false, new NumericsVector2(30, 15)),
+            new(5, false, new NumericsVector2(40, 15)),
         ];
 
         List<List<int>> children = BlightLaneTopology.BuildCoverageChildren(coverage);
@@ -256,14 +256,14 @@ public class BlightLaneCoverageTests
     {
         LaneCoverageResult[] coverage =
         [
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(0, 0)),
-            new(0, false, new NumVector2(10, 0)),
-            new(1, false, new NumVector2(20, 0)),
-            new(2, false, new NumVector2(30, 0)),
-            new(3, false, new NumVector2(40, 0)),
-            new(2, false, new NumVector2(30, 3)),
-            new(5, false, new NumVector2(40, 3)),
-            new(2, false, new NumVector2(30, 15)),
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(0, 0)),
+            new(0, false, new NumericsVector2(10, 0)),
+            new(1, false, new NumericsVector2(20, 0)),
+            new(2, false, new NumericsVector2(30, 0)),
+            new(3, false, new NumericsVector2(40, 0)),
+            new(2, false, new NumericsVector2(30, 3)),
+            new(5, false, new NumericsVector2(40, 3)),
+            new(2, false, new NumericsVector2(30, 15)),
         ];
         IReadOnlySet<int> rendered = new HashSet<int> { 3, 4 };
 
@@ -280,9 +280,9 @@ public class BlightLaneCoverageTests
     {
         LaneCoverageResult[] coverage =
         [
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(0, 0)),
-            new(0, false, new NumVector2(10, 0), HasChilling: true),
-            new(1, false, new NumVector2(20, 0), HasSeismic: true, IsPhantom: true),
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(0, 0)),
+            new(0, false, new NumericsVector2(10, 0), HasChilling: true),
+            new(1, false, new NumericsVector2(20, 0), HasSeismic: true, IsPhantom: true),
         ];
         var lane = new BlightLaneNode("A", [1, 2], []);
 
@@ -300,9 +300,9 @@ public class BlightLaneCoverageTests
         // A corrupt children graph whose single-child chain cycles back on itself (1 -> 2 -> 1) would walk forever without the guard; BuildLaneTree must terminate.
         LaneCoverageResult[] coverage =
         [
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(0, 0)), // 0
-            new(0, false, new NumVector2(10, 0)),                               // 1
-            new(1, false, new NumVector2(20, 0)),                               // 2
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(0, 0)), // 0
+            new(0, false, new NumericsVector2(10, 0)),                               // 1
+            new(1, false, new NumericsVector2(20, 0)),                               // 2
         ];
         List<List<int>> children =
         [
@@ -323,11 +323,11 @@ public class BlightLaneCoverageTests
     {
         LaneCoverageResult[] coverage =
         [
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(0, 0)), // 0 = R (orphan root)
-            new(0, false, new NumVector2(5, 0)),    // 1 small arm
-            new(0, false, new NumVector2(5, 10)),   // 2 large arm
-            new(2, false, new NumVector2(15, 10)),  // 3
-            new(3, false, new NumVector2(25, 10)),  // 4
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(0, 0)), // 0 = R (orphan root)
+            new(0, false, new NumericsVector2(5, 0)),    // 1 small arm
+            new(0, false, new NumericsVector2(5, 10)),   // 2 large arm
+            new(2, false, new NumericsVector2(15, 10)),  // 3
+            new(3, false, new NumericsVector2(25, 10)),  // 4
         ];
 
         List<List<int>> children = BlightLaneTopology.BuildCoverageChildren(coverage);
@@ -345,11 +345,11 @@ public class BlightLaneCoverageTests
     {
         LaneCoverageResult[] coverage =
         [
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(0, 0)), // 0 = R1 (orphan root)
-            new(0, false, new NumVector2(5, 0)),    // 1 main chain
-            new(1, false, new NumVector2(15, 0)),   // 2
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(5, 50)), // 3 = R2 (separate orphan)
-            new(3, false, new NumVector2(15, 50)),  // 4
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(0, 0)), // 0 = R1 (orphan root)
+            new(0, false, new NumericsVector2(5, 0)),    // 1 main chain
+            new(1, false, new NumericsVector2(15, 0)),   // 2
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(5, 50)), // 3 = R2 (separate orphan)
+            new(3, false, new NumericsVector2(15, 50)),  // 4
         ];
 
         List<List<int>> children = BlightLaneTopology.BuildCoverageChildren(coverage);
@@ -369,9 +369,9 @@ public class BlightLaneCoverageTests
 
         LaneCoverageResult[] coverage =
         [
-            new(2, false, new NumVector2(10, 10)), // 0 = child of segment 2
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(0, 0)), // 1 = root
-            new(1, false, new NumVector2(5, 5)),   // 2 = child of root
+            new(2, false, new NumericsVector2(10, 10)), // 0 = child of segment 2
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(0, 0)), // 1 = root
+            new(1, false, new NumericsVector2(5, 5)),   // 2 = child of root
         ];
 
         List<List<int>> children = BlightLaneTopology.BuildCoverageChildren(coverage);
@@ -384,9 +384,9 @@ public class BlightLaneCoverageTests
 
         LaneCoverageResult[] coverage =
         [
-            new(2, false, new NumVector2(10, 10)), // 0 = child of 2
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(0, 0)), // 1 = root
-            new(1, false, new NumVector2(5, 5)),   // 2 = child of 1
+            new(2, false, new NumericsVector2(10, 10)), // 0 = child of 2
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(0, 0)), // 1 = root
+            new(1, false, new NumericsVector2(5, 5)),   // 2 = child of 1
         ];
 
         bool[] propagated = BlightLaneTopology.PropagateType(coverage, [false, true, false]);
@@ -435,10 +435,10 @@ public class BlightLaneCoverageTests
     {
         var chillingSeismic = new HashSet<BlightTowerType> { BlightTowerType.Chilling, BlightTowerType.Seismic };
         var allCovered = new LaneCoverageResult(
-            ParentIndex: 0, IsFullyCovered: true, Midpoint: NumVector2.Zero,
+            ParentIndex: 0, IsFullyCovered: true, Midpoint: NumericsVector2.Zero,
             HasChilling: true, HasSeismic: true, HasFireball: true,
             HasEmpowering: true, HasShockNova: true, HasSummoning: true, IsPhantom: true);
-        var none = new LaneCoverageResult(0, false, NumVector2.Zero);
+        var none = new LaneCoverageResult(0, false, NumericsVector2.Zero);
 
 
         BlightCoverageFlags.Format(allCovered, chillingSeismic).Should().Be("C S P");
@@ -456,7 +456,7 @@ public class BlightLaneCoverageTests
     [TestMethod]
     public void FormatCoverageFlags_NoCoverageTowers_OnlyPhantomColumn()
     {
-        var none = new LaneCoverageResult(0, false, NumVector2.Zero);
+        var none = new LaneCoverageResult(0, false, NumericsVector2.Zero);
         var empty = new HashSet<BlightTowerType>();
 
         BlightCoverageFlags.Format(none, empty).Should().Be("-");
@@ -467,12 +467,12 @@ public class BlightLaneCoverageTests
     {
         var chillingSeismic = new HashSet<BlightTowerType> { BlightTowerType.Chilling, BlightTowerType.Seismic };
         var seg = new LaneCoverageResult(
-            ParentIndex: 0, IsFullyCovered: true, Midpoint: NumVector2.Zero,
+            ParentIndex: 0, IsFullyCovered: true, Midpoint: NumericsVector2.Zero,
             HasChilling: true, HasSeismic: false, HasFireball: true, IsPhantom: true);
 
         BlightCoverageFlags.Compact(seg, chillingSeismic).Should().Be("C P");
 
-        var uncovered = new LaneCoverageResult(0, false, NumVector2.Zero);
+        var uncovered = new LaneCoverageResult(0, false, NumericsVector2.Zero);
         BlightCoverageFlags.Compact(uncovered, chillingSeismic).Should().BeEmpty();
     }
 
@@ -481,13 +481,13 @@ public class BlightLaneCoverageTests
     {
         LaneCoverageResult[] coverage =
         [
-            new(BlightLaneTopology.OrphanSentinel, false, NumVector2.Zero), // 0 orphan root
-            new(0, false, new NumVector2(5, 5), IsPumpStub: true),          // 1 pump connector stub
+            new(BlightLaneTopology.OrphanSentinel, false, NumericsVector2.Zero), // 0 orphan root
+            new(0, false, new NumericsVector2(5, 5), IsPumpStub: true),          // 1 pump connector stub
         ];
-        var positions = new List<NumVector2> { new(0, 0), new(5, 5) };
+        var positions = new List<NumericsVector2> { new(0, 0), new(5, 5) };
 
         List<PumpBranch> branches = BlightBranches.FindPumpBranches(
-            coverage, new NumVector2(0, 0), positions, null);
+            coverage, new NumericsVector2(0, 0), positions, null);
 
         branches.Should().BeEmpty();
     }
@@ -499,10 +499,10 @@ public class BlightLaneCoverageTests
     {
         LaneCoverageResult[] coverage =
         [
-            new(BlightLaneTopology.OrphanSentinel, false, NumVector2.Zero), // 0 root
-            new(0, true, new NumVector2(10, 0)),                            // 1 real lane
-            new(0, false, new NumVector2(5, 5), IsPumpStub: true),          // 2 pump stub
-            new(2, false, new NumVector2(10, 10), IsPumpStub: true),        // 3 stub child
+            new(BlightLaneTopology.OrphanSentinel, false, NumericsVector2.Zero), // 0 root
+            new(0, true, new NumericsVector2(10, 0)),                            // 1 real lane
+            new(0, false, new NumericsVector2(5, 5), IsPumpStub: true),          // 2 pump stub
+            new(2, false, new NumericsVector2(10, 10), IsPumpStub: true),        // 3 stub child
         ];
 
         List<List<int>> children = BlightLaneTopology.BuildCoverageChildren(coverage);
@@ -514,9 +514,9 @@ public class BlightLaneCoverageTests
     [TestMethod]
     public void IsRealLaneSegment_ExcludesRootsAndPumpStubs()
     {
-        var root = new LaneCoverageResult(BlightLaneTopology.OrphanSentinel, false, NumVector2.Zero);
-        var lane = new LaneCoverageResult(0, true, new NumVector2(10, 0));
-        var stub = new LaneCoverageResult(0, false, new NumVector2(5, 5), IsPumpStub: true);
+        var root = new LaneCoverageResult(BlightLaneTopology.OrphanSentinel, false, NumericsVector2.Zero);
+        var lane = new LaneCoverageResult(0, true, new NumericsVector2(10, 0));
+        var stub = new LaneCoverageResult(0, false, new NumericsVector2(5, 5), IsPumpStub: true);
 
         BlightLaneTopology.IsRealLaneSegment(root).Should().BeFalse();
         BlightLaneTopology.IsRealLaneSegment(lane).Should().BeTrue();
@@ -527,7 +527,7 @@ public class BlightLaneCoverageTests
     public void ComputeCoverage_PrecomputedParents_UsesBeamChainTree_NoStubsNoPhantoms()
     {
         // Icon-lane mode: the parent tree comes straight from the game's beam chains (pump-ward neighbour). Segment 2 is the pump-ward root; 0 and 1 chain toward it. No id-run re-splitting, no phantom bridging, no pump-stub removal.
-        var positions = new List<NumVector2> { new(30, 0), new(20, 0), new(10, 0) };
+        var positions = new List<NumericsVector2> { new(30, 0), new(20, 0), new(10, 0) };
         int[] parents = [1, 2, -1];
 
         LaneCoverageResult[] coverage = BlightLaneTopology.ComputeCoverage(
@@ -544,7 +544,7 @@ public class BlightLaneCoverageTests
     public void ComputeCoverage_PrecomputedParents_SharedStubPosition_TwoSeparateRoots()
     {
         // Two lanes (485 and 563 from the plaza dump) whose pump-ward heads sit at the SAME grid position must stay two separate branch roots — the beam chains are per-lane.
-        var positions = new List<NumVector2>
+        var positions = new List<NumericsVector2>
         {
             new(484, 140), // 0 lane A segment
             new(485, 120), // 1 lane A head
@@ -568,7 +568,7 @@ public class BlightLaneCoverageTests
     public void ComputeCoverage_ConvergenceJunction_ProbesEveryIncomingBeam()
     {
         // The reported bug: B.19 (0) and C.11 (1) both end at B.20's start (2) — a convergence junction. The tree keeps only the primary parent (0), but BOTH incoming beams are real walkable segments: a tower on the C.11 -> B.20 beam must count as covering the junction even though C.11 is not the tree parent. allParents feeds the web into coverage.
-        var positions = new List<NumVector2>
+        var positions = new List<NumericsVector2>
         {
             new(0, 0),    // 0 B.19 start
             new(0, 10),   // 1 C.11 start
@@ -589,8 +589,8 @@ public class BlightLaneCoverageTests
     }
 
     private static LaneCoverageResult[] ComputeCoverage(
-        List<NumVector2> positions,
-        Func<NumVector2, (bool chilling, bool seismic, bool fireball)> getCoverage,
+        List<NumericsVector2> positions,
+        Func<NumericsVector2, (bool chilling, bool seismic, bool fireball)> getCoverage,
         IReadOnlyList<int> parents)
         => BlightLaneTopology.ComputeCoverage(positions, getCoverage, parents);
 
@@ -603,19 +603,19 @@ public class BlightLaneCoverageTests
         return parents;
     }
 
-    private static List<NumVector2> CreateBranchPositions(int segmentCount, int spacing)
+    private static List<NumericsVector2> CreateBranchPositions(int segmentCount, int spacing)
     {
-        var positions = new List<NumVector2>(segmentCount + 1);
+        var positions = new List<NumericsVector2>(segmentCount + 1);
         positions.Add(new(0, 0)); // orphan root
         for (int i = 1; i <= segmentCount; i++)
             positions.Add(new(i * spacing, i * spacing));
         return positions;
     }
 
-    private static List<NumVector2> CreateDivergingPositions(
+    private static List<NumericsVector2> CreateDivergingPositions(
         int trunkLen, int leftLen, int rightLen, int spacing, int branchGap)
     {
-        var positions = new List<NumVector2>();
+        var positions = new List<NumericsVector2>();
         // Orphan root
         positions.Add(new(0, 0));
         // Trunk

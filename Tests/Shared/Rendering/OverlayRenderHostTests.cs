@@ -131,9 +131,9 @@ namespace ClickIt.Tests.Shared.Rendering
             public void Draw(OverlayRenderContext ctx)
             {
                 if (_blight)
-                    ctx.DrawQueue.EnqueueLine(new NumVector2(1, 2), new NumVector2(3, 4), 2, Color.Red);
+                    ctx.DrawQueue.EnqueueLine(new NumericsVector2(1, 2), new NumericsVector2(3, 4), 2, Color.Red);
                 else
-                    ctx.DrawQueue.EnqueueLine(new NumVector2(5, 6), new NumVector2(7, 8), 2, Color.Blue);
+                    ctx.DrawQueue.EnqueueLine(new NumericsVector2(5, 6), new NumericsVector2(7, 8), 2, Color.Blue);
             }
         }
 

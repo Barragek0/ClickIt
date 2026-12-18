@@ -53,7 +53,7 @@ global using ProcessMemoryUtilities;
 global using ProcessMemoryUtilities.Internal;
 global using ProcessMemoryUtilities.Managed;
 global using ProcessMemoryUtilities.Native;
-global using ExileCoreApi = ExileCore.Core;
+global using CoroutineRuntime = ExileCore.Core;
 global using SettingsBackendOnlyAttribute = ClickIt.Core.Settings.PoE1BackendOnlyAttribute;
 global using StackComponent = ExileCore.PoEMemory.Components.Stack;
 global using ExileCoreShared = ExileCore.Shared;

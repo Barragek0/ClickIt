@@ -1,5 +1,3 @@
-using System.Collections;
-using ClickIt.Core.Runtime.Scheduling;
 
 namespace ClickIt.Core.Runtime.Scheduling
 {
@@ -26,7 +24,7 @@ namespace ClickIt.Core.Runtime.Scheduling
         }
 
         private static TimeSpan? ConvertYield(object value)
-            => value is PoE2WaitTime wait ? TimeSpan.FromMilliseconds(wait.Milliseconds) : null;
+            => value is WaitTime wait ? TimeSpan.FromMilliseconds(wait.Milliseconds) : null;
 
         internal IPluginTaskHandle ScheduleNamed(string name, Func<IEnumerator> work, Func<bool>? shouldYield = null,
             Func<IEnumerator<TimeSpan>, IEnumerator<TimeSpan>>? wrap = null, Action? onAbandoned = null)

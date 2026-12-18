@@ -2,6 +2,7 @@
 
 // Native host types and aliases shared by the product and tests.
 global using ExileCore2.Shared.Attributes;
+global using ClickIt.Core.Runtime.Scheduling;
 global using ExileCore2.Shared.Nodes;
 global using Color = System.Drawing.Color;
 global using RectangleF = ExileCore2.Shared.RectangleF;
@@ -51,4 +52,4 @@ global using PoEComponents = ExileCore2.PoEMemory.Components;
 global using WaitTime = ClickIt.Core.Runtime.Scheduling.PoE2WaitTime;
 global using Coroutine = ClickIt.Core.Runtime.Scheduling.PoE2Coroutine;
 global using CoroutinePriority = ClickIt.Core.Runtime.Scheduling.PoE2CoroutinePriority;
-global using ExileCoreApi = ClickIt.Core.Runtime.Scheduling.PoE2CoroutineRuntime;
+global using CoroutineRuntime = ClickIt.Core.Runtime.Scheduling.PoE2CoroutineRuntime;

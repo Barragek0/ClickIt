@@ -6,17 +6,17 @@ public class BlightIconPathwayTests
     private static BlightPathwayIcon Icon(int id, float sx, float sy, float ex, float ey, int visual = 2)
         => new(
             id,
-            new NumVector2(sx / 10f, sy / 10f),
+            new NumericsVector2(sx / 10f, sy / 10f),
             visual,
-            new System.Numerics.Vector3(sx, sy, -281f),
-            new System.Numerics.Vector3(ex, ey, -281f),
+            new NumericsVector3(sx, sy, -281f),
+            new NumericsVector3(ex, ey, -281f),
             []);
 
     [TestMethod]
     [TestCategory("Regression")]
     public void PathwaySnapshot_PreservesStreamedOutIconsAndVersionsFinishedSetChanges()
     {
-        var cache = new BlightEntityCache(new ClickItSettings(), new global::ClickIt.Features.Blight.Debug.BlightDebugEvents(), new BlightEncounter());
+        var cache = new BlightEntityCache(new ClickItSettings(), new BlightDebugEvents(), new BlightEncounter());
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var type = typeof(BlightEntityCache);
         var persisted = (Dictionary<long, BlightPathwayIcon>)type.GetField("_persistedIcons", flags)!.GetValue(cache)!;

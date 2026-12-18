@@ -70,7 +70,7 @@ public class BlightHelpersTests
     [TestMethod]
     public void WorldToGrid_ConvertsWorldCoordinatesBackToGrid()
     {
-        System.Numerics.Vector3 world = new(100f, 200f, -281f);
+        NumericsVector3 world = new(100f, 200f, -281f);
         BlightHelpers.WorldToGrid(world).X.Should().BeApproximately(9.2f, 0.001f);
         BlightHelpers.WorldToGrid(world).Y.Should().BeApproximately(18.4f, 0.001f);
     }
@@ -78,8 +78,8 @@ public class BlightHelpersTests
     [TestMethod]
     public void WorldToGrid_RoundTripsThroughGridToWorld()
     {
-        NumVector2 grid = new(615f, 1390f);
-        NumVector2 back = BlightHelpers.WorldToGrid(BlightHelpers.GridToWorld(grid));
+        NumericsVector2 grid = new(615f, 1390f);
+        NumericsVector2 back = BlightHelpers.WorldToGrid(BlightHelpers.GridToWorld(grid));
         back.X.Should().BeApproximately(grid.X, 0.01f);
         back.Y.Should().BeApproximately(grid.Y, 0.01f);
     }
@@ -87,8 +87,8 @@ public class BlightHelpersTests
     [TestMethod]
     public void BeamAnchorToGrid_WithBeamStart_UsesTheBeamAnchor()
     {
-        System.Numerics.Vector3 beamStart = new(100f, 200f, -281f);
-        NumVector2 anchor = BlightHelpers.BeamAnchorToGrid(new NumVector2(10f, 20f), beamStart);
+        NumericsVector3 beamStart = new(100f, 200f, -281f);
+        NumericsVector2 anchor = BlightHelpers.BeamAnchorToGrid(new NumericsVector2(10f, 20f), beamStart);
         anchor.X.Should().BeApproximately(9.2f, 0.001f);
         anchor.Y.Should().BeApproximately(18.4f, 0.001f);
     }
@@ -96,21 +96,21 @@ public class BlightHelpersTests
     [TestMethod]
     public void BeamAnchorToGrid_WithZeroBeamStart_FallsBackToGridPos()
     {
-        BlightHelpers.BeamAnchorToGrid(new NumVector2(10f, 20f), default)
-            .Should().Be(new NumVector2(10f, 20f));
+        BlightHelpers.BeamAnchorToGrid(new NumericsVector2(10f, 20f), default)
+            .Should().Be(new NumericsVector2(10f, 20f));
     }
 
     [TestMethod]
     public void BeamWorld_WithBeamStart_ReturnsTheBeamWorldPosition()
     {
-        System.Numerics.Vector3 beamStart = new(100f, 200f, -281f);
-        BlightHelpers.BeamWorld(new NumVector2(10f, 20f), beamStart).Should().Be(beamStart);
+        NumericsVector3 beamStart = new(100f, 200f, -281f);
+        BlightHelpers.BeamWorld(new NumericsVector2(10f, 20f), beamStart).Should().Be(beamStart);
     }
 
     [TestMethod]
     public void BeamWorld_WithZeroBeamStart_FallsBackToFlatGridWorld()
     {
-        System.Numerics.Vector3 world = BlightHelpers.BeamWorld(new NumVector2(10f, 20f), default);
+        NumericsVector3 world = BlightHelpers.BeamWorld(new NumericsVector2(10f, 20f), default);
         world.X.Should().BeApproximately(10f / 0.092f, 0.01f);
         world.Y.Should().BeApproximately(20f / 0.092f, 0.01f);
         world.Z.Should().Be(0f);

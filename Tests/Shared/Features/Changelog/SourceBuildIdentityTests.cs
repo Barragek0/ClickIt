@@ -13,15 +13,15 @@ namespace ClickIt.Tests.Shared.Features.Changelog
                 string source = Directory.CreateDirectory(Path.Combine(root, "Plugins", "Source", "ClickIt")).FullName;
                 string outputDirectory = Directory.CreateDirectory(Path.Combine(root, "Plugins", "Temp", "ClickIt")).FullName;
                 string output = Path.Combine(outputDirectory, "ClickIt.dll");
-                string product = typeof(global::ClickIt.Features.Changelog.SourceBuildIdentity).Assembly.Location;
+                string product = typeof(SourceBuildIdentity).Assembly.Location;
                 byte[] bytes = File.ReadAllBytes(product);
-                var loaded = System.Reflection.Assembly.Load(bytes);
+                var loaded = Assembly.Load(bytes);
                 loaded.Location.Should().BeEmpty();
                 File.WriteAllBytes(output, bytes);
 
-                global::ClickIt.Features.Changelog.SourceBuildIdentity.FindHostOutput(loaded, source).Should().Be(output);
+                SourceBuildIdentity.FindHostOutput(loaded, source).Should().Be(output);
                 File.Copy(typeof(string).Assembly.Location, output, overwrite: true);
-                global::ClickIt.Features.Changelog.SourceBuildIdentity.FindHostOutput(loaded, source).Should().BeNull();
+                SourceBuildIdentity.FindHostOutput(loaded, source).Should().BeNull();
             }
             finally
             {
@@ -52,20 +52,20 @@ namespace ClickIt.Tests.Shared.Features.Changelog
                 string dll = Path.Combine(root, "ClickIt.dll");
                 string manifest = Path.Combine(root, "manifest.json");
                 File.WriteAllText(dll, "compiled artifact");
-                string sourceHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(source)));
-                string dllHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(dll)));
+                string sourceHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(source)));
+                string dllHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(dll)));
                 File.WriteAllText(manifest, JsonConvert.SerializeObject(new
                 {
                     InputManifest = new { Files = new[] { new { Type = "Compile", Path = "Example.cs", Hash = sourceHash } } },
                     OutputManifest = new { Files = new[] { new { Path = "ClickIt.dll", Hash = dllHash } } }
                 }));
 
-                var resolve = () => global::ClickIt.Features.Changelog.SourceBuildIdentity.ResolveAsync(worktree, manifest, dll, CancellationToken.None);
+                var resolve = () => SourceBuildIdentity.ResolveAsync(worktree, manifest, dll, CancellationToken.None);
                 (await resolve()).Should().Be(revision);
                 File.WriteAllText(source, "class Changed {}\r\n");
-                var updatedManifest = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(manifest));
+                var updatedManifest = JObject.Parse(File.ReadAllText(manifest));
                 updatedManifest["InputManifest"]!["Files"]![0]!["Hash"] =
-                    Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(source)));
+                    Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(source)));
                 File.WriteAllText(manifest, updatedManifest.ToString());
                 (await resolve()).Should().BeNull();
             }
@@ -95,15 +95,15 @@ namespace ClickIt.Tests.Shared.Features.Changelog
                 Git(root, "add", "Example.cs");
                 Git(root, "commit", "-q", "-m", "initial");
                 string revision = Git(root, "rev-parse", "HEAD").Trim();
-                string sourceHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(source)));
-                string dllHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(dll)));
+                string sourceHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(source)));
+                string dllHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(dll)));
                 File.WriteAllText(manifest, JsonConvert.SerializeObject(new
                 {
                     InputManifest = new { Files = new[] { new { Type = "Compile", Path = "Example.cs", Hash = sourceHash } } },
                     OutputManifest = new { Files = new[] { new { Path = "ClickIt.dll", Hash = dllHash } } }
                 }));
 
-                var resolve = () => global::ClickIt.Features.Changelog.SourceBuildIdentity.ResolveAsync(root, manifest, dll, CancellationToken.None);
+                var resolve = () => SourceBuildIdentity.ResolveAsync(root, manifest, dll, CancellationToken.None);
                 (await resolve()).Should().Be(revision);
                 File.WriteAllText(source, "class Changed {}");
                 (await resolve()).Should().BeNull();
@@ -121,7 +121,7 @@ namespace ClickIt.Tests.Shared.Features.Changelog
 
         private static string Git(string root, params string[] arguments)
         {
-            var start = new System.Diagnostics.ProcessStartInfo("git")
+            var start = new ProcessStartInfo("git")
             {
                 WorkingDirectory = root,
                 RedirectStandardOutput = true,
@@ -130,7 +130,7 @@ namespace ClickIt.Tests.Shared.Features.Changelog
                 CreateNoWindow = true
             };
             foreach (string argument in arguments) start.ArgumentList.Add(argument);
-            using var process = System.Diagnostics.Process.Start(start)!;
+            using var process = Process.Start(start)!;
             string output = process.StandardOutput.ReadToEnd();
             string error = process.StandardError.ReadToEnd();
             process.WaitForExit();

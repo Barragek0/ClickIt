@@ -1,5 +1,3 @@
-using ZLinq;
-using ClickIt.Shared.Game;
 
 namespace ClickIt.Tests.Features.Labels.Selection;
 
@@ -33,7 +31,7 @@ public class LinqHotPathBenchmarksTests
             HashSet<string> result = new(StringComparer.OrdinalIgnoreCase);
             foreach (string id in ids)
             {
-                var entry = global::ClickIt.Core.Settings.Defaults.SettingsDefaultsService.TryGetStrongboxFilterById(id);
+                var entry = SettingsDefaultsService.TryGetStrongboxFilterById(id);
                 if (entry == null || (HostGame.IsPoE2 && !entry.IsAvailable(isPoE2: true)))
                     continue;
                 foreach (string identifier in entry.GetMetadataIdentifiers(HostGame.IsPoE2))
@@ -42,7 +40,7 @@ public class LinqHotPathBenchmarksTests
             }
             return [.. result];
         }
-        string[] Linq() => ids.Select(global::ClickIt.Core.Settings.Defaults.SettingsDefaultsService.TryGetStrongboxFilterById)
+        string[] Linq() => ids.Select(SettingsDefaultsService.TryGetStrongboxFilterById)
             .Where(static entry => entry != null && (!HostGame.IsPoE2 || entry.IsAvailable(isPoE2: true)))
             .SelectMany(static entry => entry!.GetMetadataIdentifiers(HostGame.IsPoE2))
             .Where(static identifier => !string.IsNullOrWhiteSpace(identifier))
@@ -342,11 +340,11 @@ public class LinqHotPathBenchmarksTests
         List<BlightPlanStep> steps = new(count);
         for (int i = 0; i < count; i++)
             steps.Add(new BlightPlanStep(i % 2 == 0 ? BlightPlanAction.Build : BlightPlanAction.Upgrade,
-                new NumVector2(i % 128, i % 7), i % 5 == 0 ? BlightTowerType.Fireball : BlightTowerType.Chilling, i % 4 + 1));
+                new NumericsVector2(i % 128, i % 7), i % 5 == 0 ? BlightTowerType.Fireball : BlightTowerType.Chilling, i % 4 + 1));
         BlightTowerType damageType = BlightTowerType.Fireball;
         List<BlightPlanStep> Loop()
         {
-            Dictionary<NumVector2, List<BlightPlanStep>> groups = [];
+            Dictionary<NumericsVector2, List<BlightPlanStep>> groups = [];
             foreach (BlightPlanStep step in steps)
             {
                 if (step.TowerType == damageType)
@@ -489,17 +487,17 @@ public class LinqHotPathBenchmarksTests
     [TestCategory("Regression")]
     public void TimingBufferConstruction_ProducesIndependentBuffers(int count)
     {
-        global::ClickIt.Features.Observability.Performance.ExpiringSampleBuffer[] Loop()
+        ExpiringSampleBuffer[] Loop()
         {
-            var buffers = new global::ClickIt.Features.Observability.Performance.ExpiringSampleBuffer[count];
+            var buffers = new ExpiringSampleBuffer[count];
             for (int i = 0; i < buffers.Length; i++)
                 buffers[i] = new(expiryMs: 10_000, maxSamples: 60);
             return buffers;
         }
-        global::ClickIt.Features.Observability.Performance.ExpiringSampleBuffer[] Linq()
-            => Enumerable.Range(0, count).Select(static _ => new global::ClickIt.Features.Observability.Performance.ExpiringSampleBuffer(expiryMs: 10_000, maxSamples: 60)).ToArray();
-        global::ClickIt.Features.Observability.Performance.ExpiringSampleBuffer[] ZLinq()
-            => ValueEnumerable.Range(0, count).Select(static _ => new global::ClickIt.Features.Observability.Performance.ExpiringSampleBuffer(expiryMs: 10_000, maxSamples: 60)).ToArray();
+        ExpiringSampleBuffer[] Linq()
+            => Enumerable.Range(0, count).Select(static _ => new ExpiringSampleBuffer(expiryMs: 10_000, maxSamples: 60)).ToArray();
+        ExpiringSampleBuffer[] ZLinq()
+            => ValueEnumerable.Range(0, count).Select(static _ => new ExpiringSampleBuffer(expiryMs: 10_000, maxSamples: 60)).ToArray();
 
         foreach (var buffers in new[] { Loop(), Linq(), ZLinq() })
         {
@@ -1663,10 +1661,10 @@ public class LinqHotPathBenchmarksTests
     [TestCategory("Regression")]
     public void BlightSupportLookup_ImplementationsPreserveResults(int count)
     {
-        (NumVector2 Position, float RadiusSq)[] supports = new (NumVector2, float)[count];
+        (NumericsVector2 Position, float RadiusSq)[] supports = new (NumericsVector2, float)[count];
         for (int i = 0; i < count; i++)
-            supports[i] = (new NumVector2(i + 100, 100), 25);
-        NumVector2 tower = default;
+            supports[i] = (new NumericsVector2(i + 100, 100), 25);
+        NumericsVector2 tower = default;
         LoopBlightSupport(supports, tower).Should().BeFalse();
         LinqBlightSupport(supports, tower).Should().BeFalse();
         ZLinqBlightSupport(supports, tower).Should().BeFalse();
@@ -1904,19 +1902,19 @@ public class LinqHotPathBenchmarksTests
     private static (int Key, int Count)[] ZLinqGroupOrder(List<int> values)
         => values.AsValueEnumerable().GroupBy(static value => value).OrderBy(static group => group.Key).Select(static group => (group.Key, group.Count())).ToArray();
 
-    private static bool LoopBlightSupport((NumVector2 Position, float RadiusSq)[] supports, NumVector2 tower)
+    private static bool LoopBlightSupport((NumericsVector2 Position, float RadiusSq)[] supports, NumericsVector2 tower)
     {
         for (int i = 0; i < supports.Length; i++)
-            if (NumVector2.DistanceSquared(tower, supports[i].Position) <= supports[i].RadiusSq)
+            if (NumericsVector2.DistanceSquared(tower, supports[i].Position) <= supports[i].RadiusSq)
                 return true;
         return false;
     }
 
-    private static bool LinqBlightSupport((NumVector2 Position, float RadiusSq)[] supports, NumVector2 tower)
-        => supports.Any(support => NumVector2.DistanceSquared(tower, support.Position) <= support.RadiusSq);
+    private static bool LinqBlightSupport((NumericsVector2 Position, float RadiusSq)[] supports, NumericsVector2 tower)
+        => supports.Any(support => NumericsVector2.DistanceSquared(tower, support.Position) <= support.RadiusSq);
 
-    private static bool ZLinqBlightSupport((NumVector2 Position, float RadiusSq)[] supports, NumVector2 tower)
-        => supports.AsValueEnumerable().Any(support => NumVector2.DistanceSquared(tower, support.Position) <= support.RadiusSq);
+    private static bool ZLinqBlightSupport((NumericsVector2 Position, float RadiusSq)[] supports, NumericsVector2 tower)
+        => supports.AsValueEnumerable().Any(support => NumericsVector2.DistanceSquared(tower, support.Position) <= support.RadiusSq);
 
     private static string LinqNormalizeLetters(string value)
         => new(value.Where(static character => char.IsLetter(character)).ToArray());

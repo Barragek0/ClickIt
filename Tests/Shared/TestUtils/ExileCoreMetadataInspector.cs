@@ -20,7 +20,7 @@ namespace ClickIt.Tests.Shared.TestUtils
 
         internal static ExileCoreTypeMetadata InspectThirdPartyType(string fullTypeName)
         {
-            string assemblyPath = System.IO.Path.Combine(ResolveRepoRoot(), "ThirdParty", ExileCoreAssemblyName);
+            string assemblyPath = Path.Combine(ResolveRepoRoot(), "ThirdParty", ExileCoreAssemblyName);
             return InspectType(assemblyPath, fullTypeName);
         }
 
@@ -31,8 +31,8 @@ namespace ClickIt.Tests.Shared.TestUtils
             if (string.IsNullOrWhiteSpace(fullTypeName))
                 throw new ArgumentException("Type name is required.", nameof(fullTypeName));
 
-            string fullAssemblyPath = System.IO.Path.GetFullPath(assemblyPath);
-            if (!System.IO.File.Exists(fullAssemblyPath))
+            string fullAssemblyPath = Path.GetFullPath(assemblyPath);
+            if (!File.Exists(fullAssemblyPath))
                 throw new InvalidOperationException($"Assembly not found: {fullAssemblyPath}");
 
             using var metadataContext = CreateMetadataLoadContext(fullAssemblyPath);
@@ -53,11 +53,11 @@ namespace ClickIt.Tests.Shared.TestUtils
 
         private static MetadataLoadContext CreateMetadataLoadContext(string inspectedAssemblyPath)
         {
-            string runtimeDirectory = System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory();
-            string thirdPartyDirectory = System.IO.Path.GetDirectoryName(inspectedAssemblyPath)!;
+            string runtimeDirectory = RuntimeEnvironment.GetRuntimeDirectory();
+            string thirdPartyDirectory = Path.GetDirectoryName(inspectedAssemblyPath)!;
 
-            string[] runtimeAssemblies = System.IO.Directory.GetFiles(runtimeDirectory, "*.dll");
-            string[] thirdPartyAssemblies = System.IO.Directory.GetFiles(thirdPartyDirectory, "*.dll");
+            string[] runtimeAssemblies = Directory.GetFiles(runtimeDirectory, "*.dll");
+            string[] thirdPartyAssemblies = Directory.GetFiles(thirdPartyDirectory, "*.dll");
 
             string[] assemblyPaths = runtimeAssemblies
                 .Concat(thirdPartyAssemblies)
@@ -124,10 +124,10 @@ namespace ClickIt.Tests.Shared.TestUtils
             string current = AppContext.BaseDirectory;
             while (!string.IsNullOrWhiteSpace(current))
             {
-                if (System.IO.File.Exists(System.IO.Path.Combine(current, "ClickIt.sln")))
+                if (File.Exists(Path.Combine(current, "ClickIt.sln")))
                     return current;
 
-                DirectoryInfo? parent = System.IO.Directory.GetParent(current);
+                DirectoryInfo? parent = Directory.GetParent(current);
                 if (parent == null)
                     break;
 

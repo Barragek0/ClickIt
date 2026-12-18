@@ -29,7 +29,7 @@ internal static class EmbeddedDependencyLoader
             if (_leases == 0 || --_leases != 0)
                 return;
             Assembly assembly = typeof(EmbeddedDependencyLoader).Assembly;
-            System.Runtime.Loader.AssemblyLoadContext? context = System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(assembly);
+            AssemblyLoadContext? context = AssemblyLoadContext.GetLoadContext(assembly);
             if (context != null && _registered)
                 context.Resolving -= Resolve;
             _registered = false;
@@ -41,7 +41,7 @@ internal static class EmbeddedDependencyLoader
         if (_registered)
             return;
         Assembly assembly = typeof(EmbeddedDependencyLoader).Assembly;
-        System.Runtime.Loader.AssemblyLoadContext? context = System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(assembly);
+        AssemblyLoadContext? context = AssemblyLoadContext.GetLoadContext(assembly);
         if (context != null)
         {
             context.Resolving += Resolve;
@@ -49,7 +49,7 @@ internal static class EmbeddedDependencyLoader
         }
     }
 
-    private static Assembly? Resolve(System.Runtime.Loader.AssemblyLoadContext context, AssemblyName name)
+    private static Assembly? Resolve(AssemblyLoadContext context, AssemblyName name)
     {
         if (!string.Equals(name.Name, "ZLinq", StringComparison.Ordinal))
             return null;

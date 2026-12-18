@@ -5,13 +5,13 @@ internal static class BlightGeometry
 {
     internal static float Sq(float v) => v * v;
 
-    internal static float SqDist(NumVector2 a, NumVector2 b)
+    internal static float SqDist(NumericsVector2 a, NumericsVector2 b)
     {
         float dx = a.X - b.X;
         float dy = a.Y - b.Y;
         return (dx * dx) + (dy * dy);
     }
 
-    internal static float Distance(NumVector2 a, NumVector2 b)
+    internal static float Distance(NumericsVector2 a, NumericsVector2 b)
         => MathF.Sqrt(SqDist(a, b));
 }

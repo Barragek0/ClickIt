@@ -4,7 +4,7 @@ internal sealed class BlightPlanExecutor
 {
     private long _phaseStartTimestamp;
     private int _consecutiveFailures;
-    private NumVector2 _lastPlayerGridPos;
+    private NumericsVector2 _lastPlayerGridPos;
     private int _stationaryTicks;
 
     private bool _stopPlayerSawMovement;
@@ -15,11 +15,11 @@ internal sealed class BlightPlanExecutor
 
     private const int MaxWalkWaitTicksBeforeSkip = 25;
     private int _walkWaitTicks;
-    private NumVector2 _walkWaitStepPos;
+    private NumericsVector2 _walkWaitStepPos;
 
     // Foundation label resolution is the most expensive per-tick read; cache per labels-list reference (the labels refresh ~50ms, bounding staleness).
     private IReadOnlyList<LabelOnGround>? _cachedLabels;
-    private NumVector2 _cachedStepPos;
+    private NumericsVector2 _cachedStepPos;
     private bool _hasCachedLabel;
     private Element? _cachedLabelElement;
 
@@ -492,7 +492,7 @@ internal sealed class BlightPlanExecutor
 
     private Element? FindLabelAt(
         IReadOnlyList<LabelOnGround> labels,
-        NumVector2 pos,
+        NumericsVector2 pos,
         BlightService service)
     {
         if (_hasCachedLabel && ReferenceEquals(_cachedLabels, labels)
@@ -510,7 +510,7 @@ internal sealed class BlightPlanExecutor
                 continue;
             Entity? entity = BlightService.ResolveEntity(labels[i]);
             if (entity == null) continue;
-            NumVector2 ePos = BlightHelpers.GetGridPosition(entity);
+            NumericsVector2 ePos = BlightHelpers.GetGridPosition(entity);
             if (BlightHelpers.SameGridPosition(ePos, pos))
             {
                 _cachedLabelElement = BlightService.ResolveLabelElement(labels[i]);
@@ -530,7 +530,7 @@ internal sealed class BlightPlanExecutor
         try
         {
             if (gc?.Player == null) return false;
-            NumVector2 current = gc.Player.GetClickItGridPosition();
+            NumericsVector2 current = gc.Player.GetClickItGridPosition();
             // Low threshold so slow drift (which still moves the camera and invalidates resolved screen positions) is caught before a menu click.
             bool moved = MathF.Abs(current.X - _lastPlayerGridPos.X) > 0.25f
                       || MathF.Abs(current.Y - _lastPlayerGridPos.Y) > 0.25f;
@@ -547,7 +547,7 @@ internal sealed class BlightPlanExecutor
             Camera? camera = gc.Game?.IngameState?.Camera;
             if (camera == null || gc.Player == null) return null;
             // WorldToScreen projects from WORLD (PosNum) — feeding GridPosNum puts the stop-click in the wrong place.
-            NumVector2 screen = camera.WorldToScreen(gc.Player.GetClickItWorldPosition());
+            NumericsVector2 screen = camera.WorldToScreen(gc.Player.GetClickItWorldPosition());
             return new Vector2(screen.X, screen.Y);
         }
         catch { return null; }
@@ -582,7 +582,7 @@ internal sealed class BlightPlanExecutor
             : BlightBuildActionKind.None;
     }
 
-    private static bool IsGridPositionOffScreen(GameController? gc, NumVector2 gridPos)
+    private static bool IsGridPositionOffScreen(GameController? gc, NumericsVector2 gridPos)
     {
         try
         {
@@ -699,7 +699,7 @@ internal sealed class BlightPlanExecutor
     }
 
     // Rank of the tower at a step position from the live entity path and the cached tower level. The path is read FRESH (not from the entity path cache): when a tower is upgraded in place the cached path can lag one rank behind reality, and that stale rank is exactly what makes the verify/retry loop re-click an already-upgraded tower (e.g. Seismic 3 -> 4, Fireball -> Flamethrower). The executor ticks at most a few times per second, so a fresh read is cheap.
-    private static (int Rank, int Cached, int Effective) GetTowerRank(BlightService service, NumVector2 position)
+    private static (int Rank, int Cached, int Effective) GetTowerRank(BlightService service, NumericsVector2 position)
     {
         // Prefer the freshly-scanned TOWER entity: the cached foundation entity's path stays a foundation path (rank 0) even after in-place upgrades, so reading it makes every upgrade verify fail and the retry loop over-click (Seismic 3 -> 4). The tower entity path carries the live rank and is read fresh.
         Entity? entity = service.GetTowerEntityAt(position) ?? service.GetBestEntityAtPosition(position);
@@ -738,14 +738,14 @@ internal sealed class BlightPlanExecutor
         LogMenuState(service, label, message);
         _phaseStartTimestamp = Stopwatch.GetTimestamp();
         _phase = nextPhase;
-        NumVector2 playerPosition = gc.Player.GetClickItGridPosition();
+        NumericsVector2 playerPosition = gc.Player.GetClickItGridPosition();
         BlightPlan? plan = CurrentPlan;
         return new BlightBuildAction(BlightBuildActionKind.ClickPosition, clickPos, message, IsMenuClick: true,
             ValidateHover: hover =>
             {
                 if (!service.IsTowerBuildingEnabled || !service.IsEncounterActive
                     || !ReferenceEquals(plan, CurrentPlan)
-                    || NumVector2.DistanceSquared(playerPosition, gc.Player.GetClickItGridPosition()) > 0.01f
+                    || NumericsVector2.DistanceSquared(playerPosition, gc.Player.GetClickItGridPosition()) > 0.01f
                     || !expected.IsVisible
                     || BlightMenuInteractions.GetControlRect(expected) is not { } region
                     || !region.Contains(clickPos)

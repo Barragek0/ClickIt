@@ -65,8 +65,8 @@ public sealed class DelveRevealOverlayTests
             [1] = new(new RectangleF(20, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Lich)
         };
         var first = new DelveCombinedRoutePlanner.RememberedStop(DelveCombinedRoutePlanner.StopKey.FromCell(cells[1]), 1);
-        var second = new DelveCombinedRoutePlanner.RememberedStop(new(new NumVector2(40, 0), DelveRouteTarget.Aul), 2);
-        var previous = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<DelveCombinedRoutePlanner.RememberedStop>(first, second);
+        var second = new DelveCombinedRoutePlanner.RememberedStop(new(new NumericsVector2(40, 0), DelveRouteTarget.Aul), 2);
+        var previous = new EnumeratorOnlyReadOnlyList<DelveCombinedRoutePlanner.RememberedStop>(first, second);
         var stops = new Dictionary<long, DelveTargetRoutes.Detour> { [1] = new(1) };
 
         DelveCombinedRoutePlanner.RememberStops(cells, stops, previous, new RectangleF(0, 0, 100, 100), null)
@@ -251,7 +251,7 @@ public sealed class DelveRevealOverlayTests
     public void RememberStops_RetainsStreamingGapsAndDropsCompletedExcludedAndChangedEncounters()
     {
         DelveCombinedRoutePlanner.RememberedStop[] previous = Enumerable.Range(1, 7)
-            .Select(tile => new DelveCombinedRoutePlanner.RememberedStop(new(new NumVector2(tile * 20, 0), DelveRouteTarget.Lich), tile)).ToArray();
+            .Select(tile => new DelveCombinedRoutePlanner.RememberedStop(new(new NumericsVector2(tile * 20, 0), DelveRouteTarget.Lich), tile)).ToArray();
         Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
         {
             [102] = new(new RectangleF(40, 0, 20, 20), [], Visited: true),
@@ -262,7 +262,7 @@ public sealed class DelveRevealOverlayTests
             [107] = new(new RectangleF(140, 0, 20, 20), [], HasEncounter: true, Target: DelveRouteTarget.Lich)
         };
         var viewport = new RectangleF(0, 0, 128, 20);
-        HashSet<NumVector2> excluded = [previous[2].Key.Position];
+        HashSet<NumericsVector2> excluded = [previous[2].Key.Position];
         var stops = new Dictionary<long, DelveTargetRoutes.Detour> { [106] = new(1), [105] = new(2) };
 
         DelveCombinedRoutePlanner.RememberStops(cells, stops, previous, viewport, excluded)
@@ -319,7 +319,7 @@ public sealed class DelveRevealOverlayTests
         var chart = new RectangleF(0, 0, 180, 120);
         var projection = new DelveRevealOverlay.ChartProjection(chart, chart);
         var markers = lines.Detours.Keys.Select(address => new DelveRevealOverlay.ChartMarker(
-            cells[address].Rect, new NumVector2(.5f, .5f), DelveNodeIcon.Resolve("Fossil"),
+            cells[address].Rect, new NumericsVector2(.5f, .5f), DelveNodeIcon.Resolve("Fossil"),
             Target: cells[address].Target, Address: address)).ToArray();
         var nodes = DelveRevealOverlay.BuildMarkers(markers, chart, projection, targets: targets,
             targetCounts: lines.TargetCounts, detours: lines.Detours);
@@ -457,8 +457,8 @@ public sealed class DelveRevealOverlayTests
         bool takesDetour = avoid && !detourExhaustsBudget;
         diagnostics.RouteCount.Should().Be(takesDetour ? 9 : 5);
         lines.LegLines![1].Should().HaveCount(takesDetour ? 8 : 4);
-        ScreenLine exploredLink = new(new NumVector2(70, 10), new NumVector2(90, 10));
-        ScreenLine exit = new(new NumVector2(90, 10), new NumVector2(110, 10));
+        ScreenLine exploredLink = new(new NumericsVector2(70, 10), new NumericsVector2(90, 10));
+        ScreenLine exit = new(new NumericsVector2(90, 10), new NumericsVector2(110, 10));
         lines.LegLines[1].Should().Contain(exploredLink);
         var drawing = lines.LegDrawing;
         drawing.Should().NotBeNull();
@@ -589,8 +589,8 @@ public sealed class DelveRevealOverlayTests
         var targetRect = new RectangleF(20, 20, 20, 20);
         var chart = new RectangleF(0, 0, 100, 60);
         var projection = new DelveRevealOverlay.ChartProjection(chart, chart);
-        var targetPosition = new NumVector2(targetRect.X, targetRect.Y);
-        HashSet<NumVector2> exclusions = excluded ? [targetPosition] : [];
+        var targetPosition = new NumericsVector2(targetRect.X, targetRect.Y);
+        HashSet<NumericsVector2> exclusions = excluded ? [targetPosition] : [];
         Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
         {
             [100] = new(new RectangleF(0, 20, 20, 20), [200], Explored: true),
@@ -607,7 +607,7 @@ public sealed class DelveRevealOverlayTests
 
         DelveRevealOverlay.ChartMarker[] markers =
         [
-            new(targetRect, new NumVector2(.5f), DelveNodeIcon.Resolve("BossAbyss"), "Lich",
+            new(targetRect, new NumericsVector2(.5f), DelveNodeIcon.Resolve("BossAbyss"), "Lich",
                 DelveRouteTarget.Lich, Address: 200, DrawIcon: false)
         ];
         var nodes = DelveRevealOverlay.BuildMarkers(markers, chart, projection, revealFullMap: false,
@@ -683,7 +683,7 @@ public sealed class DelveRevealOverlayTests
         Dictionary<long, DelveTargetRoutes.Detour> detours = [];
         for (int stop = 1; stop <= 9; stop++)
         {
-            markers[stop - 1] = new(new RectangleF(40 * stop, 10, 20, 20), new NumVector2(.5f, .5f), icon, Address: stop);
+            markers[stop - 1] = new(new RectangleF(40 * stop, 10, 20, 20), new NumericsVector2(.5f, .5f), icon, Address: stop);
             detours.Add(stop, new DelveTargetRoutes.Detour(stop));
         }
 
@@ -862,7 +862,7 @@ public sealed class DelveRevealOverlayTests
 
         route.Should().Contain((1L, selectedFirst));
         route.Should().HaveCount(actualCount);
-        counts[2].Should().Be(actualCount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        counts[2].Should().Be(actualCount.ToString(CultureInfo.InvariantCulture));
 
         void AddRoute(long first, int intermediateCount, int discountedCount, float y)
         {
@@ -937,11 +937,11 @@ public sealed class DelveRevealOverlayTests
 
         var lines = DelveRevealOverlay.BuildRouteLines(cells, DelveRouteTarget.Aul);
 
-        lines.Target.Should().Equal(new ScreenLine(new NumVector2(50, 10), new NumVector2(70, 10)));
+        lines.Target.Should().Equal(new ScreenLine(new NumericsVector2(50, 10), new NumericsVector2(70, 10)));
         lines.Revealed.Should().BeEquivalentTo(new ScreenLine[]
         {
-            new(new NumVector2(30, 10), new NumVector2(50, 10)),
-            new(new NumVector2(50, 10), new NumVector2(50, 30))
+            new(new NumericsVector2(30, 10), new NumericsVector2(50, 10)),
+            new(new NumericsVector2(50, 10), new NumericsVector2(50, 30))
         });
     }
 
@@ -1039,7 +1039,7 @@ public sealed class DelveRevealOverlayTests
         var projection = new DelveRevealOverlay.ChartProjection(chart, chart);
         const DelveRouteTarget selected = DelveRouteTarget.MoltenCavity;
         var lines = DelveRevealOverlay.BuildRouteLines(cells, selected, showTargetCounts: true);
-        var anchor = new NumVector2(.5f, .5f);
+        var anchor = new NumericsVector2(.5f, .5f);
         DelveRevealOverlay.ChartMarker[] markers =
         [
             new(cells[1].Rect, anchor, DelveNodeIcon.Resolve("AzuriteVein"), Address: 1, DrawIcon: false),
@@ -1070,13 +1070,13 @@ public sealed class DelveRevealOverlayTests
         DelveNodeIcon icon = DelveNodeIcon.Resolve("Fossil");
         DelveRevealOverlay.ChartMarker[] markers =
         [
-            new(new RectangleF(10, 10, 20, 20), new NumVector2(.5f, .5f), icon,
+            new(new RectangleF(10, 10, 20, 20), new NumericsVector2(.5f, .5f), icon,
                 "Molten Cavity", DelveRouteTarget.MoltenCavity, Address: 1),
-            new(new RectangleF(40, 40, 20, 20), new NumVector2(.5f, .5f), icon,
+            new(new RectangleF(40, 40, 20, 20), new NumericsVector2(.5f, .5f), icon,
                 Target: DelveRouteTarget.MoltenCavity, Address: 2, DrawIcon: false),
-            new(new RectangleF(70, 40, 20, 20), new NumVector2(.5f, .5f), icon,
+            new(new RectangleF(70, 40, 20, 20), new NumericsVector2(.5f, .5f), icon,
                 Target: DelveRouteTarget.MoltenCavity, Address: 3, DrawIcon: false),
-            new(new RectangleF(150, 40, 20, 20), new NumVector2(.5f, .5f), icon,
+            new(new RectangleF(150, 40, 20, 20), new NumericsVector2(.5f, .5f), icon,
                 Target: DelveRouteTarget.MoltenCavity, Address: 4, DrawIcon: false)
         ];
         Dictionary<long, string> counts = new() { [1] = "3", [2] = "6", [4] = "7" };
@@ -1103,9 +1103,9 @@ public sealed class DelveRevealOverlayTests
 
         var red = DelveRevealOverlay.BuildRouteLines(cells, DelveRouteTarget.None);
         red.FracturedWalls.Should().Equal(
-            new ScreenLine(new NumVector2(10, 10), new NumVector2(30, 10)),
-            new ScreenLine(new NumVector2(30, 10), new NumVector2(50, 10)));
-        red.Revealed.Should().Equal(new ScreenLine(new NumVector2(10, 30), new NumVector2(30, 30)));
+            new ScreenLine(new NumericsVector2(10, 10), new NumericsVector2(30, 10)),
+            new ScreenLine(new NumericsVector2(30, 10), new NumericsVector2(50, 10)));
+        red.Revealed.Should().Equal(new ScreenLine(new NumericsVector2(10, 30), new NumericsVector2(30, 30)));
 
         var green = DelveRevealOverlay.BuildRouteLines(cells, DelveRouteTarget.Aul);
         green.Target.Should().Equal(red.FracturedWalls);
@@ -1153,9 +1153,9 @@ public sealed class DelveRevealOverlayTests
         var lines = DelveRevealOverlay.BuildRouteLines(cells, DelveTargetRoutes.GetSelectedTargets(settings));
 
         lines.Target.Should().Equal(
-            new ScreenLine(new NumVector2(10, 10), new NumVector2(30, 10)),
-            new ScreenLine(new NumVector2(30, 10), new NumVector2(50, 10)),
-            new ScreenLine(new NumVector2(50, 10), new NumVector2(70, 10)));
+            new ScreenLine(new NumericsVector2(10, 10), new NumericsVector2(30, 10)),
+            new ScreenLine(new NumericsVector2(30, 10), new NumericsVector2(50, 10)),
+            new ScreenLine(new NumericsVector2(50, 10), new NumericsVector2(70, 10)));
         lines.FracturedWalls.Should().BeEmpty();
     }
 
@@ -1175,8 +1175,8 @@ public sealed class DelveRevealOverlayTests
         };
 
         DelveRevealOverlay.BuildRouteLines(cells, DelveRouteTarget.None).FracturedWalls.Should().Equal(
-            new ScreenLine(new NumVector2(10, 10), new NumVector2(30, 10)),
-            new ScreenLine(new NumVector2(30, 10), new NumVector2(50, 10)));
+            new ScreenLine(new NumericsVector2(10, 10), new NumericsVector2(30, 10)),
+            new ScreenLine(new NumericsVector2(30, 10), new NumericsVector2(50, 10)));
     }
 
     [TestMethod]
@@ -1186,7 +1186,7 @@ public sealed class DelveRevealOverlayTests
         var chart = new RectangleF(0, 0, 200, 200);
         DelveRevealOverlay.ChartMarker[] markers =
         [
-            new(new RectangleF(80, 80, 40, 40), new NumVector2(.5f), DelveNodeIcon.Resolve("Fossil"))
+            new(new RectangleF(80, 80, 40, 40), new NumericsVector2(.5f), DelveNodeIcon.Resolve("Fossil"))
         ];
         var fullZoom = new DelveRevealOverlay.ChartProjection(chart, chart);
         var quarterZoom = new DelveRevealOverlay.ChartProjection(chart, new RectangleF(0, 0, 50, 50), Zoom: .25f);
@@ -1227,9 +1227,9 @@ public sealed class DelveRevealOverlayTests
         var projection = new DelveRevealOverlay.ChartProjection(chart, chart);
         DelveRevealOverlay.ChartMarker[] markers =
         [
-            new(new RectangleF(10, 10, 20, 20), new NumVector2(.5f, .5f), DelveNodeIcon.Resolve("Fossil"),
+            new(new RectangleF(10, 10, 20, 20), new NumericsVector2(.5f, .5f), DelveNodeIcon.Resolve("Fossil"),
                 "Molten Cavity", DelveRouteTarget.MoltenCavity, Address: 1, DrawIcon: true),
-            new(new RectangleF(40, 10, 20, 20), new NumVector2(.5f, .5f), DelveNodeIcon.Resolve("Fossil"),
+            new(new RectangleF(40, 10, 20, 20), new NumericsVector2(.5f, .5f), DelveNodeIcon.Resolve("Fossil"),
                 Target: DelveRouteTarget.MoltenCavity, Address: 2, DrawIcon: false)
         ];
         Dictionary<long, string> counts = new() { [1] = "2", [2] = "1" };
@@ -1250,8 +1250,8 @@ public sealed class DelveRevealOverlayTests
         var fossil = DelveNodeIcon.Resolve("Fossil");
         DelveRevealOverlay.ChartMarker[] markers =
         [
-            new(new RectangleF(20, 20, 30, 30), new NumVector2(.5f), fossil, "Crystal Spire", DelveRouteTarget.CrystalSpire),
-            new(new RectangleF(75, 20, 30, 30), new NumVector2(.5f), fossil, "Haunted Tomb", DelveRouteTarget.HauntedTomb)
+            new(new RectangleF(20, 20, 30, 30), new NumericsVector2(.5f), fossil, "Crystal Spire", DelveRouteTarget.CrystalSpire),
+            new(new RectangleF(75, 20, 30, 30), new NumericsVector2(.5f), fossil, "Haunted Tomb", DelveRouteTarget.HauntedTomb)
         ];
 
         DelveRevealOverlay.BuildMarkers(markers, chart, projection, revealFullMap: false, DelveRouteTarget.CrystalSpire)
@@ -1277,7 +1277,7 @@ public sealed class DelveRevealOverlayTests
         };
 
         DelveRevealOverlay.BuildRouteLines(first, DelveRouteTarget.Aul).Target.Should().Equal(
-            new ScreenLine(new NumVector2(10f, 10f), new NumVector2(30f, 10f)));
+            new ScreenLine(new NumericsVector2(10f, 10f), new NumericsVector2(30f, 10f)));
         DelveRevealOverlay.BuildRouteLines(second, DelveRouteTarget.Aul).Target.Should().Equal(
             DelveRevealOverlay.BuildRouteLines(first, DelveRouteTarget.Aul).Target);
     }
@@ -1310,8 +1310,8 @@ public sealed class DelveRevealOverlayTests
         RectangleF clip = new(0, 0, 100, 100);
         var projection = new DelveRevealOverlay.ChartProjection(clip, clip);
         var lines = new ScreenLine[8192];
-        Array.Fill(lines, new ScreenLine(new NumVector2(500, 10), new NumVector2(520, 10)));
-        lines[0] = new ScreenLine(new NumVector2(10, 10), new NumVector2(30, 10));
+        Array.Fill(lines, new ScreenLine(new NumericsVector2(500, 10), new NumericsVector2(520, 10)));
+        lines[0] = new ScreenLine(new NumericsVector2(10, 10), new NumericsVector2(30, 10));
         _ = DelveRevealOverlay.ProjectConnections(lines, clip, projection);
 
         long allocationStart = GC.GetAllocatedBytesForCurrentThread();
@@ -1346,7 +1346,7 @@ public sealed class DelveRevealOverlayTests
     [DataRow(5f, 15f)]
     public void PositionRemainingNodeCount_AlignsTextToTheBottomOfTheIcon(float radius, float textHeight)
     {
-        var node = new DelveRevealOverlay.Node(new NumVector2(40, 60), radius, DelveNodeIcon.Resolve("BossAbyss"));
+        var node = new DelveRevealOverlay.Node(new NumericsVector2(40, 60), radius, DelveNodeIcon.Resolve("BossAbyss"));
 
         var position = DelveRevealOverlay.PositionRemainingNodeCount(node, textHeight);
 
@@ -1361,7 +1361,7 @@ public sealed class DelveRevealOverlayTests
     [DataRow(190f, 150f, 24f, true)]
     public void PositionHoverTooltip_KeepsTheTextAndShadowAboveTheCursor(float x, float y, float textHeight, bool nearRight)
     {
-        var cursor = new NumVector2(x, y);
+        var cursor = new NumericsVector2(x, y);
         var chart = new RectangleF(20, 25, 180, 140);
 
         var (position, align) = DelveRevealOverlay.PositionHoverTooltip(cursor, chart, textHeight);
@@ -1378,14 +1378,14 @@ public sealed class DelveRevealOverlayTests
         var fossil = DelveNodeIcon.Resolve("Fossil");
         DelveRevealOverlay.Node[] nodes =
         [
-            new(new NumVector2(20, 20), 8f, fossil, "Smuggler's Stash"),
-            new(new NumVector2(30, 20), 8f, fossil, "Crystal Spire"),
-            new(new NumVector2(40, 20), 8f, DelveNodeIcon.Resolve("AzuriteVeinIII"), "Azurite III")
+            new(new NumericsVector2(20, 20), 8f, fossil, "Smuggler's Stash"),
+            new(new NumericsVector2(30, 20), 8f, fossil, "Crystal Spire"),
+            new(new NumericsVector2(40, 20), 8f, DelveNodeIcon.Resolve("AzuriteVeinIII"), "Azurite III")
         ];
 
-        (DelveRevealOverlay.FindHoveredNode(nodes, new NumVector2(27, 20))?.HoverText).Should().Be("Crystal Spire");
-        (DelveRevealOverlay.FindHoveredNode(nodes, new NumVector2(37, 20))?.HoverText).Should().Be("Azurite III");
-        DelveRevealOverlay.FindHoveredNode(nodes, new NumVector2(10, 20)).Should().BeNull();
+        (DelveRevealOverlay.FindHoveredNode(nodes, new NumericsVector2(27, 20))?.HoverText).Should().Be("Crystal Spire");
+        (DelveRevealOverlay.FindHoveredNode(nodes, new NumericsVector2(37, 20))?.HoverText).Should().Be("Azurite III");
+        DelveRevealOverlay.FindHoveredNode(nodes, new NumericsVector2(10, 20)).Should().BeNull();
     }
 
     [TestMethod]
@@ -1395,13 +1395,13 @@ public sealed class DelveRevealOverlayTests
         var icon = DelveNodeIcon.Resolve("Fossil");
         DelveRevealOverlay.Node[] nodes =
         [
-            new(new NumVector2(float.NaN, 0), 5f, icon, "invalid"),
-            new(new NumVector2(1, 0), 5f, icon, "first"),
-            new(new NumVector2(-1, 0), 5f, icon, "second")
+            new(new NumericsVector2(float.NaN, 0), 5f, icon, "invalid"),
+            new(new NumericsVector2(1, 0), 5f, icon, "first"),
+            new(new NumericsVector2(-1, 0), 5f, icon, "second")
         ];
 
-        DelveRevealOverlay.FindHoveredNode(nodes, NumVector2.Zero)?.HoverText.Should().Be("first");
-        DelveRevealOverlay.FindHoveredNode([nodes[0]], NumVector2.Zero).Should().BeNull();
+        DelveRevealOverlay.FindHoveredNode(nodes, NumericsVector2.Zero)?.HoverText.Should().Be("first");
+        DelveRevealOverlay.FindHoveredNode([nodes[0]], NumericsVector2.Zero).Should().BeNull();
     }
 
     [TestMethod]
@@ -1410,21 +1410,21 @@ public sealed class DelveRevealOverlayTests
     {
         Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
         {
-            [1] = new(new RectangleF(0, 0, 20, 20), [2], Hidden: false, Anchor: new NumVector2(.8f, .5f), HasEncounter: true),
-            [2] = new(new RectangleF(0, 20, 20, 20), [3], BehindWall: true, Anchor: new NumVector2(.2f, .7f),
+            [1] = new(new RectangleF(0, 0, 20, 20), [2], Hidden: false, Anchor: new NumericsVector2(.8f, .5f), HasEncounter: true),
+            [2] = new(new RectangleF(0, 20, 20, 20), [3], BehindWall: true, Anchor: new NumericsVector2(.2f, .7f),
                 WallSide: DelveRevealOverlay.WallApproach.North),
-            [3] = new(new RectangleF(0, 40, 20, 20), [4], BehindWall: true, Anchor: new NumVector2(.4f, .3f)),
-            [4] = new(new RectangleF(20, 40, 20, 20), [], Anchor: new NumVector2(.5f, .75f), HasEncounter: true),
+            [3] = new(new RectangleF(0, 40, 20, 20), [4], BehindWall: true, Anchor: new NumericsVector2(.4f, .3f)),
+            [4] = new(new RectangleF(20, 40, 20, 20), [], Anchor: new NumericsVector2(.5f, .75f), HasEncounter: true),
             [5] = new(new RectangleF(20, 0, 20, 20), [6]),
             [6] = new(new RectangleF(20, 20, 20, 20), [])
         };
 
         DelveRevealOverlay.BuildConnections(cells).Should().BeEquivalentTo(new ScreenLine[]
         {
-            new(new NumVector2(16, 10), new NumVector2(16, 30)),
-            new(new NumVector2(16, 30), new NumVector2(16, 55)),
-            new(new NumVector2(16, 55), new NumVector2(30, 55)),
-            new(new NumVector2(30, 10), new NumVector2(30, 30))
+            new(new NumericsVector2(16, 10), new NumericsVector2(16, 30)),
+            new(new NumericsVector2(16, 30), new NumericsVector2(16, 55)),
+            new(new NumericsVector2(16, 55), new NumericsVector2(30, 55)),
+            new(new NumericsVector2(30, 10), new NumericsVector2(30, 30))
         });
     }
 
@@ -1434,18 +1434,18 @@ public sealed class DelveRevealOverlayTests
     {
         Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
         {
-            [1] = new(new RectangleF(0, 0, 20, 20), [2], Anchor: new NumVector2(.25f, .75f)),
-            [2] = new(new RectangleF(20, .01f, 20, 20), [3], Anchor: new NumVector2(.5f, .4f)),
+            [1] = new(new RectangleF(0, 0, 20, 20), [2], Anchor: new NumericsVector2(.25f, .75f)),
+            [2] = new(new RectangleF(20, .01f, 20, 20), [3], Anchor: new NumericsVector2(.5f, .4f)),
             [3] = new(new RectangleF(40, .02f, 20, 20), [4]),
             [4] = new(new RectangleF(40, 20, 20, 20), [5]),
             [5] = new(new RectangleF(60, 20, 20, 20), [])
         };
 
         DelveRevealOverlay.BuildConnections(cells).Should().Equal(
-            new ScreenLine(new NumVector2(10, 10), new NumVector2(30, 10)),
-            new ScreenLine(new NumVector2(30, 10), new NumVector2(50, 10)),
-            new ScreenLine(new NumVector2(50, 10), new NumVector2(50, 30)),
-            new ScreenLine(new NumVector2(50, 30), new NumVector2(70, 30)));
+            new ScreenLine(new NumericsVector2(10, 10), new NumericsVector2(30, 10)),
+            new ScreenLine(new NumericsVector2(30, 10), new NumericsVector2(50, 10)),
+            new ScreenLine(new NumericsVector2(50, 10), new NumericsVector2(50, 30)),
+            new ScreenLine(new NumericsVector2(50, 30), new NumericsVector2(70, 30)));
     }
 
     [TestMethod]
@@ -1454,14 +1454,14 @@ public sealed class DelveRevealOverlayTests
     {
         Dictionary<long, DelveRevealOverlay.ChartCell> cells = new()
         {
-            [1] = new(new RectangleF(0, 0, 20, 20), [2], Anchor: new NumVector2(.5f, .25f), HasEncounter: true),
-            [2] = new(new RectangleF(20, 0, 20, 20), [1], Anchor: new NumVector2(.5f, .75f), HasEncounter: true)
+            [1] = new(new RectangleF(0, 0, 20, 20), [2], Anchor: new NumericsVector2(.5f, .25f), HasEncounter: true),
+            [2] = new(new RectangleF(20, 0, 20, 20), [1], Anchor: new NumericsVector2(.5f, .75f), HasEncounter: true)
         };
 
         DelveRevealOverlay.BuildConnections(cells).Should().Equal(
-            new ScreenLine(new NumVector2(10, 5), new NumVector2(20, 5)),
-            new ScreenLine(new NumVector2(20, 5), new NumVector2(20, 15)),
-            new ScreenLine(new NumVector2(20, 15), new NumVector2(30, 15)));
+            new ScreenLine(new NumericsVector2(10, 5), new NumericsVector2(20, 5)),
+            new ScreenLine(new NumericsVector2(20, 5), new NumericsVector2(20, 15)),
+            new ScreenLine(new NumericsVector2(20, 15), new NumericsVector2(30, 15)));
     }
 
     [TestMethod]
@@ -1478,8 +1478,8 @@ public sealed class DelveRevealOverlayTests
         };
 
         DelveRevealOverlay.BuildConnections(cells).Should().Equal(
-            new ScreenLine(new NumVector2(10, 10), new NumVector2(30, 10)),
-            new ScreenLine(new NumVector2(30, 10), new NumVector2(50, 10)));
+            new ScreenLine(new NumericsVector2(10, 10), new NumericsVector2(30, 10)),
+            new ScreenLine(new NumericsVector2(30, 10), new NumericsVector2(50, 10)));
     }
 
     [TestMethod]
@@ -1492,13 +1492,13 @@ public sealed class DelveRevealOverlayTests
         {
             [1] = new(new RectangleF(0, 0, 20, 20), [2], Hidden: false),
             [2] = new(new RectangleF(20, 0, 20, 20), linkFromRevealed ? [1, 3] : [1],
-                Hidden: false, Anchor: new NumVector2(.75f, .25f), HasEncounter: true),
+                Hidden: false, Anchor: new NumericsVector2(.75f, .25f), HasEncounter: true),
             [3] = new(new RectangleF(40, 0, 20, 20), linkFromRevealed ? [] : [2],
-                Anchor: new NumVector2(.25f, .25f), HasEncounter: true)
+                Anchor: new NumericsVector2(.25f, .25f), HasEncounter: true)
         };
 
         DelveRevealOverlay.BuildConnections(cells).Should().Equal(
-            new ScreenLine(new NumVector2(35, 5), new NumVector2(45, 5)));
+            new ScreenLine(new NumericsVector2(35, 5), new NumericsVector2(45, 5)));
     }
 
     [TestMethod]
@@ -1517,9 +1517,9 @@ public sealed class DelveRevealOverlayTests
 
         DelveRevealOverlay.BuildConnections(hiddenCells).Should().BeEquivalentTo(new ScreenLine[]
         {
-            new(new NumVector2(10, 10), new NumVector2(30, 10)),
-            new(new NumVector2(30, 10), new NumVector2(50, 10)),
-            new(new NumVector2(30, -10), new NumVector2(30, 10))
+            new(new NumericsVector2(10, 10), new NumericsVector2(30, 10)),
+            new(new NumericsVector2(30, 10), new NumericsVector2(50, 10)),
+            new(new NumericsVector2(30, -10), new NumericsVector2(30, 10))
         });
     }
 
@@ -1553,15 +1553,15 @@ public sealed class DelveRevealOverlayTests
     {
         var segments = new ScreenLine[258];
         for (int i = 0; i < 256; i++)
-            segments[255 - i] = new ScreenLine(new NumVector2(i + 1, 10), new NumVector2(i, 10));
-        segments[256] = new ScreenLine(new NumVector2(256, 10), new NumVector2(256, 25));
-        segments[257] = new ScreenLine(new NumVector2(260, 10), new NumVector2(280, 10));
+            segments[255 - i] = new ScreenLine(new NumericsVector2(i + 1, 10), new NumericsVector2(i, 10));
+        segments[256] = new ScreenLine(new NumericsVector2(256, 10), new NumericsVector2(256, 25));
+        segments[257] = new ScreenLine(new NumericsVector2(260, 10), new NumericsVector2(280, 10));
 
         DelveRouteLineMerger.MergeStraightRuns(segments).Should().BeEquivalentTo(new ScreenLine[]
         {
-            new(new NumVector2(0, 10), new NumVector2(256, 10)),
-            new(new NumVector2(256, 10), new NumVector2(256, 25)),
-            new(new NumVector2(260, 10), new NumVector2(280, 10))
+            new(new NumericsVector2(0, 10), new NumericsVector2(256, 10)),
+            new(new NumericsVector2(256, 10), new NumericsVector2(256, 25)),
+            new(new NumericsVector2(260, 10), new NumericsVector2(280, 10))
         });
     }
 
@@ -1572,31 +1572,31 @@ public sealed class DelveRevealOverlayTests
         ScreenLine[] empty = [];
         DelveRouteLineMerger.MergeStraightRuns(empty).Should().BeSameAs(empty);
 
-        ScreenLine[] one = [new(new NumVector2(3, 4), new NumVector2(1, 2))];
+        ScreenLine[] one = [new(new NumericsVector2(3, 4), new NumericsVector2(1, 2))];
         DelveRouteLineMerger.MergeStraightRuns(one).Should().BeSameAs(one);
-        one[0].Should().Be(new ScreenLine(new NumVector2(3, 4), new NumVector2(1, 2)),
+        one[0].Should().Be(new ScreenLine(new NumericsVector2(3, 4), new NumericsVector2(1, 2)),
             "the fewer-than-two fast path returns without canonicalizing or sorting");
 
         ScreenLine[] disjoint =
         [
-            new(new NumVector2(8, 0), new NumVector2(7, 0)),
-            new(new NumVector2(0, 5), new NumVector2(0, 4)),
+            new(new NumericsVector2(8, 0), new NumericsVector2(7, 0)),
+            new(new NumericsVector2(0, 5), new NumericsVector2(0, 4)),
         ];
         DelveRouteLineMerger.MergeStraightRuns(disjoint).Should().BeSameAs(disjoint);
         disjoint.Should().Equal(
-            new ScreenLine(new NumVector2(0, 4), new NumVector2(0, 5)),
-            new ScreenLine(new NumVector2(7, 0), new NumVector2(8, 0)));
+            new ScreenLine(new NumericsVector2(0, 4), new NumericsVector2(0, 5)),
+            new ScreenLine(new NumericsVector2(7, 0), new NumericsVector2(8, 0)));
     }
 
     [TestMethod]
     [TestCategory("Regression")]
     public void MergeLegs_PreservesLegOrderAndInnerArrayMutationSemantics()
     {
-        ScreenLine[] unchanged = [new(new NumVector2(3, 4), new NumVector2(1, 2))];
+        ScreenLine[] unchanged = [new(new NumericsVector2(3, 4), new NumericsVector2(1, 2))];
         ScreenLine[] merged =
         [
-            new(new NumVector2(2, 0), new NumVector2(1, 0)),
-            new(new NumVector2(1, 0), new NumVector2(0, 0))
+            new(new NumericsVector2(2, 0), new NumericsVector2(1, 0)),
+            new(new NumericsVector2(1, 0), new NumericsVector2(0, 0))
         ];
         ScreenLine[][] legs = [unchanged, [], merged];
 
@@ -1606,8 +1606,8 @@ public sealed class DelveRevealOverlayTests
         result[0].Should().BeSameAs(unchanged);
         result[1].Should().BeSameAs(legs[1]);
         result[2].Should().NotBeSameAs(merged);
-        result[2].Should().Equal(new ScreenLine(new NumVector2(0, 0), new NumVector2(2, 0)));
-        merged[0].Should().Be(new ScreenLine(new NumVector2(0, 0), new NumVector2(2, 0)));
+        result[2].Should().Equal(new ScreenLine(new NumericsVector2(0, 0), new NumericsVector2(2, 0)));
+        merged[0].Should().Be(new ScreenLine(new NumericsVector2(0, 0), new NumericsVector2(2, 0)));
     }
 
     [TestMethod]
@@ -1620,7 +1620,7 @@ public sealed class DelveRevealOverlayTests
             [2] = new(new RectangleF(20, 0, 20, 20), [], Explored: false),
             [3] = new(new RectangleF(40, 0, 20, 20), [], Explored: true)
         };
-        ScreenLine line = new(new NumVector2(0, 0), new NumVector2(1, 0));
+        ScreenLine line = new(new NumericsVector2(0, 0), new NumericsVector2(1, 0));
         var lines = new DelveRevealOverlay.RouteLines([], [line], [], LegLines: [[line, line], [], [line]]);
         var diagnostics = new DelveTargetRoutes.DelveRouteDiagnostics();
         diagnostics.Capture(4, 2, ["Lich", "Aul"]);
@@ -1663,15 +1663,15 @@ public sealed class DelveRevealOverlayTests
         var projection = new DelveRevealOverlay.ChartProjection(new RectangleF(0, 0, 100, 100), new RectangleF(-20, -10, 200, 200));
         ScreenLine[] connections =
         [
-            new(new NumVector2(0, 10), new NumVector2(40, 10)),
-            new(new NumVector2(15, 0), new NumVector2(15, 40)),
-            new(new NumVector2(0, 40), new NumVector2(40, 40))
+            new(new NumericsVector2(0, 10), new NumericsVector2(40, 10)),
+            new(new NumericsVector2(15, 0), new NumericsVector2(15, 40)),
+            new(new NumericsVector2(0, 40), new NumericsVector2(40, 40))
         ];
 
         DelveRevealOverlay.ProjectConnections(connections, new RectangleF(0, 0, 40, 30), projection)
             .Should().Equal(
-                new ScreenLine(new NumVector2(0, 10), new NumVector2(40, 10)),
-                new ScreenLine(new NumVector2(10, 0), new NumVector2(10, 30)));
+                new ScreenLine(new NumericsVector2(0, 10), new NumericsVector2(40, 10)),
+                new ScreenLine(new NumericsVector2(10, 0), new NumericsVector2(10, 30)));
     }
 
     [TestMethod]
@@ -1682,17 +1682,17 @@ public sealed class DelveRevealOverlayTests
         RectangleF clip = new(0, 0, 40, 30);
         ScreenLine[][] legs =
         [
-            [new(new NumVector2(0, 10), new NumVector2(40, 10))],
+            [new(new NumericsVector2(0, 10), new NumericsVector2(40, 10))],
             [],
-            [new(new NumVector2(15, 0), new NumVector2(15, 40))]
+            [new(new NumericsVector2(15, 0), new NumericsVector2(15, 40))]
         ];
 
         ScreenLine[][] result = DelveRevealOverlay.ProjectLegLines(legs, clip, projection);
 
         result.Should().HaveCount(3);
-        result[0].Should().Equal(new ScreenLine(new NumVector2(0, 10), new NumVector2(40, 10)));
+        result[0].Should().Equal(new ScreenLine(new NumericsVector2(0, 10), new NumericsVector2(40, 10)));
         result[1].Should().BeEmpty();
-        result[2].Should().Equal(new ScreenLine(new NumVector2(10, 0), new NumVector2(10, 30)));
+        result[2].Should().Equal(new ScreenLine(new NumericsVector2(10, 0), new NumericsVector2(10, 30)));
         DelveRevealOverlay.ProjectLegLines(null, clip, projection).Should().BeEmpty();
     }
 
@@ -1952,8 +1952,8 @@ public sealed class DelveRevealOverlayTests
         var icon = DelveNodeIcon.Resolve("Fossil");
         DelveRevealOverlay.ChartMarker[] cells =
         [
-            new(new RectangleF(0, 20, 20, 20), new NumVector2(.25f, .75f), icon),
-            new(new RectangleF(20, 20, 20, 20), new NumVector2(.5f, .5f), icon)
+            new(new RectangleF(0, 20, 20, 20), new NumericsVector2(.25f, .75f), icon),
+            new(new RectangleF(20, 20, 20, 20), new NumericsVector2(.5f, .5f), icon)
         ];
         DelveRevealOverlay.TryGetScreenClip(new RectangleF(-20, 0, 180, 140), new RectangleF(200, 100, 80, 90), out RectangleF clip)
             .Should().BeTrue();
@@ -1970,9 +1970,9 @@ public sealed class DelveRevealOverlayTests
     [TestCategory("Boundary")]
     public void NormalizeAnchor_UsesLocalCellSizeAndIgnoresDefaultPositions()
     {
-        DelveRevealOverlay.NormalizeAnchor(new NumVector2(27, 27), 144, 144).Should().BeNull();
-        DelveRevealOverlay.NormalizeAnchor(NumVector2.Zero, 144, 144).Should().BeNull();
-        DelveRevealOverlay.NormalizeAnchor(new NumVector2(36, 108), 144, 144).Should().Be(new NumVector2(.25f, .75f));
+        DelveRevealOverlay.NormalizeAnchor(new NumericsVector2(27, 27), 144, 144).Should().BeNull();
+        DelveRevealOverlay.NormalizeAnchor(NumericsVector2.Zero, 144, 144).Should().BeNull();
+        DelveRevealOverlay.NormalizeAnchor(new NumericsVector2(36, 108), 144, 144).Should().Be(new NumericsVector2(.25f, .75f));
     }
 
     [TestMethod]

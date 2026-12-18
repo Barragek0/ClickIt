@@ -115,16 +115,16 @@ internal static class BlightHelpers
         return 0;
     }
 
-    internal static NumVector2 GetGridPosition(Entity entity)
+    internal static NumericsVector2 GetGridPosition(Entity entity)
     {
         try { return entity.GetClickItGridPosition(); }
-        catch { return NumVector2.Zero; }
+        catch { return NumericsVector2.Zero; }
     }
 
-    internal static bool SameGridPosition(NumVector2 a, NumVector2 b)
+    internal static bool SameGridPosition(NumericsVector2 a, NumericsVector2 b)
         => MathF.Abs(a.X - b.X) < 1f && MathF.Abs(a.Y - b.Y) < 1f;
 
-    internal static int FindTowerIndexAt(IReadOnlyList<BlightCachedTower> towers, NumVector2 pos)
+    internal static int FindTowerIndexAt(IReadOnlyList<BlightCachedTower> towers, NumericsVector2 pos)
     {
         for (int i = 0; i < towers.Count; i++)
             if (SameGridPosition(towers[i].WorldPosition, pos))
@@ -132,7 +132,7 @@ internal static class BlightHelpers
         return -1;
     }
 
-    internal static BlightCachedTower? FindTowerAt(IReadOnlyList<BlightCachedTower> towers, NumVector2 pos)
+    internal static BlightCachedTower? FindTowerAt(IReadOnlyList<BlightCachedTower> towers, NumericsVector2 pos)
     {
         int index = FindTowerIndexAt(towers, pos);
         return index >= 0 ? towers[index] : null;
@@ -168,32 +168,32 @@ internal static class BlightHelpers
     }
 
     // World (PosNum) space is grid * scale; Camera.WorldToScreen takes WORLD positions.
-    internal static System.Numerics.Vector3 GridToWorld(NumVector2 grid)
+    internal static NumericsVector3 GridToWorld(NumericsVector2 grid)
     {
         float scale = 1f / PoeMapExtension.WorldToGridConversion;
-        return new System.Numerics.Vector3(grid.X * scale, grid.Y * scale, 0f);
+        return new NumericsVector3(grid.X * scale, grid.Y * scale, 0f);
     }
 
     internal static float GridToWorldRadius(float gridRadius)
         => gridRadius / PoeMapExtension.WorldToGridConversion;
 
     // World (beam) coordinates -> grid. Beams are stored in world space; the coverage/geometry pipeline works in grid space, so each beam's start becomes the segment's grid anchor.
-    internal static NumVector2 WorldToGrid(System.Numerics.Vector3 world)
+    internal static NumericsVector2 WorldToGrid(NumericsVector3 world)
         => new(world.X * PoeMapExtension.WorldToGridConversion, world.Y * PoeMapExtension.WorldToGridConversion);
 
     // The beam is the true lane geometry; fall back to the icon's dot position when the beam could not be read (a zero start).
-    internal static NumVector2 BeamAnchorToGrid(NumVector2 gridPos, System.Numerics.Vector3 beamStart)
+    internal static NumericsVector2 BeamAnchorToGrid(NumericsVector2 gridPos, NumericsVector3 beamStart)
         => (beamStart.X == 0f && beamStart.Y == 0f && beamStart.Z == 0f) ? gridPos : WorldToGrid(beamStart);
 
     // The beam's world start carries the terrain Z that lane labels and arrows project against.
-    internal static System.Numerics.Vector3 BeamWorld(NumVector2 gridPos, System.Numerics.Vector3 beamStart)
+    internal static NumericsVector3 BeamWorld(NumericsVector2 gridPos, NumericsVector3 beamStart)
         => (beamStart.X == 0f && beamStart.Y == 0f && beamStart.Z == 0f) ? GridToWorld(gridPos) : beamStart;
 
-    internal static bool IsScreenPosInWindow(NumVector2 screenPos, Size2F windowSize, float allowance)
+    internal static bool IsScreenPosInWindow(NumericsVector2 screenPos, Size2F windowSize, float allowance)
         => screenPos.X >= -allowance && screenPos.X <= windowSize.Width + allowance
             && screenPos.Y >= -allowance && screenPos.Y <= windowSize.Height + allowance;
 
-    internal static bool IsWorldPosOnScreen(Camera camera, Size2F windowSize, System.Numerics.Vector3 worldPos, float allowance = 24f)
+    internal static bool IsWorldPosOnScreen(Camera camera, Size2F windowSize, NumericsVector3 worldPos, float allowance = 24f)
     {
         try
         {
@@ -202,10 +202,10 @@ internal static class BlightHelpers
         catch { return false; }
     }
 
-    internal static bool IsGridPosOnScreen(Camera camera, Size2F windowSize, NumVector2 gridPos, float allowance = 24f)
+    internal static bool IsGridPosOnScreen(Camera camera, Size2F windowSize, NumericsVector2 gridPos, float allowance = 24f)
         => IsWorldPosOnScreen(camera, windowSize, GridToWorld(gridPos), allowance);
 
-    internal static bool IsGridPosOffScreen(Camera camera, Size2F windowSize, NumVector2 gridPos)
+    internal static bool IsGridPosOffScreen(Camera camera, Size2F windowSize, NumericsVector2 gridPos)
     {
         try
         {

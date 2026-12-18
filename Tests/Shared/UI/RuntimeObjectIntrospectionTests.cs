@@ -75,8 +75,8 @@ namespace ClickIt.Tests.UI
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static WeakReference InspectCollectibleType()
         {
-            var assembly = System.Reflection.Emit.AssemblyBuilder.DefineDynamicAssembly(
-                new AssemblyName("ClickItCollectibleDebugProbe"), System.Reflection.Emit.AssemblyBuilderAccess.RunAndCollect);
+            var assembly = AssemblyBuilder.DefineDynamicAssembly(
+                new AssemblyName("ClickItCollectibleDebugProbe"), AssemblyBuilderAccess.RunAndCollect);
             var builder = assembly.DefineDynamicModule("DebugProbe").DefineType("DebugProbe", TypeAttributes.Public);
             builder.DefineField("Value", typeof(int), FieldAttributes.Public);
             Type type = builder.CreateType()!;
@@ -441,9 +441,9 @@ namespace ClickIt.Tests.UI
         private static LabelOnGround CreateOpaqueLabel(long address)
         {
             LabelOnGround label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            System.Reflection.PropertyInfo addressProperty = typeof(RemoteMemoryObject).GetProperty(
+            PropertyInfo addressProperty = typeof(RemoteMemoryObject).GetProperty(
                 nameof(RemoteMemoryObject.Address),
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!;
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
             addressProperty!.SetValue(label, address);
             return label;
         }

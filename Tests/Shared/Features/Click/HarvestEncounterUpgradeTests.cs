@@ -7,13 +7,13 @@ public class HarvestEncounterUpgradeTests
     [TestCategory("Regression")]
     public void DescribeAndTargets_PreservesEmptyAndStableCaseInsensitiveOrder()
     {
-        var describe = typeof(HarvestEncounterUpgrade).GetMethod("DescribeAndTargets", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        var describe = typeof(HarvestEncounterUpgrade).GetMethod("DescribeAndTargets", BindingFlags.Static | BindingFlags.NonPublic)!;
         string Invoke(IReadOnlyCollection<string>? targets) => (string)describe.Invoke(null, [targets])!;
 
         Invoke(null).Should().Be("none");
         Invoke(Array.Empty<string>()).Should().Be("none");
         Invoke(new[] { "zeta", "beta", "ALPHA", "alpha" }).Should().Be("ALPHA, alpha, beta, zeta");
-        Invoke(new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<string>("zeta", "ALPHA", "alpha"))
+        Invoke(new EnumeratorOnlyReadOnlyList<string>("zeta", "ALPHA", "alpha"))
             .Should().Be("ALPHA, alpha, zeta");
     }
 
@@ -284,22 +284,22 @@ public class HarvestEncounterUpgradeTests
     [TestCategory("Regression")]
     public void IsPlayerStillAt_RequiresTheCharacterToStandStill()
     {
-        NumVector2 baseline = new(1500f, 900f);
+        NumericsVector2 baseline = new(1500f, 900f);
 
         // Only very small position noise is tolerated during the final click validation.
         HarvestEncounterUpgrade.IsPlayerStillAt(baseline, baseline).Should().BeTrue();
-        HarvestEncounterUpgrade.IsPlayerStillAt(new NumVector2(1500.02f, 900.01f), baseline).Should().BeTrue();
+        HarvestEncounterUpgrade.IsPlayerStillAt(new NumericsVector2(1500.02f, 900.01f), baseline).Should().BeTrue();
 
-        HarvestEncounterUpgrade.IsPlayerStillAt(new NumVector2(1500.1f, 900f), baseline).Should().BeFalse();
-        HarvestEncounterUpgrade.IsPlayerStillAt(new NumVector2(1500.5f, 900f), baseline).Should().BeFalse();
-        HarvestEncounterUpgrade.IsPlayerStillAt(new NumVector2(1500f, 900.5f), baseline).Should().BeFalse();
+        HarvestEncounterUpgrade.IsPlayerStillAt(new NumericsVector2(1500.1f, 900f), baseline).Should().BeFalse();
+        HarvestEncounterUpgrade.IsPlayerStillAt(new NumericsVector2(1500.5f, 900f), baseline).Should().BeFalse();
+        HarvestEncounterUpgrade.IsPlayerStillAt(new NumericsVector2(1500f, 900.5f), baseline).Should().BeFalse();
     }
 
     [TestMethod]
     [TestCategory("Regression")]
     public void PlayerStationaryGate_RequiresStableSamplesBeforeCrafting()
     {
-        NumVector2 position = new(1500f, 900f);
+        NumericsVector2 position = new(1500f, 900f);
         HarvestEncounterUpgrade.PlayerStationaryObservation state = default;
 
         state = HarvestEncounterUpgrade.ObservePlayerPosition(state, position, 1_000);
@@ -314,11 +314,11 @@ public class HarvestEncounterUpgradeTests
     [TestCategory("Regression")]
     public void PlayerStationaryGate_RestartsWhenMovementOrAStaleSampleIsObserved()
     {
-        NumVector2 position = new(1500f, 900f);
+        NumericsVector2 position = new(1500f, 900f);
         HarvestEncounterUpgrade.PlayerStationaryObservation state =
             new(position, 1_000, 1_060);
 
-        state = HarvestEncounterUpgrade.ObservePlayerPosition(state, new NumVector2(1500.1f, 900f), 1_080);
+        state = HarvestEncounterUpgrade.ObservePlayerPosition(state, new NumericsVector2(1500.1f, 900f), 1_080);
         state.Since.Should().Be(1_080);
         HarvestEncounterUpgrade.IsPlayerStationary(state, 1_200).Should().BeTrue();
 
@@ -332,7 +332,7 @@ public class HarvestEncounterUpgradeTests
     public void PlayerStationaryGate_ResetsWhenPositionCannotBeRead()
     {
         HarvestEncounterUpgrade.PlayerStationaryObservation state =
-            new(new NumVector2(1500f, 900f), 1_000, 1_060);
+            new(new NumericsVector2(1500f, 900f), 1_000, 1_060);
 
         state = HarvestEncounterUpgrade.ObservePlayerPosition(state, null, 1_080);
 
@@ -344,7 +344,7 @@ public class HarvestEncounterUpgradeTests
     [TestCategory("Boundary")]
     public void IsPlayerStillAt_RejectsUnreadablePositions()
     {
-        NumVector2 baseline = new(1500f, 900f);
+        NumericsVector2 baseline = new(1500f, 900f);
 
         // An unreadable boundary must never grant a click.
         HarvestEncounterUpgrade.IsPlayerStillAt(null, baseline).Should().BeFalse();

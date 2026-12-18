@@ -42,7 +42,7 @@ namespace ClickIt.Tests.Features.Click
                 _ => true, _ => true, _ => { },
                 (_, _, _, _, _, _, _, validate) => validate?.Invoke() == true,
                 (_, _, _, _, _, _, validate) => validate?.Invoke() == true,
-                () => intervals++, GetCursorPosition: () => new System.Drawing.Point(450, 360)));
+                () => intervals++, GetCursorPosition: () => new SystemDrawingPoint(450, 360)));
 
             bool executed = runtime.Execute(new InteractionExecutionRequest(
                 ClickPosition: new Vector2(450, 360), ExpectedElement: null, Controller: null,
@@ -59,7 +59,7 @@ namespace ClickIt.Tests.Features.Click
         [DataRow(true)]
         public void Execute_ManualCursorMovementCancelsBeforeDispatch(bool holdClick)
         {
-            System.Drawing.Point? cursor = new System.Drawing.Point(450, 360);
+            SystemDrawingPoint? cursor = new SystemDrawingPoint(450, 360);
             int dispatchCalls = 0;
             int intervals = 0;
             bool Dispatch(Func<bool>? validate)
@@ -67,7 +67,7 @@ namespace ClickIt.Tests.Features.Click
                 dispatchCalls++;
                 validate.Should().NotBeNull();
                 validate!().Should().BeTrue();
-                cursor = new System.Drawing.Point(451, 360);
+                cursor = new SystemDrawingPoint(451, 360);
                 return validate();
             }
 
@@ -108,7 +108,7 @@ namespace ClickIt.Tests.Features.Click
                 _ => true, _ => true, _ => { },
                 (_, _, _, _, _, _, _, validate) => Dispatch(validate),
                 (_, _, _, _, _, _, validate) => Dispatch(validate),
-                () => { }, GetCursorPosition: () => new System.Drawing.Point(450, 360)));
+                () => { }, GetCursorPosition: () => new SystemDrawingPoint(450, 360)));
             bool executed = runtime.Execute(new InteractionExecutionRequest(
                 ClickPosition: new Vector2(450, 360), ExpectedElement: null, Controller: null,
                 UseHoldClick: holdClick, ForceUiHoverVerification: false, AllowWhenHotkeyInactive: true,
@@ -123,7 +123,7 @@ namespace ClickIt.Tests.Features.Click
         [DataRow(true)]
         public void Execute_ManualCursorMustBeReadableAndStillAtSelectedPoint(bool unavailable)
         {
-            System.Drawing.Point? cursor = unavailable ? null : new System.Drawing.Point(451, 360);
+            SystemDrawingPoint? cursor = unavailable ? null : new SystemDrawingPoint(451, 360);
             int dispatchCalls = 0;
             var runtime = new InteractionExecutionRuntime(new InteractionExecutionRuntimeDependencies(
                 _ => true, _ => true, _ => { },

@@ -105,9 +105,9 @@ public class BlightOverlayTests
             .Should().Be(IBlightTowerStrategy.DefaultTowerColor(BlightTowerType.Fireball));
     }
 
-    private static readonly NumVector2 ChillingPos = new(1193, 359);
-    private static readonly NumVector2 SeismicPos = new(1268, 348);
-    private static readonly NumVector2 FireballPos = new(1305, 342);
+    private static readonly NumericsVector2 ChillingPos = new(1193, 359);
+    private static readonly NumericsVector2 SeismicPos = new(1268, 348);
+    private static readonly NumericsVector2 FireballPos = new(1305, 342);
 
     private static BlightPlan BuildScenarioPlan()
         => new(
@@ -165,7 +165,7 @@ public class BlightOverlayTests
     public void PendingPlanStepNumbers_IgnoresPositionsNotInPlan()
     {
         IReadOnlyList<int> numbers = BlightOverlay.PendingPlanStepNumbers(
-            BuildScenarioPlan(), cursor: 0, new NumVector2(1, 1));
+            BuildScenarioPlan(), cursor: 0, new NumericsVector2(1, 1));
         numbers.Should().BeEmpty();
     }
 
@@ -193,7 +193,7 @@ public class BlightOverlayTests
     {
         var overlay = new BlightOverlay(new BlightService(new ClickItSettings()));
         BlightPlan plan = BuildScenarioPlan();
-        NumVector2 fuzzyPos = new(SeismicPos.X + 0.5f, SeismicPos.Y);
+        NumericsVector2 fuzzyPos = new(SeismicPos.X + 0.5f, SeismicPos.Y);
 
         IReadOnlyList<int> fuzzy = overlay.GetPendingPlanStepNumbers(plan, cursor: 1, fuzzyPos);
         fuzzy.Should().Equal(new[] { 2, 5, 6 }, "positions within the <1 grid-unit tolerance still match");
@@ -253,7 +253,7 @@ public class BlightOverlayTests
     [TestMethod]
     public void IsCurrentStepAt_ReturnsFalse_ForPositionsNotInPlan()
     {
-        BlightOverlay.IsCurrentStepAt(BuildScenarioPlan(), cursor: 0, new NumVector2(1, 1)).Should().BeFalse();
+        BlightOverlay.IsCurrentStepAt(BuildScenarioPlan(), cursor: 0, new NumericsVector2(1, 1)).Should().BeFalse();
     }
 
     [TestMethod]
@@ -327,27 +327,27 @@ public class BlightOverlayTests
 
     // ── Lane label world-midpoint projection ──
 
-    private static readonly NumVector2 LanePointA = new(100, 100);
-    private static readonly NumVector2 LanePointB = new(200, 200);
+    private static readonly NumericsVector2 LanePointA = new(100, 100);
+    private static readonly NumericsVector2 LanePointB = new(200, 200);
 
     private static LaneCoverageResult[] LaneCoverageWithParent(int segmentIndex, int parentIndex)
     {
         LaneCoverageResult[] coverage = new LaneCoverageResult[segmentIndex + 1];
-        coverage[segmentIndex] = new LaneCoverageResult(parentIndex, true, new NumVector2(150, 150));
+        coverage[segmentIndex] = new LaneCoverageResult(parentIndex, true, new NumericsVector2(150, 150));
         return coverage;
     }
 
     [TestMethod]
     public void ResolveSegmentWorldMidpoint_AveragesBothEndpointWorldPositions()
     {
-        var worldByGrid = new Dictionary<NumVector2, System.Numerics.Vector3>
+        var worldByGrid = new Dictionary<NumericsVector2, NumericsVector3>
         {
             [LanePointA] = new(1000f, 1000f, 50f),
             [LanePointB] = new(2000f, 2000f, 70f),
         };
-        NumVector2[] pathways = [LanePointA, LanePointB];
+        NumericsVector2[] pathways = [LanePointA, LanePointB];
 
-        System.Numerics.Vector3? midpoint = BlightOverlay.ResolveSegmentWorldMidpoint(
+        NumericsVector3? midpoint = BlightOverlay.ResolveSegmentWorldMidpoint(
             pathways, LaneCoverageWithParent(1, 0), segmentIndex: 1, worldByGrid);
 
         midpoint.Should().NotBeNull();
@@ -360,12 +360,12 @@ public class BlightOverlayTests
     [TestMethod]
     public void ResolveSegmentWorldMidpoint_ReturnsNull_WhenParentIndexOutOfRange()
     {
-        var worldByGrid = new Dictionary<NumVector2, System.Numerics.Vector3>
+        var worldByGrid = new Dictionary<NumericsVector2, NumericsVector3>
         {
             [LanePointA] = new(1000f, 1000f, 50f),
             [LanePointB] = new(2000f, 2000f, 70f),
         };
-        NumVector2[] pathways = [LanePointA, LanePointB];
+        NumericsVector2[] pathways = [LanePointA, LanePointB];
 
         BlightOverlay.ResolveSegmentWorldMidpoint(
                 pathways, LaneCoverageWithParent(1, -1), segmentIndex: 1, worldByGrid)
@@ -376,11 +376,11 @@ public class BlightOverlayTests
     public void ResolveSegmentWorldMidpoint_ReturnsNull_WhenEndpointWorldPositionUnavailable()
     {
         // Only one endpoint has a cached world position (the other streamed out) — fall back to the ground-plane projection rather than place the label off one of the line's ends.
-        var worldByGrid = new Dictionary<NumVector2, System.Numerics.Vector3>
+        var worldByGrid = new Dictionary<NumericsVector2, NumericsVector3>
         {
             [LanePointA] = new(1000f, 1000f, 50f),
         };
-        NumVector2[] pathways = [LanePointA, LanePointB];
+        NumericsVector2[] pathways = [LanePointA, LanePointB];
 
         BlightOverlay.ResolveSegmentWorldMidpoint(
                 pathways, LaneCoverageWithParent(1, 0), segmentIndex: 1, worldByGrid)

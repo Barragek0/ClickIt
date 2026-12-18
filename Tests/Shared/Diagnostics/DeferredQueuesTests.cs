@@ -1,4 +1,4 @@
-﻿namespace ClickIt.Tests.Shared.Diagnostics
+namespace ClickIt.Tests.Shared.Diagnostics
 {
     [TestClass]
     public class DeferredQueuesTests
@@ -8,7 +8,7 @@
         {
             var queue = new DeferredDrawQueue();
             queue.EnqueueText("older item", new Vector2(1, 2), Color.White, 12);
-            var line = new ScreenLine(new NumVector2(1, 2), new NumVector2(3, 4));
+            var line = new ScreenLine(new NumericsVector2(1, 2), new NumericsVector2(3, 4));
             var lines = new ScreenLine[8192];
             Array.Fill(lines, line);
 
@@ -358,10 +358,10 @@
         {
             var queue = new DeferredDrawQueue();
             queue.CurrentSection = RenderSection.BlightOverlay;
-            queue.EnqueueLine(new NumVector2(1, 2), new NumVector2(3, 4), 2, Color.Red);
+            queue.EnqueueLine(new NumericsVector2(1, 2), new NumericsVector2(3, 4), 2, Color.Red);
             queue.EnqueueText("lane", new Vector2(5, 6), Color.White, 0, FontAlign.Left);
             queue.CurrentSection = RenderSection.AltarOverlay;
-            queue.EnqueueLine(new NumVector2(7, 8), new NumVector2(9, 10), 2, Color.Blue);
+            queue.EnqueueLine(new NumericsVector2(7, 8), new NumericsVector2(9, 10), 2, Color.Blue);
 
             var reported = new List<(RenderSection Section, double Ms)>();
             var graphics = (Graphics)RuntimeHelpers.GetUninitializedObject(typeof(Graphics));
@@ -376,7 +376,7 @@
         public void DeferredDrawQueue_Flush_WithoutSectionCallback_DoesNotAllocateSectionBuckets()
         {
             var queue = new DeferredDrawQueue();
-            queue.EnqueueLine(new NumVector2(1, 2), new NumVector2(3, 4), 2, Color.Red);
+            queue.EnqueueLine(new NumericsVector2(1, 2), new NumericsVector2(3, 4), 2, Color.Red);
 
             var graphics = (Graphics)RuntimeHelpers.GetUninitializedObject(typeof(Graphics));
             Action act = () => queue.Flush(graphics);

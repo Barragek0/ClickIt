@@ -18,8 +18,8 @@ namespace ClickIt.Features.Changelog
                     return null;
                 string output = Path.Combine(plugins.FullName, "Temp", Path.GetFileName(source), "ClickIt.dll");
                 using var stream = File.OpenRead(output);
-                using var pe = new System.Reflection.PortableExecutable.PEReader(stream);
-                var metadata = System.Reflection.Metadata.PEReaderExtensions.GetMetadataReader(pe);
+                using var pe = new PEReader(stream);
+                var metadata = PEReaderExtensions.GetMetadataReader(pe);
                 Guid moduleId = metadata.GetGuid(metadata.GetModuleDefinition().Mvid);
                 return moduleId == assembly.ManifestModule.ModuleVersionId ? output : null;
             }
@@ -36,9 +36,9 @@ namespace ClickIt.Features.Changelog
             try
             {
                 string root = Path.GetFullPath(sourceDirectory);
-                var manifest = Newtonsoft.Json.Linq.JObject.Parse(await File.ReadAllTextAsync(manifestPath, cancellationToken));
-                var outputs = manifest["OutputManifest"]?["Files"] as Newtonsoft.Json.Linq.JArray;
-                var inputs = manifest["InputManifest"]?["Files"] as Newtonsoft.Json.Linq.JArray;
+                var manifest = JObject.Parse(await File.ReadAllTextAsync(manifestPath, cancellationToken));
+                var outputs = manifest["OutputManifest"]?["Files"] as JArray;
+                var inputs = manifest["InputManifest"]?["Files"] as JArray;
                 if (outputs == null || inputs == null || inputs.Count == 0)
                     return null;
 
@@ -88,7 +88,7 @@ namespace ClickIt.Features.Changelog
                 return string.Equals(commit, await GitAsync(root, ["rev-parse", "HEAD"], cancellationToken), StringComparison.OrdinalIgnoreCase)
                     ? commit : null;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or System.ComponentModel.Win32Exception)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or Win32Exception)
             {
                 return null;
             }

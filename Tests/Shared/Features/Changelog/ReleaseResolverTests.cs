@@ -11,8 +11,8 @@ namespace ClickIt.Tests.Shared.Features.Changelog
             if (string.IsNullOrWhiteSpace(expected))
                 return;
 
-            var tags = typeof(global::ClickIt.Features.Changelog.ReleaseIdentity).Assembly
-                .GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>()
+            var tags = typeof(ReleaseIdentity).Assembly
+                .GetCustomAttributes<AssemblyMetadataAttribute>()
                 .Where(attribute => attribute.Key == "ClickItReleaseTag")
                 .Select(attribute => attribute.Value)
                 .ToArray();
@@ -36,7 +36,7 @@ namespace ClickIt.Tests.Shared.Features.Changelog
                     return """{"tag_name":"draft","body":"Draft","draft":true,"published_at":"2026-01-03T00:00:00Z"}""";
                 return """{"status":"ahead"}""";
             }));
-            var resolver = new global::ClickIt.Features.Changelog.ReleaseResolver(client);
+            var resolver = new ReleaseResolver(client);
 
             (await resolver.ResolveAsync("beta", null, CancellationToken.None))!.Tag.Should().Be("beta");
             (await resolver.ResolveAsync("draft", null, CancellationToken.None)).Should().BeNull();
@@ -57,7 +57,7 @@ namespace ClickIt.Tests.Shared.Features.Changelog
                     return """[{"tag_name":"v2","body":"Second","published_at":"2026-01-02T00:00:00Z"},{"tag_name":"v1","body":"First","published_at":"2026-01-01T00:00:00Z"}]""";
                 return path.Contains("/v2...", StringComparison.Ordinal) ? """{"status":"behind"}""" : """{"status":"ahead"}""";
             }));
-            var resolver = new global::ClickIt.Features.Changelog.ReleaseResolver(client);
+            var resolver = new ReleaseResolver(client);
 
             var release = await resolver.ResolveAsync(null, new string('a', 40), CancellationToken.None);
             release!.Tag.Should().Be("v1");
@@ -70,7 +70,7 @@ namespace ClickIt.Tests.Shared.Features.Changelog
         public async Task DeletedReleaseTagDoesNotHideAnOlderMatchingRelease()
         {
             using var client = new HttpClient(new DeletedTagHandler());
-            var resolver = new global::ClickIt.Features.Changelog.ReleaseResolver(client);
+            var resolver = new ReleaseResolver(client);
 
             var release = await resolver.ResolveAsync(null, new string('a', 40), CancellationToken.None);
             release!.Tag.Should().Be("v1");
@@ -84,7 +84,7 @@ namespace ClickIt.Tests.Shared.Features.Changelog
                 request.RequestUri!.AbsolutePath.Contains("/releases", StringComparison.Ordinal)
                     ? "[{\"tag_name\":\"v1\",\"body\":\"Notes\",\"published_at\":\"2026-01-01T00:00:00Z\",\"other\":\"" + new string('x', 1_100_000) + "\"}]"
                     : """{"status":"ahead"}"""));
-            var resolver = new global::ClickIt.Features.Changelog.ReleaseResolver(client);
+            var resolver = new ReleaseResolver(client);
 
             var release = await resolver.ResolveAsync(null, new string('a', 40), CancellationToken.None);
             release!.Tag.Should().Be("v1");
@@ -98,7 +98,7 @@ namespace ClickIt.Tests.Shared.Features.Changelog
                 request.RequestUri!.AbsolutePath.Contains("/releases", StringComparison.Ordinal)
                     ? """[{"tag_name":"v1","body":"Notes","published_at":"2026-01-01T00:00:00Z"}]"""
                     : "{\"status\":\"ahead\",\"patch\":\"" + new string('x', 1_100_000) + "\"}"));
-            var resolver = new global::ClickIt.Features.Changelog.ReleaseResolver(client);
+            var resolver = new ReleaseResolver(client);
 
             var release = await resolver.ResolveAsync(null, new string('a', 40), CancellationToken.None);
             release!.Tag.Should().Be("v1");
@@ -117,7 +117,7 @@ namespace ClickIt.Tests.Shared.Features.Changelog
                     return """[{"tag_name":"v1","body":"Notes","published_at":"2026-01-01T00:00:00Z"}]""";
                 return """{"status":"identical"}""";
             }));
-            var resolver = new global::ClickIt.Features.Changelog.ReleaseResolver(client);
+            var resolver = new ReleaseResolver(client);
 
             var release = await resolver.ResolveAsync(null, new string('a', 40), CancellationToken.None);
             release!.Tag.Should().Be("v1");
@@ -133,7 +133,7 @@ namespace ClickIt.Tests.Shared.Features.Changelog
                 requests++;
                 return """{"tag_name":"v1","body":"Notes","published_at":"2026-01-01T00:00:00Z"}""";
             }));
-            var resolver = new global::ClickIt.Features.Changelog.ReleaseResolver(client);
+            var resolver = new ReleaseResolver(client);
             (await resolver.ResolveAsync(null, "abc", CancellationToken.None)).Should().BeNull();
             (await resolver.ResolveAsync("v1", null, CancellationToken.None))!.Tag.Should().Be("v1");
             requests.Should().Be(1);
@@ -145,7 +145,7 @@ namespace ClickIt.Tests.Shared.Features.Changelog
         {
             using var client = new HttpClient(new StubHandler(_ =>
                 """{"tag_name":"v2","body":"Other release","published_at":"2026-01-01T00:00:00Z"}"""));
-            var resolver = new global::ClickIt.Features.Changelog.ReleaseResolver(client);
+            var resolver = new ReleaseResolver(client);
             (await resolver.ResolveAsync("v1", null, CancellationToken.None)).Should().BeNull();
         }
 
@@ -155,7 +155,7 @@ namespace ClickIt.Tests.Shared.Features.Changelog
         {
             var handler = new RetryHandler();
             using var client = new HttpClient(handler);
-            var resolver = new global::ClickIt.Features.Changelog.ReleaseResolver(client);
+            var resolver = new ReleaseResolver(client);
 
             Func<Task> first = async () => await resolver.ResolveAsync("v1", null, CancellationToken.None);
             await first.Should().ThrowAsync<HttpRequestException>();
@@ -169,7 +169,7 @@ namespace ClickIt.Tests.Shared.Features.Changelog
         public async Task NetworkFailureAndCancellationDoNotProduceARelease()
         {
             using var client = new HttpClient(new FailureHandler());
-            var resolver = new global::ClickIt.Features.Changelog.ReleaseResolver(client);
+            var resolver = new ReleaseResolver(client);
             Func<Task> failed = async () => await resolver.ResolveAsync("v1", null, CancellationToken.None);
             await failed.Should().ThrowAsync<HttpRequestException>();
 
@@ -184,17 +184,17 @@ namespace ClickIt.Tests.Shared.Features.Changelog
         public void OnlyUnseenNewerPublishedReleasesAreShown()
         {
             var when = new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero);
-            var release = new global::ClickIt.Features.Changelog.PublishedRelease("v2", "notes", when);
-            global::ClickIt.Features.Changelog.ReleaseIdentity.ShouldShow(release, null, null).Should().BeTrue();
-            global::ClickIt.Features.Changelog.ReleaseIdentity.ShouldShow(release, "v2", when.AddDays(-1)).Should().BeFalse();
-            global::ClickIt.Features.Changelog.ReleaseIdentity.ShouldShow(release, "v3", when.AddDays(1)).Should().BeFalse();
-            global::ClickIt.Features.Changelog.ReleaseIdentity.ShouldShow(release, "v1", when.AddDays(-1)).Should().BeTrue();
+            var release = new PublishedRelease("v2", "notes", when);
+            ReleaseIdentity.ShouldShow(release, null, null).Should().BeTrue();
+            ReleaseIdentity.ShouldShow(release, "v2", when.AddDays(-1)).Should().BeFalse();
+            ReleaseIdentity.ShouldShow(release, "v3", when.AddDays(1)).Should().BeFalse();
+            ReleaseIdentity.ShouldShow(release, "v1", when.AddDays(-1)).Should().BeTrue();
         }
 
         private sealed class StubHandler(Func<HttpRequestMessage, string> response) : HttpMessageHandler
         {
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-                => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(response(request))
                 });
@@ -205,7 +205,7 @@ namespace ClickIt.Tests.Shared.Features.Changelog
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable));
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
             }
         }
 
@@ -215,11 +215,11 @@ namespace ClickIt.Tests.Shared.Features.Changelog
             {
                 string path = request.RequestUri!.PathAndQuery;
                 if (path.Contains("/v2...", StringComparison.Ordinal))
-                    return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
                 string body = path.Contains("/releases?", StringComparison.Ordinal)
                     ? """[{"tag_name":"v2","body":"Deleted tag","published_at":"2026-01-02T00:00:00Z"},{"tag_name":"v1","body":"Notes","published_at":"2026-01-01T00:00:00Z"}]"""
                     : """{"status":"ahead"}""";
-                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) });
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
             }
         }
 
@@ -231,8 +231,8 @@ namespace ClickIt.Tests.Shared.Features.Changelog
             {
                 RequestCount++;
                 return Task.FromResult(RequestCount == 1
-                    ? new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable)
-                    : new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                    ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                    : new HttpResponseMessage(HttpStatusCode.OK)
                     {
                         Content = new StringContent("""{"tag_name":"v1","body":"Notes","published_at":"2026-01-01T00:00:00Z"}""")
                     });

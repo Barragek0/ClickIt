@@ -470,7 +470,7 @@ namespace ClickIt.Features.Click.Interaction
                 if ((!allowWhenDisabled && !_settings.Enable.Value)
                     || !InputHandler.IsPOEActive(gameController) || IsPausedInputBlocked(gameController, allowWhenPaused))
                     return;
-                Input.SetCursorPos(new NumVector2(position.X, position.Y));
+                Input.SetCursorPos(new NumericsVector2(position.X, position.Y));
                 moved = true;
             }) && moved;
         }

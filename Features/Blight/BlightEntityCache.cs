@@ -3,10 +3,10 @@ namespace ClickIt.Features.Blight;
 // One BlightPathway IngameIcon = one real lane segment. BeamStart is the segment's own world position; BeamEnd is the world position one step OUTWARD (away from the pump). Lanes form a WEB: every icon whose BeamEnd matches this icon's BeamStart is a pump-ward parent. Parents[0] is the primary/tree parent (used for coverage propagation and branch naming); Parents[1..] are the extra real beam connections at convergence junctions (two lanes joining into one). Computed per scan.
 internal readonly record struct BlightPathwayIcon(
     int Id,
-    NumVector2 GridPos,
+    NumericsVector2 GridPos,
     int VisualState,
-    System.Numerics.Vector3 BeamStart,
-    System.Numerics.Vector3 BeamEnd,
+    NumericsVector3 BeamStart,
+    NumericsVector3 BeamEnd,
     int[] Parents)
 {
     // visual == 1 (spawned, not yet sending enemies) and visual == 2 (actively sending) show the lane; visual == 3 (all enemies sent, inactive) hides it. 0 = unknown, hidden.
@@ -40,7 +40,7 @@ internal sealed class BlightEntityCache
     private readonly List<Entity> _pathwayEntities = [];
     private readonly List<(Entity Entity, string TowerId)> _towerEntities = [];
     private Entity? _pumpEntity;
-    private NumVector2? _persistedPumpGridPosition;
+    private NumericsVector2? _persistedPumpGridPosition;
     private bool _hasDetectedAnyBlightContent;
     private bool _hasCompletedInitialScan;
     // When no blight content has been found, the entity scan pauses between full scans; this bounds how long it stays paused so an encounter starting in the current area is still picked up.
@@ -66,17 +66,17 @@ internal sealed class BlightEntityCache
     // Signature of the last scanned coverage-relevant data; when unchanged, the scan skips invalidating the coverage cache so the steady state never re-allocates the coverage computation.
     private int _lastScanCoverageSignature;
     // Pathway snapshot aligned with _cachedCoverage so the render thread always draws a consistent bundle.
-    private NumVector2[]? _cachedCoveragePathways;
+    private NumericsVector2[]? _cachedCoveragePathways;
 
     // Branch-debug data cached on the scan thread so the render thread never re-runs the branch search or the coverage-tree building (children + lane forests) that the debug tree and lane labels render.
     private LaneCoverageResult[]? _cachedBranchDebugCoverage;
-    private List<NumVector2>? _cachedBranchDebugPositions;
+    private List<NumericsVector2>? _cachedBranchDebugPositions;
     private List<(PumpBranch Branch, List<int> Segments)>? _cachedBranchDebugBranches;
     private List<int>? _cachedBranchDebugUnassigned;
     private List<List<int>>? _cachedBranchDebugChildren;
     private List<List<BlightLaneNode>>? _cachedBranchDebugForests;
 
-    private Dictionary<NumVector2, System.Numerics.Vector3> _pathwayWorldPositions = [];
+    private Dictionary<NumericsVector2, NumericsVector3> _pathwayWorldPositions = [];
 
     // Cached array snapshots for the render thread — repopulated lazily, avoids per-read ToArray().
     private Entity[]? _cachedPathwayEntities;
@@ -84,13 +84,13 @@ internal sealed class BlightEntityCache
     private BlightCachedTower[]? _cachedKnownTowers;
 
     // Reused per-scan scratch buffers (the scan runs on a single coroutine thread), so a steady-state scan does not re-allocate the saved-state map and local result lists every 200ms.
-    private readonly Dictionary<NumVector2, (BlightTowerType Type, int Level, BlightTowerType Planned)> _scanSavedState = [];
+    private readonly Dictionary<NumericsVector2, (BlightTowerType Type, int Level, BlightTowerType Planned)> _scanSavedState = [];
     private readonly List<Entity> _scanLocalPathways = [];
-    private readonly Dictionary<NumVector2, string> _scanLocalPortals = [];
-    private readonly Dictionary<NumVector2, string> _portals = [];
+    private readonly Dictionary<NumericsVector2, string> _scanLocalPortals = [];
+    private readonly Dictionary<NumericsVector2, string> _portals = [];
     internal int LaneLayoutVersion { get; private set; }
 
-    internal Dictionary<NumVector2, string> GetPortalIcons()
+    internal Dictionary<NumericsVector2, string> GetPortalIcons()
     {
         lock (_blightDataLock)
             return new(_portals);
@@ -142,7 +142,7 @@ internal sealed class BlightEntityCache
         get { lock (_blightDataLock) return _pumpEntity; }
     }
 
-    internal NumVector2? PumpGridPosition
+    internal NumericsVector2? PumpGridPosition
     {
         get { lock (_blightDataLock) return _persistedPumpGridPosition; }
     }
@@ -172,18 +172,18 @@ internal sealed class BlightEntityCache
             }
         }
     }
-    internal ConcurrentDictionary<NumVector2, byte> CachedBranchAnchors { get; } = new();
-    internal NumVector2[]? CachedCoveragePathways
+    internal ConcurrentDictionary<NumericsVector2, byte> CachedBranchAnchors { get; } = new();
+    internal NumericsVector2[]? CachedCoveragePathways
     {
         get { lock (_blightDataLock) return _cachedCoveragePathways; }
     }
     // The pathway positions aligned 1:1 with a coverage result (both derive from the same scan).
-    internal List<NumVector2>? GetAlignedPathways(LaneCoverageResult[] coverage)
+    internal List<NumericsVector2>? GetAlignedPathways(LaneCoverageResult[] coverage)
     {
-        NumVector2[]? aligned = CachedCoveragePathways;
+        NumericsVector2[]? aligned = CachedCoveragePathways;
         return aligned != null && aligned.Length == coverage.Length ? [.. aligned] : null;
     }
-    internal IReadOnlyDictionary<NumVector2, System.Numerics.Vector3> PathwayWorldPositions
+    internal IReadOnlyDictionary<NumericsVector2, NumericsVector3> PathwayWorldPositions
     {
         get { lock (_blightDataLock) return _pathwayWorldPositions; }
     }
@@ -203,12 +203,12 @@ internal sealed class BlightEntityCache
 
     private static BlightPathwayIcon ReadPathwayIcon(Entity entity)
     {
-        NumVector2 grid = BlightHelpers.GetGridPosition(entity);
+        NumericsVector2 grid = BlightHelpers.GetGridPosition(entity);
 
         int visualState = ReadPathwayVisualState(entity);
 
-        System.Numerics.Vector3 beamStart = default;
-        System.Numerics.Vector3 beamEnd = default;
+        NumericsVector3 beamStart = default;
+        NumericsVector3 beamEnd = default;
         if (DynamicAccess.TryGetComponent(entity, out Beam? beam) && beam != null)
         {
             beamStart = ReadVector3(beam, static b => b.BeamStartNum);
@@ -233,8 +233,8 @@ internal sealed class BlightEntityCache
             string? name = entity.GetComponent<MinimapIcon>()?.Name;
             if (name?.StartsWith("BlightPortal", StringComparison.Ordinal) != true)
                 return;
-            NumVector2 position = BlightHelpers.GetGridPosition(entity);
-            if (position != NumVector2.Zero)
+            NumericsVector2 position = BlightHelpers.GetGridPosition(entity);
+            if (position != NumericsVector2.Zero)
                 _scanLocalPortals[position] = name;
         }
         catch
@@ -265,7 +265,7 @@ internal sealed class BlightEntityCache
     }
 
     // Fail-closed world-position read for a retained structure entity (PosNum can throw on an invalid/streamed-out entity, e.g. a far-away foundation's in-world dot).
-    private static System.Numerics.Vector3 SafeReadPosNum(Entity entity)
+    private static NumericsVector3 SafeReadPosNum(Entity entity)
     {
         try { return entity.GetClickItWorldPosition(); }
         catch { return default; }
@@ -286,9 +286,9 @@ internal sealed class BlightEntityCache
         }
     }
 
-    private static System.Numerics.Vector3 ReadVector3(object? source, Func<dynamic, object?> accessor)
+    private static NumericsVector3 ReadVector3(object? source, Func<dynamic, object?> accessor)
     {
-        if (DynamicAccess.TryGetDynamicValue(source, accessor, out object? raw) && raw is System.Numerics.Vector3 v3)
+        if (DynamicAccess.TryGetDynamicValue(source, accessor, out object? raw) && raw is NumericsVector3 v3)
             return v3;
         return default;
     }
@@ -326,7 +326,7 @@ internal sealed class BlightEntityCache
         {
             if (parents[i].Length > 0)
                 continue;
-            System.Numerics.Vector3 start = icons[i].BeamStart;
+            NumericsVector3 start = icons[i].BeamStart;
             int best = -1;
             float bestDistSq = GapCloseLinkMaxDistance * GapCloseLinkMaxDistance;
             for (int j = 0; j < n; j++)
@@ -516,7 +516,7 @@ internal sealed class BlightEntityCache
         return result;
     }
 
-    private static long RoundBeamKey(System.Numerics.Vector3 v)
+    private static long RoundBeamKey(NumericsVector3 v)
         => RoundKeyXY(v.X, v.Y);
 
     private static long RoundKeyXY(float x, float y)
@@ -532,7 +532,7 @@ internal sealed class BlightEntityCache
         }
     }
 
-    internal (NumVector2[] Pathways, LaneCoverageResult[] Coverage)? TryGetRenderBundle()
+    internal (NumericsVector2[] Pathways, LaneCoverageResult[] Coverage)? TryGetRenderBundle()
     {
         lock (_blightDataLock)
         {
@@ -542,9 +542,9 @@ internal sealed class BlightEntityCache
         }
     }
 
-    private void RefreshBranchDebugCache(LaneCoverageResult[] coverage, NumVector2[] positions)
+    private void RefreshBranchDebugCache(LaneCoverageResult[] coverage, NumericsVector2[] positions)
     {
-        NumVector2? pump = PumpGridPosition;
+        NumericsVector2? pump = PumpGridPosition;
         List<(PumpBranch, List<int>)> branchData = [];
         List<int> unassigned = [];
         List<List<int>>? children = null;
@@ -594,7 +594,7 @@ internal sealed class BlightEntityCache
         }
     }
 
-    internal (List<NumVector2> Positions, List<(PumpBranch Branch, List<int> Segments)> Branches, List<int> UnassignedSegments, List<List<int>>? Children, List<List<BlightLaneNode>>? Forests) GetBranchDebugCached()
+    internal (List<NumericsVector2> Positions, List<(PumpBranch Branch, List<int> Segments)> Branches, List<int> UnassignedSegments, List<List<int>>? Children, List<List<BlightLaneNode>>? Forests) GetBranchDebugCached()
     {
         lock (_blightDataLock)
         {
@@ -605,7 +605,7 @@ internal sealed class BlightEntityCache
         }
         LaneCoverageResult[]? coverage = TryGetCachedCoverage();
         if (coverage is not { Length: > 0 } || _cachedCoveragePathways is not { } pathways)
-            return (new List<NumVector2>(), new List<(PumpBranch, List<int>)>(), new List<int>(), null, null);
+            return (new List<NumericsVector2>(), new List<(PumpBranch, List<int>)>(), new List<int>(), null, null);
         RefreshBranchDebugCache(coverage, pathways);
         lock (_blightDataLock)
             return (_cachedBranchDebugPositions!, _cachedBranchDebugBranches!, _cachedBranchDebugUnassigned!, _cachedBranchDebugChildren, _cachedBranchDebugForests);
@@ -618,7 +618,7 @@ internal sealed class BlightEntityCache
         lock (_blightDataLock)
         {
             sb.AppendLine($"Tracked pathway entities: {_pathwayEntities.Count}, persisted icons: {_persistedIcons.Count}, snapshot icons: {_iconPathwaySnapshot.Count}");
-            foreach ((NumVector2 position, string name) in _portals)
+            foreach ((NumericsVector2 position, string name) in _portals)
                 sb.AppendLine($"  portal ({position.X:F1},{position.Y:F1}) {name}");
             for (int p = 0; p < _pathwayEntities.Count; p++)
             {
@@ -631,8 +631,8 @@ internal sealed class BlightEntityCache
                     continue;
                 }
                 BlightPathwayIcon icon = ReadPathwayIcon(e);
-                NumVector2 start = BlightHelpers.BeamAnchorToGrid(icon.GridPos, icon.BeamStart);
-                NumVector2 end = BlightHelpers.WorldToGrid(icon.BeamEnd);
+                NumericsVector2 start = BlightHelpers.BeamAnchorToGrid(icon.GridPos, icon.BeamStart);
+                NumericsVector2 end = BlightHelpers.WorldToGrid(icon.BeamEnd);
                 bool inSnapshot = _persistedIcons.ContainsKey(icon.Id);
                 sb.Append($"  [raw {p}] id={icon.Id} grid=({icon.GridPos.X:F0},{icon.GridPos.Y:F0})");
                 sb.Append($" act={(icon.IsActive ? 1 : 0)} visual={icon.VisualState}");
@@ -644,8 +644,8 @@ internal sealed class BlightEntityCache
             for (int p = 0; p < _iconPathwaySnapshot.Count; p++)
             {
                 BlightPathwayIcon icon = _iconPathwaySnapshot[p];
-                NumVector2 start = BlightHelpers.BeamAnchorToGrid(icon.GridPos, icon.BeamStart);
-                NumVector2 end = BlightHelpers.WorldToGrid(icon.BeamEnd);
+                NumericsVector2 start = BlightHelpers.BeamAnchorToGrid(icon.GridPos, icon.BeamStart);
+                NumericsVector2 end = BlightHelpers.WorldToGrid(icon.BeamEnd);
                 sb.Append($"  [{p}] id={icon.Id} grid=({icon.GridPos.X:F0},{icon.GridPos.Y:F0})");
                 sb.Append($" act={(icon.IsActive ? 1 : 0)} visual={icon.VisualState}");
                 sb.Append($" beamStart=({start.X:F1},{start.Y:F1}) beamEnd=({end.X:F1},{end.Y:F1})");
@@ -682,7 +682,7 @@ internal sealed class BlightEntityCache
     private LaneCoverageResult[] ComputeIconLaneCoverage()
     {
         BlightPathwayIcon[] iconsSnapshot;
-        Dictionary<NumVector2, string> portals;
+        Dictionary<NumericsVector2, string> portals;
         lock (_blightDataLock)
         {
             if (_iconPathwaySnapshot.Count < 2)
@@ -693,7 +693,7 @@ internal sealed class BlightEntityCache
 
         var probe = BuildCoverageProbe();
 
-        NumVector2[] positions = new NumVector2[iconsSnapshot.Length];
+        NumericsVector2[] positions = new NumericsVector2[iconsSnapshot.Length];
         int[] parents = new int[iconsSnapshot.Length];
         int[][]? allParents = null;
         for (int i = 0; i < iconsSnapshot.Length; i++)
@@ -709,13 +709,13 @@ internal sealed class BlightEntityCache
             }
         }
 
-        NumVector2? pumpPos = PumpGridPosition;
-        (bool, bool, bool) CoverProbe(NumVector2 m)
+        NumericsVector2? pumpPos = PumpGridPosition;
+        (bool, bool, bool) CoverProbe(NumericsVector2 m)
         {
             (bool c, bool s, bool f, _, _, _, _, _, _) = probe(m);
             return (c, s, f);
         }
-        (bool, bool, bool, bool, bool, bool) SupportProbe(NumVector2 m)
+        (bool, bool, bool, bool, bool, bool) SupportProbe(NumericsVector2 m)
         {
             (_, _, _, bool e, bool sn, bool su, bool ec, bool es, bool est) = probe(m);
             return (e, sn, su, ec, es, est);
@@ -751,16 +751,16 @@ internal sealed class BlightEntityCache
         return result;
     }
 
-    private Func<NumVector2, (bool chilling, bool seismic, bool fireball, bool empowering, bool shockNova, bool summoning,
+    private Func<NumericsVector2, (bool chilling, bool seismic, bool fireball, bool empowering, bool shockNova, bool summoning,
         bool empoweredChilling, bool empoweredSummoning, bool empoweredSeismic)> BuildCoverageProbe()
     {
-        List<(NumVector2 Position, BlightTowerType Type, int RadiusSq, bool BuffsTowers)> towers = [];
+        List<(NumericsVector2 Position, BlightTowerType Type, int RadiusSq, bool BuffsTowers)> towers = [];
         lock (_blightDataLock)
         {
-            HashSet<NumVector2> loadedPositions = [];
+            HashSet<NumericsVector2> loadedPositions = [];
             foreach ((Entity entity, string id) in _towerEntities)
             {
-                NumVector2 position = BlightHelpers.GetGridPosition(entity);
+                NumericsVector2 position = BlightHelpers.GetGridPosition(entity);
                 loadedPositions.Add(position);
                 if (BlightHelpers.MapTowerIdToType(id) is not { } type)
                     continue;
@@ -790,7 +790,7 @@ internal sealed class BlightEntityCache
         {
             var tower = towers[i];
             if (tower.Type is BlightTowerType.Chilling or BlightTowerType.Summoning or BlightTowerType.Seismic)
-                empowered[i] = supports.AsValueEnumerable().Any(support => NumVector2.DistanceSquared(tower.Position, support.Position) <= support.RadiusSq);
+                empowered[i] = supports.AsValueEnumerable().Any(support => NumericsVector2.DistanceSquared(tower.Position, support.Position) <= support.RadiusSq);
         }
 
         return midpoint =>
@@ -800,7 +800,7 @@ internal sealed class BlightEntityCache
             for (int i = 0; i < towers.Count; i++)
             {
                 var tower = towers[i];
-                if (NumVector2.DistanceSquared(tower.Position, midpoint) > tower.RadiusSq)
+                if (NumericsVector2.DistanceSquared(tower.Position, midpoint) > tower.RadiusSq)
                     continue;
                 switch (tower.Type)
                 {
@@ -844,7 +844,7 @@ internal sealed class BlightEntityCache
         for (int t = 0; t < towerEntities.Count; t++)
         {
             (Entity entity, string towerId) = towerEntities[t];
-            NumVector2 grid;
+            NumericsVector2 grid;
             try { grid = entity.GetClickItGridPosition(); }
             catch { grid = default; }
             hash.Add(grid.X);
@@ -989,8 +989,8 @@ internal sealed class BlightEntityCache
                 BlightTowerType? fType = BlightHelpers.DetectTowerTypeFromPath(path);
                 if (fType.HasValue)
                 {
-                    NumVector2 wp = BlightHelpers.GetGridPosition(entity);
-                    if (wp != NumVector2.Zero && BlightHelpers.FindTowerIndexAt(_scanLocalKnown, wp) < 0)
+                    NumericsVector2 wp = BlightHelpers.GetGridPosition(entity);
+                    if (wp != NumericsVector2.Zero && BlightHelpers.FindTowerIndexAt(_scanLocalKnown, wp) < 0)
                     {
                         int rank = BlightHelpers.DetectUpgradeRankFromPath(path);
                         _scanLocalKnown.Add(new BlightCachedTower(wp, fType.Value, SystemMath.Max(1, rank)));
@@ -1003,7 +1003,7 @@ internal sealed class BlightEntityCache
             if (path != null && path.Contains(BlightFoundationEntityMetadata, StringComparison.OrdinalIgnoreCase))
             {
                 _hasDetectedAnyBlightContent = true;
-                NumVector2 wp = BlightHelpers.GetGridPosition(entity);
+                NumericsVector2 wp = BlightHelpers.GetGridPosition(entity);
                 int idx = BlightHelpers.FindTowerIndexAt(_scanLocalKnown, wp);
                 if (idx < 0)
                 {
@@ -1071,7 +1071,7 @@ internal sealed class BlightEntityCache
         for (int t = 0; t < _scanLocalTowers.Count; t++)
         {
             (Entity te, string tid) = _scanLocalTowers[t];
-            NumVector2 tePos = BlightHelpers.GetGridPosition(te);
+            NumericsVector2 tePos = BlightHelpers.GetGridPosition(te);
 
             int upgradeLevel = BlightHelpers.DetectUpgradeRankFromEntityPath(te);
             if (upgradeLevel == 0)
@@ -1130,7 +1130,7 @@ internal sealed class BlightEntityCache
             _knownTowers.AddRange(_scanLocalKnown);
 
             RefreshPathwayIconSnapshot();
-            foreach ((NumVector2 position, string name) in _scanLocalPortals)
+            foreach ((NumericsVector2 position, string name) in _scanLocalPortals)
             {
                 if (!_portals.TryGetValue(position, out string? existing) || existing != name)
                 {
@@ -1144,12 +1144,12 @@ internal sealed class BlightEntityCache
                 _iconPathwaySnapshot[p] = _iconPathwaySnapshot[p] with { Parents = parents[p] };
 
             // Snapshot the pathway world positions (with terrain Z) for lane-label/arrow projection, keyed by BOTH the dot grid position and the beam-derived anchor so labels and arrows resolve the terrain height whether they project dot positions or beam anchors.
-            Dictionary<NumVector2, System.Numerics.Vector3> newWorldPositions = [];
+            Dictionary<NumericsVector2, NumericsVector3> newWorldPositions = [];
             for (int p = 0; p < _iconPathwaySnapshot.Count; p++)
             {
                 BlightPathwayIcon icon = _iconPathwaySnapshot[p];
-                System.Numerics.Vector3 world = BlightHelpers.BeamWorld(icon.GridPos, icon.BeamStart);
-                NumVector2 beamGrid = BlightHelpers.BeamAnchorToGrid(icon.GridPos, icon.BeamStart);
+                NumericsVector3 world = BlightHelpers.BeamWorld(icon.GridPos, icon.BeamStart);
+                NumericsVector2 beamGrid = BlightHelpers.BeamAnchorToGrid(icon.GridPos, icon.BeamStart);
                 if (icon.GridPos.X != 0f || icon.GridPos.Y != 0f)
                     newWorldPositions.TryAdd(icon.GridPos, world);
                 if (beamGrid != icon.GridPos)
@@ -1212,13 +1212,13 @@ internal sealed class BlightEntityCache
 
     internal static int RestoreSavedState(
         List<BlightCachedTower> scannedFoundations,
-        Dictionary<NumVector2, (BlightTowerType Type, int Level, BlightTowerType Planned)> savedState)
+        Dictionary<NumericsVector2, (BlightTowerType Type, int Level, BlightTowerType Planned)> savedState)
     {
         for (int i = 0; i < scannedFoundations.Count; i++)
         {
-            NumVector2 pos = scannedFoundations[i].WorldPosition;
-            NumVector2? matchKey = null;
-            foreach (KeyValuePair<NumVector2, (BlightTowerType Type, int Level, BlightTowerType Planned)> kvp in savedState)
+            NumericsVector2 pos = scannedFoundations[i].WorldPosition;
+            NumericsVector2? matchKey = null;
+            foreach (KeyValuePair<NumericsVector2, (BlightTowerType Type, int Level, BlightTowerType Planned)> kvp in savedState)
             {
                 if (BlightHelpers.SameGridPosition(kvp.Key, pos))
                 {
@@ -1228,7 +1228,7 @@ internal sealed class BlightEntityCache
             }
             if (!matchKey.HasValue)
                 continue;
-            NumVector2 key = matchKey.Value;
+            NumericsVector2 key = matchKey.Value;
             (BlightTowerType Type, int Level, BlightTowerType Planned) state = savedState[key];
             scannedFoundations[i].TowerType = state.Type;
             scannedFoundations[i].UpgradeLevel = state.Level;
@@ -1237,7 +1237,7 @@ internal sealed class BlightEntityCache
         }
 
         int restoredCount = 0;
-        foreach (KeyValuePair<NumVector2, (BlightTowerType Type, int Level, BlightTowerType Planned)> kvp in savedState)
+        foreach (KeyValuePair<NumericsVector2, (BlightTowerType Type, int Level, BlightTowerType Planned)> kvp in savedState)
         {
             scannedFoundations.Add(new BlightCachedTower(kvp.Key, kvp.Value.Type, kvp.Value.Level)
             {
@@ -1393,7 +1393,7 @@ internal sealed class BlightEntityCache
             if (entity == null)
                 continue;
 
-            NumVector2 worldPos = BlightHelpers.GetGridPosition(entity);
+            NumericsVector2 worldPos = BlightHelpers.GetGridPosition(entity);
 
             // The foundation type comes from the label's metadata path (the same BlightFoundation<Tower> pattern the entity scan uses in RefreshEntities) — never from a hardcoded default.
             BlightTowerType currentType = BlightHelpers.DetectFoundationTypeFromPath(path);
@@ -1437,7 +1437,7 @@ internal sealed class BlightEntityCache
         return sb.ToString();
     }
 
-    internal void UpdateKnownTowerLevel(NumVector2 position, BlightTowerType type, int upgradeLevel)
+    internal void UpdateKnownTowerLevel(NumericsVector2 position, BlightTowerType type, int upgradeLevel)
     {
         lock (_blightDataLock)
         {
@@ -1467,7 +1467,7 @@ internal sealed class BlightEntityCache
         }
     }
 
-    internal Entity? GetBestEntityAtPosition(NumVector2 pos)
+    internal Entity? GetBestEntityAtPosition(NumericsVector2 pos)
     {
         IReadOnlyList<BlightCachedTower> towers = KnownTowers;
         int foundationIndex = BlightHelpers.FindTowerIndexAt(towers, pos);
@@ -1478,7 +1478,7 @@ internal sealed class BlightEntityCache
         IReadOnlyList<(Entity Entity, string TowerId)> towerList = TowerEntities;
         for (int t = 0; t < towerList.Count; t++)
         {
-            NumVector2 tePos;
+            NumericsVector2 tePos;
             try { tePos = towerList[t].Entity.GetClickItGridPosition(); }
             catch { continue; }
             if (BlightHelpers.SameGridPosition(tePos, pos))
@@ -1489,12 +1489,12 @@ internal sealed class BlightEntityCache
     }
 
     // The freshly-scanned tower entity at a position (null when only a foundation exists). Prefer this over the cached foundation entity for rank reads: the foundation path stays a foundation path (rank 0) even after in-place upgrades, while the tower entity path carries the live rank.
-    internal Entity? GetTowerEntityAt(NumVector2 pos)
+    internal Entity? GetTowerEntityAt(NumericsVector2 pos)
     {
         IReadOnlyList<(Entity Entity, string TowerId)> towerList = TowerEntities;
         for (int t = 0; t < towerList.Count; t++)
         {
-            NumVector2 tePos;
+            NumericsVector2 tePos;
             try { tePos = towerList[t].Entity.GetClickItGridPosition(); }
             catch { continue; }
             if (BlightHelpers.SameGridPosition(tePos, pos))
@@ -1504,12 +1504,12 @@ internal sealed class BlightEntityCache
     }
 
     // The tower dat id at a position from the cached component data (e.g. "MeteorTower" for a specialized Fireball). The entity path only carries the base type + rank, so the dat id is the ONLY cached signal that reveals which specialization a tower actually is.
-    internal string? GetTowerDatIdAt(NumVector2 pos)
+    internal string? GetTowerDatIdAt(NumericsVector2 pos)
     {
         IReadOnlyList<(Entity Entity, string TowerId)> towerList = TowerEntities;
         for (int t = 0; t < towerList.Count; t++)
         {
-            NumVector2 tePos;
+            NumericsVector2 tePos;
             try { tePos = towerList[t].Entity.GetClickItGridPosition(); }
             catch { continue; }
             if (BlightHelpers.SameGridPosition(tePos, pos))

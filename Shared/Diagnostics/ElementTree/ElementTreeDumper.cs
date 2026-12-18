@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Linq.Expressions;
 
 namespace ClickIt.Shared.Diagnostics.ElementTree;
 
@@ -253,7 +251,7 @@ internal static class ElementTreeDumper
             || rawCount is not long childCount)
             return;
 
-        int count = (int)System.Math.Min(childCount, int.MaxValue);
+        int count = (int)SystemMath.Min(childCount, int.MaxValue);
         for (int i = 0; i < count; i++)
         {
             if (!DynamicAccess.TryGetDynamicValue(element, current => current.GetChildAtIndex(i), out object? rawChild)

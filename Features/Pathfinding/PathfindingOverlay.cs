@@ -85,13 +85,13 @@ namespace ClickIt.Features.Pathfinding
             if (player == null)
                 return false;
 
-            NumVector2 grid = player.GetClickItGridPosition();
+            NumericsVector2 grid = player.GetClickItGridPosition();
             playerGrid = new PathfindingService.GridPoint((int)grid.X, (int)grid.Y);
             return true;
         }
 
         private static void DrawLine(DeferredDrawQueue queue, Vector2 start, Vector2 end, int thickness, Color color)
-            => queue.EnqueueLine(new NumVector2(start.X, start.Y), new NumVector2(end.X, end.Y), thickness, color);
+            => queue.EnqueueLine(new NumericsVector2(start.X, start.Y), new NumericsVector2(end.X, end.Y), thickness, color);
 
         private bool TryRenderMapPath(OverlayRenderContext ctx, IReadOnlyList<PathfindingService.GridPoint> gridPath)
         {

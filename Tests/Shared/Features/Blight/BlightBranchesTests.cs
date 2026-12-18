@@ -6,13 +6,13 @@ public class BlightBranchesTests
     [TestMethod]
     public void IsolatedOverlappingBeamFromDump_ReusesConnectedControlRoute()
     {
-        NumVector2[] starts = [new(402.5f, 977.5f), new(398.2f, 973.3f), new(393.7f, 968.7f), new(391.5f, 966.5f)];
-        NumVector2[] ends = [starts[1], starts[2], new(384.5f, 959.5f), new(381.5f, 966.5f)];
+        NumericsVector2[] starts = [new(402.5f, 977.5f), new(398.2f, 973.3f), new(393.7f, 968.7f), new(391.5f, 966.5f)];
+        NumericsVector2[] ends = [starts[1], starts[2], new(384.5f, 959.5f), new(381.5f, 966.5f)];
         BlightPathwayIcon[] icons = [.. starts.Select((start, i) => new BlightPathwayIcon(i, start, 2,
             BlightHelpers.GridToWorld(start), BlightHelpers.GridToWorld(ends[i]), i is 1 or 2 ? [i - 1] : []))];
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, -2);
         List<PumpBranch> branches = [new(1, starts[0])];
-        NumVector2 pump = new(612, 961);
+        NumericsVector2 pump = new(612, 961);
 
         BlightPathwayIcon[] crossing = [.. icons];
         crossing[3] = crossing[3] with { BeamEnd = BlightHelpers.GridToWorld(new(384.5f, 973.5f)) };
@@ -30,7 +30,7 @@ public class BlightBranchesTests
 
         BlightBranches.AttachBeamEndpointGaps(coverage, icons, starts, branches, pump).Should().BeTrue();
         coverage[3].ParentIndex.Should().Be(2);
-        var lanes = BlightLockdownPlanner.FindLanes(icons, new Dictionary<NumVector2, string>(), coverage, out _);
+        var lanes = BlightLockdownPlanner.FindLanes(icons, new Dictionary<NumericsVector2, string>(), coverage, out _);
         BlightCachedTower[] towers =
         [new(starts[0], BlightTowerType.Chilling, 3), new(starts[0], BlightTowerType.Seismic, 3),
             new(new(385, 979), BlightTowerType.Fireball)];
@@ -43,14 +43,14 @@ public class BlightBranchesTests
     [TestMethod]
     public void AngledDuplicateBeamGap_JoinsConnectedJunctionWithoutFollowingBackwardsEndpoint()
     {
-        NumVector2[] starts = [new(265.2f, 640.9f), new(262.5f, 630.5f),
+        NumericsVector2[] starts = [new(265.2f, 640.9f), new(262.5f, 630.5f),
             new(264.5f, 621.5f), new(264.5f, 621.5f), new(269.5f, 621.5f), new(268.5f, 610f)];
-        NumVector2[] ends = [new(262.5f, 630.5f), new(252, 621.8f),
+        NumericsVector2[] ends = [new(262.5f, 630.5f), new(252, 621.8f),
             new(269.5f, 621.5f), new(269.4f, 621.5f), new(280, 621.5f), new(268.5f, 620f)];
         BlightPathwayIcon[] icons = [.. starts.Select((start, i) => new BlightPathwayIcon(i, start, 2,
             BlightHelpers.GridToWorld(start), BlightHelpers.GridToWorld(ends[i]), []))];
         LaneCoverageResult[] coverage = Coverage(-2, 0, -2, -2, 3, 0);
-        List<PumpBranch> branches = [new(0, new NumVector2(273, 712))];
+        List<PumpBranch> branches = [new(0, new NumericsVector2(273, 712))];
 
         LaneCoverageResult[] noDuplicate = (LaneCoverageResult[])coverage.Clone();
         noDuplicate[3] = noDuplicate[3] with { ParentIndex = 4 };
@@ -85,16 +85,16 @@ public class BlightBranchesTests
             (627.6f, 692.8f), (632.9f, 697.2f), (642.5f, 701.5f), (650.9f, 710.6f),
             (654.6f, 716.9f), (657.5f, 726.5f), (668.0f, 732.8f), (675.0f, 735.2f),
             (685.5f, 736.5f), (696.0f, 737.9f), (703.0f, 740.6f), (713.5f, 747.5f)]);
-        NumVector2[] positions = [.. icons.Select(icon => icon.GridPos)];
+        NumericsVector2[] positions = [.. icons.Select(icon => icon.GridPos)];
         int[] parents = [.. icons.Select(icon => icon.Parents.Length == 0 ? -1 : icon.Parents[0])];
         LaneCoverageResult[] coverage = BlightLaneTopology.ComputeCoverage(positions, static _ => default, parents);
-        NumVector2 pump = new(637, 651);
+        NumericsVector2 pump = new(637, 651);
         List<PumpBranch> branches = BlightBranches.FindPumpBranches(coverage, pump, positions, null);
         BlightBranches.AttachUnassignedLanes(coverage, positions, branches);
         BlightBranches.AttachParallelLanes(coverage, positions, branches);
         coverage[16].ParentIndex.Should().Be(BlightLaneTopology.OrphanSentinel);
 
-        Dictionary<NumVector2, string> portals = new() { [new(655, 759)] = "BlightPortalMinion" };
+        Dictionary<NumericsVector2, string> portals = new() { [new(655, 759)] = "BlightPortalMinion" };
         BlightCachedTower[] towers =
         [
             new(new(629, 669), BlightTowerType.Seismic, 3),
@@ -123,8 +123,8 @@ public class BlightBranchesTests
         {
             for (int i = 0; i + 1 < points.Length; i++)
             {
-                NumVector2 start = new(points[i].X, points[i].Y);
-                NumVector2 end = new(points[i + 1].X, points[i + 1].Y);
+                NumericsVector2 start = new(points[i].X, points[i].Y);
+                NumericsVector2 end = new(points[i + 1].X, points[i + 1].Y);
                 int index = icons.Count;
                 icons.Add(new BlightPathwayIcon(index, start, 2, BlightHelpers.GridToWorld(start),
                     BlightHelpers.GridToWorld(end), i == 0 ? [] : [index - 1]));
@@ -137,37 +137,37 @@ public class BlightBranchesTests
     {
         // A lane (0->1->2) plus a chain head (3) whose beam link is broken (orphan): the attach pass re-parents it under the lane end (2). Re-running ComputeCoverage with the attached parents gives the segment a real midpoint instead of the orphan (0,0) default so the debug tree, lane labels, and coverage propagation all reflect the joined lane.
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, -1);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0), (30, 0));
-        var branches = new List<PumpBranch> { new(0, new NumVector2(5, 5)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0), (30, 0));
+        var branches = new List<PumpBranch> { new(0, new NumericsVector2(5, 5)) };
 
         bool attached = BlightBranches.AttachUnassignedLanes(coverage, positions, branches);
 
         attached.Should().BeTrue();
         coverage[3].ParentIndex.Should().Be(2, "the chain head joins the lane end");
-        coverage[3].Midpoint.Should().Be(NumVector2.Zero, "the raw attach only re-parents - it does not fix the stale orphan midpoint");
+        coverage[3].Midpoint.Should().Be(NumericsVector2.Zero, "the raw attach only re-parents - it does not fix the stale orphan midpoint");
 
         int[] parents = new int[coverage.Length];
         for (int i = 0; i < coverage.Length; i++)
             parents[i] = coverage[i].ParentIndex;
         LaneCoverageResult[] rebuilt = BlightLaneTopology.ComputeCoverage(positions, _ => (false, false, false), parents);
 
-        rebuilt[3].Midpoint.Should().Be(new NumVector2(25f, 0f), "the rebuild recomputes the midpoint from the attached parent");
+        rebuilt[3].Midpoint.Should().Be(new NumericsVector2(25f, 0f), "the rebuild recomputes the midpoint from the attached parent");
         rebuilt[3].ParentIndex.Should().Be(2);
     }
 
     private static LaneCoverageResult[] Coverage(params int[] parents)
-        => parents.Select(p => new LaneCoverageResult(p, false, NumVector2.Zero)).ToArray();
+        => parents.Select(p => new LaneCoverageResult(p, false, NumericsVector2.Zero)).ToArray();
 
-    private static List<NumVector2> Positions(params (float X, float Y)[] pts)
-        => [.. pts.Select(p => new NumVector2(p.X, p.Y))];
+    private static List<NumericsVector2> Positions(params (float X, float Y)[] pts)
+        => [.. pts.Select(p => new NumericsVector2(p.X, p.Y))];
 
     [TestMethod]
     public void AttachUnassignedLanes_AttachesAlignedFragmentToBranchLaneEnd()
     {
         // Branch A = chain 0->1->2 (root 0 at the pump, lane end 2). Fragment = chain 3->4->5 whose pump-ward head 3 sits right past A's lane end — the game split one lane into two chains.
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, -2, 3, 4);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0), (30, 0), (40, 0), (50, 0));
-        var branches = new List<PumpBranch> { new(1, new NumVector2(0, 0)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0), (30, 0), (40, 0), (50, 0));
+        var branches = new List<PumpBranch> { new(1, new NumericsVector2(0, 0)) };
 
         BlightBranches.AttachUnassignedLanes(coverage, positions, branches);
 
@@ -184,8 +184,8 @@ public class BlightBranchesTests
     {
         // The real-world case from Infested Valley: the fragment head sits ~2 units past the lane end but at a visible angle (~54 deg, cos 0.45) — a close gap joins on the loose tier (cos >= 0.4) because a genuine continuation can leave the lane end at an angle.
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, -2, 3);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0), (21, 2), (31, 2));
-        var branches = new List<PumpBranch> { new(1, new NumVector2(0, 0)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0), (21, 2), (31, 2));
+        var branches = new List<PumpBranch> { new(1, new NumericsVector2(0, 0)) };
 
         BlightBranches.AttachUnassignedLanes(coverage, positions, branches);
 
@@ -198,8 +198,8 @@ public class BlightBranchesTests
     {
         // The real junction is one segment before the fragment head: the head (3) pokes out of range at 50u, but its child (4) sits 10u past the branch lane end — the walk attaches 4 and reconnects the head-side stub (3) onto it, because the whole chain is one physical lane and the stub would otherwise show as a gap in the branch.
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, -2, 3, 4);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0), (70, 0), (30, 0), (40, 0));
-        var branches = new List<PumpBranch> { new(1, new NumVector2(0, 0)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0), (70, 0), (30, 0), (40, 0));
+        var branches = new List<PumpBranch> { new(1, new NumericsVector2(0, 0)) };
 
         BlightBranches.AttachUnassignedLanes(coverage, positions, branches);
 
@@ -213,8 +213,8 @@ public class BlightBranchesTests
     {
         // Head (3) and its next segment (4) are both out of range; the walk keeps going toward the portal end until segment 5 (10u from the lane end) attaches, then the whole head-side (3, 4) reconnects onto it.
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, -2, 3, 4, 5);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0), (70, 0), (60, 0), (30, 0), (40, 0));
-        var branches = new List<PumpBranch> { new(1, new NumVector2(0, 0)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0), (70, 0), (60, 0), (30, 0), (40, 0));
+        var branches = new List<PumpBranch> { new(1, new NumericsVector2(0, 0)) };
 
         BlightBranches.AttachUnassignedLanes(coverage, positions, branches);
 
@@ -228,8 +228,8 @@ public class BlightBranchesTests
     public void AttachUnassignedLanes_LeavesDistantFragmentUnassigned()
     {
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, -2, 3, 4);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0), (200, 0), (210, 0), (220, 0));
-        var branches = new List<PumpBranch> { new(1, new NumVector2(0, 0)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0), (200, 0), (210, 0), (220, 0));
+        var branches = new List<PumpBranch> { new(1, new NumericsVector2(0, 0)) };
 
         BlightBranches.AttachUnassignedLanes(coverage, positions, branches);
 
@@ -241,8 +241,8 @@ public class BlightBranchesTests
     {
         // Fragment runs perpendicular to the branch lane: near enough for distance but beyond the close-gap tier (30u), so the strict alignment gate rejects it.
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, -2, 3, 4);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0), (20, 30), (20, 40), (20, 50));
-        var branches = new List<PumpBranch> { new(1, new NumVector2(0, 0)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0), (20, 30), (20, 40), (20, 50));
+        var branches = new List<PumpBranch> { new(1, new NumericsVector2(0, 0)) };
 
         BlightBranches.AttachUnassignedLanes(coverage, positions, branches);
 
@@ -254,8 +254,8 @@ public class BlightBranchesTests
     {
         // Fragment X (3->4) attaches to branch A, then fragment Y (5->6) attaches to X's end.
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, -2, 3, -2, 5);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0), (30, 0), (40, 0), (50, 0), (60, 0));
-        var branches = new List<PumpBranch> { new(1, new NumVector2(0, 0)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0), (30, 0), (40, 0), (50, 0), (60, 0));
+        var branches = new List<PumpBranch> { new(1, new NumericsVector2(0, 0)) };
 
         BlightBranches.AttachUnassignedLanes(coverage, positions, branches);
 
@@ -267,8 +267,8 @@ public class BlightBranchesTests
     public void AttachUnassignedLanes_NoUnassignedChains_LeavesCoverageUnchanged()
     {
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, 2);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0), (30, 0));
-        var branches = new List<PumpBranch> { new(1, new NumVector2(0, 0)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0), (30, 0));
+        var branches = new List<PumpBranch> { new(1, new NumericsVector2(0, 0)) };
 
         BlightBranches.AttachUnassignedLanes(coverage, positions, branches);
 
@@ -283,8 +283,8 @@ public class BlightBranchesTests
     {
         // An anchor-only branch (CoverageSegment < 0) claims no segments, so there is no target to attach to and the coverage stays untouched.
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0));
-        var branches = new List<PumpBranch> { new(-1, new NumVector2(5, 5)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0));
+        var branches = new List<PumpBranch> { new(-1, new NumericsVector2(5, 5)) };
 
         BlightBranches.AttachUnassignedLanes(coverage, positions, branches);
 
@@ -298,8 +298,8 @@ public class BlightBranchesTests
     {
         // Branch A = lane 0->1->2 running east. A second row (3->4->5) travels parallel, offset only 3u north — the game laid the same lane twice. The lane-end pass cannot attach it (its head is beside the lane, not at a lane end), so the parallel pass re-parents the row onto the parallel lane segment.
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, -2, 3, 4);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0), (10, 3), (20, 3), (30, 3));
-        var branches = new List<PumpBranch> { new(1, new NumVector2(0, 0)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0), (10, 3), (20, 3), (30, 3));
+        var branches = new List<PumpBranch> { new(1, new NumericsVector2(0, 0)) };
 
         BlightBranches.AttachParallelLanes(coverage, positions, branches);
 
@@ -313,8 +313,8 @@ public class BlightBranchesTests
     {
         // The same stacked row laid in the REVERSE direction (monsters can walk either way): the parallel gate uses |cos|, so an anti-parallel row still merges into the lane.
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, -2, 3, 4);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0), (30, 3), (20, 3), (10, 3));
-        var branches = new List<PumpBranch> { new(1, new NumVector2(0, 0)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0), (30, 3), (20, 3), (10, 3));
+        var branches = new List<PumpBranch> { new(1, new NumericsVector2(0, 0)) };
 
         BlightBranches.AttachParallelLanes(coverage, positions, branches);
 
@@ -328,8 +328,8 @@ public class BlightBranchesTests
     {
         // A nearby but PERPENDICULAR row is a crossing lane, not a stacked duplicate — the parallel gate rejects it and the chain stays unassigned.
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, -2, 3, 4);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0), (10, 3), (10, 13), (10, 23));
-        var branches = new List<PumpBranch> { new(1, new NumVector2(0, 0)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0), (10, 3), (10, 13), (10, 23));
+        var branches = new List<PumpBranch> { new(1, new NumericsVector2(0, 0)) };
 
         BlightBranches.AttachParallelLanes(coverage, positions, branches);
 
@@ -343,8 +343,8 @@ public class BlightBranchesTests
     {
         // A parallel row beyond the parallel distance is a separate lane, not a stacked duplicate.
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, -2, 3, 4);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0), (10, 15), (20, 15), (30, 15));
-        var branches = new List<PumpBranch> { new(1, new NumVector2(0, 0)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0), (10, 15), (20, 15), (30, 15));
+        var branches = new List<PumpBranch> { new(1, new NumericsVector2(0, 0)) };
 
         BlightBranches.AttachParallelLanes(coverage, positions, branches);
 
@@ -357,8 +357,8 @@ public class BlightBranchesTests
     public void AttachParallelLanes_LeavesFullyAssignedCoverageUnchanged()
     {
         LaneCoverageResult[] coverage = Coverage(-2, 0, 1, 2);
-        List<NumVector2> positions = Positions((0, 0), (10, 0), (20, 0), (30, 0));
-        var branches = new List<PumpBranch> { new(1, new NumVector2(0, 0)) };
+        List<NumericsVector2> positions = Positions((0, 0), (10, 0), (20, 0), (30, 0));
+        var branches = new List<PumpBranch> { new(1, new NumericsVector2(0, 0)) };
 
         BlightBranches.AttachParallelLanes(coverage, positions, branches);
 

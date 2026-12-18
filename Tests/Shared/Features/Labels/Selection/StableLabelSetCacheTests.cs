@@ -52,9 +52,9 @@ public class StableLabelSetCacheTests
         LabelOnGround label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
         if (address != 0)
         {
-            System.Reflection.PropertyInfo? addressProperty = typeof(RemoteMemoryObject).GetProperty(
+            PropertyInfo? addressProperty = typeof(RemoteMemoryObject).GetProperty(
                 nameof(RemoteMemoryObject.Address),
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             addressProperty!.SetValue(label, address);
         }
         return label;

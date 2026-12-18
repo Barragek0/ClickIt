@@ -14,7 +14,7 @@ internal static class DelveRouteLineMerger
         for (int i = 0; i < lines.Length; i++)
         {
             ScreenLine line = lines[i];
-            lines[i] = new ScreenLine(NumVector2.Min(line.Start, line.End), NumVector2.Max(line.Start, line.End));
+            lines[i] = new ScreenLine(NumericsVector2.Min(line.Start, line.End), NumericsVector2.Max(line.Start, line.End));
         }
 
         Array.Sort(lines, static (a, b) =>
@@ -37,7 +37,7 @@ internal static class DelveRouteLineMerger
                 ? next.Start.Y == prior.Start.Y && next.End.Y == prior.Start.Y && next.Start.X <= prior.End.X
                 : next.Start.X == prior.Start.X && next.End.X == prior.Start.X && next.Start.Y <= prior.End.Y;
             if (joins)
-                lines[count - 1] = new ScreenLine(prior.Start, NumVector2.Max(prior.End, next.End));
+                lines[count - 1] = new ScreenLine(prior.Start, NumericsVector2.Max(prior.End, next.End));
             else
                 lines[count++] = next;
         }

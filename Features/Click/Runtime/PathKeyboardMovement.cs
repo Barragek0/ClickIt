@@ -102,7 +102,7 @@ namespace ClickIt.Features.Click.Runtime
     {
         private readonly object _gate = new();
         private readonly List<Keys> _held = [];
-        private System.Threading.Timer? _watchdog;
+        private ThreadingTimer? _watchdog;
         private long _lastUpdate;
         private long _revision;
         private const int WatchdogIntervalMs = 50;
@@ -153,7 +153,7 @@ namespace ClickIt.Features.Click.Runtime
                 }
                 _lastUpdate = Environment.TickCount64;
                 _revision++;
-                _watchdog ??= new System.Threading.Timer(CheckSafety, null, Timeout.Infinite, Timeout.Infinite);
+                _watchdog ??= new ThreadingTimer(CheckSafety, null, Timeout.Infinite, Timeout.Infinite);
                 _watchdog.Change(WatchdogIntervalMs, WatchdogIntervalMs);
                 return true;
             }

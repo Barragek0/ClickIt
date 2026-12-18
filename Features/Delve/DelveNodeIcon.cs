@@ -1,4 +1,4 @@
-﻿namespace ClickIt.Features.Delve;
+namespace ClickIt.Features.Delve;
 
 internal sealed class DelveNodeIcon
 {
@@ -159,7 +159,7 @@ internal sealed class DelveNodeIcon
             request.Headers.UserAgent.ParseAdd("ClickIt");
             using HttpResponseMessage response = await http.SendAsync(request).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
-            using var json = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+            using var json = TextJsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
             foreach (var file in json.RootElement.EnumerateArray())
             {
                 if (file.TryGetProperty("name", out var name) && name.GetString() is { } fileName
@@ -178,8 +178,8 @@ internal sealed class DelveNodeIcon
     private static bool MatchesGitBlob(byte[] bytes, string expectedHash)
     {
         // GitHub reports the Git blob identifier, which includes the type and length header.
-        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA1);
-        hash.AppendData(System.Text.Encoding.ASCII.GetBytes(FormattableString.Invariant($"blob {bytes.Length}\0")));
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
+        hash.AppendData(Encoding.ASCII.GetBytes(FormattableString.Invariant($"blob {bytes.Length}\0")));
         hash.AppendData(bytes);
         return Convert.ToHexString(hash.GetHashAndReset()).Equals(expectedHash, StringComparison.OrdinalIgnoreCase);
     }
@@ -222,8 +222,8 @@ internal sealed class DelveNodeIcon
     {
         byte[] header = new byte[20];
         await stream.ReadExactlyAsync(header, cancellationToken).ConfigureAwait(false);
-        uint size = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4, 4));
-        uint firstChunkSize = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(16, 4));
+        uint size = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4, 4));
+        uint firstChunkSize = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(16, 4));
         ReadOnlySpan<byte> chunk = header.AsSpan(12, 4);
         if (!header.AsSpan(0, 4).SequenceEqual("RIFF"u8) || !header.AsSpan(8, 4).SequenceEqual("WEBP"u8)
             || !(chunk.SequenceEqual("VP8 "u8) || chunk.SequenceEqual("VP8L"u8) || chunk.SequenceEqual("VP8X"u8))

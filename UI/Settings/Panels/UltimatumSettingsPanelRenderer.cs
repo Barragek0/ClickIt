@@ -90,7 +90,7 @@ namespace ClickIt.UI.Settings.Panels
                 false,
                 ImGuiSelectableFlags.None,
                 new Vector4(0.95f, 0.95f, 0.95f, 1f),
-                new NumVector2(0, 0));
+                new NumericsVector2(0, 0));
 
             DrawModifierPriorityDescriptionWhenHovered(modifier);
             return false;

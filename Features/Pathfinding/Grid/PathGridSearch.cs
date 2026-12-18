@@ -138,7 +138,7 @@ namespace ClickIt.Features.Pathfinding.Grid
             int exploredNear = 0;
             int nearestSquared = int.MaxValue;
             PathfindingService.GridPoint nearest = default;
-            System.Text.StringBuilder map = new((radius * 2 + 2) * (radius * 2 + 1));
+            StringBuilder map = new((radius * 2 + 2) * (radius * 2 + 1));
             for (int y = requestedGoal.Y - radius; y <= requestedGoal.Y + radius; y++)
             {
                 for (int x = requestedGoal.X - radius; x <= requestedGoal.X + radius; x++)
@@ -323,7 +323,7 @@ namespace ClickIt.Features.Pathfinding.Grid
             if (entity == null)
                 return false;
 
-            NumVector2 grid = entity.GetClickItGridPosition();
+            NumericsVector2 grid = entity.GetClickItGridPosition();
             point = new PathfindingService.GridPoint((int)grid.X, (int)grid.Y);
             return true;
         }

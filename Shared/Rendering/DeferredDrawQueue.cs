@@ -1,6 +1,6 @@
-﻿namespace ClickIt.Shared.Rendering
+namespace ClickIt.Shared.Rendering
 {
-    internal readonly record struct ScreenLine(NumVector2 Start, NumVector2 End);
+    internal readonly record struct ScreenLine(NumericsVector2 Start, NumericsVector2 End);
 
     internal enum DeferredDrawKind
     {
@@ -19,9 +19,9 @@
     internal readonly record struct DeferredDrawItem(
         DeferredDrawKind Kind,
         RectangleF Rect,
-        NumVector2 A,
-        NumVector2 B,
-        System.Numerics.Vector3 Center,
+        NumericsVector2 A,
+        NumericsVector2 B,
+        NumericsVector3 Center,
         float Radius,
         int Thickness,
         Color Color,
@@ -44,7 +44,7 @@
     {
         private const int MaxBufferedItems = 8192;
         private const int MaxPolySegments = 64;
-        private static readonly NumVector2[] TextOutlineOffsets =
+        private static readonly NumericsVector2[] TextOutlineOffsets =
         [
             new(-1, 0), new(1, 0), new(0, -1), new(0, 1),
             new(-0.707f, -0.707f), new(-0.707f, 0.707f), new(0.707f, -0.707f), new(0.707f, 0.707f)
@@ -52,8 +52,8 @@
         private readonly Lock _queueLock = new();
         private List<DeferredDrawItem> _items = [];
         private List<DeferredDrawItem> _spare = [];
-        private readonly NumVector2[]?[] _polyBuffers = new NumVector2[MaxPolySegments + 1][];
-        private readonly NumVector2[]?[] _unitPolygons = new NumVector2[MaxPolySegments + 1][];
+        private readonly NumericsVector2[]?[] _polyBuffers = new NumericsVector2[MaxPolySegments + 1][];
+        private readonly NumericsVector2[]?[] _unitPolygons = new NumericsVector2[MaxPolySegments + 1][];
         private readonly double[] _flushSectionMs = new double[15];
         private int _pendingCount;
 
@@ -111,7 +111,7 @@
             Add(new DeferredDrawItem(DeferredDrawKind.Frame, rectangle, default, default, default, 0, thickness, color, 0, false, string.Empty, FontAlign.Left, 0, false));
         }
 
-        public void EnqueueLine(NumVector2 start, NumVector2 end, int thickness, Color color)
+        public void EnqueueLine(NumericsVector2 start, NumericsVector2 end, int thickness, Color color)
             => Add(new DeferredDrawItem(DeferredDrawKind.Line, default, start, end, default, 0, thickness, color, 0, false, string.Empty, FontAlign.Left, 0, false));
 
         internal void EnqueueLines(ReadOnlySpan<ScreenLine> lines, int thickness, Color color)
@@ -146,20 +146,20 @@
                     Color.White, 0, false, textureName, FontAlign.Left, 0, false));
         }
 
-        public void EnqueueLineOnLargeMap(NumVector2 start, NumVector2 end, int thickness, Color color)
+        public void EnqueueLineOnLargeMap(NumericsVector2 start, NumericsVector2 end, int thickness, Color color)
             => Add(new DeferredDrawItem(DeferredDrawKind.LineOnLargeMap, default, start, end, default, 0, thickness, color, 0, false, string.Empty, FontAlign.Left, 0, false));
 
-        public void EnqueueLineInWorld(NumVector2 start, NumVector2 end, int thickness, Color color)
+        public void EnqueueLineInWorld(NumericsVector2 start, NumericsVector2 end, int thickness, Color color)
             => Add(new DeferredDrawItem(DeferredDrawKind.LineInWorld, default, start, end, default, 0, thickness, color, 0, false, string.Empty, FontAlign.Left, 0, false));
 
-        public void EnqueueCircleOnLargeMap(NumVector2 center, bool filled, float radius, Color color, int thickness)
-            => Add(new DeferredDrawItem(DeferredDrawKind.CircleOnLargeMap, default, default, default, new System.Numerics.Vector3(center.X, center.Y, 0f), radius, thickness, color, 0, filled, string.Empty, FontAlign.Left, 0, false));
+        public void EnqueueCircleOnLargeMap(NumericsVector2 center, bool filled, float radius, Color color, int thickness)
+            => Add(new DeferredDrawItem(DeferredDrawKind.CircleOnLargeMap, default, default, default, new NumericsVector3(center.X, center.Y, 0f), radius, thickness, color, 0, filled, string.Empty, FontAlign.Left, 0, false));
 
-        public void EnqueueCircleInWorld(System.Numerics.Vector3 center, float radius, Color color, int thickness, int segments, bool filled)
+        public void EnqueueCircleInWorld(NumericsVector3 center, float radius, Color color, int thickness, int segments, bool filled)
             => Add(new DeferredDrawItem(DeferredDrawKind.CircleInWorld, default, default, default, center, radius, thickness, color, segments, filled, string.Empty, FontAlign.Left, 0, false));
 
-        public void EnqueueFilledScreenDisc(NumVector2 center, float radius, Color color, int segments)
-            => Add(new DeferredDrawItem(DeferredDrawKind.FilledScreenDisc, default, default, default, new System.Numerics.Vector3(center.X, center.Y, 0f), radius, 0, color, segments, false, string.Empty, FontAlign.Left, 0, false));
+        public void EnqueueFilledScreenDisc(NumericsVector2 center, float radius, Color color, int segments)
+            => Add(new DeferredDrawItem(DeferredDrawKind.FilledScreenDisc, default, default, default, new NumericsVector3(center.X, center.Y, 0f), radius, 0, color, segments, false, string.Empty, FontAlign.Left, 0, false));
 
         public void EnqueueText(string text, Vector2 position, Color color, int size, FontAlign align = FontAlign.Left, bool shadow = false)
             => EnqueueTextCore(text, position, color, size, align, shadow, outline: 0);
@@ -172,7 +172,7 @@
             if (string.IsNullOrEmpty(text))
                 return;
 
-            Add(new DeferredDrawItem(DeferredDrawKind.Text, default, default, default, new System.Numerics.Vector3(position.X, position.Y, 0f), 0, outline, color, 0, false, text, align, size, shadow));
+            Add(new DeferredDrawItem(DeferredDrawKind.Text, default, default, default, new NumericsVector3(position.X, position.Y, 0f), 0, outline, color, 0, false, text, align, size, shadow));
         }
 
         public void Flush(Graphics graphics, Action<RenderSection, double>? recordSectionFlush = null)
@@ -217,26 +217,26 @@
                             graphics.DrawLineInWorld(item.A, item.B, item.Thickness, item.Color);
                             break;
                         case DeferredDrawKind.CircleOnLargeMap:
-                            graphics.DrawCircleOnMap(new NumVector2(item.Center.X, item.Center.Y), item.Filled, item.Radius, item.Color, item.Thickness, VisibleSubMap.Large);
+                            graphics.DrawCircleOnMap(new NumericsVector2(item.Center.X, item.Center.Y), item.Filled, item.Radius, item.Color, item.Thickness, VisibleSubMap.Large);
                             break;
                         case DeferredDrawKind.CircleInWorld:
                             graphics.DrawCircleInWorld(item.Center, item.Radius, item.Color, item.Thickness, item.Segments, item.Filled);
                             break;
                         case DeferredDrawKind.FilledCircleOnLargeMap:
-                            graphics.DrawFilledCircleOnMap(new NumVector2(item.Center.X, item.Center.Y), item.Filled, item.Radius, item.Color, item.Segments, VisibleSubMap.Large);
+                            graphics.DrawFilledCircleOnMap(new NumericsVector2(item.Center.X, item.Center.Y), item.Filled, item.Radius, item.Color, item.Segments, VisibleSubMap.Large);
                             break;
                         case DeferredDrawKind.FilledScreenDisc:
-                            DrawFilledScreenDisc(graphics, new NumVector2(item.Center.X, item.Center.Y), item.Radius, item.Color, item.Segments);
+                            DrawFilledScreenDisc(graphics, new NumericsVector2(item.Center.X, item.Center.Y), item.Radius, item.Color, item.Segments);
                             break;
                         case DeferredDrawKind.Text:
-                            var textPosition = new NumVector2(item.Center.X, item.Center.Y);
+                            var textPosition = new NumericsVector2(item.Center.X, item.Center.Y);
                             if (item.Thickness > 0)
                             {
                                 for (int offset = 0; offset < TextOutlineOffsets.Length; offset++)
                                     graphics.DrawText(item.Text, textPosition + TextOutlineOffsets[offset] * item.Thickness, Color.Black, item.Align);
                             }
                             if (item.Shadow)
-                                graphics.DrawText(item.Text, textPosition + NumVector2.One, Color.Black, item.Align);
+                                graphics.DrawText(item.Text, textPosition + NumericsVector2.One, Color.Black, item.Align);
                             graphics.DrawText(item.Text, textPosition, item.Color, item.Align);
                             break;
                     }
@@ -266,23 +266,23 @@
             _spare.Clear();
         }
 
-        private void DrawFilledScreenDisc(Graphics graphics, NumVector2 center, float radius, Color color, int segments)
+        private void DrawFilledScreenDisc(Graphics graphics, NumericsVector2 center, float radius, Color color, int segments)
         {
             int count = SystemMath.Min(SystemMath.Max(segments, 3), MaxPolySegments);
-            NumVector2[] unit = _unitPolygons[count] ??= CreateUnitPolygon(count);
-            NumVector2[] buffer = _polyBuffers[count] ??= new NumVector2[count + 1];
+            NumericsVector2[] unit = _unitPolygons[count] ??= CreateUnitPolygon(count);
+            NumericsVector2[] buffer = _polyBuffers[count] ??= new NumericsVector2[count + 1];
             for (int i = 0; i <= count; i++)
                 buffer[i] = center + unit[i] * radius;
             graphics.DrawConvexPolyFilled(buffer, color);
         }
 
-        private static NumVector2[] CreateUnitPolygon(int count)
+        private static NumericsVector2[] CreateUnitPolygon(int count)
         {
-            var vertices = new NumVector2[count + 1];
+            var vertices = new NumericsVector2[count + 1];
             for (int i = 0; i <= count; i++)
             {
                 float a = MathF.PI * 2f * i / count;
-                vertices[i] = new NumVector2(MathF.Cos(a), MathF.Sin(a));
+                vertices[i] = new NumericsVector2(MathF.Cos(a), MathF.Sin(a));
             }
 
             return vertices;

@@ -7,7 +7,7 @@ public class BlightTowerDataTests
     [TestCategory("Regression")]
     public void FoundationPrefixes_PreserveCatalogOrderAndExcludeSpecializations()
     {
-        var field = typeof(BlightTowerData).GetField("FoundationPrefixes", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        var field = typeof(BlightTowerData).GetField("FoundationPrefixes", BindingFlags.Static | BindingFlags.NonPublic)!;
         var prefixes = ((string Prefix, BlightTowerType Type)[])field.GetValue(null)!;
         prefixes.Should().Equal(new[]
         {

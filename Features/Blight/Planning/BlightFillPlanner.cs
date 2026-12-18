@@ -45,10 +45,10 @@ internal static class BlightFillPlanner
         IReadOnlyList<BlightCachedTower> knownTowers,
         LaneCoverageResult[] coverage,
         HashSet<int> assignedIndices,
-        Dictionary<NumVector2, (BlightTowerType Type, int MaxLevel)> assignments,
-        List<NumVector2> orderedFillPositions,
-        NumVector2? pumpPosition,
-        NumVector2? playerPosition)
+        Dictionary<NumericsVector2, (BlightTowerType Type, int MaxLevel)> assignments,
+        List<NumericsVector2> orderedFillPositions,
+        NumericsVector2? pumpPosition,
+        NumericsVector2? playerPosition)
     {
         int[] counts = new int[tierRules.Count];
         for (int r = 0; r < tierRules.Count; r++)
@@ -138,12 +138,12 @@ internal static class BlightFillPlanner
     private static int FindBestEmpowerFoundation(
         TowerBuildRule rule,
         IReadOnlyList<BlightCachedTower> knownTowers,
-        Dictionary<NumVector2, (BlightTowerType Type, int MaxLevel)> assignments,
+        Dictionary<NumericsVector2, (BlightTowerType Type, int MaxLevel)> assignments,
         HashSet<int> assignedIndices,
-        NumVector2? pumpPosition)
+        NumericsVector2? pumpPosition)
     {
         // Target towers: built or planned towers of the types this rule must empower.
-        List<(NumVector2 Pos, BlightTowerType Type)> targets = [];
+        List<(NumericsVector2 Pos, BlightTowerType Type)> targets = [];
         for (int i = 0; i < knownTowers.Count; i++)
         {
             BlightCachedTower t = knownTowers[i];
@@ -188,7 +188,7 @@ internal static class BlightFillPlanner
         for (int i = 0; i < knownTowers.Count; i++)
         {
             if (assignedIndices.Contains(i)) continue;
-            NumVector2 pos = knownTowers[i].WorldPosition;
+            NumericsVector2 pos = knownTowers[i].WorldPosition;
 
             int newly = 0;
             int coveredMask = 0;
@@ -222,8 +222,8 @@ internal static class BlightFillPlanner
         LaneCoverageResult[] coverage,
         float radiusSq,
         HashSet<int> assignedIndices,
-        NumVector2? pumpPosition,
-        NumVector2? playerPosition)
+        NumericsVector2? pumpPosition,
+        NumericsVector2? playerPosition)
     {
         int bestIdx = -1;
         float bestMetric = float.MaxValue;
@@ -265,10 +265,10 @@ internal static class BlightFillPlanner
 
     internal static List<BlightPlanStep> BuildOrderedSteps(
         IReadOnlyList<BlightCachedTower> knownTowers,
-        Dictionary<NumVector2, (BlightTowerType Type, int MaxLevel)> assignments,
+        Dictionary<NumericsVector2, (BlightTowerType Type, int MaxLevel)> assignments,
         IReadOnlyList<TowerBuildRule> rules,
         List<BlightPlanner.CoveragePlacement> coveragePlacements,
-        List<NumVector2> orderedFillPositions)
+        List<NumericsVector2> orderedFillPositions)
     {
         // A strategy may declare a coverage rule AND a fill rule for the same tower type (e.g. coverage scouts + fill scouts), so resolve each step against the rule matching its role.
         Dictionary<BlightTowerType, TowerBuildRule> coverageRuleByType = [];
@@ -310,10 +310,10 @@ internal static class BlightFillPlanner
                 steps.Add(new BlightPlanStep(BlightPlanAction.Upgrade, t.WorldPosition, p.Type, lvl));
         }
 
-        List<(NumVector2 Pos, BlightTowerType Type, int MaxLevel, int CurrentLevel, bool AlwaysUpgradeBeforeBuildingNew)> fillEntries = [];
+        List<(NumericsVector2 Pos, BlightTowerType Type, int MaxLevel, int CurrentLevel, bool AlwaysUpgradeBeforeBuildingNew)> fillEntries = [];
         for (int f = 0; f < orderedFillPositions.Count; f++)
         {
-            NumVector2 pos = orderedFillPositions[f];
+            NumericsVector2 pos = orderedFillPositions[f];
             if (!assignments.TryGetValue(pos, out (BlightTowerType Type, int MaxLevel) assigned))
                 continue;
             if (!fillRuleByType.TryGetValue(assigned.Type, out TowerBuildRule rule))
@@ -323,7 +323,7 @@ internal static class BlightFillPlanner
             fillEntries.Add((pos, assigned.Type, assigned.MaxLevel, currentLevel, rule.AlwaysUpgradeBeforeBuildingNew));
         }
 
-        foreach ((NumVector2 Pos, BlightTowerType Type, int MaxLevel, int CurrentLevel, bool AlwaysUpgradeBeforeBuildingNew) e in fillEntries)
+        foreach ((NumericsVector2 Pos, BlightTowerType Type, int MaxLevel, int CurrentLevel, bool AlwaysUpgradeBeforeBuildingNew) e in fillEntries)
         {
             if (!e.AlwaysUpgradeBeforeBuildingNew)
                 continue;
@@ -333,7 +333,7 @@ internal static class BlightFillPlanner
                 steps.Add(new BlightPlanStep(BlightPlanAction.Upgrade, e.Pos, e.Type, lvl));
         }
 
-        foreach ((NumVector2 Pos, BlightTowerType Type, int MaxLevel, int CurrentLevel, bool AlwaysUpgradeBeforeBuildingNew) e in fillEntries)
+        foreach ((NumericsVector2 Pos, BlightTowerType Type, int MaxLevel, int CurrentLevel, bool AlwaysUpgradeBeforeBuildingNew) e in fillEntries)
         {
             if (!e.AlwaysUpgradeBeforeBuildingNew)
                 continue;
@@ -345,14 +345,14 @@ internal static class BlightFillPlanner
         }
 
         // Default — all builds first, then all upgrades.
-        foreach ((NumVector2 Pos, BlightTowerType Type, int MaxLevel, int CurrentLevel, bool AlwaysUpgradeBeforeBuildingNew) e in fillEntries)
+        foreach ((NumericsVector2 Pos, BlightTowerType Type, int MaxLevel, int CurrentLevel, bool AlwaysUpgradeBeforeBuildingNew) e in fillEntries)
         {
             if (e.AlwaysUpgradeBeforeBuildingNew)
                 continue;
             if (e.CurrentLevel == 0)
                 steps.Add(new BlightPlanStep(BlightPlanAction.Build, e.Pos, e.Type, 1));
         }
-        foreach ((NumVector2 Pos, BlightTowerType Type, int MaxLevel, int CurrentLevel, bool AlwaysUpgradeBeforeBuildingNew) e in fillEntries)
+        foreach ((NumericsVector2 Pos, BlightTowerType Type, int MaxLevel, int CurrentLevel, bool AlwaysUpgradeBeforeBuildingNew) e in fillEntries)
         {
             if (e.AlwaysUpgradeBeforeBuildingNew)
                 continue;

@@ -54,7 +54,7 @@ namespace ClickIt.UI.Debug
         }
 
         // AreaService rectangles are standard X/Y/W/H client coordinates.
-        internal static bool TryGetDrawRect(RectangleF rect, out NumVector2 min, out NumVector2 max)
+        internal static bool TryGetDrawRect(RectangleF rect, out NumericsVector2 min, out NumericsVector2 max)
         {
             if (rect.Width <= 0f || rect.Height <= 0f)
             {
@@ -63,20 +63,20 @@ namespace ClickIt.UI.Debug
                 return false;
             }
 
-            min = new NumVector2(rect.X, rect.Y);
-            max = new NumVector2(rect.X + rect.Width, rect.Y + rect.Height);
+            min = new NumericsVector2(rect.X, rect.Y);
+            max = new NumericsVector2(rect.X + rect.Width, rect.Y + rect.Height);
             return true;
         }
 
         private static void DrawRect(ImDrawListPtr draw, RectangleF rect, Vector4 color, string? label = null, bool clipTopRight = false, bool clipTopLeft = false)
         {
-            if (!TryGetDrawRect(rect, out NumVector2 min, out NumVector2 max))
+            if (!TryGetDrawRect(rect, out NumericsVector2 min, out NumericsVector2 max))
                 return;
             uint colorU32 = ImGui.GetColorU32(color);
             if (clipTopRight)
             {
-                NumVector2 topEnd = new(min.X + rect.Width * BlockedAreaHitTestEngine.PoE2OuterTopWidthRatio, min.Y);
-                NumVector2 bottomLeft = new(min.X, max.Y);
+                NumericsVector2 topEnd = new(min.X + rect.Width * BlockedAreaHitTestEngine.PoE2OuterTopWidthRatio, min.Y);
+                NumericsVector2 bottomLeft = new(min.X, max.Y);
                 draw.AddLine(min, topEnd, colorU32);
                 draw.AddLine(topEnd, max, colorU32);
                 draw.AddLine(max, bottomLeft, colorU32);
@@ -84,9 +84,9 @@ namespace ClickIt.UI.Debug
             }
             else if (clipTopLeft)
             {
-                NumVector2 topStart = new(min.X + rect.Width * (1f - BlockedAreaHitTestEngine.PoE2OuterTopWidthRatio), min.Y);
-                NumVector2 topRight = new(max.X, min.Y);
-                NumVector2 bottomLeft = new(min.X, max.Y);
+                NumericsVector2 topStart = new(min.X + rect.Width * (1f - BlockedAreaHitTestEngine.PoE2OuterTopWidthRatio), min.Y);
+                NumericsVector2 topRight = new(max.X, min.Y);
+                NumericsVector2 bottomLeft = new(min.X, max.Y);
                 draw.AddLine(topStart, topRight, colorU32);
                 draw.AddLine(topRight, max, colorU32);
                 draw.AddLine(max, bottomLeft, colorU32);
@@ -98,8 +98,8 @@ namespace ClickIt.UI.Debug
             if (string.IsNullOrWhiteSpace(label))
                 return;
 
-            NumVector2 textSize = ImGui.CalcTextSize(label);
-            NumVector2 textPosition = new(
+            NumericsVector2 textSize = ImGui.CalcTextSize(label);
+            NumericsVector2 textPosition = new(
                 rect.X + ((rect.Width - textSize.X) * 0.5f),
                 rect.Y + ((rect.Height - textSize.Y) * 0.5f));
             draw.AddText(textPosition, colorU32, label);

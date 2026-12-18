@@ -284,7 +284,7 @@ internal static class DelveTargetRoutes
         Dictionary<(long, long), int>? routeLegs = null,
         RectangleF? goalViewport = null,
         DelveRouteDiagnostics? diagnostics = null,
-        IReadOnlySet<NumVector2>? excludedTargets = null,
+        IReadOnlySet<NumericsVector2>? excludedTargets = null,
         IReadOnlyList<DelveCombinedRoutePlanner.RememberedStop>? rememberedStops = null)
     {
         HashSet<(long, long)> routes = [];
@@ -305,7 +305,7 @@ internal static class DelveTargetRoutes
             }
 
             if ((cell.Target & targets) == 0
-                || (options.CombineTargets && excludedTargets?.Contains(new NumVector2(cell.Rect.X, cell.Rect.Y)) == true))
+                || (options.CombineTargets && excludedTargets?.Contains(new NumericsVector2(cell.Rect.X, cell.Rect.Y)) == true))
                 continue;
 
             matchedTargets++;
@@ -481,7 +481,7 @@ internal static class DelveTargetRoutes
         }
 
         void WriteCount(long goal, int count)
-            => counts?.Add(goal, count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            => counts?.Add(goal, count.ToString(CultureInfo.InvariantCulture));
 
         void AddNeighbor(long first, long second)
         {

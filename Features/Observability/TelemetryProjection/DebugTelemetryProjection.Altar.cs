@@ -85,7 +85,7 @@ namespace ClickIt.Features.Observability.TelemetryProjection
                 || string.Equals(rawText, "<unavailable>", StringComparison.Ordinal))
                 return [];
 
-            string displayText = System.Text.RegularExpressions.Regex.Replace(rawText, "<[^>]*>", string.Empty)
+            string displayText = Regex.Replace(rawText, "<[^>]*>", string.Empty)
                 .Replace("{", string.Empty)
                 .Replace("}", string.Empty);
             string[] lines = displayText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

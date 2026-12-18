@@ -49,7 +49,7 @@ namespace ClickIt.Tests.Shared.Game
             public object? GetChildAtIndex(int index)
                 => index >= 0 && index < Children.Count ? Children[index] : null;
 
-            public object? WorldToScreen(System.Numerics.Vector3 position)
+            public object? WorldToScreen(NumericsVector3 position)
                 => ProjectedPoint;
 
             public RectangleF GetClientRect()
@@ -189,7 +189,7 @@ namespace ClickIt.Tests.Shared.Game
             };
 
             DynamicAccess.TryGetChildAtIndex(source, 1, out object? child).Should().BeTrue();
-            DynamicAccess.TryProjectWorldToScreen(source, new System.Numerics.Vector3(1f, 2f, 3f), out object? projected).Should().BeTrue();
+            DynamicAccess.TryProjectWorldToScreen(source, new NumericsVector3(1f, 2f, 3f), out object? projected).Should().BeTrue();
             DynamicAccess.TryGetComponent<TestThingComponent>(source, out TestThingComponent? component).Should().BeTrue();
             DynamicAccess.TryGetComponent<TestThingComponent>(opaqueSource, out object? opaqueComponent).Should().BeTrue();
             DynamicAccess.TryHasComponent<TestThingComponent>(source, out bool hasComponent).Should().BeTrue();

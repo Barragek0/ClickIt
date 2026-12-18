@@ -19,7 +19,7 @@ internal static class LinkAutomationPolicy
         => string.Equals(name, destructive ? "critical_link_target" : TargetBuffName, StringComparison.OrdinalIgnoreCase);
 
     internal static bool IsNonPlayerTarget(Entity target)
-        => DynamicAccess.TryHasComponent<PoEComponents.Player>(target, out bool hasPlayer) && !hasPlayer;
+        => DynamicAccess.TryHasComponent<Player>(target, out bool hasPlayer) && !hasPlayer;
 
     internal static bool TryResolveAbsoluteScreenPoint(Vector2 clientPoint, RectangleF gameWindow, out Vector2 absolutePoint)
     {

@@ -29,7 +29,7 @@ public sealed class DelveNodeIconTests
     public async Task LoadTextureAsync_UsesEmbeddedArtworkWithoutContactingGitHub()
     {
         byte[] artwork = GetArtwork();
-        using var handler = new TextureHandler(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+        using var handler = new TextureHandler(new HttpResponseMessage(HttpStatusCode.NotFound));
         using var http = new HttpClient(handler);
 
         var result = await DelveNodeIcon.LoadTextureAsync("Currency", () => _folder, resource =>
@@ -53,7 +53,7 @@ public sealed class DelveNodeIconTests
     {
         DelveNodeIcon icon = DelveNodeIcon.Resolve("currency.dds");
         byte[] artwork = GetArtwork();
-        using var handler = new TextureHandler(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        using var handler = new TextureHandler(new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new ByteArrayContent(artwork)
         });
@@ -72,7 +72,7 @@ public sealed class DelveNodeIconTests
         handler.RequestUri.Should().Be(new Uri(
             "https://raw.githubusercontent.com/Barragek0/ClickIt/main/Features/Delve/Textures/Currency.webp"));
 
-        using var offlineHandler = new TextureHandler(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+        using var offlineHandler = new TextureHandler(new HttpResponseMessage(HttpStatusCode.NotFound));
         using var offline = new HttpClient(offlineHandler);
         var cached = await DelveNodeIcon.LoadTextureAsync(icon.AssetName!, () => _folder, _ => null, offline);
         cached.Should().Be(result);
@@ -85,7 +85,7 @@ public sealed class DelveNodeIconTests
     [DataRow(200, "invalid or changed texture")]
     public async Task LoadTextureAsync_ReturnsAnErrorWithoutCachingFailedDownloads(int status, string reason)
     {
-        using var handler = new TextureHandler(new HttpResponseMessage((System.Net.HttpStatusCode)status)
+        using var handler = new TextureHandler(new HttpResponseMessage((HttpStatusCode)status)
         {
             Content = new ByteArrayContent(new byte[20])
         });
@@ -140,11 +140,11 @@ public sealed class DelveNodeIconTests
             if (request.RequestUri?.Host == "api.github.com")
             {
                 HashChecks++;
-                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(index) });
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(index) });
             }
 
             Downloads++;
-            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(artwork) });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(artwork) });
         }
     }
 

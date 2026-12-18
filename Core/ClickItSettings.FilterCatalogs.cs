@@ -168,11 +168,11 @@ namespace ClickIt
             new("arcane", "Arcane (caster weapons and foci)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Caster|Strongbox"]),
             new("researcher", "Researcher's (currency)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Research|Strongbox"]),
             new("solidified-corruption", "Solidified Corruption", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Solidified|Corruption"]),
-            new("abyssal-trove", "Trove (mixed loot)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Trove"], Section: "Abyss"),
-            new("abyssal-coffer", "Coffer (currency)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Coffer"], Section: "Abyss"),
-            new("abyssal-arsenal", "Arsenal (weapons)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Arsenal"], Section: "Abyss"),
-            new("abyssal-armoury", "Armoury (armour)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Armoury"], Section: "Abyss"),
-            new("abyssal-cache", "Cache (jewellery and jewels)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:StrongBoxes|Abyssal|Cache"], Section: "Abyss"),
+            new("abyssal-trove", "Trove (mixed loot)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:Chests|Abyss|AbyssStrongboxGeneric"], Section: "Abyss"),
+            new("abyssal-coffer", "Coffer (currency)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:Chests|Abyss|AbyssStrongboxCurrency"], Section: "Abyss"),
+            new("abyssal-arsenal", "Arsenal (weapons)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:Chests|Abyss|AbyssStrongboxWeapon"], Section: "Abyss"),
+            new("abyssal-armoury", "Armoury (armour)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:Chests|Abyss|AbyssStrongboxArmour"], Section: "Abyss"),
+            new("abyssal-cache", "Cache (jewellery and jewels)", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: ["all:Chests|Abyss|AbyssStrongboxJewellery"], Section: "Abyss"),
             new("campaign-act4", "Act 4", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: [MechanicIds.AbandonedPrisonStrongboxPath, MechanicIds.SolitaryConfinementStrongboxPath], Section: "Campaign"),
             new("campaign-act6", "Act 6", [], ItemCategoryCatalog.Game.PoE2, PoE2MetadataIdentifiers: [MechanicIds.NexusOfNightmareStrongboxPath], Section: "Campaign")
         ];

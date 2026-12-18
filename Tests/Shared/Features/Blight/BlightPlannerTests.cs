@@ -1,4 +1,3 @@
-using ZLinq;
 
 namespace ClickIt.Tests.Features.Blight;
 
@@ -58,7 +57,7 @@ public class BlightPlannerTests
     [TestCategory("Boundary")]
     public void AllBranchesCovered_RequiresEveryBranchOfEveryType()
     {
-        var method = typeof(BlightPlanner).GetMethod("AllBranchesCovered", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var method = typeof(BlightPlanner).GetMethod("AllBranchesCovered", BindingFlags.NonPublic | BindingFlags.Static)!;
         var planned = new Dictionary<BlightTowerType, bool[]>
         {
             [BlightTowerType.Chilling] = [true, true],
@@ -75,10 +74,10 @@ public class BlightPlannerTests
     [TestCategory("Boundary")]
     public void LockdownCoverage_RequiresAnySegmentWithinTheInclusiveRadius()
     {
-        var covers = typeof(BlightLockdownPlanner).GetMethod("Covers", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
-        var tower = new BlightCachedTower(new NumVector2(0, 0), BlightTowerType.Chilling);
-        var outside = new BlightLockdownPlanner.Lane([new NumVector2(6, 0)], false);
-        var boundaryAfterOutside = new BlightLockdownPlanner.Lane([new NumVector2(6, 0), new NumVector2(3, 4)], false);
+        var covers = typeof(BlightLockdownPlanner).GetMethod("Covers", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var tower = new BlightCachedTower(new NumericsVector2(0, 0), BlightTowerType.Chilling);
+        var outside = new BlightLockdownPlanner.Lane([new NumericsVector2(6, 0)], false);
+        var boundaryAfterOutside = new BlightLockdownPlanner.Lane([new NumericsVector2(6, 0), new NumericsVector2(3, 4)], false);
         var empty = new BlightLockdownPlanner.Lane([], false);
 
         ((bool)covers.Invoke(null, [tower, outside, 25f])!).Should().BeFalse();
@@ -90,19 +89,19 @@ public class BlightPlannerTests
     [TestCategory("Regression")]
     public void LockdownPlanner_EnumeratesReadOnlyTowersLanesAndSegments()
     {
-        var segments = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<NumVector2>(new NumVector2(100, 100));
+        var segments = new EnumeratorOnlyReadOnlyList<NumericsVector2>(new NumericsVector2(100, 100));
         var lane = new BlightLockdownPlanner.Lane(segments, false);
         BlightCachedTower[] towers =
         [
             new(new(100, 99), BlightTowerType.Chilling),
             new(new(99, 100), BlightTowerType.Chilling)
         ];
-        var enumeratedTowers = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<BlightCachedTower>(towers);
-        var enumeratedLanes = new global::ClickIt.Tests.Shared.TestUtils.EnumeratorOnlyReadOnlyList<BlightLockdownPlanner.Lane>(lane);
+        var enumeratedTowers = new EnumeratorOnlyReadOnlyList<BlightCachedTower>(towers);
+        var enumeratedLanes = new EnumeratorOnlyReadOnlyList<BlightLockdownPlanner.Lane>(lane);
         TowerBuildRule meteor = new ChillingSeismicMeteorStrategy().GetRule(BlightTowerType.Fireball)!.Value;
 
-        BlightPlan expected = BlightLockdownPlanner.Build(towers, [lane], meteor, 1, NumVector2.Zero);
-        BlightPlan actual = BlightLockdownPlanner.Build(enumeratedTowers, enumeratedLanes, meteor, 1, NumVector2.Zero);
+        BlightPlan expected = BlightLockdownPlanner.Build(towers, [lane], meteor, 1, NumericsVector2.Zero);
+        BlightPlan actual = BlightLockdownPlanner.Build(enumeratedTowers, enumeratedLanes, meteor, 1, NumericsVector2.Zero);
 
         expected.Steps.Should().NotBeEmpty();
         actual.Steps.Should().Equal(expected.Steps);
@@ -114,7 +113,7 @@ public class BlightPlannerTests
     {
         TowerBuildRule rule = new ChillingSeismicMeteorStrategy().GetRule(BlightTowerType.Fireball)!.Value;
         var rules = new CountingRuleList([rule]);
-        BlightCachedTower[] towers = [new(new NumVector2(0, 0), BlightTowerType.Chilling)];
+        BlightCachedTower[] towers = [new(new NumericsVector2(0, 0), BlightTowerType.Chilling)];
 
         _ = BlightPlanner.Build(towers, [], rules, 1);
 
@@ -188,7 +187,7 @@ public class BlightPlannerTests
             .TowersPerBranch(2)
             .Build();
 
-        BlightPlan plan = BuildPlan(lane, foundations, [chilling], pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, [chilling], pump: new NumericsVector2(0, 0));
 
         var chillBuilds = plan.Steps
             .Where(s => s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Chilling)
@@ -214,7 +213,7 @@ public class BlightPlannerTests
             .MaxBuildCount(1)
             .Build();
 
-        BlightPlan plan = BuildPlan(lane, foundations, [chilling], pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, [chilling], pump: new NumericsVector2(0, 0));
 
         int chillBuilds = plan.Steps.Count(s =>
             s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Chilling);
@@ -242,7 +241,7 @@ public class BlightPlannerTests
             .MaxBuildCount(2)
             .Build());
 
-        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumericsVector2(0, 0));
 
         int fireballBuilds = plan.Steps.Count(s =>
             s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Fireball);
@@ -270,7 +269,7 @@ public class BlightPlannerTests
             .Build());
 
         BlightPlan plan = BuildPlan(lane, foundations, rules,
-            pump: new NumVector2(0, 0), player: new NumVector2(35, 5));
+            pump: new NumericsVector2(0, 0), player: new NumericsVector2(35, 5));
 
         BlightPlanStep fireballBuild = plan.Steps.Single(s =>
             s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Fireball);
@@ -285,11 +284,11 @@ public class BlightPlannerTests
         var lane = CreateChain((0, 0), (10, 0), (20, 0), (30, 0));
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(5, 0), BlightTowerType.Chilling, 3),  // built — covers branch
-            new(new NumVector2(5, 5), BlightTowerType.Seismic, 3),   // built — covers branch
-            new(new NumVector2(20, 0), BlightTowerType.Chilling),    // nearest to pump
-            new(new NumVector2(25, 5), BlightTowerType.Chilling),    // mid distance
-            new(new NumVector2(35, 5), BlightTowerType.Chilling),    // far from pump
+            new(new NumericsVector2(5, 0), BlightTowerType.Chilling, 3),  // built — covers branch
+            new(new NumericsVector2(5, 5), BlightTowerType.Seismic, 3),   // built — covers branch
+            new(new NumericsVector2(20, 0), BlightTowerType.Chilling),    // nearest to pump
+            new(new NumericsVector2(25, 5), BlightTowerType.Chilling),    // mid distance
+            new(new NumericsVector2(35, 5), BlightTowerType.Chilling),    // far from pump
         };
 
         var rules = CoverageRules();
@@ -306,7 +305,7 @@ public class BlightPlannerTests
 
         BlightPlan plan = BlightPlanner.Build(
             foundations, coverage, rules, 1,
-            new NumVector2(0, 0), new NumVector2(36, 5), lane);
+            new NumericsVector2(0, 0), new NumericsVector2(36, 5), lane);
 
         var fireballBuilds = plan.Steps
             .Where(s => s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Fireball)
@@ -324,22 +323,22 @@ public class BlightPlannerTests
     [TestMethod]
     public void CoverageTower_PreferCloseToPump_DoesNotReduceBranchCoverage()
     {
-        var lane = new List<NumVector2>
+        var lane = new List<NumericsVector2>
         {
             new(0, 0), new(20, 0), new(0, 0), new(20, 40),
         };
         LaneCoverageResult[] coverage =
         [
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(0, 0)),
-            new(0, false, new NumVector2(10, 0), HasChilling: false, HasSeismic: false),  // branch A base
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(0, 0)),
-            new(2, false, new NumVector2(10, 40), HasChilling: false, HasSeismic: false), // branch B base
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(0, 0)),
+            new(0, false, new NumericsVector2(10, 0), HasChilling: false, HasSeismic: false),  // branch A base
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(0, 0)),
+            new(2, false, new NumericsVector2(10, 40), HasChilling: false, HasSeismic: false), // branch B base
         ];
 
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(5, 0), BlightTowerType.Chilling),   // close to pump — covers only branch A
-            new(new NumVector2(10, 20), BlightTowerType.Chilling), // farther from pump — covers both branches
+            new(new NumericsVector2(5, 0), BlightTowerType.Chilling),   // close to pump — covers only branch A
+            new(new NumericsVector2(10, 20), BlightTowerType.Chilling), // farther from pump — covers both branches
         };
 
         TowerBuildRule chilling = TowerStrategyBuilder.CreateRule()
@@ -352,7 +351,7 @@ public class BlightPlannerTests
 
         BlightPlan plan = BlightPlanner.Build(
             foundations, coverage, [chilling], 1,
-            new NumVector2(0, 0), null, lane);
+            new NumericsVector2(0, 0), null, lane);
 
         BlightPlanStep build = plan.Steps.Single(s =>
             s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Chilling);
@@ -367,9 +366,9 @@ public class BlightPlannerTests
         var lane = CreateChain((0, 0), (10, 0), (20, 0), (30, 0));
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(35, 5), BlightTowerType.Chilling),  // far — index 0
-            new(new NumVector2(25, 5), BlightTowerType.Chilling),  // mid — index 1
-            new(new NumVector2(20, 0), BlightTowerType.Chilling),  // nearest — index 2
+            new(new NumericsVector2(35, 5), BlightTowerType.Chilling),  // far — index 0
+            new(new NumericsVector2(25, 5), BlightTowerType.Chilling),  // mid — index 1
+            new(new NumericsVector2(20, 0), BlightTowerType.Chilling),  // nearest — index 2
         };
 
         var rules = new List<TowerBuildRule>
@@ -394,7 +393,7 @@ public class BlightPlannerTests
             foundations,
             BlightLaneTopology.ComputeCoverage(lane, _ => (true, true, false), ChainParents(lane.Count)),
             rules, 1,
-            new NumVector2(0, 0), new NumVector2(36, 5), lane);
+            new NumericsVector2(0, 0), new NumericsVector2(36, 5), lane);
 
         var summoningBuilds = plan.Steps
             .Where(s => s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Summoning)
@@ -426,7 +425,7 @@ public class BlightPlannerTests
             .MaxBuildCount(1)
             .Build());
 
-        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumericsVector2(0, 0));
 
         BlightPlanStep fireballBuild = plan.Steps.Single(s =>
             s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Fireball);
@@ -464,7 +463,7 @@ public class BlightPlannerTests
 
         BlightPlan plan = BlightPlanner.Build(
             foundations, coverage, rules, 1,
-            new NumVector2(0, 0), null, lane);
+            new NumericsVector2(0, 0), null, lane);
 
         BlightPlanStep fireballBuild = plan.Steps.Single(s =>
             s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Fireball);
@@ -479,11 +478,11 @@ public class BlightPlannerTests
         var lane = CreateChain((0, 0), (10, 0), (20, 0), (30, 0));
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(5, 0), BlightTowerType.Chilling),            // coverage
-            new(new NumVector2(5, 5), BlightTowerType.Seismic),             // coverage
-            new(new NumVector2(10, 0), BlightTowerType.Fireball, 1),        // existing lvl 1
-            new(new NumVector2(20, 0), BlightTowerType.Fireball, 1),        // existing lvl 1
-            new(new NumVector2(30, 0), BlightTowerType.Chilling),           // new foundation
+            new(new NumericsVector2(5, 0), BlightTowerType.Chilling),            // coverage
+            new(new NumericsVector2(5, 5), BlightTowerType.Seismic),             // coverage
+            new(new NumericsVector2(10, 0), BlightTowerType.Fireball, 1),        // existing lvl 1
+            new(new NumericsVector2(20, 0), BlightTowerType.Fireball, 1),        // existing lvl 1
+            new(new NumericsVector2(30, 0), BlightTowerType.Chilling),           // new foundation
         };
 
         var rules = CoverageRules();
@@ -494,7 +493,7 @@ public class BlightPlannerTests
             .AlwaysUpgradeBeforeBuildingNew()
             .Build());
 
-        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumericsVector2(0, 0));
 
         var fireballSteps = plan.Steps
             .Where(s => s.TowerType == BlightTowerType.Fireball)
@@ -524,7 +523,7 @@ public class BlightPlannerTests
             .TreatAsCoverageTower()
             .Build();
 
-        BlightPlan plan = BuildPlan(lane, foundations, [chilling], pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, [chilling], pump: new NumericsVector2(0, 0));
 
         var chillingUpgrades = plan.Steps
             .Where(s => s.TowerType == BlightTowerType.Chilling && s.Action == BlightPlanAction.Upgrade)
@@ -540,10 +539,10 @@ public class BlightPlannerTests
         var lane = CreateChain((0, 0), (10, 0), (20, 0), (30, 0));
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(5, 0), BlightTowerType.Chilling, 3),  // built near base — already max
-            new(new NumVector2(100, 0), BlightTowerType.Seismic, 1), // built downstream, beyond anchor range
-            new(new NumVector2(15, 5), BlightTowerType.Chilling),    // unbuilt fill candidate
-            new(new NumVector2(25, 5), BlightTowerType.Chilling),    // unbuilt fill candidate
+            new(new NumericsVector2(5, 0), BlightTowerType.Chilling, 3),  // built near base — already max
+            new(new NumericsVector2(100, 0), BlightTowerType.Seismic, 1), // built downstream, beyond anchor range
+            new(new NumericsVector2(15, 5), BlightTowerType.Chilling),    // unbuilt fill candidate
+            new(new NumericsVector2(25, 5), BlightTowerType.Chilling),    // unbuilt fill candidate
         };
 
         var rules = new List<TowerBuildRule>
@@ -574,7 +573,7 @@ public class BlightPlannerTests
 
         BlightPlan plan = BlightPlanner.Build(
             foundations, coverage, rules, 1,
-            new NumVector2(0, 0), null, lane);
+            new NumericsVector2(0, 0), null, lane);
 
         var seismicUpgrades = plan.Steps
             .Where(s => s.TowerType == BlightTowerType.Seismic && s.Action == BlightPlanAction.Upgrade)
@@ -597,10 +596,10 @@ public class BlightPlannerTests
         var lane = CreateChain((0, 0), (10, 0), (20, 0), (30, 0));
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(54, 0), BlightTowerType.Chilling, 1), // built lvl1 — only covers the branch leaf within effective radius
-            new(new NumVector2(60, 5), BlightTowerType.Seismic, 3),  // built max — seismic covered
-            new(new NumVector2(15, 5), BlightTowerType.Chilling),    // unbuilt — would be a duplicate Chilling
-            new(new NumVector2(25, 5), BlightTowerType.Chilling),    // unbuilt
+            new(new NumericsVector2(54, 0), BlightTowerType.Chilling, 1), // built lvl1 — only covers the branch leaf within effective radius
+            new(new NumericsVector2(60, 5), BlightTowerType.Seismic, 3),  // built max — seismic covered
+            new(new NumericsVector2(15, 5), BlightTowerType.Chilling),    // unbuilt — would be a duplicate Chilling
+            new(new NumericsVector2(25, 5), BlightTowerType.Chilling),    // unbuilt
         };
 
         var rules = CoverageRules();
@@ -615,7 +614,7 @@ public class BlightPlannerTests
 
         BlightPlan plan = BlightPlanner.Build(
             foundations, coverage, rules, 1,
-            new NumVector2(0, 0), null, lane);
+            new NumericsVector2(0, 0), null, lane);
 
         int chillBuilds = plan.Steps.Count(s =>
             s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Chilling);
@@ -644,7 +643,7 @@ public class BlightPlannerTests
             .PreferCloseFoundationToPump()
             .Build();
 
-        BlightPlan plan = BuildPlan(lane, foundations, [fireball], pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, [fireball], pump: new NumericsVector2(0, 0));
 
         int fireballBuilds = plan.Steps.Count(s =>
             s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Fireball);
@@ -657,7 +656,7 @@ public class BlightPlannerTests
         var lane = CreateChain((0, 0), (10, 0), (20, 0), (30, 0));
         var foundations = new List<BlightCachedTower>();
         for (int i = 0; i < 60; i++)
-            foundations.Add(new BlightCachedTower(new NumVector2(40 + (i * 5), 10), BlightTowerType.Chilling));
+            foundations.Add(new BlightCachedTower(new NumericsVector2(40 + (i * 5), 10), BlightTowerType.Chilling));
 
         var rules = CoverageRules();
         rules.Add(TowerStrategyBuilder.CreateRule()
@@ -667,7 +666,7 @@ public class BlightPlannerTests
             .AlwaysUpgradeBeforeBuildingNew()
             .Build());
 
-        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumericsVector2(0, 0));
 
         plan.Steps.Count.Should().BeLessThanOrEqualTo(BlightFillPlanner.MaxPlanSteps,
             "the plan must never carry more than the hard cap");
@@ -704,7 +703,7 @@ public class BlightPlannerTests
                 .Build(),
         };
 
-        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumericsVector2(0, 0));
 
         int fireballBuilds = plan.Steps.Count(s =>
             s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Fireball);
@@ -739,7 +738,7 @@ public class BlightPlannerTests
                 .Build(),
         };
 
-        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumericsVector2(0, 0));
 
         int fireballBuilds = plan.Steps.Count(s =>
             s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Fireball);
@@ -749,7 +748,7 @@ public class BlightPlannerTests
     [TestMethod]
     public void TwoRootChainsStartingNearPump_SingleTowerCoversBothAtBaseRadius()
     {
-        var lane = new List<NumVector2>
+        var lane = new List<NumericsVector2>
         {
             new(24, 0), new(34, 0), new(44, 0),     // branch A — +X, base midpoint (29,0) within Chilling's EFFECTIVE radius (30)
             new(-24, 0), new(-34, 0), new(-44, 0),  // branch B — -X, base midpoint (-29,0) within effective radius
@@ -763,7 +762,7 @@ public class BlightPlannerTests
             (-40, 0)); // branch B only
 
         // Branch A = positions 0-2, branch B = positions 3-5 (two separate root chains).
-        BlightPlan plan = BuildPlan(lane, foundations, CoverageRules(), pump: new NumVector2(0, 0),
+        BlightPlan plan = BuildPlan(lane, foundations, CoverageRules(), pump: new NumericsVector2(0, 0),
             parents: [-1, 0, 1, -1, 3, 4]);
 
         int chillBuilds = plan.Steps.Count(s =>
@@ -779,7 +778,7 @@ public class BlightPlannerTests
     [TestMethod]
     public void SingleTowerAtSharedPump_CoversAllBranches()
     {
-        var lane = new List<NumVector2>
+        var lane = new List<NumericsVector2>
         {
             new(5, 0), new(25, 0), new(45, 0),        // branch A — +X
             new(-5, 10), new(-25, 20), new(-45, 30),  // branch B — diagonal
@@ -792,7 +791,7 @@ public class BlightPlannerTests
             (20, -20));// covers branch C
 
         // Branch A = positions 0-2, branch B = positions 3-5, branch C = positions 6-8.
-        BlightPlan plan = BuildPlan(lane, foundations, CoverageRules(), pump: new NumVector2(0, 0),
+        BlightPlan plan = BuildPlan(lane, foundations, CoverageRules(), pump: new NumericsVector2(0, 0),
             parents: [-1, 0, 1, -1, 3, 4, -1, 6, 7]);
 
         int chillBuilds = plan.Steps.Count(s =>
@@ -810,7 +809,7 @@ public class BlightPlannerTests
     [TestMethod]
     public void BranchesBeyondSingleTowerRadius_EachBranchGetsOwnTower()
     {
-        var lane = new List<NumVector2>
+        var lane = new List<NumericsVector2>
         {
             new(20, 0), new(52, 0), new(84, 0),    // branch A — base midpoint (36,0)
             new(-20, 0), new(-52, 0), new(-84, 0), // branch B — base midpoint (-36,0)
@@ -818,7 +817,7 @@ public class BlightPlannerTests
         var foundations = Foundations((0, 0), (0, -4), (40, 0), (-40, 0));
 
         // Branch A = positions 0-2, branch B = positions 3-5 (two separate root chains).
-        BlightPlan plan = BuildPlan(lane, foundations, CoverageRules(), pump: new NumVector2(0, 0),
+        BlightPlan plan = BuildPlan(lane, foundations, CoverageRules(), pump: new NumericsVector2(0, 0),
             parents: [-1, 0, 1, -1, 3, 4]);
 
         int chillBuilds = plan.Steps.Count(s =>
@@ -833,7 +832,7 @@ public class BlightPlannerTests
     [TestMethod]
     public void RootChainStartingBeyondRadius_NotCountedAsBranch()
     {
-        var lane = new List<NumVector2>
+        var lane = new List<NumericsVector2>
         {
             new(5, 0), new(15, 0), new(25, 0), new(35, 0),   // branch A — starts 5 from pump
             new(45, 50), new(55, 50), new(65, 50),           // starts 67 from pump — not a branch
@@ -844,7 +843,7 @@ public class BlightPlannerTests
             (25, 0)); // unused
 
         // Branch A = positions 0-3, far chain B = positions 4-6 (separate root).
-        BlightPlan plan = BuildPlan(lane, foundations, CoverageRules(), pump: new NumVector2(0, 0),
+        BlightPlan plan = BuildPlan(lane, foundations, CoverageRules(), pump: new NumericsVector2(0, 0),
             parents: [-1, 0, 1, 2, -1, 4, 5]);
 
         int chillBuilds = plan.Steps.Count(s =>
@@ -862,16 +861,16 @@ public class BlightPlannerTests
         var lane = CreateChain((0, 0), (10, 0), (20, 0), (30, 0));
         var foundations = Foundations((5, 0), (15, 0), (25, 0));
 
-        var cache = new ConcurrentDictionary<NumVector2, byte>();
+        var cache = new ConcurrentDictionary<NumericsVector2, byte>();
 
         BlightPlan first = BuildPlan(lane, foundations, CoverageRules(),
-            pump: new NumVector2(0, 0), cachedAnchors: cache);
+            pump: new NumericsVector2(0, 0), cachedAnchors: cache);
         first.Steps.Count(s => s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Chilling)
             .Should().Be(1, "initial build detects the branch");
         cache.Should().NotBeEmpty("freshly detected branch anchors are persisted");
 
         BlightPlan second = BuildPlan(lane, foundations, CoverageRules(),
-            pump: new NumVector2(1000, 1000), cachedAnchors: cache);
+            pump: new NumericsVector2(1000, 1000), cachedAnchors: cache);
         second.Steps.Count(s => s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Chilling)
             .Should().Be(1, "cached branch anchors keep branches alive when entities stream out");
     }
@@ -882,10 +881,10 @@ public class BlightPlannerTests
         var lane = CreateChain((0, 0), (10, 0), (20, 0), (30, 0));
         var foundations = Foundations((5, 0), (15, 0), (25, 0));
 
-        var cache = new ConcurrentDictionary<NumVector2, byte> { [new(200, 200)] = 0 };
+        var cache = new ConcurrentDictionary<NumericsVector2, byte> { [new(200, 200)] = 0 };
 
         BlightPlan plan = BuildPlan(lane, foundations, CoverageRules(),
-            pump: new NumVector2(0, 0), cachedAnchors: cache);
+            pump: new NumericsVector2(0, 0), cachedAnchors: cache);
 
         plan.DebugSummary.Should().Contain("2 branches", "the cached branch stays detected");
         plan.DebugSummary.Should().Contain("partial coverage",
@@ -898,10 +897,10 @@ public class BlightPlannerTests
         var lane = CreateChain((200, 200), (210, 200));
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(4, 0), BlightTowerType.Chilling, 3),  // built — reaches cached anchor
-            new(new NumVector2(6, 0), BlightTowerType.Seismic, 3),   // built — reaches cached anchor
-            new(new NumVector2(200, 210), BlightTowerType.Chilling), // unbuilt fill candidate
-            new(new NumVector2(210, 205), BlightTowerType.Chilling), // unbuilt fill candidate
+            new(new NumericsVector2(4, 0), BlightTowerType.Chilling, 3),  // built — reaches cached anchor
+            new(new NumericsVector2(6, 0), BlightTowerType.Seismic, 3),   // built — reaches cached anchor
+            new(new NumericsVector2(200, 210), BlightTowerType.Chilling), // unbuilt fill candidate
+            new(new NumericsVector2(210, 205), BlightTowerType.Chilling), // unbuilt fill candidate
         };
 
         var rules = CoverageRules();
@@ -916,7 +915,7 @@ public class BlightPlannerTests
 
         BlightPlan plan = BlightPlanner.Build(
             foundations, coverage, rules, 1,
-            new NumVector2(0, 0), null, lane, new ConcurrentDictionary<NumVector2, byte> { [new(5, 0)] = 0 });
+            new NumericsVector2(0, 0), null, lane, new ConcurrentDictionary<NumericsVector2, byte> { [new(5, 0)] = 0 });
 
         int fireballBuilds = plan.Steps.Count(s =>
             s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Fireball);
@@ -950,17 +949,17 @@ public class BlightPlannerTests
         var lane = CreateChain((0, 0), (20, 0), (70, 0), (120, 0));
         LaneCoverageResult[] coverage =
         [
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(0, 0)),
-            new(0, true, new NumVector2(10, 0), HasChilling: true, HasSeismic: false),   // base segment — no foundation in range
-            new(1, true, new NumVector2(60, 0), HasChilling: true, HasSeismic: false),   // mid segment
-            new(2, true, new NumVector2(110, 0), HasChilling: true, HasSeismic: false),  // downstream segment
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(0, 0)),
+            new(0, true, new NumericsVector2(10, 0), HasChilling: true, HasSeismic: false),   // base segment — no foundation in range
+            new(1, true, new NumericsVector2(60, 0), HasChilling: true, HasSeismic: false),   // mid segment
+            new(2, true, new NumericsVector2(110, 0), HasChilling: true, HasSeismic: false),  // downstream segment
         ];
 
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(115, 0), BlightTowerType.Chilling), // only reachable from the downstream segment
-            new(new NumVector2(200, 200), BlightTowerType.Chilling),
-            new(new NumVector2(210, 205), BlightTowerType.Chilling),
+            new(new NumericsVector2(115, 0), BlightTowerType.Chilling), // only reachable from the downstream segment
+            new(new NumericsVector2(200, 200), BlightTowerType.Chilling),
+            new(new NumericsVector2(210, 205), BlightTowerType.Chilling),
         };
 
         var rules = CoverageRules();
@@ -976,7 +975,7 @@ public class BlightPlannerTests
 
         BlightPlan plan = BlightPlanner.Build(
             foundations, coverage, rules, 1,
-            new NumVector2(0, 0), null, lane);
+            new NumericsVector2(0, 0), null, lane);
 
         BlightPlanStep seismicBuild = plan.Steps.Single(s =>
             s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Seismic);
@@ -1001,19 +1000,19 @@ public class BlightPlannerTests
         var lane = CreateChain((5, 0), (15, 0), (25, 0), (5, 20), (15, 20));
         LaneCoverageResult[] coverage =
         [
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(5, 0)),
-            new(0, true, new NumVector2(10, 0), HasChilling: true, HasSeismic: true),  // branch A base — fully covered
-            new(1, true, new NumVector2(20, 0), HasChilling: true, HasSeismic: true),  // branch A extension
-            new(BlightLaneTopology.OrphanSentinel, false, new NumVector2(5, 20)),
-            new(3, true, new NumVector2(10, 20), HasChilling: true, HasSeismic: false), // branch B base — seismic unreachable
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(5, 0)),
+            new(0, true, new NumericsVector2(10, 0), HasChilling: true, HasSeismic: true),  // branch A base — fully covered
+            new(1, true, new NumericsVector2(20, 0), HasChilling: true, HasSeismic: true),  // branch A extension
+            new(BlightLaneTopology.OrphanSentinel, false, new NumericsVector2(5, 20)),
+            new(3, true, new NumericsVector2(10, 20), HasChilling: true, HasSeismic: false), // branch B base — seismic unreachable
         ];
 
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(8, 0), BlightTowerType.Chilling, 3),  // built — covers branch A
-            new(new NumVector2(8, 2), BlightTowerType.Seismic, 3),   // built — covers branch A only
-            new(new NumVector2(200, 200), BlightTowerType.Chilling), // unbuilt — too far from branch B
-            new(new NumVector2(210, 205), BlightTowerType.Chilling), // unbuilt — too far from branch B
+            new(new NumericsVector2(8, 0), BlightTowerType.Chilling, 3),  // built — covers branch A
+            new(new NumericsVector2(8, 2), BlightTowerType.Seismic, 3),   // built — covers branch A only
+            new(new NumericsVector2(200, 200), BlightTowerType.Chilling), // unbuilt — too far from branch B
+            new(new NumericsVector2(210, 205), BlightTowerType.Chilling), // unbuilt — too far from branch B
         };
 
         var rules = CoverageRules();
@@ -1025,7 +1024,7 @@ public class BlightPlannerTests
 
         BlightPlan plan = BlightPlanner.Build(
             foundations, coverage, rules, 1,
-            new NumVector2(0, 0), null, lane);
+            new NumericsVector2(0, 0), null, lane);
 
         plan.Steps.Should().Contain(s => s.TowerType == BlightTowerType.Fireball,
             "an unreachable branch is skipped best-effort and does not gate the fill tier");
@@ -1035,7 +1034,7 @@ public class BlightPlannerTests
     [TestMethod]
     public void Fork_NewBranchWithoutSeismic_PlansSeismicOnNewBranch()
     {
-        var lane = new List<NumVector2>
+        var lane = new List<NumericsVector2>
         {
             new(0, 0),   // 0 root (pump)
             new(10, 10), // 1
@@ -1059,9 +1058,9 @@ public class BlightPlannerTests
 
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(20, 20), BlightTowerType.Chilling, 3), // built — covers trunk + fork + both branches (Chilling complete)
-            new(new NumVector2(45, 30), BlightTowerType.Seismic, 3),   // built — covers main branch only
-            new(new NumVector2(30, 45), BlightTowerType.Chilling),     // unbuilt foundation on the new branch
+            new(new NumericsVector2(20, 20), BlightTowerType.Chilling, 3), // built — covers trunk + fork + both branches (Chilling complete)
+            new(new NumericsVector2(45, 30), BlightTowerType.Seismic, 3),   // built — covers main branch only
+            new(new NumericsVector2(30, 45), BlightTowerType.Chilling),     // unbuilt foundation on the new branch
         };
 
         List<TowerBuildRule> rules = CoverageRules();
@@ -1073,7 +1072,7 @@ public class BlightPlannerTests
 
         BlightPlan plan = BlightPlanner.Build(
             foundations, coverage, rules, 1,
-            new NumVector2(0, 0), null, lane);
+            new NumericsVector2(0, 0), null, lane);
 
         plan.Steps.Should().Contain(s =>
             s.Action == BlightPlanAction.Build &&
@@ -1086,7 +1085,7 @@ public class BlightPlannerTests
     [TestMethod]
     public void Fork_NoFoundationReachesBase_DescendsOntoNewBranchForSeismic()
     {
-        var lane = new List<NumVector2>
+        var lane = new List<NumericsVector2>
         {
             new(0, 0),    // 0 root (pump)
             new(10, 10),  // 1
@@ -1111,16 +1110,16 @@ public class BlightPlannerTests
 
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(20, 20), BlightTowerType.Chilling, 3),  // built — trunk (Chilling complete)
-            new(new NumVector2(45, 30), BlightTowerType.Seismic, 3),    // built — covers main branch only
-            new(new NumVector2(30, 110), BlightTowerType.Chilling),     // unbuilt foundation deep on the new branch (> 75 from the base/fork)
+            new(new NumericsVector2(20, 20), BlightTowerType.Chilling, 3),  // built — trunk (Chilling complete)
+            new(new NumericsVector2(45, 30), BlightTowerType.Seismic, 3),    // built — covers main branch only
+            new(new NumericsVector2(30, 110), BlightTowerType.Chilling),     // unbuilt foundation deep on the new branch (> 75 from the base/fork)
         };
 
         List<TowerBuildRule> rules = CoverageRules();
 
         BlightPlan plan = BlightPlanner.Build(
             foundations, coverage, rules, 1,
-            new NumVector2(0, 0), null, lane);
+            new NumericsVector2(0, 0), null, lane);
 
         plan.Steps.Should().Contain(s =>
             s.Action == BlightPlanAction.Build &&
@@ -1133,7 +1132,7 @@ public class BlightPlannerTests
     [TestMethod]
     public void WindingLane_BaseTowerCoversWholeLane_NoDuplicateTower()
     {
-        var lane = new List<NumVector2>
+        var lane = new List<NumericsVector2>
         {
             new(10, 10), // 0 root
             new(40, 10), // 1
@@ -1159,9 +1158,9 @@ public class BlightPlannerTests
 
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(10, 10), BlightTowerType.Chilling, 3), // built — base
-            new(new NumVector2(65, 40), BlightTowerType.Chilling),    // unbuilt — near the far end
-            new(new NumVector2(40, 70), BlightTowerType.Chilling),    // unbuilt
+            new(new NumericsVector2(10, 10), BlightTowerType.Chilling, 3), // built — base
+            new(new NumericsVector2(65, 40), BlightTowerType.Chilling),    // unbuilt — near the far end
+            new(new NumericsVector2(40, 70), BlightTowerType.Chilling),    // unbuilt
         };
 
         List<TowerBuildRule> rules = CoverageRules();
@@ -1173,7 +1172,7 @@ public class BlightPlannerTests
 
         BlightPlan plan = BlightPlanner.Build(
             foundations, coverage, rules, 1,
-            new NumVector2(0, 0), null, lane);
+            new NumericsVector2(0, 0), null, lane);
 
         int chillingBuilds = plan.Steps.Count(s =>
             s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Chilling);
@@ -1186,7 +1185,7 @@ public class BlightPlannerTests
     [TestMethod]
     public void ForkAtPumpRoot_IsOneBranch_NotOnePerArm()
     {
-        var lane = new List<NumVector2>
+        var lane = new List<NumericsVector2>
         {
             new(5, 0),      // 0 root (pump-near)
             new(25, 0),     // 1 arm A
@@ -1213,7 +1212,7 @@ public class BlightPlannerTests
 
         BlightPlan plan = BlightPlanner.Build(
             foundations, coverage, CoverageRules(), 1,
-            new NumVector2(0, 0), null, lane);
+            new NumericsVector2(0, 0), null, lane);
 
         plan.DebugSummary.Should().Contain(" 1 branches,",
             "a lane forking at the pump is ONE branch, not one branch per arm");
@@ -1243,15 +1242,15 @@ public class BlightPlannerTests
 
         List<BlightPlanStep> steps =
         [
-            new(BlightPlanAction.Build, new NumVector2(0, 0), BlightTowerType.Fireball, 1),
-            new(BlightPlanAction.Build, new NumVector2(200, 200), BlightTowerType.Seismic, 1),
-            new(BlightPlanAction.Upgrade, new NumVector2(200, 200), BlightTowerType.Seismic, 2),
-            new(BlightPlanAction.Build, new NumVector2(300, 0), BlightTowerType.Fireball, 1),
+            new(BlightPlanAction.Build, new NumericsVector2(0, 0), BlightTowerType.Fireball, 1),
+            new(BlightPlanAction.Build, new NumericsVector2(200, 200), BlightTowerType.Seismic, 1),
+            new(BlightPlanAction.Upgrade, new NumericsVector2(200, 200), BlightTowerType.Seismic, 2),
+            new(BlightPlanAction.Build, new NumericsVector2(300, 0), BlightTowerType.Fireball, 1),
         ];
 
         List<BlightPlanStep> reordered = BlightPlanner.ReorderStepsByProximity(
             steps,
-            [new NumVector2(200, 200)]);
+            [new NumericsVector2(200, 200)]);
 
         reordered.Should().HaveCount(4);
         int lastCoverage = reordered.FindLastIndex(s => s.TowerType == BlightTowerType.Seismic);
@@ -1268,11 +1267,11 @@ public class BlightPlannerTests
         var lane = CreateChain((0, 0), (10, 0), (20, 0), (30, 0));
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(0, 0), BlightTowerType.Chilling, 3),  // built target tower
-            new(new NumVector2(20, 0), BlightTowerType.Seismic, 3),  // built target tower
-            new(new NumVector2(5, 0), BlightTowerType.Chilling),     // in range of both targets
-            new(new NumVector2(15, 0), BlightTowerType.Chilling),    // in range of the Seismic target
-            new(new NumVector2(100, 100), BlightTowerType.Chilling), // far from every target
+            new(new NumericsVector2(0, 0), BlightTowerType.Chilling, 3),  // built target tower
+            new(new NumericsVector2(20, 0), BlightTowerType.Seismic, 3),  // built target tower
+            new(new NumericsVector2(5, 0), BlightTowerType.Chilling),     // in range of both targets
+            new(new NumericsVector2(15, 0), BlightTowerType.Chilling),    // in range of the Seismic target
+            new(new NumericsVector2(100, 100), BlightTowerType.Chilling), // far from every target
         };
 
         var rules = new List<TowerBuildRule>
@@ -1285,14 +1284,14 @@ public class BlightPlannerTests
                 .Build(),
         };
 
-        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumericsVector2(0, 0));
 
         var empoweringBuilds = plan.Steps
             .Where(s => s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Empowering)
             .Select(s => s.FoundationPosition)
             .ToList();
 
-        empoweringBuilds.Should().NotContain(new NumVector2(100, 100),
+        empoweringBuilds.Should().NotContain(new NumericsVector2(100, 100),
             "an Empowering tower must never be placed where it empowers no target tower");
         empoweringBuilds.Should().NotBeEmpty("at least one in-range foundation should be assigned");
     }
@@ -1303,10 +1302,10 @@ public class BlightPlannerTests
         var lane = CreateChain((0, 0), (10, 0), (20, 0), (30, 0));
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(0, 0), BlightTowerType.Chilling, 3),
-            new(new NumVector2(10, 0), BlightTowerType.Seismic, 3),
-            new(new NumVector2(5, 5), BlightTowerType.Chilling),   // covers both targets
-            new(new NumVector2(5, -5), BlightTowerType.Chilling),  // also covers both — must NOT be used
+            new(new NumericsVector2(0, 0), BlightTowerType.Chilling, 3),
+            new(new NumericsVector2(10, 0), BlightTowerType.Seismic, 3),
+            new(new NumericsVector2(5, 5), BlightTowerType.Chilling),   // covers both targets
+            new(new NumericsVector2(5, -5), BlightTowerType.Chilling),  // also covers both — must NOT be used
         };
 
         var rules = new List<TowerBuildRule>
@@ -1319,7 +1318,7 @@ public class BlightPlannerTests
                 .Build(),
         };
 
-        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumericsVector2(0, 0));
 
         var empoweringBuilds = plan.Steps
             .Where(s => s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Empowering)
@@ -1345,7 +1344,7 @@ public class BlightPlannerTests
                 .Build(),
         };
 
-        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumericsVector2(0, 0));
 
         plan.Steps.Should().NotContain(s => s.TowerType == BlightTowerType.Empowering,
             "with no Seismic/Chilling towers to empower, no Empowering tower may be planned");
@@ -1357,11 +1356,11 @@ public class BlightPlannerTests
         var lane = CreateChain((0, 0), (10, 0), (20, 0), (30, 0));
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(0, 0), BlightTowerType.Chilling, 3),
-            new(new NumVector2(20, 0), BlightTowerType.Seismic, 3),
-            new(new NumVector2(5, 0), BlightTowerType.Chilling),
-            new(new NumVector2(15, 0), BlightTowerType.Chilling),
-            new(new NumVector2(100, 100), BlightTowerType.Chilling),
+            new(new NumericsVector2(0, 0), BlightTowerType.Chilling, 3),
+            new(new NumericsVector2(20, 0), BlightTowerType.Seismic, 3),
+            new(new NumericsVector2(5, 0), BlightTowerType.Chilling),
+            new(new NumericsVector2(15, 0), BlightTowerType.Chilling),
+            new(new NumericsVector2(100, 100), BlightTowerType.Chilling),
         };
 
         var rules = new List<TowerBuildRule>
@@ -1379,7 +1378,7 @@ public class BlightPlannerTests
                 .Build(),
         };
 
-        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumericsVector2(0, 0));
 
         plan.Steps.Should().Contain(s => s.TowerType == BlightTowerType.Fireball,
             "the normal fill rule must still run alongside the empowering rule");
@@ -1403,12 +1402,12 @@ public class BlightPlannerTests
 
         List<BlightPlanStep> steps =
         [
-            new(BlightPlanAction.Build, new NumVector2(0, 0), BlightTowerType.Fireball, 1),
-            new(BlightPlanAction.Build, new NumVector2(500, 500), BlightTowerType.Fireball, 1),
-            new(BlightPlanAction.Upgrade, new NumVector2(0, 0), BlightTowerType.Fireball, 2),
-            new(BlightPlanAction.Upgrade, new NumVector2(500, 500), BlightTowerType.Fireball, 2),
-            new(BlightPlanAction.Upgrade, new NumVector2(0, 0), BlightTowerType.Fireball, 3),
-            new(BlightPlanAction.Upgrade, new NumVector2(500, 500), BlightTowerType.Fireball, 3),
+            new(BlightPlanAction.Build, new NumericsVector2(0, 0), BlightTowerType.Fireball, 1),
+            new(BlightPlanAction.Build, new NumericsVector2(500, 500), BlightTowerType.Fireball, 1),
+            new(BlightPlanAction.Upgrade, new NumericsVector2(0, 0), BlightTowerType.Fireball, 2),
+            new(BlightPlanAction.Upgrade, new NumericsVector2(500, 500), BlightTowerType.Fireball, 2),
+            new(BlightPlanAction.Upgrade, new NumericsVector2(0, 0), BlightTowerType.Fireball, 3),
+            new(BlightPlanAction.Upgrade, new NumericsVector2(500, 500), BlightTowerType.Fireball, 3),
         ];
 
         List<BlightPlanStep> reordered = BlightPlanner.ReorderStepsByProximity(steps, []);
@@ -1426,14 +1425,14 @@ public class BlightPlannerTests
         var lane = CreateChain((0, 0), (10, 0), (20, 0), (30, 0));
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(0, 0), BlightTowerType.Chilling),
-            new(new NumVector2(10, 0), BlightTowerType.Chilling),
-            new(new NumVector2(20, 0), BlightTowerType.Chilling),
-            new(new NumVector2(30, 0), BlightTowerType.Chilling),
+            new(new NumericsVector2(0, 0), BlightTowerType.Chilling),
+            new(new NumericsVector2(10, 0), BlightTowerType.Chilling),
+            new(new NumericsVector2(20, 0), BlightTowerType.Chilling),
+            new(new NumericsVector2(30, 0), BlightTowerType.Chilling),
         };
 
         var strategy = new EmpoweredScoutsStrategy();
-        BlightPlan plan = BuildPlan(lane, foundations, [.. strategy.Rules], pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, [.. strategy.Rules], pump: new NumericsVector2(0, 0));
 
         plan.Steps.Should().Contain(s => s.Action == BlightPlanAction.Build && s.TowerType == BlightTowerType.Summoning,
             "coverage scouts are planned first");
@@ -1490,10 +1489,10 @@ public class BlightPlannerTests
         ];
         TowerBuildRule meteor = new ChillingSeismicMeteorStrategy().GetRule(BlightTowerType.Fireball)!.Value;
 
-        BlightPlan plan = BlightLockdownPlanner.Build(towers, lanes, meteor, 1, NumVector2.Zero);
+        BlightPlan plan = BlightLockdownPlanner.Build(towers, lanes, meteor, 1, NumericsVector2.Zero);
 
         plan.Steps.Should().NotBeEmpty();
-        plan.Steps[0].FoundationPosition.Should().Be(new NumVector2(99, 100));
+        plan.Steps[0].FoundationPosition.Should().Be(new NumericsVector2(99, 100));
         plan.Steps[0].TowerType.Should().Be(BlightTowerType.Chilling);
     }
 
@@ -1549,8 +1548,8 @@ public class BlightPlannerTests
                 new(626, 302), new(619, 293), new(614, 285), new(607, 280), new(597, 276), new(589, 276),
                 new(580.5f, 276.5f)], false)
         ];
-        NumVector2 existingFireball = new(613, 298);
-        NumVector2 additionalFireball = new(611, 414);
+        NumericsVector2 existingFireball = new(613, 298);
+        NumericsVector2 additionalFireball = new(611, 414);
         BlightCachedTower[] towers =
         [
             new(new(660, 365), BlightTowerType.Chilling, 3),
@@ -1590,7 +1589,7 @@ public class BlightPlannerTests
         BlightPlan plan = BlightLockdownPlanner.Build(towers, lanes, meteor, 1, new(320, 100), pump: new(100, 100));
 
         plan.Steps.Where(step => step.Action == BlightPlanAction.Build)
-            .Select(step => step.FoundationPosition).Should().Equal(new NumVector2(130, 100), new NumVector2(320, 100));
+            .Select(step => step.FoundationPosition).Should().Equal(new NumericsVector2(130, 100), new NumericsVector2(320, 100));
         plan.Steps.Should().HaveCount(8);
     }
 
@@ -1598,26 +1597,26 @@ public class BlightPlannerTests
     [TestCategory("Regression")]
     public void LockdownIgnoresFinishedBranchesButKeepsUnknownAndSharedRoutes()
     {
-        NumVector2[] starts = [new(100, 100), new(110, 100), new(110, 100), new(110, 100)];
-        NumVector2[] ends = [new(110, 100), new(120, 100), new(120, 110), new(120, 90)];
+        NumericsVector2[] starts = [new(100, 100), new(110, 100), new(110, 100), new(110, 100)];
+        NumericsVector2[] ends = [new(110, 100), new(120, 100), new(120, 110), new(120, 90)];
         int[] states = [3, 3, 2, 0];
         BlightPathwayIcon[] icons = [.. starts.Select((start, i) => new BlightPathwayIcon(i, start, states[i],
             BlightHelpers.GridToWorld(start), BlightHelpers.GridToWorld(ends[i]), i == 0 ? [] : [0]))];
         LaneCoverageResult[] coverage = [new(-2, false, default), new(0, false, default),
             new(0, false, default), new(0, false, default)];
 
-        var lanes = BlightLockdownPlanner.FindLanes(icons, new Dictionary<NumVector2, string>(), coverage, out var damage);
+        var lanes = BlightLockdownPlanner.FindLanes(icons, new Dictionary<NumericsVector2, string>(), coverage, out var damage);
 
         lanes.Should().HaveCount(2, "the finished branch no longer needs towers, but unknown and active branches do");
-        damage.Should().NotContain(new NumVector2(115, 100));
-        damage.Should().Contain(new NumVector2(105, 100), "the shared pump route is still used by live branches");
-        damage.Should().Contain(new NumVector2(115, 105));
-        damage.Should().Contain(point => NumVector2.DistanceSquared(point, new NumVector2(115, 95)) < 0.001f);
+        damage.Should().NotContain(new NumericsVector2(115, 100));
+        damage.Should().Contain(new NumericsVector2(105, 100), "the shared pump route is still used by live branches");
+        damage.Should().Contain(new NumericsVector2(115, 105));
+        damage.Should().Contain(point => NumericsVector2.DistanceSquared(point, new NumericsVector2(115, 95)) < 0.001f);
 
-        NumVector2[] distantStarts = [new(100, 100), new(500, 100)];
+        NumericsVector2[] distantStarts = [new(100, 100), new(500, 100)];
         BlightPathwayIcon[] separate = [.. distantStarts.Select((start, i) => new BlightPathwayIcon(i, start, i == 0 ? 3 : 2,
-            BlightHelpers.GridToWorld(start), BlightHelpers.GridToWorld(start + new NumVector2(10, 0)), []))];
-        var liveLanes = BlightLockdownPlanner.FindLanes(separate, new Dictionary<NumVector2, string>(), [], out var liveDamage);
+            BlightHelpers.GridToWorld(start), BlightHelpers.GridToWorld(start + new NumericsVector2(10, 0)), []))];
+        var liveLanes = BlightLockdownPlanner.FindLanes(separate, new Dictionary<NumericsVector2, string>(), [], out var liveDamage);
         BlightCachedTower[] towers =
         [new(new(100, 100), BlightTowerType.Empowering, 1),
             new(new(500, 100), BlightTowerType.Chilling, 3),
@@ -1626,7 +1625,7 @@ public class BlightPlannerTests
             new(new(503, 100), BlightTowerType.Fireball)];
         TowerBuildRule meteor = new ChillingSeismicMeteorStrategy().GetRule(BlightTowerType.Fireball)!.Value;
         BlightLockdownPlanner.Build(towers, liveLanes, meteor, 1, new(500, 100), damageSegments: liveDamage).Steps
-            .Should().NotContain(step => step.FoundationPosition == new NumVector2(100, 100),
+            .Should().NotContain(step => step.FoundationPosition == new NumericsVector2(100, 100),
                 "an empowering tower supporting only a finished branch must not be upgraded");
     }
 
@@ -1646,21 +1645,21 @@ public class BlightPlannerTests
         BlightPlan plan = BlightLockdownPlanner.Build(towers, lanes, meteor, 1, new(680, 960), pump: new(700, 961));
 
         plan.Steps.Where(step => step.TowerType == BlightTowerType.Fireball).First()
-            .FoundationPosition.Should().Be(new NumVector2(502, 958));
-        plan.Steps.Should().Contain(step => step.Action == BlightPlanAction.Build && step.FoundationPosition == new NumVector2(680, 960));
+            .FoundationPosition.Should().Be(new NumericsVector2(502, 958));
+        plan.Steps.Should().Contain(step => step.Action == BlightPlanAction.Build && step.FoundationPosition == new NumericsVector2(680, 960));
     }
 
     [TestMethod]
     public void LockdownPlansDamageForSecondaryBeamAtAConvergence()
     {
-        NumVector2 junction = new(50, 100);
+        NumericsVector2 junction = new(50, 100);
         BlightPathwayIcon[] icons =
         [
             new(1, new(10, 100), 2, BlightHelpers.GridToWorld(new(10, 100)), BlightHelpers.GridToWorld(junction), []),
             new(2, new(300, 100), 2, BlightHelpers.GridToWorld(new(300, 100)), BlightHelpers.GridToWorld(junction), []),
             new(3, junction, 2, BlightHelpers.GridToWorld(junction), BlightHelpers.GridToWorld(new(60, 100)), [0, 1])
         ];
-        var lanes = BlightLockdownPlanner.FindLanes(icons, new Dictionary<NumVector2, string>(), [], out var damageSegments);
+        var lanes = BlightLockdownPlanner.FindLanes(icons, new Dictionary<NumericsVector2, string>(), [], out var damageSegments);
         BlightCachedTower[] towers =
         [
             new(new(30, 100), BlightTowerType.Chilling, 3),
@@ -1682,14 +1681,14 @@ public class BlightPlannerTests
     [TestMethod]
     public void LockdownMatchesColdPortalToBeamEnd_WithDumpCoordinates()
     {
-        System.Numerics.Vector3 join = new(9391.304f, 9228.261f, 0f);
+        NumericsVector3 join = new(9391.304f, 9228.261f, 0f);
         BlightPathwayIcon[] icons =
         [
             new(74, default, 2, join, new(9505.435f, 9255.435f, 0f), [1]),
             new(75, default, 2, new(9315.218f, 9195.652f, 7.8125f), join, []),
             new(76, default, 2, join, new(9380f, 9170f, 0f), [1])
         ];
-        Dictionary<NumVector2, string> portals = new() { [new(874, 851)] = "BlightPortalCold" };
+        Dictionary<NumericsVector2, string> portals = new() { [new(874, 851)] = "BlightPortalCold" };
 
         var lanes = BlightLockdownPlanner.FindLanes(icons, portals, [], out _);
 
@@ -1718,18 +1717,18 @@ public class BlightPlannerTests
             (611.0f, 832.8f), (618.0f, 832.2f), (628.5f, 835.5f), (637.5f, 845.9f),
             (641.5f, 852.6f), (644.5f, 862.5f)]);
 
-        Dictionary<NumVector2, string> portals = new() { [new(632, 805)] = "BlightPortalPhysical" };
+        Dictionary<NumericsVector2, string> portals = new() { [new(632, 805)] = "BlightPortalPhysical" };
         BlightCachedTower[] towers =
         [
-            new(new NumVector2(548, 834), BlightTowerType.Chilling, 3),
-            new(new NumVector2(653, 814), BlightTowerType.Fireball, 2),
-            new(new NumVector2(653, 838), BlightTowerType.Chilling)
+            new(new NumericsVector2(548, 834), BlightTowerType.Chilling, 3),
+            new(new NumericsVector2(653, 814), BlightTowerType.Fireball, 2),
+            new(new NumericsVector2(653, 838), BlightTowerType.Chilling)
         ];
         TowerBuildRule meteor = new ChillingSeismicMeteorStrategy().GetRule(BlightTowerType.Fireball)!.Value;
-        NumVector2[] positions = [.. icons.Select(icon => icon.GridPos)];
+        NumericsVector2[] positions = [.. icons.Select(icon => icon.GridPos)];
         int[] parents = [.. icons.Select(icon => icon.Parents.Length == 0 ? -1 : icon.Parents[0])];
         LaneCoverageResult[] coverage = BlightLaneTopology.ComputeCoverage(positions, static _ => default, parents);
-        List<PumpBranch> branches = BlightBranches.FindPumpBranches(coverage, new NumVector2(530, 852), positions, null);
+        List<PumpBranch> branches = BlightBranches.FindPumpBranches(coverage, new NumericsVector2(530, 852), positions, null);
 
         BlightLockdownPlanner.Build(towers, BlightLockdownPlanner.FindLanes(icons, portals, [], out _), meteor, 1, new(548, 834))
             .Steps.Should().Contain(step => step.Action == BlightPlanAction.Build && step.TowerType == BlightTowerType.Chilling);
@@ -1746,8 +1745,8 @@ public class BlightPlannerTests
         {
             for (int i = 0; i + 1 < points.Length; i++)
             {
-                NumVector2 start = new(points[i].X, points[i].Y);
-                NumVector2 end = new(points[i + 1].X, points[i + 1].Y);
+                NumericsVector2 start = new(points[i].X, points[i].Y);
+                NumericsVector2 end = new(points[i + 1].X, points[i + 1].Y);
                 int index = icons.Count;
                 icons.Add(new BlightPathwayIcon(index, start, 2,
                     BlightHelpers.GridToWorld(start), BlightHelpers.GridToWorld(end), i == 0 ? [] : [index - 1]));
@@ -1760,14 +1759,14 @@ public class BlightPlannerTests
     {
         BlightCachedTower[] towers =
         [
-            new(new NumVector2(325, 100), BlightTowerType.Chilling, 1),
-            new(new NumVector2(305, 100), BlightTowerType.Seismic),
-            new(new NumVector2(350, 100), BlightTowerType.Empowering)
+            new(new NumericsVector2(325, 100), BlightTowerType.Chilling, 1),
+            new(new NumericsVector2(305, 100), BlightTowerType.Seismic),
+            new(new NumericsVector2(350, 100), BlightTowerType.Empowering)
         ];
-        BlightLockdownPlanner.Lane[] lanes = [new([new NumVector2(300, 100)], false)];
+        BlightLockdownPlanner.Lane[] lanes = [new([new NumericsVector2(300, 100)], false)];
         TowerBuildRule meteor = new ChillingSeismicMeteorStrategy().GetRule(BlightTowerType.Fireball)!.Value;
 
-        BlightLockdownPlanner.Build(towers, lanes, meteor, 1, new NumVector2(300, 100))
+        BlightLockdownPlanner.Build(towers, lanes, meteor, 1, new NumericsVector2(300, 100))
             .Steps.Where(step => step.Action == BlightPlanAction.Build).Should().Equal(
                 new BlightPlanStep(BlightPlanAction.Build, towers[1].WorldPosition, BlightTowerType.Seismic, 1),
                 new BlightPlanStep(BlightPlanAction.Build, towers[2].WorldPosition, BlightTowerType.Empowering, 1));
@@ -1777,7 +1776,7 @@ public class BlightPlannerTests
     [TestCategory("Regression")]
     public void RushControlTowers_PreservesGroupOrderAndFinishesStartedTowerFirst()
     {
-        NumVector2 first = new(1, 1), started = new(2, 2), damage = new(3, 3);
+        NumericsVector2 first = new(1, 1), started = new(2, 2), damage = new(3, 3);
         List<BlightPlanStep> steps =
         [
             new(BlightPlanAction.Build, first, BlightTowerType.Chilling, 1),
@@ -1786,7 +1785,7 @@ public class BlightPlannerTests
             new(BlightPlanAction.Upgrade, first, BlightTowerType.Chilling, 2),
             new(BlightPlanAction.Upgrade, started, BlightTowerType.Seismic, 3)
         ];
-        var method = typeof(BlightLockdownPlanner).GetMethod("RushControlTowers", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        var method = typeof(BlightLockdownPlanner).GetMethod("RushControlTowers", BindingFlags.Static | BindingFlags.NonPublic)!;
 
         var result = (List<BlightPlanStep>)method.Invoke(null, [steps, BlightTowerType.Fireball])!;
 
@@ -1798,12 +1797,12 @@ public class BlightPlannerTests
     {
         BlightCachedTower[] towers =
         [
-            new(new NumVector2(300, 100), BlightTowerType.Chilling),
-            new(new NumVector2(305, 100), BlightTowerType.Seismic),
-            new(new NumVector2(315, 100), BlightTowerType.Empowering),
-            new(new NumVector2(330, 100), BlightTowerType.Fireball)
+            new(new NumericsVector2(300, 100), BlightTowerType.Chilling),
+            new(new NumericsVector2(305, 100), BlightTowerType.Seismic),
+            new(new NumericsVector2(315, 100), BlightTowerType.Empowering),
+            new(new NumericsVector2(330, 100), BlightTowerType.Fireball)
         ];
-        BlightLockdownPlanner.Lane[] lanes = [new([new NumVector2(300, 100)], false)];
+        BlightLockdownPlanner.Lane[] lanes = [new([new NumericsVector2(300, 100)], false)];
         TowerBuildRule meteor = new ChillingSeismicMeteorStrategy().GetRule(BlightTowerType.Fireball)!.Value;
 
         var paid = BlightLockdownPlanner.Build(towers, lanes, meteor, 1, new(300, 100));
@@ -1864,8 +1863,8 @@ public class BlightPlannerTests
         var lane = CreateChain((0, 0), (10, 0), (20, 0), (30, 0));
         var foundations = new List<BlightCachedTower>
         {
-            new(new NumVector2(5, 0), BlightTowerType.Chilling),         // coverage
-            new(new NumVector2(10, 0), BlightTowerType.Empowering, 2),   // existing Empowering lvl 2
+            new(new NumericsVector2(5, 0), BlightTowerType.Chilling),         // coverage
+            new(new NumericsVector2(10, 0), BlightTowerType.Empowering, 2),   // existing Empowering lvl 2
         };
 
         var rules = CoverageRules();
@@ -1876,7 +1875,7 @@ public class BlightPlannerTests
             .AlwaysUpgradeBeforeBuildingNew()
             .Build());
 
-        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumVector2(0, 0));
+        BlightPlan plan = BuildPlan(lane, foundations, rules, pump: new NumericsVector2(0, 0));
 
         var empoweringSteps = plan.Steps
             .Where(s => s.TowerType == BlightTowerType.Empowering)
@@ -1889,12 +1888,12 @@ public class BlightPlannerTests
     }
 
     private static BlightPlan BuildPlan(
-        List<NumVector2> lane,
+        List<NumericsVector2> lane,
         List<BlightCachedTower> foundations,
         List<TowerBuildRule> rules,
-        NumVector2? pump = null,
-        NumVector2? player = null,
-        ConcurrentDictionary<NumVector2, byte>? cachedAnchors = null,
+        NumericsVector2? pump = null,
+        NumericsVector2? player = null,
+        ConcurrentDictionary<NumericsVector2, byte>? cachedAnchors = null,
         IReadOnlyList<int>? parents = null)
     {
         LaneCoverageResult[] coverage = BlightLaneTopology.ComputeCoverage(
@@ -1905,11 +1904,11 @@ public class BlightPlannerTests
 
     private static List<BlightCachedTower> Foundations(params (float X, float Y)[] positions)
         => positions
-            .Select(p => new BlightCachedTower(new NumVector2(p.X, p.Y), BlightTowerType.Chilling))
+            .Select(p => new BlightCachedTower(new NumericsVector2(p.X, p.Y), BlightTowerType.Chilling))
             .ToList();
 
-    private static List<NumVector2> CreateChain(params (float X, float Y)[] points)
-        => points.Select(p => new NumVector2(p.X, p.Y)).ToList();
+    private static List<NumericsVector2> CreateChain(params (float X, float Y)[] points)
+        => points.Select(p => new NumericsVector2(p.X, p.Y)).ToList();
 
     private static int[] ChainParents(int count)
     {

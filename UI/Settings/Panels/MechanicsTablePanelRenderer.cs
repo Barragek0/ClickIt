@@ -8,8 +8,8 @@ namespace ClickIt.UI.Settings.Panels
         private readonly MechanicsEmbeddedSettingsPanelRenderer _embeddedSettingsPanelRenderer = embeddedSettingsPanelRenderer;
         private IReadOnlyList<MechanicToggleTableEntry>? _cachedEntries;
         private IReadOnlyList<MechanicToggleTableEntry>? _visibleEntries;
-        private NumVector2 _basicChestOutlineMin;
-        private NumVector2 _basicChestOutlineMax;
+        private NumericsVector2 _basicChestOutlineMin;
+        private NumericsVector2 _basicChestOutlineMax;
         private readonly List<float> _basicChestSeparators = [];
         private string? _pendingExpandedMechanicsRowId;
         private string? _sharedLayoutAnchorRowId;
@@ -120,7 +120,7 @@ namespace ClickIt.UI.Settings.Panels
             {
                 ImGui.GetWindowDrawList().AddRect(_basicChestOutlineMin, _basicChestOutlineMax, ImGui.GetColorU32(ImGuiCol.TableBorderStrong));
                 foreach (float y in _basicChestSeparators)
-                    ImGui.GetWindowDrawList().AddLine(new NumVector2(_basicChestOutlineMin.X, y), new NumVector2(_basicChestOutlineMax.X, y), ImGui.GetColorU32(ImGuiCol.TableBorderStrong));
+                    ImGui.GetWindowDrawList().AddLine(new NumericsVector2(_basicChestOutlineMin.X, y), new NumericsVector2(_basicChestOutlineMax.X, y), ImGui.GetColorU32(ImGuiCol.TableBorderStrong));
             }
         }
 
@@ -691,10 +691,10 @@ namespace ClickIt.UI.Settings.Panels
             if (!rightColumn)
                 ImGui.Indent(inset);
 
-            NumVector2 position = ImGui.GetCursorScreenPos();
-            NumVector2 padding = ImGui.GetStyle().CellPadding;
-            NumVector2 start = new(position.X - padding.X, position.Y - padding.Y);
-            NumVector2 end = new(position.X + ImGui.GetContentRegionAvail().X - (rightColumn ? inset : 0f) + padding.X,
+            NumericsVector2 position = ImGui.GetCursorScreenPos();
+            NumericsVector2 padding = ImGui.GetStyle().CellPadding;
+            NumericsVector2 start = new(position.X - padding.X, position.Y - padding.Y);
+            NumericsVector2 end = new(position.X + ImGui.GetContentRegionAvail().X - (rightColumn ? inset : 0f) + padding.X,
                 position.Y + ImGui.GetTextLineHeight() + padding.Y);
             ImGui.GetWindowDrawList().AddRectFilled(start, end, ImGui.GetColorU32(new Vector4(0.17f, 0.17f, 0.17f, 1f)));
             if (firstSection)

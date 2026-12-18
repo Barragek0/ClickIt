@@ -46,8 +46,8 @@ namespace ClickIt.Tests.Features.Click
         [TestCategory("Parity")]
         public void Run_RecordsRegularStageBreakdown_WhenHiddenLabelsHaveNoCandidates()
         {
-            var harness = new global::ClickIt.Tests.Behavior.Click.ClickPipelineScenarioFactory.ScenarioHarness(
-                new global::ClickIt.Tests.Behavior.Click.ClickPipelineScenarioFactory.ScenarioConfig { WalkTowardOffscreenLabels = false });
+            var harness = new ClickPipelineScenarioFactory.ScenarioHarness(
+                new ClickPipelineScenarioFactory.ScenarioConfig { WalkTowardOffscreenLabels = false });
             ClickAllocationBreakdown? breakdown = null;
             var stages = new List<int>();
             var engine = CreateEngine(

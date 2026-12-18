@@ -1,4 +1,3 @@
-using System.Collections.Frozen;
 
 namespace ClickIt.Features.Blight.Data;
 

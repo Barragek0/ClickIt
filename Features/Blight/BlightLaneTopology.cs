@@ -11,10 +11,10 @@ internal static class BlightLaneTopology
     internal const float PumpRootRadius = 30f;
 
     internal static LaneCoverageResult[] ComputeCoverage(
-        IReadOnlyList<NumVector2> positions,
-        Func<NumVector2, (bool chilling, bool seismic, bool fireball)> getCoverage,
+        IReadOnlyList<NumericsVector2> positions,
+        Func<NumericsVector2, (bool chilling, bool seismic, bool fireball)> getCoverage,
         IReadOnlyList<int> precomputedParents,
-        Func<NumVector2, (bool empowering, bool shockNova, bool summoning, bool empoweredChilling, bool empoweredSummoning, bool empoweredSeismic)>? getSupportCoverage = null,
+        Func<NumericsVector2, (bool empowering, bool shockNova, bool summoning, bool empoweredChilling, bool empoweredSummoning, bool empoweredSeismic)>? getSupportCoverage = null,
         IReadOnlyList<int[]>? allParents = null)
     {
         int n = positions.Count;
@@ -23,7 +23,7 @@ internal static class BlightLaneTopology
 
         LaneCoverageResult[] results = new LaneCoverageResult[n];
         for (int i = 0; i < n; i++)
-            results[i] = new LaneCoverageResult(OrphanSentinel, false, NumVector2.Zero);
+            results[i] = new LaneCoverageResult(OrphanSentinel, false, NumericsVector2.Zero);
 
         // The parent tree comes straight from the game's beam chains (each segment's pump-ward neighbour), so there is no re-splitting, phantom bridging, or pump-stub removal.  At a convergence junction several beams can end at the SAME point that another starts from (two lanes joining), so an icon can have several pump-ward parents.  We probe EVERY incoming beam's midpoint and OR the flags — a tower on any real beam into the junction protects it — while the primary parent keeps the tree shape for propagation.
         for (int i = 0; i < n; i++)
@@ -36,7 +36,7 @@ internal static class BlightLaneTopology
                 ? allParents[i]
                 : [par];
 
-            NumVector2 midpoint = new(
+            NumericsVector2 midpoint = new(
                 (positions[par].X + positions[i].X) / 2f,
                 (positions[par].Y + positions[i].Y) / 2f);
             bool hc = false, hs = false, hf = false, he = false, hsn = false, hsu = false;
@@ -46,7 +46,7 @@ internal static class BlightLaneTopology
                 int p = incoming[k];
                 if (p < 0)
                     continue;
-                NumVector2 m = new(
+                NumericsVector2 m = new(
                     (positions[p].X + positions[i].X) / 2f,
                     (positions[p].Y + positions[i].Y) / 2f);
                 (bool c, bool s, bool f) = getCoverage(m);
@@ -163,7 +163,7 @@ internal static class BlightLaneTopology
                 int pi = results[i].ParentIndex;
                 if (pi < 0 || pi == i || results[i].IsPumpStub)
                     continue;
-                NumVector2 mi = results[i].Midpoint;
+                NumericsVector2 mi = results[i].Midpoint;
                 (int bx, int by) = (
                     (int)MathF.Floor(mi.X / bucketSize),
                     (int)MathF.Floor(mi.Y / bucketSize));
@@ -246,7 +246,7 @@ internal static class BlightLaneTopology
 
         for (int c = 0; c < childRun.Count; c++)
         {
-            NumVector2 cm = coverage[childRun[c]].Midpoint;
+            NumericsVector2 cm = coverage[childRun[c]].Midpoint;
             bool near = false;
             for (int m = 0; m < mainRun.Count; m++)
             {
@@ -292,7 +292,7 @@ internal static class BlightLaneTopology
     internal static bool IsStackedOnRenderedLane(int segment, LaneCoverageResult[] coverage, IReadOnlySet<int> rendered)
     {
         int parent = coverage[segment].ParentIndex;
-        NumVector2 mid = coverage[segment].Midpoint;
+        NumericsVector2 mid = coverage[segment].Midpoint;
         foreach (int r in rendered)
         {
             if (r == segment)
@@ -602,7 +602,7 @@ internal readonly record struct BlightLaneNode(
 internal readonly record struct LaneCoverageResult(
     int ParentIndex,
     bool IsFullyCovered,
-    NumVector2 Midpoint,
+    NumericsVector2 Midpoint,
     bool HasChilling = false,
     bool HasSeismic = false,
     bool HasFireball = false,

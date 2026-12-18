@@ -610,12 +610,12 @@ namespace ClickIt.Tests.Features.Pathfinding
             var service = new PathfindingService();
 
             service.RuntimeState.SetLatestPathState(
-                new System.Collections.Generic.List<PathfindingService.GridPoint>
+                new List<PathfindingService.GridPoint>
             {
                 new PathfindingService.GridPoint(0, 0),
                 new PathfindingService.GridPoint(1, 1)
             },
-                new System.Collections.Generic.List<Vector2>
+                new List<Vector2>
             {
                 new Vector2(10, 10),
                 new Vector2(20, 20)
@@ -636,7 +636,7 @@ namespace ClickIt.Tests.Features.Pathfinding
             var service = new PathfindingService();
 
             service.RuntimeState.SetLatestPathState(
-                new System.Collections.Generic.List<PathfindingService.GridPoint>
+                new List<PathfindingService.GridPoint>
             {
                 new PathfindingService.GridPoint(0, 0),
                 new PathfindingService.GridPoint(1, 0)
@@ -667,7 +667,7 @@ namespace ClickIt.Tests.Features.Pathfinding
             var service = new PathfindingService();
 
             service.RuntimeState.SetLatestPathState(
-                new System.Collections.Generic.List<PathfindingService.GridPoint>
+                new List<PathfindingService.GridPoint>
             {
                 new PathfindingService.GridPoint(0, 0),
                 new PathfindingService.GridPoint(1, 0)
@@ -751,7 +751,7 @@ namespace ClickIt.Tests.Features.Pathfinding
 
         private static T InvokePrivateGridMethod<T>(string methodName, object?[] arguments)
             => (T)typeof(PathGridSearch)
-                .GetMethod(methodName, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!
+                .GetMethod(methodName, BindingFlags.Static | BindingFlags.NonPublic)!
                 .Invoke(null, arguments)!;
     }
 }

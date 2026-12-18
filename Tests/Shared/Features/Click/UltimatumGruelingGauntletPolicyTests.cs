@@ -110,7 +110,7 @@ namespace ClickIt.Tests.Features.Click
         [TestMethod]
         public void TryReadChoiceSaturation_ConvertsConvertibleState()
         {
-            dynamic probe = new System.Dynamic.ExpandoObject();
+            dynamic probe = new ExpandoObject();
             probe.IsSaturated = "true";
 
             bool ok = UltimatumGruelingGauntletPolicy.TryReadChoiceSaturation(probe, out bool isSaturated);

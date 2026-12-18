@@ -20,7 +20,7 @@ namespace ClickIt.Shared.Game
                 return false;
 
             if (!DynamicAccess.TryGetDynamicValue(entity, positionProfile, out object? rawPosition)
-                || rawPosition is not System.Numerics.Vector3 position
+                || rawPosition is not NumericsVector3 position
                 || !DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.Game, out object? rawGame)
                 || !DynamicAccess.TryGetDynamicValue(rawGame, DynamicAccessProfiles.IngameState, out object? rawIngameState)
                 || !DynamicAccess.TryGetDynamicValue(rawIngameState, DynamicAccessProfiles.Camera, out object? rawCamera)

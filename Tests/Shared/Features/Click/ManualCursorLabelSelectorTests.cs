@@ -534,7 +534,7 @@ namespace ClickIt.Tests.Features.Click
         {
             GameController gameController = CreateProjectionGameController(new FakeProjectedPoint { X = 32f, Y = 48f });
             var entity = (EntityProbe)EntityProbeFactory.Create(isValid: true, posX: 1f, posY: 2f, posZ: 3f);
-            entity.BoundsCenterPosNum = new System.Numerics.Vector3(11f, 22f, 33f);
+            entity.BoundsCenterPosNum = new NumericsVector3(11f, 22f, 33f);
 
             bool projected = EntityScreenProjection.TryProjectEntityBoundsCenterScreen(gameController, entity, out Vector2 position);
 
@@ -569,7 +569,7 @@ namespace ClickIt.Tests.Features.Click
             {
                 IsValid = true,
                 Type = (int)EntityType.WorldItem,
-                PosNum = new System.Numerics.Vector3(1f, 2f, 3f)
+                PosNum = new NumericsVector3(1f, 2f, 3f)
             };
 
             bool resolved = InvokeTryResolveCursorNearGroundProjection(selector, item, new Vector2(30f, 30f), Vector2.Zero, out float groundProjectionScore);
@@ -587,7 +587,7 @@ namespace ClickIt.Tests.Features.Click
             {
                 IsValid = true,
                 Type = "monster",
-                PosNum = new System.Numerics.Vector3(1f, 2f, 3f)
+                PosNum = new NumericsVector3(1f, 2f, 3f)
             };
 
             bool resolved = InvokeTryResolveCursorNearGroundProjection(selector, item, new Vector2(30f, 30f), Vector2.Zero, out float groundProjectionScore);
@@ -743,7 +743,7 @@ namespace ClickIt.Tests.Features.Click
 
             public new object? Type { get; set; }
 
-            public new System.Numerics.Vector3 PosNum { get; set; }
+            public new NumericsVector3 PosNum { get; set; }
         }
 
         public sealed class ObjectTypeEntityProbe : Entity
@@ -752,7 +752,7 @@ namespace ClickIt.Tests.Features.Click
 
             public new object? Type { get; set; }
 
-            public new System.Numerics.Vector3 PosNum { get; set; }
+            public new NumericsVector3 PosNum { get; set; }
         }
 
         public sealed class FakeGameControllerShim : GameController
@@ -785,9 +785,9 @@ namespace ClickIt.Tests.Features.Click
 
             public bool ThrowOnProject { get; set; }
 
-            public System.Numerics.Vector3 LastWorldPosition { get; private set; }
+            public NumericsVector3 LastWorldPosition { get; private set; }
 
-            public object? WorldToScreen(System.Numerics.Vector3 position)
+            public object? WorldToScreen(NumericsVector3 position)
             {
                 LastWorldPosition = position;
                 if (ThrowOnProject)

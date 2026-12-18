@@ -65,7 +65,7 @@ namespace ClickIt.Features.Observability.TelemetryProjection
             IList<LabelOnGround>? visibleLabels = gameController?.IngameState?.IngameUi?.ItemsOnGroundLabelsVisible;
             Entity? player = gameController?.Player;
             bool playerValid = player?.IsValid == true;
-            NumVector2 playerPosition = playerValid ? player!.GetClickItGridPosition() : default;
+            NumericsVector2 playerPosition = playerValid ? player!.GetClickItGridPosition() : default;
 
             return new StatusTelemetrySnapshot(
                 GameControllerAvailable: gameController != null,

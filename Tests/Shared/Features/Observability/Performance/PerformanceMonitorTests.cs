@@ -1,4 +1,4 @@
-﻿namespace ClickIt.Tests.Features.Observability.Performance
+namespace ClickIt.Tests.Features.Observability.Performance
 {
     [TestClass]
     public class PerformanceMonitorTests
@@ -39,8 +39,8 @@
         public void SectionBuffers_AreIndependentAndUseTheConfiguredCapacity()
         {
             var method = typeof(PerformanceMonitor).GetMethod("CreateSectionBuffers", BindingFlags.Static | BindingFlags.NonPublic)!;
-            var buffers = (global::ClickIt.Features.Observability.Performance.ExpiringSampleBuffer[])method.Invoke(null, null)!;
-            buffers.Should().HaveCount(global::ClickIt.Shared.Game.DynamicAccess.DlrSectionCount);
+            var buffers = (ExpiringSampleBuffer[])method.Invoke(null, null)!;
+            buffers.Should().HaveCount(DynamicAccess.DlrSectionCount);
             for (int i = 0; i < 61; i++)
                 buffers[1].Record(i);
 
@@ -52,7 +52,7 @@
         [TestCategory("Regression")]
         public void ClickIntervalAverage_UsesOnlyRecordedValidIntervalsAndResets()
         {
-            var tracker = new global::ClickIt.Features.Observability.Performance.ClickActivityTracker();
+            var tracker = new ClickActivityTracker();
             tracker.GetAverageClickInterval().Should().Be(0);
             tracker.RecordClickInterval(100);
             tracker.RecordClickInterval(200);
@@ -68,7 +68,7 @@
         [TestCategory("Boundary")]
         public void ClickIntervalAverage_ExcludesLimitAndKeepsOnlyLastTenValidSamples()
         {
-            var tracker = new global::ClickIt.Features.Observability.Performance.ClickActivityTracker();
+            var tracker = new ClickActivityTracker();
             long time = 1;
             tracker.RecordClickInterval(time);
             for (int i = 0; i < 13; i++)
@@ -85,7 +85,7 @@
         public void StopwatchMath_ElapsedMilliseconds_UsesDotNetMonotonicFrequency()
         {
             long start = Stopwatch.GetTimestamp() - Stopwatch.Frequency;
-            double elapsed = global::ClickIt.Shared.Diagnostics.StopwatchMath.ElapsedMs(start);
+            double elapsed = StopwatchMath.ElapsedMs(start);
             double upperBound = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
 
             elapsed.Should().BeGreaterThanOrEqualTo(1000);

@@ -322,9 +322,9 @@ namespace ClickIt.Tests.Features.Labels.Application
 
         private static void SetLabelAddress(LabelOnGround label, long address)
         {
-            System.Reflection.PropertyInfo addressProperty = typeof(RemoteMemoryObject).GetProperty(
+            PropertyInfo addressProperty = typeof(RemoteMemoryObject).GetProperty(
                 nameof(RemoteMemoryObject.Address),
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!;
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
             addressProperty!.SetValue(label, address);
         }
 
@@ -410,7 +410,7 @@ namespace ClickIt.Tests.Features.Labels.Application
 
             service.GetNextLabelToClick(labels, 0, 10, Accept).Should().BeNull();
             clickable = true;
-            System.Threading.Thread.Sleep(80);
+            Thread.Sleep(80);
             service.GetNextLabelToClick(labels, 0, 10, Accept).Should().BeSameAs(label);
         }
         [TestMethod]

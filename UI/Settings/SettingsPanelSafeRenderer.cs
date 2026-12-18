@@ -39,7 +39,7 @@ namespace ClickIt.UI.Settings
             {
                 _settings.TransientState.UiPersistence.RejectSettingsFrame();
                 _settings.UiState.LastSettingsUiError = $"{panelName}: {ex.GetType().Name}: {ex.Message}";
-                System.Diagnostics.Debug.WriteLine($"[ClickItSettings UI Error] {_settings.UiState.LastSettingsUiError}{Environment.NewLine}{ex}");
+                DiagnosticsDebug.WriteLine($"[ClickItSettings UI Error] {_settings.UiState.LastSettingsUiError}{Environment.NewLine}{ex}");
 
                 _hooks.Separator();
                 _hooks.TextColored(new Vector4(1.0f, 0.4f, 0.4f, 1.0f), "Settings UI error caught");

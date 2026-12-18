@@ -24,8 +24,8 @@ namespace ClickIt.Features.Changelog
             var releasesFound = new List<PublishedRelease>();
             for (int page = 1; ; page++)
             {
-                Newtonsoft.Json.Linq.JToken response = await GetJsonAsync($"releases?per_page=100&page={page}", cancellationToken, MaxListResponseLength);
-                if (response is not Newtonsoft.Json.Linq.JArray array)
+                JToken response = await GetJsonAsync($"releases?per_page=100&page={page}", cancellationToken, MaxListResponseLength);
+                if (response is not JArray array)
                     throw new InvalidDataException("GitHub returned an invalid release list.");
                 releasesFound.AddRange(array.Select(ParseRelease).Where(static release => release != null).Cast<PublishedRelease>());
                 if (array.Count < 100)
@@ -40,12 +40,12 @@ namespace ClickIt.Features.Changelog
                 // GitHub includes changed files only on the first comparison page.
                 // Page two still supplies the ancestry status, including for identical commits.
                 string compare = "compare/" + Uri.EscapeDataString(release.Tag) + "..." + sourceRevision + "?per_page=1&page=2";
-                Newtonsoft.Json.Linq.JToken result;
+                JToken result;
                 try
                 {
                     result = await GetJsonAsync(compare, cancellationToken, MaxListResponseLength);
                 }
-                catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+                catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
                 {
                     // A published release can outlive its Git tag. It cannot match this build.
                     continue;
@@ -57,7 +57,7 @@ namespace ClickIt.Features.Changelog
             return null;
         }
 
-        private async Task<Newtonsoft.Json.Linq.JToken> GetJsonAsync(string relativePath, CancellationToken cancellationToken, int maxLength = 1_048_576)
+        private async Task<JToken> GetJsonAsync(string relativePath, CancellationToken cancellationToken, int maxLength = 1_048_576)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, ApiRoot + relativePath);
             request.Headers.UserAgent.ParseAdd("ClickIt-Changelog");
@@ -81,10 +81,10 @@ namespace ClickIt.Features.Changelog
             {
                 DateParseHandling = DateParseHandling.None
             };
-            return Newtonsoft.Json.Linq.JToken.ReadFrom(jsonReader);
+            return JToken.ReadFrom(jsonReader);
         }
 
-        private static PublishedRelease? ParseRelease(Newtonsoft.Json.Linq.JToken json)
+        private static PublishedRelease? ParseRelease(JToken json)
         {
             if (json.Value<bool>("draft"))
                 return null;

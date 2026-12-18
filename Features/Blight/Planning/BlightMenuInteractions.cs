@@ -47,7 +47,7 @@ internal static class BlightMenuInteractions
     {
         try
         {
-            System.Text.StringBuilder sb = new(256);
+            StringBuilder sb = new(256);
             sb.Append("label=0x").Append(FormatAddress(labelElement));
             sb.Append(" children=").Append(labelElement.ChildCount);
             Element? child0 = labelElement.ChildCount > 0 ? labelElement.GetChildAtIndex(0) : null;
@@ -71,7 +71,7 @@ internal static class BlightMenuInteractions
         catch { return "?"; }
     }
 
-    private static void AppendSlot(System.Text.StringBuilder sb, Element child0, int index, string name)
+    private static void AppendSlot(StringBuilder sb, Element child0, int index, string name)
     {
         try
         {
@@ -85,7 +85,7 @@ internal static class BlightMenuInteractions
         catch { sb.Append(" | ").Append(name).Append("=err"); }
     }
 
-    private static void AppendMenuChildren(System.Text.StringBuilder sb, Element child0, int menuIndex)
+    private static void AppendMenuChildren(StringBuilder sb, Element child0, int menuIndex)
     {
         try
         {
@@ -93,7 +93,7 @@ internal static class BlightMenuInteractions
             Element? menu = child0.GetChildAtIndex(menuIndex);
             if (menu == null) { sb.Append(" | menu=null"); return; }
             sb.Append(" | menu=0x").Append(FormatAddress(menu)).Append(" children=").Append(menu.ChildCount);
-            int count = (int)Math.Min(menu.ChildCount, 12L);
+            int count = (int)SystemMath.Min(menu.ChildCount, 12L);
             for (int i = 0; i < count; i++)
             {
                 try

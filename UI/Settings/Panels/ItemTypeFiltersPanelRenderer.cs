@@ -1,4 +1,4 @@
-﻿namespace ClickIt.UI.Settings.Panels
+namespace ClickIt.UI.Settings.Panels
 {
     internal sealed class ItemTypeFiltersPanelRenderer(ClickItSettings settings)
     {
@@ -45,7 +45,7 @@
             ImGui.Spacing();
         }
 
-        internal (NumVector2 Min, NumVector2 Max) DrawRows(bool embedded)
+        internal (NumericsVector2 Min, NumericsVector2 Max) DrawRows(bool embedded)
         {
             List<CategoryRow> click = [];
             List<CategoryRow> dontClick = [];
@@ -82,8 +82,8 @@
                 }
             }
 
-            NumVector2 min = default;
-            NumVector2 max = default;
+            NumericsVector2 min = default;
+            NumericsVector2 max = default;
             if (expanded is null)
             {
                 if (string.IsNullOrEmpty(settings.UiState.ExpandedItemTypeRowKey))

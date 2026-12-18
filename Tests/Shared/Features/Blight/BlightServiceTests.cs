@@ -14,11 +14,11 @@ public class BlightServiceTests
         RuntimeMemberAccessor.SetRequiredMember(encounter, "_isActive", true);
         object cache = RuntimeMemberAccessor.GetRequiredMemberValue(service, "_cache")!;
         var towers = (List<BlightCachedTower>)RuntimeMemberAccessor.GetRequiredMemberValue(cache, "_knownTowers")!;
-        towers.Add(new BlightCachedTower(new NumVector2(100, 100), BlightTowerType.ShockNova));
+        towers.Add(new BlightCachedTower(new NumericsVector2(100, 100), BlightTowerType.ShockNova));
         var icons = (List<BlightPathwayIcon>)RuntimeMemberAccessor.GetRequiredMemberValue(cache, "_iconPathwaySnapshot")!;
-        icons.Add(new BlightPathwayIcon(1, new NumVector2(100, 100), 1,
-            BlightHelpers.GridToWorld(new NumVector2(100, 100)),
-            BlightHelpers.GridToWorld(new NumVector2(110, 100)), []));
+        icons.Add(new BlightPathwayIcon(1, new NumericsVector2(100, 100), 1,
+            BlightHelpers.GridToWorld(new NumericsVector2(100, 100)),
+            BlightHelpers.GridToWorld(new NumericsVector2(110, 100)), []));
 
         service.RebuildPlan();
 
@@ -53,7 +53,7 @@ public class BlightServiceTests
         service.TryResolveMenuControlPoint(new RectangleF(100, 10, 20, 20), out _).Should().BeFalse();
     }
     private static BlightPlanStep Step(BlightPlanAction action, BlightTowerType type, int targetLevel)
-        => new(action, new NumVector2(5, 5), type, targetLevel);
+        => new(action, new NumericsVector2(5, 5), type, targetLevel);
 
     [TestMethod]
     public void GetStepTargetName_SpecTierUpgrade_ShowsChosenSpecialization()
