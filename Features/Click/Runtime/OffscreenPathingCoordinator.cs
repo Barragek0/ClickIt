@@ -184,6 +184,9 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
             }
 
+            if (!ReadTraversalTarget(context.Target).IsValid && !builtPath)
+                return false;
+
             PathMovementMode movementMode = _runtimeSeam.ReadMovementBindings(_dependencies.GameController, out MovementBindings movementBindings);
             if (movementMode == PathMovementMode.Unreadable)
                 return false;
@@ -222,7 +225,7 @@ namespace ClickIt.Features.Click.Runtime
             Vector2 movementSkillCastPoint = default;
             bool movementSkillUsed = !isSimulacrum && _dependencies.MovementSkills.TryUseMovementSkillForOffscreenPathing(
                 context.TargetPath, targetScreen, builtPath, out movementSkillCastPoint, out movementSkillDebug,
-                () => IsTraversalStillEnabled(requiresGeneralWalkSetting));
+                () => IsTraversalStillEnabled(requiresGeneralWalkSetting) && IsTraversalTargetValid(context.Target));
             if (movementSkillUsed)
             {
                 AddPathfindingStage($"Walk: movement skill cast toward {context.TargetPath}");
@@ -279,7 +282,7 @@ namespace ClickIt.Features.Click.Runtime
             bool clicked = _dependencies.LabelInteraction.PerformMechanicClick(
                 clickPos + new Vector2(window.X, window.Y), interval: IntervalKind.Walk,
                 validateSettledHover: validateSettledHover, clientClickPosition: clickPos,
-                canDispatchClick: () => IsTraversalStillEnabled(requiresGeneralWalkSetting) && existingDispatchCheck?.Invoke() != false);
+                canDispatchClick: () => IsTraversalStillEnabled(requiresGeneralWalkSetting) && IsTraversalTargetValid(context.Target) && existingDispatchCheck?.Invoke() != false);
             AddPathfindingStage(clicked
                 ? $"Walk: click executed ({clickPos.X:F0},{clickPos.Y:F0})"
                 : $"Walk: click REJECTED ({clickPos.X:F0},{clickPos.Y:F0})");
@@ -289,6 +292,10 @@ namespace ClickIt.Features.Click.Runtime
         private bool IsTraversalStillEnabled(bool requiresGeneralWalkSetting)
             => _dependencies.Settings.Enable.Value
                 && (!requiresGeneralWalkSetting || _dependencies.Settings.WalkTowardOffscreenLabels.Value);
+
+        private bool IsTraversalTargetValid(Entity target)
+            => (DynamicAccess.TryReadBool(target, DynamicAccessProfiles.IsValid, out bool valid) && valid)
+                || _dependencies.TraversalTargetResolver?.IsTraversalEntityValid(target) == true;
 
         private bool TryKeyboardPathMovement(OffscreenTraversalTargetContext context, bool builtPath, MovementBindings bindings, bool requiresGeneralWalkSetting)
         {
@@ -303,7 +310,7 @@ namespace ClickIt.Features.Click.Runtime
             {
                 if (_dependencies.IsAutomaticInputActive?.Invoke() == false
                     || !IsTraversalStillEnabled(requiresGeneralWalkSetting)
-                    || !DynamicAccess.TryReadBool(context.Target, DynamicAccessProfiles.IsValid, out bool valid) || !valid
+                    || !IsTraversalTargetValid(context.Target)
                     || !DynamicAccess.TryReadBool(context.Target, DynamicAccessProfiles.IsHidden, out bool hidden) || hidden
                     || (MechanicIds.IsSimulacrumPath(context.TargetPath) && _dependencies.CanApproachSimulacrum?.Invoke(true) != true)
                     || !_dependencies.InputHandler.CanClick(_dependencies.GameController, isRitualActive: EntityHelpers.IsRitualActive(_dependencies.GameController)))
@@ -338,7 +345,7 @@ namespace ClickIt.Features.Click.Runtime
         }
 
         // Position-only walk fallback for blight foundations whose entity has streamed out.
-        public bool TryWalkTowardGridPosition(NumVector2 gridPos, RectangleF? blightRegion = null)
+        public bool TryWalkTowardGridPosition(NumericsVector2 gridPos, RectangleF? blightRegion = null)
         {
             if (_runtimeSeam.ReadMovementBindings(_dependencies.GameController, out _) != PathMovementMode.Click)
                 return false;
@@ -365,7 +372,7 @@ namespace ClickIt.Features.Click.Runtime
                 float scale = 1f / PoeMapExtension.WorldToGridConversion;
                 if (gameController.Player == null)
                     return false;
-                NumVector2 raw = camera.WorldToScreen(new System.Numerics.Vector3(
+                NumericsVector2 raw = camera.WorldToScreen(new NumericsVector3(
                     gridPos.X * scale, gridPos.Y * scale, gameController.Player.GetClickItWorldPosition().Z));
                 Vector2 targetScreen = new(raw.X, raw.Y);
                 bool clicked = TryWalkInBlight(targetScreen, "blight-foundation", blightRegion);
@@ -436,11 +443,11 @@ namespace ClickIt.Features.Click.Runtime
                 var playerWorld = playerEntity.GetClickItWorldPosition();
                 float scale = 1f / PoeMapExtension.WorldToGridConversion;
                 Span<Vector2> waypoints = stackalloc Vector2[MaxBlightWalkWaypoints];
-                int count = Math.Min(route.Count - 1, waypoints.Length);
+                int count = SystemMath.Min(route.Count - 1, waypoints.Length);
                 for (int i = 0; i < count; i++)
                 {
                     PathfindingService.GridPoint node = route[i + 1];
-                    NumVector2 screen = camera.WorldToScreen(new System.Numerics.Vector3(
+                    NumericsVector2 screen = camera.WorldToScreen(new NumericsVector3(
                         playerWorld.X + (node.X - playerGrid.X) * scale,
                         playerWorld.Y + (node.Y - playerGrid.Y) * scale,
                         playerWorld.Z));
@@ -559,7 +566,7 @@ namespace ClickIt.Features.Click.Runtime
                     rejection = "Blight walk: ground hover unavailable or Augury object under cursor";
                     return false;
                 }
-                float drift = NumVector2.Distance(camera.WorldToScreen(before), camera.WorldToScreen(controller.Player.GetClickItWorldPosition()));
+                float drift = NumericsVector2.Distance(camera.WorldToScreen(before), camera.WorldToScreen(controller.Player.GetClickItWorldPosition()));
                 // Reserve room for another input frame's worth of drift and re-read the
                 // live icon geometry after the cursor has settled.
                 if (float.IsFinite(drift) && drift <= 100f && isSafeHover(point, hover, drift))
@@ -607,15 +614,15 @@ namespace ClickIt.Features.Click.Runtime
                 // for slight clipping and bounded steps for a distant tower.
                 Vector2 center = new(region.X + region.Width / 2f, region.Y + region.Height / 2f);
                 Vector2 desiredCenter = new(
-                    Math.Clamp(center.X, region.Width / 2f + 24, width - region.Width / 2f - 24),
-                    Math.Clamp(center.Y, region.Height / 2f + 24, height - region.Height / 2f - 24));
+                    SystemMath.Clamp(center.X, region.Width / 2f + 24, width - region.Width / 2f - 24),
+                    SystemMath.Clamp(center.Y, region.Height / 2f + 24, height - region.Height / 2f - 24));
                 Vector2 shift = center - desiredCenter;
                 if (shift.LengthSquared() < 1f)
                     shift = center - new Vector2(width / 2f, height / 2f);
                 if (shift.LengthSquared() >= 1f)
                 {
                     direction = shift;
-                    distance = Math.Clamp(shift.Length() + 32f, 80f, 260f);
+                    distance = SystemMath.Clamp(shift.Length() + 32f, 80f, 260f);
                 }
             }
 
@@ -1229,7 +1236,7 @@ namespace ClickIt.Features.Click.Runtime
 
             bool isValid = reads.IsValid;
             bool isHidden = reads.IsHidden;
-            if (!isValid || isHidden || OffscreenPathingMath.IsEntityHiddenByMinimapIcon(target)
+            if ((!isValid && !IsTraversalTargetValid(target)) || isHidden || OffscreenPathingMath.IsEntityHiddenByMinimapIcon(target)
                 || (MechanicIds.IsUltimatumCursedCurrencyPath(targetPath)
                     && _dependencies.TraversalTargetResolver?.IsEligibleCursedCurrencyWalkTarget(target) != true)
                 || !OffscreenPathingMath.IsEligibleDelveTraversalTarget(target, targetPath))

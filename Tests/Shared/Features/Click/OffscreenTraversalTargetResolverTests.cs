@@ -5,6 +5,21 @@ namespace ClickIt.Tests.Features.Click
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void TraversalValidity_RejectsInvalidEntityWhenWalkingIsDisabled()
+        {
+            var settings = new ClickItSettings();
+            settings.WalkTowardOffscreenLabels.Value = false;
+            var resolver = CreateResolver(settings, new CountingMechanicPrioritySnapshotProvider());
+            var item = (EntityProbe)EntityProbeFactory.Create(
+                path: "Metadata/MiscellaneousObjects/WorldItem", address: 42, isValid: false);
+
+            resolver.IsTraversalEntityValid(item).Should().BeFalse();
+            item.IsValid = true;
+            resolver.IsTraversalEntityValid(item).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void CurrencyTraversal_PrefersTrackedOffscreenObjectAndRechecksState()
         {
             var settings = new ClickItSettings();

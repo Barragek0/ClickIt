@@ -136,7 +136,7 @@ namespace ClickIt.Features.Click.Selection
                 && (entityType == EntityType.AreaTransition || path.Contains("AreaTransition", StringComparison.OrdinalIgnoreCase)))
                 return MechanicClassifier.GetAreaTransitionMechanicId(settings.ClickAreaTransitions.Value, !HostGame.IsPoE2 && settings.ClickLabyrinthTrials.Value, entityType, path) != null;
 
-            IReadOnlyList<LabelOnGround>? labels = _dependencies.VisibleLabelSnapshots.GetCachedLabels();
+            IReadOnlyList<LabelOnGround>? labels = GetTraversalLabels();
             if (labels == null || !DynamicAccess.TryReadEntityAddress(target, out long targetAddress) || targetAddress == 0)
                 return false;
             foreach (LabelOnGround label in labels)
@@ -194,7 +194,7 @@ namespace ClickIt.Features.Click.Selection
             void Consider(Entity? candidate, string? mechanicId)
             {
                 if (candidate == null
-                    || !DynamicAccess.TryReadBool(candidate, DynamicAccessProfiles.IsValid, out bool isValid) || !isValid
+                    || !IsTraversalEntityValid(candidate)
                     || !DynamicAccess.TryReadBool(candidate, DynamicAccessProfiles.IsHidden, out bool isHidden) || isHidden
                     || OffscreenPathingMath.IsEntityHiddenByMinimapIcon(candidate)
                     || string.IsNullOrWhiteSpace(mechanicId)
@@ -349,7 +349,7 @@ namespace ClickIt.Features.Click.Selection
 
         private (Entity? Target, string? MechanicId) ResolveNearestOffscreenLabelBackedTarget(TraversalProbe probe)
         {
-            IReadOnlyList<LabelOnGround>? labels = _dependencies.VisibleLabelSnapshots.GetCachedLabels();
+            IReadOnlyList<LabelOnGround>? labels = GetTraversalLabels();
             if (labels == null || labels.Count == 0)
             {
                 _dependencies.DebugLog?.Invoke("[TraversalResolver] ResolveNearestOffscreenLabelBackedTarget: no cached labels");
@@ -396,7 +396,9 @@ namespace ClickIt.Features.Click.Selection
                 }
                 if (probe.Excludes(entity))
                     continue;
-                if (!TryGetOffscreenCandidateDistance(entity, out float distance))
+                if (!TryGetOffscreenCandidateDistance(entity, out float distance)
+                    && !(IsVisiblePoE2ItemTraversalTarget(label, entity)
+                        && DynamicAccess.TryReadFloat(entity, DynamicAccessProfiles.DistancePlayer, out distance)))
                 {
                     rejectedDistance++;
                     continue;
@@ -591,6 +593,10 @@ namespace ClickIt.Features.Click.Selection
             RectangleF windowArea,
             string mechanicId)
         {
+            if (DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsValid, out bool valid) && !valid
+                && IsVisiblePoE2ItemTraversalTarget(label, entity))
+                return true;
+
             if (!ClickSafetyPolicy.IsWithinSearchRadius(_dependencies.Settings, entity))
                 return true;
 
@@ -622,6 +628,69 @@ namespace ClickIt.Features.Click.Selection
 
         private static string DescribePath(Entity? entity)
             => entity == null ? "null" : DynamicAccess.TryReadString(entity, DynamicAccessProfiles.Path, out string path) ? path : "?";
+
+        private IReadOnlyList<LabelOnGround>? GetTraversalLabels()
+        {
+            IReadOnlyList<LabelOnGround>? cached = _dependencies.VisibleLabelSnapshots.GetCachedLabels();
+            if (!HostGame.IsPoE2 || !_dependencies.Settings.WalkTowardOffscreenLabels.Value || cached == null)
+                return cached;
+            try
+            {
+                IList<LabelOnGround>? visible = _dependencies.GameController.Game.IngameState.IngameUi.ItemsOnGroundLabelsVisible;
+                if (visible == null)
+                    return cached;
+                List<LabelOnGround> result = new(cached);
+                for (int i = 0; i < visible.Count && i < 1000; i++)
+                {
+                    LabelOnGround label = visible[i];
+                    if (DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item) && item != null
+                        && DynamicAccess.TryReadBool(item, DynamicAccessProfiles.IsValid, out bool valid) && !valid
+                        && IsVisiblePoE2ItemTraversalTarget(label, item))
+                        result.Add(label);
+                }
+                return result;
+            }
+            catch { return cached; }
+        }
+
+        private bool IsVisiblePoE2ItemTraversalTarget(LabelOnGround label, Entity entity)
+        {
+            if (!HostGame.IsPoE2 || !_dependencies.Settings.WalkTowardOffscreenLabels.Value
+                || !DynamicAccess.TryReadBool(label, DynamicAccessProfiles.IsVisible, out bool visible) || !visible
+                || !ClickableLabelPolicy.IsLabelElementValid(label)
+                || !DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsHidden, out bool hidden) || hidden
+                || !DynamicAccess.TryGetDynamicValue(entity, DynamicAccessProfiles.Type, out object? type) || type is not EntityType.WorldItem
+                || !DynamicAccess.TryReadFloat(entity, DynamicAccessProfiles.DistancePlayer, out float distance)
+                || !float.IsFinite(distance) || distance <= 0)
+                return false;
+            try
+            {
+                return DynamicAccess.TryGetDynamicValue(label, static value => value.ItemEntityId, out object? id)
+                    && id != null && Convert.ToInt64(id) > 0 && Convert.ToInt64(id) == entity.Id;
+            }
+            catch { return false; }
+        }
+
+        internal bool IsTraversalEntityValid(Entity entity)
+        {
+            if (!DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsValid, out bool valid))
+                return false;
+            if (valid) return true;
+            IReadOnlyList<LabelOnGround>? labels = GetTraversalLabels();
+            if (labels == null || !DynamicAccess.TryReadEntityAddress(entity, out long address) || address == 0)
+                return false;
+            foreach (LabelOnGround label in labels)
+            {
+                if (DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item)
+                    && item != null && DynamicAccess.TryReadEntityAddress(item, out long itemAddress) && itemAddress == address
+                    && IsVisiblePoE2ItemTraversalTarget(label, item)
+                    && _dependencies.LabelInteractionPort.GetMechanicIdForLabel(label) == MechanicIds.Items
+                    && _dependencies.LabelInteraction.CanSelectLabel(label, MechanicIds.Items)
+                    && ShouldContinuePathfindingToLabel(label, item, labels, GameWindowRectResolver.Resolve(_dependencies.GameController), MechanicIds.Items))
+                    return true;
+            }
+            return false;
+        }
 
         private static bool TryGetOffscreenCandidateDistance(Entity entity, out float distance)
         {
