@@ -2183,14 +2183,14 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
-        public void TreasuryDoor_UsesConquerorsSubmenuAndItsOwnSetting()
+        public void TreasuryDoor_UsesConquerorsLabelAndItsOwnSetting()
         {
             const string path = "Metadata/Terrain/Sanctum/Conquerors/TreasureDoor";
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.TreasuryDoors);
-            entry.DisplayName.Should().Be("Treasury");
+            entry.DisplayName.Should().Be("Conquerors");
             entry.GroupId.Should().Be("doors");
-            entry.Subgroup.Should().Be("Conquerors");
+            entry.Node.Should().BeSameAs(settings.ClickTreasuryDoors);
             entry.DefaultEnabled.Should().BeTrue();
             entry.Node.Value.Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
@@ -2218,6 +2218,8 @@ namespace ClickIt.Tests.UI
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbyssDoors);
             entry.GroupId.Should().Be("doors");
+            entry.DisplayName.Should().Be("Abyss");
+            entry.Node.Should().BeSameAs(settings.ClickAbyssDoors);
             entry.Node.Value.Should().BeFalse();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();

@@ -134,17 +134,17 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
-        public void Doors_UsesPlainActionRowsForOtherAndAlvaTemple()
+        public void Doors_UsesPlainActionRowsForVisibleDoorTypes()
         {
             var settings = new ClickItSettings();
             var group = new MechanicToggleGroupEntry("doors", "Doors");
             var entries = settings.GetMechanicTableEntries().Where(entry => entry.GroupId == group.Id
                 && MechanicSettingsVisibility.IsVisible(entry, HostGame.IsPoE2)).ToList();
             var sections = MechanicsTablePanelRenderer.BuildMechanicActionSections(group, entries, "");
-            var plain = sections.Single(section => section.Name.Length == 0).Entries;
-            plain.Select(entry => entry.DisplayName).Should().Equal(HostGame.IsPoE2 ? ["Other"] : new[] { "Other", "Alva Temple" });
-            sections.Where(section => section.Name.Length > 0).Select(section => section.Name)
-                .Should().Equal(HostGame.IsPoE2 ? ["Abyss", "Conquerors"] : Array.Empty<string>());
+            var section = sections.Should().ContainSingle().Which;
+            section.Name.Should().BeEmpty();
+            section.Entries.Select(entry => entry.DisplayName)
+                .Should().Equal(HostGame.IsPoE2 ? ["Abyss", "Conquerors", "Other"] : new[] { "Other", "Alva Temple" });
         }
 
         [DataTestMethod]
