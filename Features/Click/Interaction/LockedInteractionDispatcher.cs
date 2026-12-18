@@ -22,11 +22,13 @@ namespace ClickIt.Features.Click.Interaction
                 && (allowWhenHotkeyInactive || isAutomaticInputActive?.Invoke() != false)
                 && additionalCheck?.Invoke() != false;
 
-        internal bool PerformGuardedClick(Vector2 point, GameController? controller, IntervalKind interval, Func<Element?, bool> validate, bool allowWhenHotkeyInactive, Func<bool>? canDispatchClick = null)
+        internal bool PerformGuardedClick(Vector2 point, GameController? controller, IntervalKind interval, Func<Element?, bool> validate,
+            bool allowWhenHotkeyInactive, Func<bool>? canDispatchClick = null, Func<bool>? finalDispatchCheck = null)
         {
             using (LockManager.AcquireStatic(ElementLock))
                 return isPortalWaiting?.Invoke() != true && _interactionExecutor.PerformClick(point, gameController: controller, allowWhenHotkeyInactive: allowWhenHotkeyInactive, interval: interval, validateSettledHover: validate,
-                    canDispatchClick: () => CanDispatch(controller, allowWhenHotkeyInactive, false, false, false, canDispatchClick));
+                    canDispatchClick: () => CanDispatch(controller, allowWhenHotkeyInactive, false, false, false, canDispatchClick),
+                    finalDispatchCheck: finalDispatchCheck);
         }
 
         internal bool PerformClick(
@@ -59,14 +61,15 @@ namespace ClickIt.Features.Click.Interaction
             bool forceUiHoverVerification = false,
             bool allowWhenHotkeyInactive = false,
             bool avoidCursorMove = false,
-            Func<bool>? canDispatchClick = null)
+            Func<bool>? canDispatchClick = null,
+            Func<bool>? finalDispatchCheck = null)
         {
             using (LockManager.AcquireStatic(ElementLock))
             {
                 if (isPortalWaiting?.Invoke() == true)
                     return false;
                 return _interactionExecutor.PerformClickAndHold(clickPos, expectedElement, controller, forceUiHoverVerification, allowWhenHotkeyInactive, avoidCursorMove,
-                    () => CanDispatch(controller, allowWhenHotkeyInactive, false, false, avoidCursorMove, canDispatchClick));
+                    () => CanDispatch(controller, allowWhenHotkeyInactive, false, false, avoidCursorMove, canDispatchClick), finalDispatchCheck);
             }
         }
     }

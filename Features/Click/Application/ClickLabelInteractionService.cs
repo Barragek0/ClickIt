@@ -92,13 +92,14 @@ namespace ClickIt.Features.Click.Application
             _repeatLabelAreaRevision = area;
         }
 
-        private static bool TryGetLabelIdentity(LabelOnGround label, out (long Label, long Entity) identity)
+        private static bool TryGetLabelIdentity(LabelOnGround label, out (long Label, long Entity) identity, bool requireValidEntity = false)
         {
             identity = default;
             try
             {
                 if (label.Address == 0 || !DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item)
-                    || !DynamicAccess.TryReadEntityAddress(item, out long address) || address == 0)
+                    || !DynamicAccess.TryReadEntityAddress(item, out long address) || address == 0
+                    || (requireValidEntity && (!DynamicAccess.TryReadBool(item, DynamicAccessProfiles.IsValid, out bool valid) || !valid)))
                     return false;
                 identity = (label.Address, address);
                 return true;
@@ -192,7 +193,8 @@ namespace ClickIt.Features.Click.Application
             IntervalKind interval = IntervalKind.Click,
             Func<Element?, bool>? validateSettledHover = null,
             Vector2? clientClickPosition = null,
-            Func<bool>? canDispatchClick = null)
+            Func<bool>? canDispatchClick = null,
+            Func<bool>? finalDispatchCheck = null)
         {
             return _dependencies.ExecuteInteraction(new InteractionExecutionRequest(
                 ClickPosition: clickPos,
@@ -209,7 +211,8 @@ namespace ClickIt.Features.Click.Application
                 Interval: interval,
                 ValidateSettledHover: validateSettledHover,
                 ClientClickPosition: clientClickPosition,
-                CanDispatchClick: canDispatchClick));
+                CanDispatchClick: canDispatchClick,
+                FinalDispatchCheck: finalDispatchCheck));
         }
 
         internal float? TryGetCursorDistanceSquaredToEntity(Entity? entity, Vector2 cursorAbsolute, Vector2 windowTopLeft)
@@ -483,6 +486,7 @@ namespace ClickIt.Features.Click.Application
             int rowIndex = LabelActionButtons.DefaultRowIndex, int? alternateRowIndex = null,
             bool allowWhenHotkeyInactive = false, Func<bool>? canStillClick = null)
         {
+            Func<bool>? labelStillVisible = CreateFinalLabelDispatchCheck(label);
             bool CanContinue() => canStillClick?.Invoke() != false
                 && (!allowWhenHotkeyInactive || _dependencies.CanDispatchManualInput?.Invoke() != false);
             object? root = LabelActionButtons.ReadVisibleLabelRoot(label);
@@ -547,6 +551,10 @@ namespace ClickIt.Features.Click.Application
                     bool sent = ExecuteInteraction(point, button, _dependencies.GameController, useHoldClick: false,
                         allowWhenHotkeyInactive: allowWhenHotkeyInactive,
                         canDispatchClick: CanContinue,
+                        finalDispatchCheck: () => labelStillVisible?.Invoke() != false
+                            && LabelActionButtons.ReadVisibleButton(LabelActionButtons.ReadVisibleLabelRoot(label), row, index) is Element liveButton
+                            && liveButton.Address == address && TryGetActionButtonBounds(liveButton, out RectangleF bounds)
+                            && LabelClickPointSearch.IsPointInsideRect(clientPoint, bounds),
                         validateSettledHover: hover =>
                         {
                             // The dispatcher already gave hover a frame to settle. Allow a
@@ -721,9 +729,12 @@ namespace ClickIt.Features.Click.Application
             => CreateLabelDispatchCheck(label, mechanicId, allLabels)?.Invoke() == true;
 
         internal bool PerformTrackedLabelClick(Vector2 clickPos, LabelOnGround? label, bool forceUiHoverVerification,
-            string? mechanicId, IReadOnlyList<LabelOnGround>? allLabels)
+            string? mechanicId, IReadOnlyList<LabelOnGround>? allLabels, Vector2? clientClickPosition = null)
         {
-            (long Label, long Entity)? identity = label != null && TryGetLabelIdentity(label, out var key) ? key : null;
+            if (label == null)
+                return false;
+
+            (long Label, long Entity)? identity = TryGetLabelIdentity(label, out var key) ? key : null;
             CaptureBlightChestDebug(label, mechanicId: null, reason: "reclick", requireChestMechanic: false);
             Element? expectedElement = DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? rawLabel)
                 ? rawLabel as Element : null;
@@ -733,8 +744,10 @@ namespace ClickIt.Features.Click.Application
                 _dependencies.GameController,
                 useHoldClick: false,
                 forceUiHoverVerification: forceUiHoverVerification,
-                canDispatchClick: CombineDispatchChecks(() => IsRepeatLabelVisible(label), CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
-                    CreateLabelHoverIdentityCheck(label, expectedElement, forceUiHoverVerification))));
+                clientClickPosition: clientClickPosition,
+                canDispatchClick: CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
+                    CreateLabelHoverIdentityCheck(label, expectedElement, forceUiHoverVerification)),
+                finalDispatchCheck: CreateFinalLabelDispatchCheck(label, clientClickPosition));
             if (clicked) RecordLabelClick(identity);
             return clicked;
         }
@@ -752,9 +765,16 @@ namespace ClickIt.Features.Click.Application
             Func<bool>? canDispatchClick = null)
         {
             (long Label, long Entity)? identity = label != null && TryGetLabelIdentity(label, out var key) ? key : null;
-            bool clicked = ExecuteInteraction(clickPos, null, _dependencies.GameController, useHoldClick, allowWhenHotkeyInactive: true,
+            Func<bool>? expeditionCheck = CreateExpeditionActionCheck(label, mechanicId, clientClickPosition);
+            Element? expectedElement = mechanicId == MechanicIds.Items && _dependencies.IsLabelVisibleFresh != null
+                && DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? rawLabel)
+                ? rawLabel as Element : null;
+            bool clicked = ExecuteInteraction(clickPos, expectedElement, _dependencies.GameController, useHoldClick,
+                forceUiHoverVerification: expectedElement != null && OffscreenPathingMath.ShouldForceUiHoverVerificationForLabel(label), allowWhenHotkeyInactive: true,
                 avoidCursorMove: true, clientClickPosition: clientClickPosition,
-                canDispatchClick: CombineDispatchChecks(CreateExpeditionActionCheck(label, mechanicId, clientClickPosition), CombineDispatchChecks(() => IsRepeatLabelVisible(label), CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels), canDispatchClick))));
+                canDispatchClick: CombineDispatchChecks(expeditionCheck, CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels), canDispatchClick)),
+                finalDispatchCheck: CombineDispatchChecks(CreateFinalLabelDispatchCheck(label, expeditionCheck == null ? clientClickPosition : null,
+                    allowGroundProjection: true), expeditionCheck));
             if (clicked) RecordLabelClick(identity);
             return clicked;
         }
@@ -778,6 +798,7 @@ namespace ClickIt.Features.Click.Application
                 ? rawLabel as Element : null;
             if (expedition && expectedElement == null)
                 return false;
+            Func<bool>? expeditionCheck = CreateExpeditionActionCheck(label, mechanicId, clientClickPosition, expectedElement);
             bool forceHoverVerification = OffscreenPathingMath.ShouldForceUiHoverVerificationForLabel(label);
             bool clicked = ExecuteInteraction(
                 clickPos,
@@ -787,13 +808,58 @@ namespace ClickIt.Features.Click.Application
                 forceUiHoverVerification: forceHoverVerification,
                 allowWhenHotkeyInactive: allowWhenHotkeyInactive,
                 clientClickPosition: clientClickPosition,
-                canDispatchClick: CombineDispatchChecks(CreateExpeditionActionCheck(label, mechanicId, clientClickPosition, expectedElement), CombineDispatchChecks(() => IsRepeatLabelVisible(label), CombineDispatchChecks(
+                canDispatchClick: CombineDispatchChecks(expeditionCheck, CombineDispatchChecks(
                     allowWhenHotkeyInactive ? () => _dependencies.CanDispatchManualInput?.Invoke() != false : null,
                     CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
-                        expedition ? null : CreateLabelHoverIdentityCheck(label, expectedElement, forceHoverVerification))))));
+                        expedition ? null : CreateLabelHoverIdentityCheck(label, expectedElement, forceHoverVerification)))),
+                finalDispatchCheck: CombineDispatchChecks(CreateFinalLabelDispatchCheck(label, expedition ? null : clientClickPosition), expeditionCheck));
             if (clicked) RecordLabelClick(identity);
             return clicked;
         }
+
+        private Func<bool>? CreateFinalLabelDispatchCheck(LabelOnGround? label, Vector2? clientPoint = null, bool allowGroundProjection = false)
+        {
+            if (label == null || _dependencies.IsLabelVisibleFresh == null)
+                return null;
+
+            if (!TryGetLabelIdentity(label, out var expectedIdentity)
+                || !TryReadVisibleLabelRect(label, out long expectedElement, out RectangleF initialRect))
+                return static () => false;
+
+            int area = _dependencies.GetAreaRevision?.Invoke() ?? 0;
+            bool mayUseProjection = allowGroundProjection && clientPoint is { } point
+                && !LabelClickPointSearch.IsPointInsideRect(point, initialRect);
+
+            return () => (_dependencies.GetAreaRevision?.Invoke() ?? 0) == area
+                && _dependencies.IsLabelVisibleFresh(label)
+                && TryGetLabelIdentity(label, out var currentIdentity, requireValidEntity: true) && currentIdentity == expectedIdentity
+                && TryReadVisibleLabelRect(label, out long element, out RectangleF currentRect) && element == expectedElement
+                && (!clientPoint.HasValue || LabelClickPointSearch.IsPointInsideRect(clientPoint.Value, currentRect)
+                    || (mayUseProjection && IsNearManualGroundProjection(label, clientPoint.Value)))
+                && (_dependencies.GetAreaRevision?.Invoke() ?? 0) == area;
+        }
+
+        private static bool TryReadVisibleLabelRect(LabelOnGround label, out long elementAddress, out RectangleF rect)
+        {
+            elementAddress = 0;
+            rect = default;
+            try
+            {
+                return DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? value)
+                    && value is Element element && (elementAddress = element.Address) != 0
+                    && DynamicAccess.TryReadBool(element, DynamicAccessProfiles.IsValid, out bool valid) && valid
+                    && DynamicAccess.TryReadBool(element, DynamicAccessProfiles.IsVisible, out bool visible) && visible
+                    && LabelGeometry.TryGetElementRect(element, out rect);
+            }
+            catch { return false; }
+        }
+
+        private bool IsNearManualGroundProjection(LabelOnGround label, Vector2 clientPoint)
+            => DynamicAccess.TryGetLabelItemOnGround(label, out Entity? entity)
+                && DynamicAccess.TryGetDynamicValue(entity, DynamicAccessProfiles.Type, out object? type)
+                && type is EntityType entityType && entityType != EntityType.WorldItem
+                && EntityScreenProjection.TryProjectEntityScreen(_dependencies.GameController, entity, out Vector2 projected)
+                && Vector2.DistanceSquared(projected, clientPoint) <= ManualCursorSelectionMath.GroundProjectionSnapDistancePx * ManualCursorSelectionMath.GroundProjectionSnapDistancePx;
 
         private Func<bool>? CreateExpeditionActionCheck(LabelOnGround? label, string? mechanicId, Vector2? clientPoint, Element? expected = null)
         {

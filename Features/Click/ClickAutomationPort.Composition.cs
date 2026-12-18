@@ -10,9 +10,9 @@ namespace ClickIt.Features.Click
             ClickAutomationSupport.EnsureCursorInsideGameWindowForClick,
             point => ForceRefreshPointIsInClickableArea(point, string.Empty),
             ClickAutomationSupport.DebugLog,
-            (clickPos, element, controller, forceHover, allowInactive, avoidMove, interval, canDispatchClick) =>
+            (clickPos, element, controller, forceHover, allowInactive, avoidMove, interval, canDispatchClick, finalDispatchCheck) =>
                 LockedInteractionDispatcher.PerformClick(clickPos, element, controller, forceHover, allowInactive, avoidMove, interval,
-                    canDispatchClick: canDispatchClick),
+                    canDispatchClick: canDispatchClick, finalDispatchCheck: finalDispatchCheck),
             LockedInteractionDispatcher.PerformHoldClick,
             _performanceMonitor.RecordClickInterval,
             LockedInteractionDispatcher.PerformGuardedClick));

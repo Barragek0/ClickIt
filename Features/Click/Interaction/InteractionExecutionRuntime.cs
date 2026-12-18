@@ -12,16 +12,17 @@ namespace ClickIt.Features.Click.Interaction
         IntervalKind Interval = IntervalKind.Click,
         Func<Element?, bool>? ValidateSettledHover = null,
         Vector2? ClientClickPosition = null,
-        Func<bool>? CanDispatchClick = null);
+        Func<bool>? CanDispatchClick = null,
+        Func<bool>? FinalDispatchCheck = null);
 
     internal readonly record struct InteractionExecutionRuntimeDependencies(
         Func<string, bool> EnsureCursorInsideGameWindowForClick,
         Func<Vector2, bool> IsClickPositionAllowed,
         Action<string> DebugLog,
-        Func<Vector2, Element?, GameController?, bool, bool, bool, IntervalKind, Func<bool>?, bool> PerformLockedClick,
-        Func<Vector2, Element?, GameController?, bool, bool, bool, Func<bool>?, bool> PerformLockedHoldClick,
+        Func<Vector2, Element?, GameController?, bool, bool, bool, IntervalKind, Func<bool>?, Func<bool>?, bool> PerformLockedClick,
+        Func<Vector2, Element?, GameController?, bool, bool, bool, Func<bool>?, Func<bool>?, bool> PerformLockedHoldClick,
         Action RecordClickInterval,
-        Func<Vector2, GameController?, IntervalKind, Func<Element?, bool>, bool, Func<bool>?, bool>? PerformGuardedClick = null,
+        Func<Vector2, GameController?, IntervalKind, Func<Element?, bool>, bool, Func<bool>?, Func<bool>?, bool>? PerformGuardedClick = null,
         Func<SystemDrawingPoint?>? GetCursorPosition = null);
 
     internal interface IInteractionExecutionRuntime
@@ -71,7 +72,7 @@ namespace ClickIt.Features.Click.Interaction
             // Only treat the interaction as executed when the executor actually sent the click — internal rejections must not run the success aftermath.
             bool clicked = request.ValidateSettledHover is { } validate
                 ? !request.UseHoldClick && _dependencies.PerformGuardedClick?.Invoke(
-                    request.ClickPosition, request.Controller, request.Interval, validate, request.AllowWhenHotkeyInactive, canDispatchClick) == true
+                    request.ClickPosition, request.Controller, request.Interval, validate, request.AllowWhenHotkeyInactive, canDispatchClick, request.FinalDispatchCheck) == true
                 : request.UseHoldClick
                 ? _dependencies.PerformLockedHoldClick(
                     request.ClickPosition,
@@ -80,7 +81,8 @@ namespace ClickIt.Features.Click.Interaction
                     request.ForceUiHoverVerification,
                     request.AllowWhenHotkeyInactive,
                     request.AvoidCursorMove,
-                    canDispatchClick)
+                    canDispatchClick,
+                    request.FinalDispatchCheck)
                 : _dependencies.PerformLockedClick(
                     request.ClickPosition,
                     request.ExpectedElement,
@@ -89,7 +91,8 @@ namespace ClickIt.Features.Click.Interaction
                     request.AllowWhenHotkeyInactive,
                     request.AvoidCursorMove,
                     request.Interval,
-                    canDispatchClick);
+                    canDispatchClick,
+                    request.FinalDispatchCheck);
             if (!clicked)
                 return false;
 

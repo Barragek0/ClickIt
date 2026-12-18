@@ -74,6 +74,8 @@ namespace ClickIt.Tests.Shared.TestUtils
 
     public sealed class LabelProbe : LabelOnGround
     {
+        public new bool IsVisible { get; set; }
+
         public new object? Label { get; set; }
 
         public new object? ItemOnGround { get; set; }

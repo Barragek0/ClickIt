@@ -92,9 +92,10 @@ namespace ClickIt.Features.Click.Interaction
             }
 
             Func<bool>? dispatchCheck = validateSettledHover == null && expectedElement != null
-                ? () => canDispatchClick?.Invoke() != false && finalDispatchCheck?.Invoke() != false && IsExpectedHoverCurrent(expectedElement, gameController, forceUiHoverVerification)
+                ? () => canDispatchClick?.Invoke() != false && IsExpectedHoverCurrent(expectedElement, gameController, forceUiHoverVerification) && finalDispatchCheck?.Invoke() != false
                 : finalDispatchCheck == null ? canDispatchClick : () => canDispatchClick?.Invoke() != false && finalDispatchCheck();
-            dispatchCheck = GuardPreparedCursor(dispatchCheck, position, before, avoidCursorMove, allowWhenHotkeyInactive, gameController, allowWhenPaused);
+            dispatchCheck = GuardPreparedCursor(dispatchCheck, position, before, avoidCursorMove, allowWhenHotkeyInactive, gameController, allowWhenPaused,
+                requireCursorCheck: finalDispatchCheck != null);
             Action click = _settings?.LeftHanded?.Value == true ? Mouse.RightClick : Mouse.LeftClick;
             double finalCheckMs = captureTiming ? Stopwatch.GetElapsedTime(finalCheckStart).TotalMilliseconds : 0;
             long dispatchStart = Stopwatch.GetTimestamp();
@@ -139,7 +140,8 @@ namespace ClickIt.Features.Click.Interaction
             bool forceUiHoverVerification = false,
             bool allowWhenHotkeyInactive = false,
             bool avoidCursorMove = false,
-            Func<bool>? canDispatchClick = null)
+            Func<bool>? canDispatchClick = null,
+            Func<bool>? finalDispatchCheck = null)
         {
             if (GameInputSafety.ShouldBlockInput(gameController, _settings) || canDispatchClick?.Invoke() == false)
                 return false;
@@ -176,8 +178,9 @@ namespace ClickIt.Features.Click.Interaction
                     : canDispatchClick;
                 bool rightButton = _settings?.LeftHanded?.Value == true;
                 Action press = rightButton ? Mouse.RightMouseDown : Mouse.LeftMouseDown;
-                if (!DispatchInput(press, GuardPreparedCursor(dispatchCheck, position, before, avoidCursorMove,
-                    allowWhenHotkeyInactive, gameController, allowWhenPaused: false)))
+                Func<bool>? pressCheck = finalDispatchCheck == null ? dispatchCheck : () => dispatchCheck?.Invoke() != false && finalDispatchCheck();
+                if (!DispatchInput(press, GuardPreparedCursor(pressCheck, position, before, avoidCursorMove,
+                    allowWhenHotkeyInactive, gameController, allowWhenPaused: false, requireCursorCheck: finalDispatchCheck != null)))
                     return false;
 
                 try
@@ -427,9 +430,9 @@ namespace ClickIt.Features.Click.Interaction
                 : 0;
 
         private Func<bool>? GuardPreparedCursor(Func<bool>? dispatchCheck, Vector2 position, SystemDrawingPoint before,
-            bool avoidCursorMove, bool allowWhenHotkeyInactive, GameController? gameController, bool allowWhenPaused)
+            bool avoidCursorMove, bool allowWhenHotkeyInactive, GameController? gameController, bool allowWhenPaused, bool requireCursorCheck)
         {
-            if (Mouse.DisableNativeInput || (!_settings.HumaniseMouseMovement.Value && !_settings.RandomiseClickTiming.Value))
+            if (Mouse.DisableNativeInput || (!requireCursorCheck && !_settings.HumaniseMouseMovement.Value && !_settings.RandomiseClickTiming.Value))
                 return dispatchCheck;
 
             Vector2 expected = ResolveClickExecutionPosition(position, avoidCursorMove, before);

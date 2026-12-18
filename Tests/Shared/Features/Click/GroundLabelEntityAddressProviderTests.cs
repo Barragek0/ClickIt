@@ -33,6 +33,9 @@ namespace ClickIt.Tests.Features.Click
             IList<LabelOnGround>? visible = [target];
             var provider = new GroundLabelEntityAddressProvider(() => visible, () => visible);
             provider.IsVisibleLabelFresh(target).Should().BeTrue();
+            ((LabelProbe)target).IsVisible = false;
+            provider.IsVisibleLabelFresh(target).Should().BeFalse();
+            ((LabelProbe)target).IsVisible = true;
             visible = [CreateLabel(CreateItem(0x222), 0x2001)];
             provider.IsVisibleLabelFresh(target).Should().BeFalse();
             visible = [];

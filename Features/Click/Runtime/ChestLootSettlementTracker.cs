@@ -300,7 +300,8 @@ namespace ClickIt.Features.Click.Runtime
                 pendingChestLabel,
                 OffscreenPathingMath.ShouldForceUiHoverVerificationForLabel(pendingChestLabel),
                 state.PendingOpenOriginalMechanicId,
-                allLabels);
+                allLabels,
+                clientClickPosition: clickPos - windowTopLeft);
             _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage(
                 clicked ? "PostChestReclick" : "PostChestReclickRejected",
                 clicked ? "Chest label still visible; reattempted chest click" : "Chest label still visible; chest reclick was rejected",

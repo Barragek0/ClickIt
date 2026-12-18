@@ -118,7 +118,8 @@ namespace ClickIt.Features.Click.State
                     if (!DynamicAccess.TryGetLabelItemOnGround(current, out Entity? item)
                         || !DynamicAccess.TryReadEntityAddress(item, out long address))
                         return false;
-                    found = address == expectedAddress;
+                    found = address == expectedAddress
+                        && DynamicAccess.TryReadBool(current, DynamicAccessProfiles.IsVisible, out bool visible) && visible;
                     break;
                 }
 

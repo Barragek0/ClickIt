@@ -44,11 +44,13 @@ namespace ClickIt.Tests.Behavior.Click
 
         public sealed class ScenarioLabelElement(RectangleF clientRect, bool isGroundLabel = false) : Element
         {
+            public RectangleF ClientRect { get; set; } = clientRect;
+
             public new bool IsValid { get; set; } = true;
 
             public new bool IsVisible => isGroundLabel || base.IsVisible;
 
-            public override RectangleF GetClientRect() => clientRect;
+            public override RectangleF GetClientRect() => ClientRect;
         }
 
         // A scenario element with a virtual rect; set its Address (IsVisible = address > 0) when it must be treated as visible on screen (e.g. for altar option elements).
@@ -128,7 +130,10 @@ namespace ClickIt.Tests.Behavior.Click
         {
             var label = (LabelProbe)RuntimeHelpers.GetUninitializedObject(typeof(LabelProbe));
             SetLabelAddress(label, address);
-            label.Label = new ScenarioLabelElement(rect, isGroundLabel: true);
+            label.IsVisible = true;
+            var element = new ScenarioLabelElement(rect, isGroundLabel: true);
+            SetElementAddress(element, address + 1);
+            label.Label = element;
             label.ItemOnGround = item;
             return label;
         }
@@ -288,7 +293,7 @@ namespace ClickIt.Tests.Behavior.Click
                     IsInsideWindowInEitherSpace: ClickableArea,
                     ExecuteInteraction: request =>
                     {
-                        if (request.CanDispatchClick?.Invoke() == false)
+                        if (request.CanDispatchClick?.Invoke() == false || request.FinalDispatchCheck?.Invoke() == false)
                             return false;
                         InteractionsExecuted++;
                         LastClickPosition = request.ClickPosition;

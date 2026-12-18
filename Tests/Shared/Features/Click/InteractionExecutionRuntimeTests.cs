@@ -3,6 +3,40 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class InteractionExecutionRuntimeTests
     {
+        [DataTestMethod]
+        [DataRow(0)]
+        [DataRow(1)]
+        [DataRow(2)]
+        [TestCategory("Regression")]
+        public void Execute_ForwardsFinalCheckToClickHoldAndGuardedDispatch(int mode)
+        {
+            int finalChecks = 0;
+            int intervals = 0;
+            bool ready = true;
+            bool Dispatch(Func<bool>? final)
+            {
+                ready = false;
+                return final?.Invoke() == true;
+            }
+
+            var runtime = new InteractionExecutionRuntime(new InteractionExecutionRuntimeDependencies(
+                _ => true, _ => true, _ => { },
+                (_, _, _, _, _, _, _, _, final) => Dispatch(final),
+                (_, _, _, _, _, _, _, final) => Dispatch(final),
+                () => intervals++,
+                PerformGuardedClick: (_, _, _, _, _, _, final) => Dispatch(final)));
+
+            bool clicked = runtime.Execute(new InteractionExecutionRequest(
+                Vector2.Zero, null, null, UseHoldClick: mode == 1, ForceUiHoverVerification: false,
+                AllowWhenHotkeyInactive: false, AvoidCursorMove: false, OutsideWindowLogMessage: "outside",
+                ValidateSettledHover: mode == 2 ? static _ => true : null,
+                FinalDispatchCheck: () => { finalChecks++; return ready; }));
+
+            clicked.Should().BeFalse();
+            finalChecks.Should().Be(1);
+            intervals.Should().Be(0);
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void Execute_GuardedHoverAlsoRechecksDispatchAuthorization()
@@ -11,14 +45,14 @@ namespace ClickIt.Tests.Features.Click
             bool hoverChecked = false;
             var runtime = new InteractionExecutionRuntime(new InteractionExecutionRuntimeDependencies(
                 _ => true, _ => true, _ => { },
+                (_, _, _, _, _, _, _, _, _) => false,
                 (_, _, _, _, _, _, _, _) => false,
-                (_, _, _, _, _, _, _) => false,
                 () => { },
-                PerformGuardedClick: (_, _, _, hover, _, guard) =>
+                PerformGuardedClick: (_, _, _, hover, _, guard, final) =>
                 {
                     hoverChecked = hover(null);
                     enabled = false;
-                    return guard?.Invoke() == true;
+                    return guard?.Invoke() == true && final?.Invoke() != false;
                 }));
 
             bool result = runtime.Execute(new InteractionExecutionRequest(
@@ -40,8 +74,8 @@ namespace ClickIt.Tests.Features.Click
             int intervals = 0;
             var runtime = new InteractionExecutionRuntime(new InteractionExecutionRuntimeDependencies(
                 _ => true, _ => true, _ => { },
-                (_, _, _, _, _, _, _, validate) => validate?.Invoke() == true,
-                (_, _, _, _, _, _, validate) => validate?.Invoke() == true,
+                (_, _, _, _, _, _, _, validate, _) => validate?.Invoke() == true,
+                (_, _, _, _, _, _, validate, _) => validate?.Invoke() == true,
                 () => intervals++, GetCursorPosition: () => new SystemDrawingPoint(450, 360)));
 
             bool executed = runtime.Execute(new InteractionExecutionRequest(
@@ -75,8 +109,8 @@ namespace ClickIt.Tests.Features.Click
                 _ => true,
                 point => point == new Vector2(100, 200),
                 _ => { },
-                (_, _, _, _, _, _, _, validate) => Dispatch(validate),
-                (_, _, _, _, _, _, validate) => Dispatch(validate),
+                (_, _, _, _, _, _, _, validate, _) => Dispatch(validate),
+                (_, _, _, _, _, _, validate, _) => Dispatch(validate),
                 () => intervals++,
                 GetCursorPosition: () => cursor));
             bool executed = runtime.Execute(new InteractionExecutionRequest(
@@ -106,8 +140,8 @@ namespace ClickIt.Tests.Features.Click
 
             var runtime = new InteractionExecutionRuntime(new InteractionExecutionRuntimeDependencies(
                 _ => true, _ => true, _ => { },
-                (_, _, _, _, _, _, _, validate) => Dispatch(validate),
-                (_, _, _, _, _, _, validate) => Dispatch(validate),
+                (_, _, _, _, _, _, _, validate, _) => Dispatch(validate),
+                (_, _, _, _, _, _, validate, _) => Dispatch(validate),
                 () => { }, GetCursorPosition: () => new SystemDrawingPoint(450, 360)));
             bool executed = runtime.Execute(new InteractionExecutionRequest(
                 ClickPosition: new Vector2(450, 360), ExpectedElement: null, Controller: null,
@@ -127,8 +161,8 @@ namespace ClickIt.Tests.Features.Click
             int dispatchCalls = 0;
             var runtime = new InteractionExecutionRuntime(new InteractionExecutionRuntimeDependencies(
                 _ => true, _ => true, _ => { },
+                (_, _, _, _, _, _, _, _, _) => { dispatchCalls++; return true; },
                 (_, _, _, _, _, _, _, _) => { dispatchCalls++; return true; },
-                (_, _, _, _, _, _, _) => { dispatchCalls++; return true; },
                 () => { }, GetCursorPosition: () => cursor));
 
             bool executed = runtime.Execute(new InteractionExecutionRequest(
@@ -149,8 +183,8 @@ namespace ClickIt.Tests.Features.Click
                 _ => true,
                 _ => true,
                 _ => { },
-                (_, _, _, _, _, _, _, _) => false,
-                (_, _, _, _, _, _, validate) =>
+                (_, _, _, _, _, _, _, _, _) => false,
+                (_, _, _, _, _, _, validate, _) =>
                 {
                     validate.Should().NotBeNull();
                     validate!().Should().BeTrue();
@@ -179,8 +213,8 @@ namespace ClickIt.Tests.Features.Click
                 _ => true,
                 point => point == clientPoint && clientPointAllowed,
                 _ => { },
-                (point, _, _, _, _, _, _, _) => { dispatchedPoint = point; return true; },
-                (_, _, _, _, _, _, _) => false,
+                (point, _, _, _, _, _, _, _, _) => { dispatchedPoint = point; return true; },
+                (_, _, _, _, _, _, _, _) => false,
                 () => { }));
 
             bool executed = runtime.Execute(new InteractionExecutionRequest(
@@ -209,8 +243,8 @@ namespace ClickIt.Tests.Features.Click
                 _ => false,
                 _ => true,
                 _ => { },
-                (_, _, _, _, _, _, _, _) => { clickCalls++; return true; },
-                (_, _, _, _, _, _, _) => { holdCalls++; return true; },
+                (_, _, _, _, _, _, _, _, _) => { clickCalls++; return true; },
+                (_, _, _, _, _, _, _, _) => { holdCalls++; return true; },
                 () => intervalCalls++));
 
             bool executed = runtime.Execute(new InteractionExecutionRequest(
@@ -240,8 +274,8 @@ namespace ClickIt.Tests.Features.Click
                 _ => true,
                 _ => true,
                 _ => { },
-                (_, _, _, _, _, _, _, _) => { clickCalls++; return true; },
-                (_, _, _, _, _, _, _) => { holdCalls++; return true; },
+                (_, _, _, _, _, _, _, _, _) => { clickCalls++; return true; },
+                (_, _, _, _, _, _, _, _) => { holdCalls++; return true; },
                 () => intervalCalls++));
 
             bool executed = runtime.Execute(new InteractionExecutionRequest(
@@ -270,8 +304,8 @@ namespace ClickIt.Tests.Features.Click
                 _ => true,
                 _ => true,
                 _ => { },
-                (_, _, _, _, _, _, _, _) => { clickCalls++; return false; },
-                (_, _, _, _, _, _, _) => { return false; },
+                (_, _, _, _, _, _, _, _, _) => { clickCalls++; return false; },
+                (_, _, _, _, _, _, _, _) => { return false; },
                 () => intervalCalls++));
 
             bool executed = runtime.Execute(new InteractionExecutionRequest(
@@ -300,8 +334,8 @@ namespace ClickIt.Tests.Features.Click
                 _ => true,
                 _ => true,
                 _ => { },
-                (_, _, _, _, _, _, _, _) => { clickCalls++; return true; },
-                (_, _, _, _, _, _, _) => { holdCalls++; return true; },
+                (_, _, _, _, _, _, _, _, _) => { clickCalls++; return true; },
+                (_, _, _, _, _, _, _, _) => { holdCalls++; return true; },
                 () => intervalCalls++));
 
             bool executed = runtime.Execute(new InteractionExecutionRequest(
@@ -332,8 +366,8 @@ namespace ClickIt.Tests.Features.Click
                 _ => true,
                 _ => false,
                 message => debugMessage = message,
-                (_, _, _, _, _, _, _, _) => { clickCalls++; return true; },
-                (_, _, _, _, _, _, _) => { holdCalls++; return true; },
+                (_, _, _, _, _, _, _, _, _) => { clickCalls++; return true; },
+                (_, _, _, _, _, _, _, _) => { holdCalls++; return true; },
                 () => intervalCalls++));
 
             bool executed = runtime.Execute(new InteractionExecutionRequest(
@@ -361,8 +395,8 @@ namespace ClickIt.Tests.Features.Click
                 _ => true,
                 _ => true,
                 _ => { },
-                (_, _, _, _, _, _, interval, _) => { capturedInterval = interval; return true; },
-                (_, _, _, _, _, _, _) => false,
+                (_, _, _, _, _, _, interval, _, _) => { capturedInterval = interval; return true; },
+                (_, _, _, _, _, _, _, _) => false,
                 static () => { }));
 
             bool executed = runtime.Execute(new InteractionExecutionRequest(
@@ -389,8 +423,8 @@ namespace ClickIt.Tests.Features.Click
                 _ => true,
                 _ => true,
                 _ => { },
-                (_, _, _, _, _, _, interval, _) => { capturedInterval = interval; return true; },
-                (_, _, _, _, _, _, _) => false,
+                (_, _, _, _, _, _, interval, _, _) => { capturedInterval = interval; return true; },
+                (_, _, _, _, _, _, _, _) => false,
                 static () => { }));
 
             runtime.Execute(new InteractionExecutionRequest(

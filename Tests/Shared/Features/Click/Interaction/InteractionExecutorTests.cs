@@ -123,11 +123,13 @@ namespace ClickIt.Tests.Features.Click.Interaction
             sent.Should().BeFalse();
         }
 
-        [TestMethod]
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         [TestCategory("Regression")]
-        public void LockedDispatcher_RunsFinalCheckOnceInsideInputDispatch()
+        public void LockedDispatcher_RunsFinalCheckOnceInsideInputDispatch(bool holdClick)
         {
-            var settings = new ClickItSettings();
+            var settings = new ClickItSettings { ClickLabelKey = new HotkeyNodeV2(Keys.F) };
             bool insideDispatch = false;
             int finalChecks = 0;
             var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true,
@@ -135,9 +137,18 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 dispatchInput: action => { insideDispatch = true; action(); insideDispatch = false; return true; });
             var dispatcher = new LockedInteractionDispatcher(executor, _ => true);
 
-            bool result = dispatcher.PerformClick(new Vector2(50, 50), null, UnpausedInputController.Create(),
-                allowWhenHotkeyInactive: true, avoidCursorMove: true,
-                finalDispatchCheck: () => { insideDispatch.Should().BeTrue(); finalChecks++; return false; });
+            bool CheckLabel()
+            {
+                insideDispatch.Should().BeTrue();
+                finalChecks++;
+                return false;
+            }
+
+            bool result = holdClick
+                ? dispatcher.PerformHoldClick(new Vector2(50, 50), null, UnpausedInputController.Create(),
+                    allowWhenHotkeyInactive: true, avoidCursorMove: true, finalDispatchCheck: CheckLabel)
+                : dispatcher.PerformClick(new Vector2(50, 50), null, UnpausedInputController.Create(),
+                    allowWhenHotkeyInactive: true, avoidCursorMove: true, finalDispatchCheck: CheckLabel);
 
             result.Should().BeFalse();
             finalChecks.Should().Be(1);
