@@ -86,6 +86,22 @@ namespace ClickIt.Features.Labels.Inventory
             return true;
         }
 
+        internal bool IsInventoryDefinitelyEmpty(GameController? gameController)
+        {
+            try
+            {
+                (bool found, object? primaryInventory) = _dependencies.TryGetPrimaryServerInventory(gameController);
+                if (!found || primaryInventory == null)
+                    return false;
+                (bool readable, object? collection) = _dependencies.TryGetPrimaryServerInventorySlotItems(primaryInventory);
+                return readable && collection is ICollection slots && slots.Count == 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public void Dispose()
         {
             _inventoryItemsCache.Invalidate();

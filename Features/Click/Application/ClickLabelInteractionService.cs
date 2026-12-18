@@ -147,8 +147,8 @@ namespace ClickIt.Features.Click.Application
             => Volatile.Write(ref _vaalOrbWarningUntil, Environment.TickCount64 + VaalOrbWarningHoldMs);
 
         /// <summary>
-        /// Whether the inventory holds at least one Vaal Orb. Unreadable inventory counts as having one, so a missing
-        /// read never raises a false warning.
+        /// Whether the inventory holds at least one Vaal Orb. An unreadable inventory remains unknown, while a
+        /// readable empty slot collection confirms that no orb is present.
         /// </summary>
         private bool HasVaalOrb()
         {
@@ -166,7 +166,7 @@ namespace ClickIt.Features.Click.Application
             }
 
             if (items.Count == 0)
-                return true;
+                return !inventory.IsInventoryDefinitelyEmpty(_dependencies.GameController);
 
             for (int i = 0; i < items.Count; i++)
             {
@@ -325,26 +325,26 @@ namespace ClickIt.Features.Click.Application
             hub.EnsureSubscribed(_dependencies.GameController);
             if (hub.IceCaveFossils.Count == 0
                 || !DynamicAccess.TryGetLabelItemOnGround(label, out Entity? essence)
-                || !TryGetGridPosition(essence, out NumVector2 essencePosition))
+                || !TryGetGridPosition(essence, out NumericsVector2 essencePosition))
                 return false;
 
             const float radius = 200f;
             foreach (Entity fossil in hub.IceCaveFossils.Snapshot())
             {
-                if (TryGetGridPosition(fossil, out NumVector2 fossilPosition)
-                    && NumVector2.DistanceSquared(essencePosition, fossilPosition) <= radius * radius)
+                if (TryGetGridPosition(fossil, out NumericsVector2 fossilPosition)
+                    && NumericsVector2.DistanceSquared(essencePosition, fossilPosition) <= radius * radius)
                     return true;
             }
 
             return false;
         }
 
-        private static bool TryGetGridPosition(Entity? entity, out NumVector2 position)
+        private static bool TryGetGridPosition(Entity? entity, out NumericsVector2 position)
         {
             position = default;
             if (!DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsValid, out bool valid) || !valid
                 || !DynamicAccess.TryGetDynamicValue(entity, DynamicAccessProfiles.GridPosNum, out object? raw)
-                || raw is not NumVector2 grid || !float.IsFinite(grid.X) || !float.IsFinite(grid.Y))
+                || raw is not NumericsVector2 grid || !float.IsFinite(grid.X) || !float.IsFinite(grid.Y))
                 return false;
 
             position = grid;
@@ -614,12 +614,12 @@ namespace ClickIt.Features.Click.Application
                                             outcome = "game is paused";
                                             return false;
                                         }
-                                        if (!DispatchInput(() => Input.SetCursorPos(new NumVector2(resetPoint.X, resetPoint.Y)), CanContinue))
+                                        if (!DispatchInput(() => Input.SetCursorPos(new NumericsVector2(resetPoint.X, resetPoint.Y)), CanContinue))
                                             return false;
                                         ClickPipelineTiming.Sleep(40);
                                         SystemDrawingPoint movedCursor = Mouse.GetCursorPosition();
                                         if (_dependencies.GameController.Window?.IsForeground() != true || !CanContinue()
-                                            || Math.Abs(movedCursor.X - resetPoint.X) > 2f || Math.Abs(movedCursor.Y - resetPoint.Y) > 2f
+                                            || SystemMath.Abs(movedCursor.X - resetPoint.X) > 2f || SystemMath.Abs(movedCursor.Y - resetPoint.Y) > 2f
                                             || LabelActionButtons.ReadVisibleButton(LabelActionButtons.ReadVisibleLabelRoot(label), row, index)
                                                 is not Element refreshed || refreshed.Address != address
                                             || !TryGetActionButtonBounds(refreshed, out RectangleF refreshedRect)
@@ -633,7 +633,7 @@ namespace ClickIt.Features.Click.Application
                                             outcome = "game is paused";
                                             return false;
                                         }
-                                        if (!DispatchInput(() => Input.SetCursorPos(new NumVector2(point.X, point.Y)), CanContinue))
+                                        if (!DispatchInput(() => Input.SetCursorPos(new NumericsVector2(point.X, point.Y)), CanContinue))
                                             return false;
                                         ClickPipelineTiming.Sleep(60);
                                         deadline = Environment.TickCount64 + 120;
@@ -937,7 +937,7 @@ namespace ClickIt.Features.Click.Application
                     || !MechanicIds.IsDelveAzuriteShardPath(ResolveLabelItemPath(label, explicitPath: null)))))
                 return null;
 
-            System.Numerics.Vector3? initialPosition = null;
+            NumericsVector3? initialPosition = null;
             return () =>
             {
                 if (_dependencies.Settings.ClickAzuriteOnGround?.Value != true
@@ -957,7 +957,7 @@ namespace ClickIt.Features.Click.Application
 
                 // World X/Y can still be changing when the reported force has dropped to zero.
                 if (DynamicAccess.TryGetDynamicValue(item, DynamicAccessProfiles.PosNum, out object? rawPosition)
-                    && rawPosition is System.Numerics.Vector3 position
+                    && rawPosition is NumericsVector3 position
                     && float.IsFinite(position.X) && float.IsFinite(position.Y))
                 {
                     if (initialPosition is { } previous && (previous.X != position.X || previous.Y != position.Y))

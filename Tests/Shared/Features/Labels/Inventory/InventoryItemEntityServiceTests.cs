@@ -4,6 +4,36 @@ namespace ClickIt.Tests.Features.Labels.Inventory
     public class InventoryItemEntityServiceTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void IsInventoryDefinitelyEmpty_RequiresAReadableEmptySlotCollection()
+        {
+            object primary = new();
+            object? slots = Array.Empty<object>();
+            bool inventoryReadable = true;
+            bool slotsReadable = true;
+            using var service = new InventoryItemEntityService(new InventoryItemEntityServiceDependencies(
+                CacheWindowMs: 50,
+                TryGetPrimaryServerInventory: _ => (inventoryReadable, inventoryReadable ? primary : null),
+                TryGetPrimaryServerInventorySlotItems: _ => (slotsReadable, slots),
+                EnumerateObjects: _ => [],
+                TryGetInventoryItemEntityFromEntry: _ => null,
+                ClassifyInventoryItemEntity: _ => (false, string.Empty)));
+
+            service.IsInventoryDefinitelyEmpty(null).Should().BeTrue();
+            slots = new object[] { new object() };
+            service.IsInventoryDefinitelyEmpty(null).Should().BeFalse();
+            slots = Array.Empty<object>();
+            slotsReadable = false;
+            service.IsInventoryDefinitelyEmpty(null).Should().BeFalse();
+            slotsReadable = true;
+            inventoryReadable = false;
+            service.IsInventoryDefinitelyEmpty(null).Should().BeFalse();
+            inventoryReadable = true;
+            slots = new object();
+            service.IsInventoryDefinitelyEmpty(null).Should().BeFalse();
+        }
+
+        [TestMethod]
         public void TryEnumeratePrimaryInventoryItemEntitiesFast_FiltersDuplicatesAndNonInventoryEntries()
         {
             Entity inventoryEntity = CreateEntity(address: 1001);

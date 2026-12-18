@@ -26,6 +26,9 @@ namespace ClickIt.Features.Labels.Inventory
             return items;
         }
 
+        internal bool IsInventoryDefinitelyEmpty(GameController gameController)
+            => _itemEntityService.IsInventoryDefinitelyEmpty(gameController);
+
         public bool ShouldAllowClosedDoorPastMechanic(GameController? gameController)
         {
             bool hasStoneOfPassageInInventory = HasMetadataPathInInventory(gameController);
