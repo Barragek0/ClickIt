@@ -1521,6 +1521,22 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void Ballista_UsesPrisonerArenaMetadataAndItsOwnSetting()
+        {
+            const string path = "Metadata/Terrain/Objects/prisonerbossarenaballista";
+            var settings = new ClickItSettings();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path, type: EntityType.Monster);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Objects/OtherBallista").Should().BeFalse();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.Ballista);
+            settings.ClickBallista.Value = false;
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ExpeditionShatterRemnants_UsesEncounterMetadataAndSetting()
         {
             const string path = "Metadata/Terrain/Expedition2/Expedition2Encounter";

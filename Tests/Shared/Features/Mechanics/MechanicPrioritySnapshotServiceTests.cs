@@ -67,6 +67,7 @@ namespace ClickIt.Tests.Features.Mechanics
         [DataRow(MechanicIds.VaalBeacon, MechanicIds.VaalBeaconChests)]
         [DataRow(MechanicIds.StoneAltar, MechanicIds.PrecursorRelay)]
         [DataRow(MechanicIds.StoneAltar, MechanicIds.RunicSeal)]
+        [DataRow(MechanicIds.StoneAltar, MechanicIds.Ballista)]
         [DataRow(MechanicIds.BasicChests, MechanicIds.SetAblaze)]
         [DataRow(MechanicIds.SettlersCrimsonIron, MechanicIds.LostShipment)]
         [DataRow(MechanicIds.HeistSecureLocker, MechanicIds.HeistDoors)]

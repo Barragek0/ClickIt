@@ -80,6 +80,7 @@ namespace ClickIt.Tests.Core.Settings
         [DataTestMethod]
         [DataRow(MechanicIds.PrecursorRelay, MechanicIds.StoneAltar)]
         [DataRow(MechanicIds.RunicSeal, MechanicIds.StoneAltar)]
+        [DataRow(MechanicIds.Ballista, MechanicIds.StoneAltar)]
         [DataRow(MechanicIds.SetAblaze, MechanicIds.BasicChests)]
         [DataRow(MechanicIds.LostShipment, MechanicIds.SettlersCrimsonIron)]
         [DataRow(MechanicIds.HeistDoors, MechanicIds.HeistSecureLocker)]

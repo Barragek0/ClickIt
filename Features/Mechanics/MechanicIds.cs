@@ -121,6 +121,8 @@ namespace ClickIt.Features.Mechanics
         public const string PrecursorRelayPath = "MiscellaneousObjects/AtlasPointDoodad";
         public const string RunicSeal = "runic-seal";
         public const string RunicSealPath = "Objects/BossChainAnchor_";
+        public const string Ballista = "ballista";
+        public const string BallistaPath = "PrisonerBossArenaBallista";
         public const string ExpeditionBetterCurrencyChests = "expedition-better-currency-chests";
         public const string ExpeditionCurrencyChests = "expedition-currency-chests";
         public const string ExpeditionUniqueChests = "expedition-unique-chests";
