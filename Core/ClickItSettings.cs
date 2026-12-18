@@ -608,6 +608,9 @@ namespace ClickIt
         [SettingsBackendOnly]
         public Dictionary<string, HashSet<string>> ItemTypeBlacklistSubtypeIds { get; set; } = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 
+        [SettingsBackendOnly]
+        public int PoE2EquipmentFilterVersion { get; set; }
+
         [Menu("Corrupt ALL Essences", "Overrides the essence table and attempts to corrupt every eligible essence encounter.", 1, 118)]
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode CorruptAllEssences { get; set; } = new ToggleNode(false);

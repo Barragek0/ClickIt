@@ -2652,11 +2652,97 @@ namespace ClickIt.Tests.UI
             settings.ItemTypeBlacklistSubtypeIds["jewels"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "abyss-jewels", "regular-jewels" };
             SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
             ClickItSettings.TryGetSubtypeDefinitions("weapons", out var weapons).Should().BeTrue();
-            weapons.Select(type => type.Id).Should().Contain("talisman-weapons").And.NotContain("one-hand-axes").And.NotContain("flails");
+            weapons.Select(type => type.Id).Should().Equal(
+                "one-hand-swords", "two-hand-swords", "one-hand-maces", "two-hand-maces",
+                "daggers", "spears", "quarterstaves", "talisman-weapons",
+                "bows", "crossbows", "traps", "wands", "staves", "sceptres");
             ClickItSettings.TryGetSubtypeDefinitions("jewels", out var jewels).Should().BeFalse();
             jewels.Should().BeEmpty();
             settings.ItemTypeBlacklistSubtypeIds["weapons"].Should().Contain("one-hand-axes");
             settings.ItemTypeBlacklistSubtypeIds["jewels"].Should().Contain("abyss-jewels");
+        }
+
+        [DataTestMethod]
+        [DataRow("weapons", "one-hand-swords", "Items/Weapons/OneHandWeapons/OneHandSwords/FourOneHandSword12Endgame")]
+        [DataRow("weapons", "two-hand-swords", "Items/Weapons/TwoHandWeapons/TwoHandSwords/FourTwoHandSword6")]
+        [DataRow("weapons", "one-hand-maces", "Items/Weapons/OneHandWeapons/OneHandMaces/FourOneHandMace1")]
+        [DataRow("weapons", "two-hand-maces", "Items/Weapons/TwoHandWeapons/TwoHandMaces/FourTwoHandMace7Endgame")]
+        [DataRow("weapons", "daggers", "Items/Weapons/OneHandWeapons/Daggers/FourDagger3")]
+        [DataRow("weapons", "spears", "Items/Weapons/OneHandWeapons/OneHandSpears/FourSpear13")]
+        [DataRow("weapons", "quarterstaves", "Items/Weapons/TwoHandWeapons/Staves/FourQuarterstaff1")]
+        [DataRow("weapons", "talisman-weapons", "Items/Weapons/TwoHandWeapons/Talismans/Talisman3Endgame")]
+        [DataRow("weapons", "bows", "Items/Weapons/TwoHandWeapons/Bows/FourBow2")]
+        [DataRow("weapons", "crossbows", "Items/Weapons/TwoHandWeapons/Crossbows/FourCrossbow1")]
+        [DataRow("weapons", "traps", "Items/Weapons/TwoHandWeapons/Traps/FourTrap1")]
+        [DataRow("weapons", "wands", "Items/Weapons/OneHandWeapons/Wands/FourWand5")]
+        [DataRow("weapons", "staves", "Items/Weapons/TwoHandWeapons/Staves/FourStaff1")]
+        [DataRow("weapons", "sceptres", "Items/Weapons/OneHandWeapons/Sceptres/FourSceptre1")]
+        [DataRow("armour", "helmets", "Items/Armours/Helmets/FourHelmetDex2")]
+        [DataRow("armour", "body-armours", "Items/Armours/BodyArmours/FourBodyStr10Endgame")]
+        [DataRow("armour", "gloves", "Items/Armours/Gloves/FourGlovesStr2Endgame")]
+        [DataRow("armour", "boots", "Items/Armours/Boots/FourBootsInt2")]
+        [DataRow("armour", "tower-shields", "Items/Armours/Shields/FourShieldStr1")]
+        [DataRow("armour", "tower-shields", "Items/Armours/Shields/FourShieldStrUnique1")]
+        [DataRow("armour", "targes", "Items/Armours/Shields/FourShieldStrDex1")]
+        [DataRow("armour", "bucklers", "Items/Armours/Shields/FourShieldDex1")]
+        [DataRow("armour", "crest-shields", "Items/Armours/Shields/FourShieldStrInt1")]
+        [DataRow("armour", "foci", "Items/Armours/Focii/FourFocus2")]
+        [TestCategory("Regression")]
+        public void PoE2EquipmentSubtypes_IndependentlyControlMatchingItems(string category, string subtype, string metadata)
+        {
+            string path = "Metadata/" + metadata;
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            var panel = new ItemTypeFiltersPanelRenderer(settings);
+            panel.MoveSubtype(category, subtype, moveToClick: true);
+
+            var (click, dontClick) = settings.GetItemTypeMetadataIdentifiers();
+            WorldItemMetadataPolicy.AllowsItemByCategory(path, string.Empty, null, string.Empty, click, dontClick, isUnique: false, isPoE2: true)
+                .Should().BeTrue();
+
+            panel.MoveSubtype(category, subtype, moveToClick: false);
+            (click, dontClick) = settings.GetItemTypeMetadataIdentifiers();
+            WorldItemMetadataPolicy.AllowsItemByCategory(path, string.Empty, null, string.Empty, click, dontClick, isUnique: false, isPoE2: true)
+                .Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [DataRow(true, true)]
+        [DataRow(false, true)]
+        [DataRow(true, false)]
+        [TestCategory("Regression")]
+        public void PoE2EquipmentSubtypeMigration_PreservesLegacyColumnChoices(bool click, bool allWeapons)
+        {
+            var settings = new ClickItSettings();
+            (click ? settings.ItemTypeBlacklistIds : settings.ItemTypeWhitelistIds).ExceptWith(["armour", "weapons"]);
+            (click ? settings.ItemTypeWhitelistIds : settings.ItemTypeBlacklistIds).UnionWith(["armour", "weapons"]);
+            var subtypes = click ? settings.ItemTypeWhitelistSubtypeIds : settings.ItemTypeBlacklistSubtypeIds;
+            subtypes["armour"] = new(["shields", "foci"], StringComparer.OrdinalIgnoreCase);
+            subtypes["weapons"] = new(["one-hand-maces", "two-hand-maces", "sceptres", "bows", "crossbows", "spears", "wands", "staves", "quarterstaves", "talisman-weapons"], StringComparer.OrdinalIgnoreCase);
+            if (!allWeapons)
+                subtypes["weapons"].Remove("quarterstaves");
+
+            var legacySettings = JObject.Parse(JsonConvert.SerializeObject(settings));
+            legacySettings.Remove(nameof(ClickItSettings.PoE2EquipmentFilterVersion));
+            settings = legacySettings.ToObject<ClickItSettings>()!;
+            subtypes = click ? settings.ItemTypeWhitelistSubtypeIds : settings.ItemTypeBlacklistSubtypeIds;
+
+            subtypes["armour"].Should().BeEquivalentTo(new[] { "shields", "foci", "tower-shields", "targes", "bucklers", "crest-shields" });
+            string[] addedWeapons = ["one-hand-swords", "two-hand-swords", "daggers", "traps"];
+            if (allWeapons)
+                subtypes["weapons"].Should().Contain(addedWeapons);
+            else
+                subtypes["weapons"].Should().NotIntersectWith(addedWeapons).And.NotContain("quarterstaves");
+
+            var panel = new ItemTypeFiltersPanelRenderer(settings);
+            panel.MoveSubtype("armour", "bucklers", moveToClick: !click);
+            panel.MoveSubtype("weapons", "daggers", moveToClick: !click);
+            var reloaded = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(settings))!;
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(reloaded);
+
+            var savedSubtypes = click ? reloaded.ItemTypeWhitelistSubtypeIds : reloaded.ItemTypeBlacklistSubtypeIds;
+            savedSubtypes["armour"].Should().NotContain("bucklers").And.Contain("targes");
+            savedSubtypes["weapons"].Should().NotContain("daggers").And.Contain("one-hand-maces");
         }
 
         [TestMethod]

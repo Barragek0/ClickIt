@@ -39,6 +39,7 @@ namespace ClickIt
                 PoE2UltimatumModifierPriority = [];
                 PoE2IdolSettingsMerged = false;
                 PoE2BasicChestRarityMigrated = false;
+                PoE2EquipmentFilterVersion = 0;
             }
         }
 

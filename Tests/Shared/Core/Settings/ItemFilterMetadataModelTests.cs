@@ -7,7 +7,7 @@ namespace ClickIt.Tests.Core.Settings
         [DataRow(false)]
         [DataRow(true)]
         [TestCategory("Regression")]
-        public void ItemSubtypeCatalog_MatchesOriginalHostFilteringAndOrder(bool isPoE2)
+        public void ItemSubtypeCatalog_FiltersByHostAndKeepsDefaultOrderForOtherCategories(bool isPoE2)
         {
             MethodInfo build = typeof(ClickItSettings).GetMethod("BuildItemSubtypes", BindingFlags.Static | BindingFlags.NonPublic)!;
             var actual = (Dictionary<string, ClickItSettings.ItemSubtypeDefinition[]>)build.Invoke(null, [isPoE2])!;
@@ -18,7 +18,10 @@ namespace ClickIt.Tests.Core.Settings
             actual.Keys.Should().Equal(expected.Keys);
             foreach ((string key, ClickItSettings.ItemSubtypeDefinition[] entries) in expected)
             {
-                actual[key.ToUpperInvariant()].Should().Equal(entries);
+                if (isPoE2 && key == "weapons")
+                    actual[key.ToUpperInvariant()].Should().BeEquivalentTo(entries);
+                else
+                    actual[key.ToUpperInvariant()].Should().Equal(entries);
             }
         }
 

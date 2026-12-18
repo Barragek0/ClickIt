@@ -1276,6 +1276,11 @@ namespace ClickIt.Features.Labels.Classification
                     && !metadataPath.Contains("/QuestItems/", StringComparison.OrdinalIgnoreCase);
             if (specialRule.Equals("poe2-general-currency", StringComparison.OrdinalIgnoreCase))
                 return ItemCategoryCatalog.IsPoE2GeneralCurrency(metadataPath);
+            if (specialRule.Equals("poe2-tower-shields", StringComparison.OrdinalIgnoreCase))
+                return MetadataIdentifierMatcher.ContainsSingle(metadataPath, itemName, "Items/Armours/Shields/")
+                    && !MetadataIdentifierMatcher.ContainsSingle(metadataPath, itemName, "Items/Armours/Shields/FourShieldStrDex")
+                    && !MetadataIdentifierMatcher.ContainsSingle(metadataPath, itemName, "Items/Armours/Shields/FourShieldDex")
+                    && !MetadataIdentifierMatcher.ContainsSingle(metadataPath, itemName, "Items/Armours/Shields/FourShieldStrInt");
             if (specialRule.Equals("poe2-expedition-logbook", StringComparison.OrdinalIgnoreCase))
                 return metadataPath.EndsWith("/Items/Expedition/Expedition2Logbook", StringComparison.OrdinalIgnoreCase);
 

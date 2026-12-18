@@ -29,13 +29,17 @@ namespace ClickIt
                 new("body-armours", "Body Armours", ["Items/Armours/BodyArmours/"]),
                 new("gloves", "Gloves", ["Items/Armours/Gloves/"]),
                 new("boots", "Boots", ["Items/Armours/Boots/"]),
-                new("shields", "Shields", ["Items/Armours/Shields/"]),
+                new("shields", "Shields", ["Items/Armours/Shields/"], ItemCategoryCatalog.Game.PoE1),
+                new("tower-shields", "Tower Shields", ["special:poe2-tower-shields"], ItemCategoryCatalog.Game.PoE2),
+                new("targes", "Targes", ["Items/Armours/Shields/FourShieldStrDex"], ItemCategoryCatalog.Game.PoE2),
+                new("bucklers", "Bucklers", ["Items/Armours/Shields/FourShieldDex"], ItemCategoryCatalog.Game.PoE2),
+                new("crest-shields", "Crest Shields", ["Items/Armours/Shields/FourShieldStrInt"], ItemCategoryCatalog.Game.PoE2),
                 new("foci", "Foci", ["Items/Armours/Focii/"], ItemCategoryCatalog.Game.PoE2)
             ],
             ["weapons"] =
             [
-                new("one-hand-swords", "One-Hand Swords", ["Items/Weapons/OneHandWeapons/OneHandSwords/"], ItemCategoryCatalog.Game.PoE1),
-                new("two-hand-swords", "Two-Hand Swords", ["Items/Weapons/TwoHandWeapons/TwoHandSwords/", "Items/Weapons/TwoHandWeapon/TwoHandSwords/"], ItemCategoryCatalog.Game.PoE1),
+                new("one-hand-swords", "One-Hand Swords", ["Items/Weapons/OneHandWeapons/OneHandSwords/"]),
+                new("two-hand-swords", "Two-Hand Swords", ["Items/Weapons/TwoHandWeapons/TwoHandSwords/", "Items/Weapons/TwoHandWeapon/TwoHandSwords/"]),
                 new("one-hand-axes", "One-Hand Axes", ["Items/Weapons/OneHandWeapons/OneHandAxes/"], ItemCategoryCatalog.Game.PoE1),
                 new("two-hand-axes", "Two-Hand Axes", ["Items/Weapons/TwoHandWeapons/TwoHandAxes/", "Items/Weapons/TwoHandWeapon/TwoHandAxes/"], ItemCategoryCatalog.Game.PoE1),
                 new("one-hand-maces", "One-Hand Maces", ["Items/Weapons/OneHandWeapons/OneHandMaces/"]),
@@ -43,10 +47,11 @@ namespace ClickIt
                 new("two-hand-maces", "Two-Hand Maces", ["Items/Weapons/TwoHandWeapons/TwoHandMaces/", "Items/Weapons/TwoHandWeapon/TwoHandMaces/"]),
                 new("bows", "Bows", ["Items/Weapons/TwoHandWeapons/Bows/", "Items/Weapons/TwoHandWeapon/Bows/"]),
                 new("crossbows", "Crossbows", ["Items/Weapons/TwoHandWeapons/Crossbows/"], ItemCategoryCatalog.Game.PoE2),
+                new("traps", "Traps", ["Items/Weapons/TwoHandWeapons/Traps/"], ItemCategoryCatalog.Game.PoE2),
                 new("spears", "Spears", ["Items/Weapons/OneHandWeapons/OneHandSpears/"], ItemCategoryCatalog.Game.PoE2),
                 new("flails", "Flails", ["Items/Weapons/OneHandWeapons/Flails/"], ItemCategoryCatalog.Game.Unavailable),
                 new("wands", "Wands", ["Items/Weapons/OneHandWeapons/Wands/"]),
-                new("daggers", "Daggers", ["Items/Weapons/OneHandWeapons/Daggers/"], ItemCategoryCatalog.Game.PoE1),
+                new("daggers", "Daggers", ["Items/Weapons/OneHandWeapons/Daggers/"]),
                 new("rune-daggers", "Rune Daggers", ["Items/Weapons/OneHandWeapons/RuneDaggers/"], ItemCategoryCatalog.Game.PoE1),
                 new("claws", "Claws", ["Items/Weapons/OneHandWeapons/Claws/"], ItemCategoryCatalog.Game.PoE1),
                 new("staves", "Staves", ["Items/Weapons/TwoHandWeapons/Staves/", "Items/Weapons/TwoHandWeapon/Staves/"], PoE2MetadataIdentifiers: ["Items/Weapons/TwoHandWeapons/Staves/FourStaff"]),
@@ -74,13 +79,30 @@ namespace ClickIt
             ]
         };
 
+        private static readonly string[] PoE2WeaponSubtypeOrder =
+        [
+            "one-hand-swords", "two-hand-swords", "one-hand-maces", "two-hand-maces",
+            "daggers", "spears", "quarterstaves", "talisman-weapons",
+            "bows", "crossbows", "traps",
+            "wands", "staves", "sceptres"
+        ];
+
         private static readonly Dictionary<string, ItemSubtypeDefinition[]> PoE1ItemSubtypes = BuildItemSubtypes(isPoE2: false);
         private static readonly Dictionary<string, ItemSubtypeDefinition[]> PoE2ItemSubtypes = BuildItemSubtypes(isPoE2: true);
 
         private static Dictionary<string, ItemSubtypeDefinition[]> BuildItemSubtypes(bool isPoE2)
-            => ItemSubtypeCatalog.AsValueEnumerable().ToDictionary(static entry => entry.Key,
+        {
+            var subtypes = ItemSubtypeCatalog.AsValueEnumerable().ToDictionary(static entry => entry.Key,
                 entry => entry.Value.AsValueEnumerable().Where(subtype => ItemCategoryCatalog.IsAvailable(subtype.Availability, isPoE2)).ToArray(),
                 StringComparer.OrdinalIgnoreCase);
+            if (isPoE2)
+                subtypes["weapons"] = [.. subtypes["weapons"].OrderBy(subtype =>
+                {
+                    int order = Array.IndexOf(PoE2WeaponSubtypeOrder, subtype.Id);
+                    return order >= 0 ? order : int.MaxValue;
+                })];
+            return subtypes;
+        }
 
         private static readonly string[] EssenceSuffixes =
         [

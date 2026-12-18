@@ -59,6 +59,13 @@ namespace ClickIt.Core.Settings.Defaults
 
                 SanitizeSubtypeDictionary(settings.ItemTypeWhitelistSubtypeIds, settings.ItemTypeWhitelistIds);
                 SanitizeSubtypeDictionary(settings.ItemTypeBlacklistSubtypeIds, settings.ItemTypeBlacklistIds);
+
+                if (HostGame.IsPoE2 && settings.PoE2EquipmentFilterVersion < 1)
+                {
+                    MigratePoE2EquipmentSubtypeSelections(settings.ItemTypeWhitelistSubtypeIds);
+                    MigratePoE2EquipmentSubtypeSelections(settings.ItemTypeBlacklistSubtypeIds);
+                    settings.PoE2EquipmentFilterVersion = 1;
+                }
             }
         }
 
@@ -70,8 +77,21 @@ namespace ClickIt.Core.Settings.Defaults
                 settings.ItemTypeBlacklistIds = new HashSet<string>(ItemCategoryCatalog.DefaultBlacklistIds, StringComparer.OrdinalIgnoreCase);
                 settings.ItemTypeWhitelistSubtypeIds.Clear();
                 settings.ItemTypeBlacklistSubtypeIds.Clear();
+                if (HostGame.IsPoE2)
+                    settings.PoE2EquipmentFilterVersion = 1;
                 settings.UiState.ExpandedItemTypeRowKey = string.Empty;
             }
+        }
+
+        private static void MigratePoE2EquipmentSubtypeSelections(Dictionary<string, HashSet<string>> selections)
+        {
+            if (selections.TryGetValue("armour", out var armour) && armour.Contains("shields"))
+                armour.UnionWith(["tower-shields", "targes", "bucklers", "crest-shields"]);
+
+            // A saved selection containing every old weapon subtype was a whole-category choice.
+            if (selections.TryGetValue("weapons", out var weapons) && weapons.IsSupersetOf(
+                ["one-hand-maces", "two-hand-maces", "sceptres", "bows", "crossbows", "spears", "wands", "staves", "quarterstaves", "talisman-weapons"]))
+                weapons.UnionWith(["one-hand-swords", "two-hand-swords", "daggers", "traps"]);
         }
 
         internal static void EnsureEssenceCorruptionFiltersInitialized(ClickItSettings settings)
