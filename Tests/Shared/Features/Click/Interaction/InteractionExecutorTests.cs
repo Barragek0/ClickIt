@@ -153,10 +153,41 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 dispatchInput: action => { enteredDispatch = true; action(); return true; });
             MethodInfo method = typeof(InteractionExecutor).GetMethod("TryDispatchCursorMove", BindingFlags.Instance | BindingFlags.NonPublic)!;
 
-            bool moved = (bool)method.Invoke(executor, [new Vector2(50, 50), null, false, false])!;
+            bool moved = (bool)method.Invoke(executor, [new Vector2(50, 50), null, false, false, null])!;
 
             enteredDispatch.Should().BeTrue();
             moved.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void OptionalMouseControls_DefaultToTimingOnlyWithFiveMillisecondMaximum()
+        {
+            var settings = new ClickItSettings();
+            settings.HumaniseMouseMovement.Value.Should().BeFalse();
+            settings.RandomiseClickTiming.Value.Should().BeTrue();
+            InteractionExecutor.GetExtraClickDelayMs(settings, new BoundaryRandom(useMaximum: true)).Should().Be(5);
+
+            settings.RandomiseClickTiming.Value = false;
+            InteractionExecutor.GetExtraClickDelayMs(settings, new BoundaryRandom(useMaximum: true)).Should().Be(0);
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        [DataRow(5)]
+        [DataRow(20)]
+        [DataRow(50)]
+        public void RandomClickTiming_UsesZeroAndTheSelectedMaximumAsInclusiveBounds(int maximum)
+        {
+            var settings = new ClickItSettings { RandomiseClickTiming = new(true), RandomClickDelayMs = new(maximum, 5, 50) };
+
+            InteractionExecutor.GetExtraClickDelayMs(settings, new BoundaryRandom(useMaximum: false)).Should().Be(0);
+            InteractionExecutor.GetExtraClickDelayMs(settings, new BoundaryRandom(useMaximum: true)).Should().Be(maximum);
+        }
+
+        private sealed class BoundaryRandom(bool useMaximum) : Random
+        {
+            public override int Next(int maxValue) => useMaximum ? maxValue - 1 : 0;
         }
 
         [DataTestMethod]

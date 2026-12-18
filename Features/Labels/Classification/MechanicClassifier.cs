@@ -255,6 +255,18 @@ namespace ClickIt.Features.Labels.Classification
             if (HostGame.IsPoE2 && type != EntityType.WorldItem && Constants.IsUltimatumInteractablePath(path))
                 return settings.ClickInitialUltimatum ? MechanicIds.UltimatumInitialOverlay : null;
 
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsConquerorsGoldCoffersPath(path))
+            {
+                if (DynamicAccess.TryGetComponent(item, out Chest? chest)
+                    && ((DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.IsOpened, out bool opened) && opened)
+                        || (DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.IsLocked, out bool locked) && locked)
+                        || (DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.OpenOnDamage, out bool openOnDamage) && openOnDamage)))
+                    return null;
+
+                return GetChestMechanicIdFromConfiguredRules(settings.ClickBasicChests, settings.ClickLeagueChests,
+                    settings.ClickLeagueChestsOther, settings.EnabledLeagueChestSpecificIds, type, path, string.Empty);
+            }
+
             if (HostGame.IsPoE2 && IsSanctumBasicChestPath(path))
                 return GetChestMechanicIdFromConfiguredRules(settings.ClickBasicChests, settings.ClickLeagueChests,
                     settings.ClickLeagueChestsOther, settings.EnabledLeagueChestSpecificIds, type, path, string.Empty);
@@ -396,6 +408,10 @@ namespace ClickIt.Features.Labels.Classification
                     : null;
             }
 
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsConquerorsGoldCoffersPath(path))
+                return clickLeagueChests && IsLeagueChestSpecificRuleEnabled(enabledSpecificLeagueChestIds, MechanicIds.ConquerorsGoldCoffers)
+                    ? MechanicIds.ConquerorsGoldCoffers : null;
+
             if (type != EntityType.Chest)
                 return null;
 
@@ -444,7 +460,6 @@ namespace ClickIt.Features.Labels.Classification
 
                 string? specificId = path?.Contains(MechanicIds.UltimatumWaveRewardChestPath, StringComparison.OrdinalIgnoreCase) == true ? MechanicIds.UltimatumWaveRewardChest
                     : IsSanctumBasicChestPath(path) ? MechanicIds.SanctumBasicChests
-                    : path?.Contains("Conquerors/EndgameGoldChest", StringComparison.OrdinalIgnoreCase) == true ? MechanicIds.ConquerorsGoldCoffers
                     : path?.Contains("Conquerors", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Supplies", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ConquerorsChests
                     : path?.Contains("Conquerors", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Spoils", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ConquerorsSpoilsChests
                     : path?.Contains("Conquerors", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Small", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ConquerorsSmallChests
@@ -773,6 +788,9 @@ namespace ClickIt.Features.Labels.Classification
             return name.Equals($"{tier} djinn's cache", StringComparison.OrdinalIgnoreCase)
                 || name.Equals($"{tier} djinns cache", StringComparison.OrdinalIgnoreCase);
         }
+
+        internal static bool IsConquerorsGoldCoffersPath(string? path)
+            => path?.Contains("Conquerors/EndgameGoldChest", StringComparison.OrdinalIgnoreCase) == true;
 
         internal static bool IsSanctumBasicChestPath(string? path)
             => path?.Contains("Sanctum", StringComparison.OrdinalIgnoreCase) == true

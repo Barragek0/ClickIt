@@ -35,6 +35,18 @@ namespace ClickIt
         public ToggleNode ClickDistanceEnabled { get; set; } = new ToggleNode(false);
 
         [IgnoreMenu]
+        public ToggleNode HumaniseMouseMovement { get; set; } = new ToggleNode(false);
+
+        [IgnoreMenu]
+        public ToggleNode RandomiseClickTiming { get; set; } = new ToggleNode(true);
+
+        internal const int RandomClickDelayMinMs = 5;
+        internal const int RandomClickDelayMaxMs = 50;
+
+        [IgnoreMenu]
+        public RangeNode<int> RandomClickDelayMs { get; set; } = new(RandomClickDelayMinMs, RandomClickDelayMinMs, RandomClickDelayMaxMs);
+
+        [IgnoreMenu]
         public RangeNode<int> ClickFrequencyTarget { get; set; } = new RangeNode<int>(80, 80, 250);
 
         [IgnoreMenu]

@@ -7,6 +7,16 @@ namespace ClickIt.Shared.Input
         [DllImport("user32.dll", EntryPoint = "SetCursorPos", SetLastError = true)]
         private static extern bool NativeSetCursorPos(int x, int y);
 
+        [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool ReadSystemParameter(uint action, uint parameter, out int value, uint flags);
+
+        internal static int GetPointerSpeed()
+        {
+            const uint getMouseSpeed = 0x0070;
+            return ReadSystemParameter(getMouseSpeed, 0, out int speed, 0) ? speed : 10;
+        }
+
         public static bool SetCursorPos(int x, int y)
         {
             if (DisableNativeInput) return true;

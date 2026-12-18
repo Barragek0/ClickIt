@@ -31,6 +31,19 @@ namespace ClickIt.UI.Settings.Panels
                     _settings.ClickDistance.Value = searchRadius;
                 ImGui.SameLine();
                 SettingsUiRenderHelpers.DrawDistancePreviewButton(_settings, "ClickSearchRadius");
+                SettingsUiRenderHelpers.DrawToggleNodeControl("Humanise Mouse Movement##ControlsHumaniseMouseMovement", _settings.HumaniseMouseMovement,
+                    "Moves the cursor to ClickIt's target along a shallow curve with smooth acceleration and deceleration. The pace follows your Windows pointer-speed setting. Manual Cursor Target Mode still leaves the cursor in place.");
+                bool randomiseClickTiming = _settings.RandomiseClickTiming.Value;
+                if (ImGui.Checkbox("Randomise Click Timing##ControlsRandomiseClickTiming", ref randomiseClickTiming))
+                    _settings.RandomiseClickTiming.Value = randomiseClickTiming;
+                SettingsUiRenderHelpers.DrawInlineTooltip("Adds a separate random delay from 0 ms to the selected maximum before each ClickIt click. For held clicks, the delay applies before the button goes down.");
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(200f);
+                int randomClickDelayMs = _settings.RandomClickDelayMs.Value;
+                if (ImGui.SliderInt("##ControlsRandomClickDelayMs", ref randomClickDelayMs,
+                    ClickItSettings.RandomClickDelayMinMs, ClickItSettings.RandomClickDelayMaxMs, "%d ms"))
+                    _settings.RandomClickDelayMs.Value = randomClickDelayMs;
+                SettingsUiRenderHelpers.DrawInlineTooltip("Maximum extra delay in milliseconds. For example, 20 ms adds anywhere from 0 to 20 ms to a click.");
                 SettingsUiRenderHelpers.DrawRangeNodeControl("Click Frequency Target (ms)##ControlsClickFrequencyTarget", _settings.ClickFrequencyTarget, 80, 250, "Target milliseconds between clicks for non-altar/shrine actions. Higher = less frequent clicks.\n\nThe plugin will try to maintain this target as best it can, but heavy CPU load or many visible labels may increase delays.");
                 SettingsUiRenderHelpers.DrawRangeNodeControl("Chest Height Offset##ControlsChestHeightOffset", _settings.ChestHeightOffset, -100, 100, "If you're experiencing a lot of missclicking for chests specifically (clicking too high or low),\nchange this value. If you're clicking too high, lower the value, if you're clicking too low, raise the value");
                 SettingsUiRenderHelpers.DrawRangeNodeControl("Toggle Item View Interval (ms)##ControlsToggleItemsInterval", _settings.ToggleItemsIntervalMs, 500, 10000, "How often Toggle Item View is allowed to trigger.\n1000 ms = 1 second.");

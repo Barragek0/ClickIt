@@ -205,7 +205,7 @@ namespace ClickIt.Features.Click.Interaction
             return false;
         }
 
-        private static bool TryGetIntersection(RectangleF a, RectangleF b, out RectangleF intersection)
+        internal static bool TryGetIntersection(RectangleF a, RectangleF b, out RectangleF intersection)
         {
             intersection = default;
 

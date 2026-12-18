@@ -94,6 +94,7 @@ namespace ClickIt.Features.Click.Interaction
             Func<bool>? dispatchCheck = validateSettledHover == null && expectedElement != null
                 ? () => canDispatchClick?.Invoke() != false && finalDispatchCheck?.Invoke() != false && IsExpectedHoverCurrent(expectedElement, gameController, forceUiHoverVerification)
                 : finalDispatchCheck == null ? canDispatchClick : () => canDispatchClick?.Invoke() != false && finalDispatchCheck();
+            dispatchCheck = GuardPreparedCursor(dispatchCheck, position, before, avoidCursorMove, allowWhenHotkeyInactive, gameController, allowWhenPaused);
             Action click = _settings?.LeftHanded?.Value == true ? Mouse.RightClick : Mouse.LeftClick;
             double finalCheckMs = captureTiming ? Stopwatch.GetElapsedTime(finalCheckStart).TotalMilliseconds : 0;
             long dispatchStart = Stopwatch.GetTimestamp();
@@ -175,7 +176,8 @@ namespace ClickIt.Features.Click.Interaction
                     : canDispatchClick;
                 bool rightButton = _settings?.LeftHanded?.Value == true;
                 Action press = rightButton ? Mouse.RightMouseDown : Mouse.LeftMouseDown;
-                if (!DispatchInput(press, dispatchCheck))
+                if (!DispatchInput(press, GuardPreparedCursor(dispatchCheck, position, before, avoidCursorMove,
+                    allowWhenHotkeyInactive, gameController, allowWhenPaused: false)))
                     return false;
 
                 try
@@ -300,7 +302,9 @@ namespace ClickIt.Features.Click.Interaction
                 return false;
             }
 
-            Vector2 executionPosition = ResolveClickExecutionPosition(position, avoidCursorMove);
+            Vector2 executionPosition = _settings.HumaniseMouseMovement.Value || _settings.RandomiseClickTiming.Value
+                ? ResolveClickExecutionPosition(position, avoidCursorMove, before)
+                : ResolveClickExecutionPosition(position, avoidCursorMove);
             if (!LabelClickPointSearch.TryValidateAutomationScreenPoint(executionPosition, gameController, _resolveWindow, out string invalidPointReason))
             {
                 _errorHandler?.LogMessage(true, true, $"InteractionExecutor: Skipping {clickKind} at {executionPosition} ({invalidPointReason}).", 10);
@@ -315,12 +319,13 @@ namespace ClickIt.Features.Click.Interaction
                     swTotal.Stop();
                     return false;
                 }
-                if (!TryDispatchCursorMove(executionPosition, gameController, allowWhenPaused, allowWhenDisabled: false))
+                if (!TryMoveCursor(executionPosition, gameController, allowWhenPaused, allowWhenDisabled: false, allowWhenHotkeyInactive))
                     return false;
             }
 
             int settleMs = _settings?.LazyMode?.Value == true ? _settings.LazyModeUIHoverSleep.Value : 10;
-            ClickPipelineTiming.Sleep(validateSettledHover == null ? settleMs : SystemMath.Max(settleMs, 60));
+            int hoverDelayMs = validateSettledHover == null ? settleMs : SystemMath.Max(settleMs, 60);
+            ClickPipelineTiming.Sleep(hoverDelayMs + GetExtraClickDelayMs(_settings, Random.Shared));
 
             if (IsPausedInputBlocked(gameController, allowWhenPaused))
             {
@@ -415,6 +420,26 @@ namespace ClickIt.Features.Click.Interaction
         private bool IsPausedInputBlocked(GameController? gameController, bool allowWhenPaused)
             => isInputAvailable?.Invoke() == false || GameInputSafety.ShouldBlockInput(gameController, _settings, allowWhenPaused);
 
+        internal static int GetExtraClickDelayMs(ClickItSettings settings, Random random)
+            => settings.RandomiseClickTiming.Value
+                ? random.Next(SystemMath.Clamp(settings.RandomClickDelayMs.Value,
+                    ClickItSettings.RandomClickDelayMinMs, ClickItSettings.RandomClickDelayMaxMs) + 1)
+                : 0;
+
+        private Func<bool>? GuardPreparedCursor(Func<bool>? dispatchCheck, Vector2 position, SystemDrawingPoint before,
+            bool avoidCursorMove, bool allowWhenHotkeyInactive, GameController? gameController, bool allowWhenPaused)
+        {
+            if (Mouse.DisableNativeInput || (!_settings.HumaniseMouseMovement.Value && !_settings.RandomiseClickTiming.Value))
+                return dispatchCheck;
+
+            Vector2 expected = ResolveClickExecutionPosition(position, avoidCursorMove, before);
+            return () => !IsPausedInputBlocked(gameController, allowWhenPaused) && InputHandler.IsPOEActive(gameController)
+                && !ShouldSkipClickWhenNotLazyAndHotkeyInactive(_settings.LazyMode.Value, _isClickHotkeyActive(), allowWhenHotkeyInactive)
+                && dispatchCheck?.Invoke() != false && Mouse.TryGetCursorPosition(out SystemDrawingPoint cursor)
+                && MathF.Abs(cursor.X - expected.X) <= 1f && MathF.Abs(cursor.Y - expected.Y) <= 1f
+                && LabelClickPointSearch.TryValidateAutomationScreenPoint(new Vector2(cursor.X, cursor.Y), gameController, _resolveWindow, out _);
+        }
+
         private void RestoreCursorIfLazyMode(SystemDrawingPoint before, GameController? gameController, bool allowWhenPaused = false)
         {
             if (!IsPausedInputBlocked(gameController, allowWhenPaused) && _settings?.LazyMode?.Value == true && _settings.RestoreCursorInLazyMode?.Value == true)
@@ -428,7 +453,7 @@ namespace ClickIt.Features.Click.Interaction
                         return;
 
                     if (!Mouse.DisableNativeInput && !IsPausedInputBlocked(gameController, allowWhenPaused)
-                        && !TryDispatchCursorMove(beforeVec, gameController, allowWhenPaused, allowWhenDisabled: true))
+                        && !TryMoveCursor(beforeVec, gameController, allowWhenPaused, allowWhenDisabled: true, allowWhenHotkeyInactive: true))
                         return;
 
                     _errorHandler?.LogMessage(true, true, $"InteractionExecutor: Restored cursor to {before}", 5);
@@ -462,7 +487,49 @@ namespace ClickIt.Features.Click.Interaction
             return true;
         }
 
-        private bool TryDispatchCursorMove(Vector2 position, GameController? gameController, bool allowWhenPaused, bool allowWhenDisabled)
+        private bool TryMoveCursor(Vector2 position, GameController? gameController, bool allowWhenPaused,
+            bool allowWhenDisabled, bool allowWhenHotkeyInactive)
+        {
+            if (!_settings.HumaniseMouseMovement.Value)
+                return TryDispatchCursorMove(position, gameController, allowWhenPaused, allowWhenDisabled);
+            if (!Mouse.TryGetCursorPosition(out SystemDrawingPoint previous))
+                return false;
+
+            Vector2 start = new(previous.X, previous.Y);
+            Vector2 destination = new((int)position.X, (int)position.Y);
+            RectangleF window;
+            try
+            {
+                if (!LabelClickPointSearch.TryGetIntersection(_resolveWindow(gameController),
+                    LabelClickPointSearch.GetVirtualScreenBounds(), out window))
+                    return false;
+            }
+            catch { return false; }
+            if (!window.Contains(destination.X, destination.Y))
+                return false;
+            if (!window.Contains(start.X, start.Y))
+                return TryDispatchCursorMove(position, gameController, allowWhenPaused, allowWhenDisabled);
+
+            var path = MouseMovementPath.Create(start, destination, window, Mouse.GetPointerSpeed(), Random.Shared.NextSingle() * 2f - 1f);
+            long started = Stopwatch.GetTimestamp();
+            double elapsedMs = 0;
+            while (elapsedMs < path.DurationMs)
+            {
+                ClickPipelineTiming.Sleep((int)SystemMath.Min(8, SystemMath.Ceiling(path.DurationMs - elapsedMs)));
+                elapsedMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                if (ShouldSkipClickWhenNotLazyAndHotkeyInactive(_settings.LazyMode.Value, _isClickHotkeyActive(), allowWhenHotkeyInactive))
+                    return false;
+                Vector2 next = path.PositionAt(elapsedMs);
+                var nextPoint = new SystemDrawingPoint((int)SystemMath.Round(next.X), (int)SystemMath.Round(next.Y));
+                if (!TryDispatchCursorMove(new Vector2(nextPoint.X, nextPoint.Y), gameController, allowWhenPaused, allowWhenDisabled, previous))
+                    return false;
+                previous = nextPoint;
+            }
+            return path.DurationMs > 0 || TryDispatchCursorMove(destination, gameController, allowWhenPaused, allowWhenDisabled, previous);
+        }
+
+        private bool TryDispatchCursorMove(Vector2 position, GameController? gameController, bool allowWhenPaused, bool allowWhenDisabled,
+            SystemDrawingPoint? expectedCursor = null)
         {
             bool moved = false;
             return DispatchInput(() =>
@@ -470,6 +537,12 @@ namespace ClickIt.Features.Click.Interaction
                 if ((!allowWhenDisabled && !_settings.Enable.Value)
                     || !InputHandler.IsPOEActive(gameController) || IsPausedInputBlocked(gameController, allowWhenPaused))
                     return;
+                if (expectedCursor is { } previous)
+                {
+                    moved = Mouse.TryGetCursorPosition(out SystemDrawingPoint cursor) && cursor == previous
+                        && Mouse.SetCursorPos((int)position.X, (int)position.Y);
+                    return;
+                }
                 Input.SetCursorPos(new NumericsVector2(position.X, position.Y));
                 moved = true;
             }) && moved;

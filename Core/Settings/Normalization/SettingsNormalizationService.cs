@@ -11,6 +11,8 @@ namespace ClickIt.Core.Settings.Normalization
         {
             ArgumentNullException.ThrowIfNull(settings);
             settings.ClickFrequencyTarget.Value = SystemMath.Max(80, settings.ClickFrequencyTarget.Value);
+            settings.RandomClickDelayMs.Value = SystemMath.Clamp(settings.RandomClickDelayMs.Value,
+                ClickItSettings.RandomClickDelayMinMs, ClickItSettings.RandomClickDelayMaxMs);
             EnsureLazyModeNearbyMonsterFiltersInitialized(settings);
 
             // A saved file can enable both options. The explicit target wins.

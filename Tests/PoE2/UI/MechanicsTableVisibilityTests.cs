@@ -2112,6 +2112,27 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
+        [DataRow("Metadata/Terrain/Sanctum/Conquerors/EndgameGoldChest", EntityType.Chest)]
+        [DataRow("Metadata/MiscellaneousObjects/Conquerors/EndgameGoldChest", EntityType.MiscellaneousObjects)]
+        public void ConquerorsGoldCoffers_ResolveThroughTheLiveLabelClassifier(string path, EntityType type)
+        {
+            var settings = new ClickItSettings();
+            settings.ClickSanctum.Value = true;
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path, type: type);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!)
+                .Should().Be(MechanicIds.ConquerorsGoldCoffers);
+
+            settings.ClickConquerorsGoldCoffers.Value = false;
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!)
+                .Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ConquerorsWarChests_UseIndependentSettingAndRequireAllMetadataFragments()
         {
             const string path = "Metadata/Chests/Conquerors/Spoils";
