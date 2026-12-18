@@ -11,8 +11,26 @@ namespace ClickIt.Features.Click.Runtime
 
         internal bool ShouldDelay(Entity target, string? targetPath, out long remainingDelayMs)
         {
+            if (string.Equals(targetPath, "Metadata/MiscellaneousObjects/WorldItem", StringComparison.Ordinal))
+            {
+                try
+                {
+                    long key = GroundItemKey(target.Id);
+                    if (key != 0)
+                        return ShouldDelay(key, targetPath, out remainingDelayMs);
+                }
+                catch { }
+            }
+            return ShouldDelay(target.Address, targetPath, out remainingDelayMs);
+        }
+
+        // Negative keys keep item IDs separate from positive remote entity addresses.
+        internal static long GroundItemKey(long itemId) => itemId > 0 ? -itemId : 0;
+
+        internal bool ShouldDelay(long targetAddress, string? targetPath, out long remainingDelayMs)
+        {
             (bool ShouldDelay, long NextAddress, string NextPath, long NextFirstSeenTimestampMs, long RemainingDelayMs) confirmation = OffscreenPathingMath.EvaluateOffscreenTraversalTargetConfirmation(
-                target.Address,
+                targetAddress,
                 targetPath,
                 _pendingTargetAddress,
                 _pendingTargetPath,

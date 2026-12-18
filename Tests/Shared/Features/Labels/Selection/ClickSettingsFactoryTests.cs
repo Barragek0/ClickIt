@@ -241,7 +241,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             var entries = settings.GetMechanicTableEntries().Where(entry =>
                 (entry.GroupId == "league-chests" && entry.Id != MechanicIds.LeagueChests)
                 || entry.Id is MechanicIds.HeistSecureLocker or MechanicIds.HeistSecureRepository or MechanicIds.HeistHazards).ToArray();
-            entries.Should().HaveCount(47);
+            entries.Should().HaveCount(48);
             foreach (var entry in entries)
                 entry.Node.Value = false;
 

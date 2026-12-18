@@ -444,6 +444,7 @@ namespace ClickIt.Features.Labels.Classification
 
                 string? specificId = path?.Contains(MechanicIds.UltimatumWaveRewardChestPath, StringComparison.OrdinalIgnoreCase) == true ? MechanicIds.UltimatumWaveRewardChest
                     : IsSanctumBasicChestPath(path) ? MechanicIds.SanctumBasicChests
+                    : path?.Contains("Conquerors/EndgameGoldChest", StringComparison.OrdinalIgnoreCase) == true ? MechanicIds.ConquerorsGoldCoffers
                     : path?.Contains("Conquerors", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Supplies", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ConquerorsChests
                     : path?.Contains("Conquerors", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Spoils", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ConquerorsSpoilsChests
                     : path?.Contains("Conquerors", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Small", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ConquerorsSmallChests
@@ -936,11 +937,18 @@ namespace ClickIt.Features.Labels.Classification
                 return false;
 
             IReadOnlyList<string> clickMetadata = settings.StrongboxClickMetadata ?? [];
-            IReadOnlyList<string> dontClickMetadata = settings.StrongboxDontClickMetadata ?? [];
+            return clickMetadata.Count != 0 && AllowsStrongboxByMetadata(path, renderName, GetStrongboxUniqueStatus(item),
+                clickMetadata, settings.StrongboxDontClickMetadata ?? []);
+        }
+
+        internal static bool? GetStrongboxUniqueStatus(object item)
+            => HostGame.IsPoE2 ? ReadStrongboxUniqueStatus(item) : IsUniqueStrongbox(item);
+
+        internal static bool AllowsStrongboxByMetadata(string path, string renderName, bool? uniqueStatus,
+            IReadOnlyList<string> clickMetadata, IReadOnlyList<string> dontClickMetadata)
+        {
             if (clickMetadata.Count == 0)
                 return false;
-
-            bool? uniqueStatus = HostGame.IsPoE2 ? ReadStrongboxUniqueStatus(item) : IsUniqueStrongbox(item);
             if (HostGame.IsPoE2 && uniqueStatus == null && ContainsStrongboxUniqueIdentifier(dontClickMetadata))
                 return false;
             if (uniqueStatus == true)
@@ -1310,8 +1318,26 @@ namespace ClickIt.Features.Labels.Classification
         bool ShouldAllowWorldItemByMetadata(ClickSettings settings, string metadataPath, Entity item, GameController? gameController, LabelOnGround? label, Func<Entity, GameController?, bool> shouldAllowWhenInventoryFull);
     }
 
-    internal sealed class WorldItemMetadataPolicy : IWorldItemMetadataPolicy
+    internal sealed class WorldItemMetadataPolicy(
+        GroundLabelSnapshotCache? groundItemSnapshots = null,
+        Func<bool>? shouldObserveGroundItems = null) : IWorldItemMetadataPolicy
     {
+        internal void ObserveVisibleGroundItem(GameController gameController, LabelOnGround label, Entity item)
+        {
+            if (groundItemSnapshots == null || shouldObserveGroundItems?.Invoke() != true)
+                return;
+            try
+            {
+                EntityEventHub hub = EntityEventHub.Instance;
+                hub.EnsureSubscribed(gameController);
+                ObserveGroundItem(hub, label, item);
+            }
+            catch
+            {
+                // A failed observation must not change the visible-label snapshot.
+            }
+        }
+
         public string GetWorldItemMetadataPath(Entity item)
         {
             try
@@ -1346,8 +1372,87 @@ namespace ClickIt.Features.Labels.Classification
             IReadOnlyList<string> blacklist = settings.ItemTypeBlacklistMetadata ?? [];
 
             bool isUnique = MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, ["special:unique-items"]);
+            if (groundItemSnapshots != null && shouldObserveGroundItems?.Invoke() == true && gameController != null && label != null)
+            {
+                try
+                {
+                    EntityEventHub hub = EntityEventHub.Instance;
+                    hub.EnsureSubscribed(gameController);
+                    ObserveGroundItem(hub, label, item);
+                }
+                catch { /* Optional observations must not affect live filtering. */ }
+            }
             return AllowsItemByCategory(metadata, itemName, item, labelText, whitelist, blacklist, isUnique, HostGame.IsPoE2)
                 && shouldAllowWhenInventoryFull(item, gameController);
+        }
+
+        private void ObserveGroundItem(EntityEventHub hub, LabelOnGround label, Entity item)
+        {
+            if (groundItemSnapshots == null)
+                return;
+
+            try
+            {
+                int areaRevision = hub.AreaRevision;
+                long itemId = item.Id;
+                if (itemId <= 0)
+                    return;
+                var observation = hub.BeginGroundLabelObservation(itemId);
+                if (!DynamicAccess.TryReadBool(item, DynamicAccessProfiles.IsValid, out bool valid) || !valid
+                    || !DynamicAccess.TryReadBool(item, DynamicAccessProfiles.IsHidden, out bool hidden) || hidden
+                    || !DynamicAccess.TryReadBool(label, DynamicAccessProfiles.IsVisible, out bool visible) || !visible
+                    || !ClickableLabelPolicy.IsLabelElementValid(label))
+                    return;
+                long labelAddress = label.Address;
+                if (labelAddress == 0 || !TryReadLabelIdentity(label, out long elementAddress, out string labelText))
+                    return;
+                if (!DynamicAccess.TryGetDynamicValue(item, DynamicAccessProfiles.GridPosNum, out object? rawGrid)
+                    || rawGrid is not NumericsVector2 grid)
+                    return;
+                if (groundItemSnapshots.TryGet(areaRevision, labelAddress, out var existing)
+                    && existing.ItemId == itemId && existing.Generation == observation.Generation && existing.Grid == grid
+                    && existing.LabelElementAddress == elementAddress && existing.LabelText == labelText
+                    && !string.IsNullOrWhiteSpace(existing.BaseName)
+                    && (existing.IsUnique.HasValue || Environment.TickCount64 - existing.ObservedAtMs < 5_000))
+                    return;
+
+                bool? isUnique = null;
+                Entity? inner = EntityHelpers.TryGetWorldItemEntity(item);
+                string metadata = EntityHelpers.ResolveWorldItemMetadataPath(item, inner);
+                if (string.IsNullOrWhiteSpace(metadata))
+                    return;
+                string itemName = string.Empty;
+                try
+                {
+                    itemName = inner?.GetComponent<Base>()?.Name ?? string.Empty;
+                    Mods? mods = inner?.GetComponent<Mods>();
+                    if (mods != null)
+                        isUnique = mods.ItemRarity == ItemRarity.Unique
+                            && !(inner?.Path?.StartsWith("Metadata/Items/Metamorphosis/", StringComparison.OrdinalIgnoreCase) ?? false);
+                }
+                catch { }
+                groundItemSnapshots.Observe(areaRevision, new(itemId, grid, metadata, itemName, isUnique,
+                    labelAddress, elementAddress, labelText, Environment.TickCount64), observation);
+            }
+            catch
+            {
+                // Observation is optional; a failed remote read cannot change the current selection.
+            }
+        }
+
+        internal static bool TryReadLabelIdentity(LabelOnGround label, out long elementAddress, out string text)
+        {
+            elementAddress = 0;
+            text = string.Empty;
+            try
+            {
+                if (!DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? rawLabel)
+                    || rawLabel is not Element element || element.Address == 0)
+                    return false;
+                elementAddress = element.Address;
+                return DynamicAccess.TryReadString(element, static value => value.GetText(512), out text);
+            }
+            catch { return false; }
         }
 
         internal static bool AllowsItemByCategory(string metadata, string itemName, Entity? item, string labelText,
@@ -1433,7 +1538,7 @@ namespace ClickIt.Features.Labels.Classification
             }
         }
 
-        private static string GetWorldItemLabelText(LabelOnGround? label)
+        internal static string GetWorldItemLabelText(LabelOnGround? label)
         {
             try
             {

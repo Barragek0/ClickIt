@@ -7,6 +7,8 @@ namespace ClickIt.Features.Pathfinding
         BreakdownRecorder? recordBreakdown = null)
     {
         public const string AStarNoRouteFailureReason = "A* did not find a route.";
+        internal const string InterruptedRouteFailureReason = "The active route was cleared during projection.";
+        internal const string GroundItemEntityPath = "Metadata/MiscellaneousObjects/WorldItem";
         public const string UnconfirmedTerrainFailureReason = "Terrain replacement is not yet confirmed.";
 
         private readonly ErrorHandler? _errorHandler = errorHandler;
@@ -94,15 +96,6 @@ namespace ClickIt.Features.Pathfinding
         private void SetFailedPathBuildSnapshot(int expandedNodes, long computeMs, string targetPath, string failureReason, string searchSummary, string goalAreaMap)
             => RuntimeState.SetFailedPathBuildSnapshot(expandedNodes, computeMs, targetPath, failureReason, searchSummary, goalAreaMap);
 
-        private void SetSuccessfulPathBuildSnapshot(
-            GridPoint dims,
-            int expandedNodes,
-            long computeMs,
-            string targetPath,
-            IReadOnlyList<GridPoint> gridPath,
-            IReadOnlyList<Vector2> screenPath)
-            => RuntimeState.SetSuccessfulPathBuildSnapshot(dims, expandedNodes, computeMs, targetPath, gridPath, screenPath);
-
         private void SetGoalResolutionDebugSnapshot(
             GridPoint start,
             GridPoint requestedGoal,
@@ -129,6 +122,14 @@ namespace ClickIt.Features.Pathfinding
         }
 
         public bool TryBuildPathToTarget(GameController? gameController, Entity? target, int maxExpandedNodes)
+            => TryBuildPath(gameController, target, null, string.Empty, maxExpandedNodes);
+
+        internal bool TryBuildPathToPosition(GameController? gameController, GridPoint goal, string targetPath, int maxExpandedNodes,
+            long groundItemId = 0)
+            => TryBuildPath(gameController, null, goal, targetPath, maxExpandedNodes, groundItemId);
+
+        private bool TryBuildPath(GameController? gameController, Entity? target, GridPoint? position, string targetPath,
+            int maxExpandedNodes, long groundItemId = 0)
         {
             long start = Stopwatch.GetTimestamp();
             long allocStart = GC.GetAllocatedBytesForCurrentThread();
@@ -138,7 +139,7 @@ namespace ClickIt.Features.Pathfinding
                 {
                     try
                     {
-                        return TryBuildPathToTargetCore(gameController, target, maxExpandedNodes);
+                        return TryBuildPathToTargetCore(gameController, target, position, targetPath, maxExpandedNodes, groundItemId);
                     }
                     catch (Exception ex)
                     {
@@ -156,11 +157,12 @@ namespace ClickIt.Features.Pathfinding
             }
         }
 
-        private bool TryBuildPathToTargetCore(GameController? gameController, Entity? target, int maxExpandedNodes, bool forceTerrainRefresh = false)
+        private bool TryBuildPathToTargetCore(GameController? gameController, Entity? target, GridPoint? position, string targetPath,
+            int maxExpandedNodes, long groundItemId, bool forceTerrainRefresh = false)
         {
             MarkPathBuildAttempt();
 
-            if (gameController == null || target == null)
+            if (gameController == null || (target == null && !position.HasValue))
             {
                 AddDebugStage("Pathfind: aborted - GameController/target unavailable");
                 return Fail("GameController/target unavailable.");
@@ -168,8 +170,20 @@ namespace ClickIt.Features.Pathfinding
 
             if (!PathGridSearch.TryGetGridPos(gameController.Player, out GridPoint start))
                 return Fail("Unable to resolve player grid position.");
-            if (!PathGridSearch.TryGetGridPos(target, out GridPoint goal))
+            GridPoint goal = position.GetValueOrDefault();
+            if (!position.HasValue && !PathGridSearch.TryGetGridPos(target, out goal))
                 return Fail("Unable to resolve target grid position.");
+
+            if (target != null)
+                targetPath = target.Path ?? string.Empty;
+
+            bool isGroundItem = targetPath == GroundItemEntityPath;
+            if (isGroundItem && target != null)
+                groundItemId = ReadGroundItemId(target);
+            PathfindingRuntimeState.GroundItemRouteKey? routeKey = isGroundItem && groundItemId > 0
+                && !AreaClassification.IsAzuriteMine(gameController)
+                ? new(groundItemId, EntityEventHub.Instance.AreaRevision, goal, maxExpandedNodes)
+                : null;
 
             long terrainStart = Stopwatch.GetTimestamp();
             long terrainAllocStart = GC.GetAllocatedBytesForCurrentThread();
@@ -187,6 +201,21 @@ namespace ClickIt.Features.Pathfinding
             RuntimeState.SetTerrainSnapshot(dims);
             double terrainMs = (Stopwatch.GetTimestamp() - terrainStart) * 1000.0 / Stopwatch.Frequency;
             long terrainBytes = GC.GetAllocatedBytesForCurrentThread() - terrainAllocStart;
+
+            if (terrainFromCache && routeKey is { } key
+                && RuntimeState.TryGetGroundItemPath(key, start, walkable, Environment.TickCount64, out var previous, out var remaining))
+            {
+                long projectionStart = Stopwatch.GetTimestamp();
+                long projectionAllocationStart = GC.GetAllocatedBytesForCurrentThread();
+                var remainingScreen = ScreenPathProjector.BuildScreenPathApproximation(gameController, remaining, start, goal, target);
+                if (!RuntimeState.TryPublishGroundItemProgress(previous, remaining, remainingScreen, start, Environment.TickCount64))
+                    return Fail(InterruptedRouteFailureReason);
+                RecordBreakdown(terrainBytes, terrainMs, 0, 0, 0, 0,
+                    GC.GetAllocatedBytesForCurrentThread() - projectionAllocationStart,
+                    Stopwatch.GetElapsedTime(projectionStart).TotalMilliseconds);
+                AddDebugStage("Pathfind: reused ground item route");
+                return true;
+            }
 
             long goalStart = Stopwatch.GetTimestamp();
             long goalAllocStart = GC.GetAllocatedBytesForCurrentThread();
@@ -236,7 +265,7 @@ namespace ClickIt.Features.Pathfinding
                 {
                     _lastNoRouteTerrainRefreshMs = now;
                     AddDebugStage("Pathfind: refreshing cached terrain after no route");
-                    return TryBuildPathToTargetCore(gameController, target, maxExpandedNodes, forceTerrainRefresh: true);
+                    return TryBuildPathToTargetCore(gameController, target, position, targetPath, maxExpandedNodes, groundItemId, forceTerrainRefresh: true);
                 }
                 if (expandedNodes > 0 && !_terrainCache.UsingUnconfirmedOwner && !usedGoalFallback)
                 {
@@ -264,7 +293,7 @@ namespace ClickIt.Features.Pathfinding
                     }
                     RecordBreakdown(terrainBytes, terrainMs, goalBytes, goalMs, astarBytes, astarMs, 0, 0);
                     AddDebugStage($"Pathfind: A* NO ROUTE start=({start.X},{start.Y}) goal=({walkableGoal.X},{walkableGoal.Y}) nodes={expandedNodes} ms={sw.ElapsedMilliseconds}");
-                    SetFailedPathBuildSnapshot(expandedNodes, sw.ElapsedMilliseconds, target.Path ?? string.Empty,
+                    SetFailedPathBuildSnapshot(expandedNodes, sw.ElapsedMilliseconds, targetPath,
                         _terrainCache.UsingUnconfirmedOwner ? UnconfirmedTerrainFailureReason : AStarNoRouteFailureReason, _diagnosticSummary, _diagnosticMap);
                     return false;
                 }
@@ -274,20 +303,22 @@ namespace ClickIt.Features.Pathfinding
 
             long projStart = Stopwatch.GetTimestamp();
             long projAllocStart = GC.GetAllocatedBytesForCurrentThread();
-            List<Vector2> screenPath = ScreenPathProjector.BuildScreenPathApproximation(gameController, gridPath, start, goal, target);
+            IReadOnlyList<GridPoint> publishedPath = routeKey.HasValue ? new GroundItemPath(gridPath.ToArray()) : gridPath;
+            List<Vector2> screenPath = ScreenPathProjector.BuildScreenPathApproximation(gameController, publishedPath, start, goal, target);
 
-            SetSuccessfulPathBuildSnapshot(
-                dims,
-                expandedNodes,
-                sw.ElapsedMilliseconds,
-                target.Path ?? string.Empty,
-                gridPath,
-                screenPath);
+            RuntimeState.SetSuccessfulPathBuildSnapshot(dims, expandedNodes, sw.ElapsedMilliseconds, targetPath,
+                publishedPath, screenPath, routeKey);
             double projMs = (Stopwatch.GetTimestamp() - projStart) * 1000.0 / Stopwatch.Frequency;
             long projBytes = GC.GetAllocatedBytesForCurrentThread() - projAllocStart;
 
             RecordBreakdown(terrainBytes, terrainMs, goalBytes, goalMs, astarBytes, astarMs, projBytes, projMs);
             return true;
+        }
+
+        private static long ReadGroundItemId(Entity target)
+        {
+            try { return target.Id; }
+            catch { return 0; }
         }
 
         private void RecordBreakdown(

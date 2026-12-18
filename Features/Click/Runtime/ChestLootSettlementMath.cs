@@ -196,6 +196,7 @@ namespace ClickIt.Features.Click.Runtime
                    || string.Equals(mechanicId, MechanicIds.SanctumBasicChests, StringComparison.OrdinalIgnoreCase)
                    || string.Equals(mechanicId, MechanicIds.UltimatumWaveRewardChest, StringComparison.OrdinalIgnoreCase)
                    || string.Equals(mechanicId, MechanicIds.ConquerorsSpoilsChests, StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(mechanicId, MechanicIds.ConquerorsGoldCoffers, StringComparison.OrdinalIgnoreCase)
                    || string.Equals(mechanicId, MechanicIds.VaalBeaconChests, StringComparison.OrdinalIgnoreCase)))
                || string.Equals(mechanicId, MechanicIds.DelveResonatorStash, StringComparison.OrdinalIgnoreCase)
                || string.Equals(mechanicId, MechanicIds.DelveFossil, StringComparison.OrdinalIgnoreCase)

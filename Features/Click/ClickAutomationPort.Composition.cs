@@ -53,7 +53,7 @@ namespace ClickIt.Features.Click
             () => _gameController.Game?.IngameState?.IngameUi?.ItemsOnGroundLabels,
             () => _gameController.Game?.IngameState?.IngameUi?.ItemsOnGroundLabelsVisible);
 
-        private VisibleLabelSnapshotProvider VisibleLabelSnapshots => field ??= new(_cachedLabels);
+        private VisibleLabelSnapshotProvider VisibleLabelSnapshots => field ??= new(_cachedLabels, _getVisibleLabels);
 
         private PathfindingLabelSuppressionEvaluator PathfindingLabelSuppression => field ??= new(new PathfindingLabelSuppressionEvaluatorDependencies(
             _settings,
@@ -247,8 +247,14 @@ namespace ClickIt.Features.Click
             PathfindingLabelSuppression,
             _pathfindingService,
             UltimatumAutomation,
-            HasOffscreenLoot: () => _settings.WalkTowardOffscreenLabels.Value
-                && OffscreenTraversalTargets.ResolveHigherPriorityWalkTarget(new HashSet<long>(), MechanicIds.GetFallbackTier(MechanicIds.Simulacrum), MechanicIds.Items) != null));
+            HasOffscreenLoot: () =>
+            {
+                if (!_settings.WalkTowardOffscreenLabels.Value)
+                    return false;
+                Entity? target = OffscreenTraversalTargets.ResolveHigherPriorityWalkTarget(new HashSet<long>(),
+                    MechanicIds.GetFallbackTier(MechanicIds.Simulacrum), out var cachedItem, MechanicIds.Items);
+                return target != null || cachedItem != null || OffscreenTraversalTargets.HasPendingRetainedLabelSweep;
+            }));
 
         private LabelSelectionScanEngine LabelSelectionScan => field ??= new(new LabelSelectionScanEngineDependencies(
             _gameController,

@@ -3,6 +3,27 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class OffscreenTargetRankerTests
     {
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(false, "items", false)]
+        [DataRow(true, "items", true)]
+        [DataRow(true, "shrines", false)]
+        public void InvalidCandidate_RequiresTheExplicitItemException(bool allowInvalid, string mechanicId, bool expected)
+        {
+            Entity item = EntityProbeFactory.Create(isValid: false, type: EntityType.WorldItem);
+            Entity? best = null;
+            string? bestMechanic = null;
+            MechanicRank bestRank = default;
+            bool hasBest = false;
+            MechanicRank rank = new(false, 1, 10f, 10f, 0f);
+
+            bool promoted = OffscreenTargetRanker.TryPromoteRankedCandidate(
+                ref best, ref bestMechanic, ref bestRank, ref hasBest, item, mechanicId, rank, allowInvalid);
+
+            promoted.Should().Be(expected);
+            (best != null).Should().Be(expected);
+        }
+
         [TestMethod]
         public void ShouldPromoteCandidate_ReturnsTrue_WhenNoBestExists()
         {

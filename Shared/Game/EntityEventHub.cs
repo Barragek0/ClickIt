@@ -24,9 +24,56 @@ internal sealed class EntityEventHub
     private Action? _unsubscribeArea;
     private long _lastReseedMs;
     private volatile int _areaRevision;
+    private long _groundItemRevision;
+    private long _entityEventRevision;
+    private long _groundLabelGeneration;
+    private long _groundLabelGenerationFloor;
+    private readonly Dictionary<long, long> _groundLabelGenerations = [];
     private volatile bool _hasSeenSimulacrumStarter;
     private long _lastSimulacrumDropAt;
     internal int AreaRevision => _areaRevision;
+    internal long GroundItemRevision => Interlocked.Read(ref _groundItemRevision);
+
+    internal readonly record struct GroundLabelObservation(int AreaRevision, long EntityId, long? Generation, long EntityEventRevision);
+
+    internal GroundLabelObservation BeginGroundLabelObservation(long id)
+    {
+        lock (_lock)
+            return new GroundLabelObservation(_areaRevision, id, GetTrackedGroundLabelGeneration(id), _entityEventRevision);
+    }
+
+    internal long? GetGroundLabelGeneration(long id)
+    {
+        lock (_lock)
+            return GetTrackedGroundLabelGeneration(id);
+    }
+
+    private long? GetTrackedGroundLabelGeneration(long id)
+        => _groundLabelGenerations.TryGetValue(id, out long generation) ? SystemMath.Max(generation, _groundLabelGenerationFloor) : null;
+
+    internal bool TryTrackGroundLabel(GroundLabelObservation observation, out long generation)
+    {
+        lock (_lock)
+        {
+            generation = 0;
+            long? tracked = GetTrackedGroundLabelGeneration(observation.EntityId);
+            if (observation.AreaRevision != _areaRevision || observation.EntityId <= 0 || observation.Generation != tracked
+                || (!tracked.HasValue && observation.EntityEventRevision != _entityEventRevision))
+                return false;
+
+            generation = tracked ?? ++_groundLabelGeneration;
+            _groundLabelGenerations[observation.EntityId] = generation;
+            return true;
+        }
+    }
+
+    internal void ForgetGroundLabel(int areaRevision, long id)
+    {
+        lock (_lock)
+            if (areaRevision == _areaRevision)
+                _groundLabelGenerations.Remove(id);
+    }
+
     internal bool HasSeenSimulacrumStarter => _hasSeenSimulacrumStarter;
     internal long LastSimulacrumDropAt => Interlocked.Read(ref _lastSimulacrumDropAt);
 
@@ -170,6 +217,7 @@ internal sealed class EntityEventHub
         {
             _areaRevision++;
             _hasSeenSimulacrumStarter = false;
+            _groundLabelGenerations.Clear();
             Interlocked.Exchange(ref _lastSimulacrumDropAt, 0);
             ClearTrackedEntities();
         }
@@ -262,6 +310,7 @@ internal sealed class EntityEventHub
             long id = TryGetEntityId(entity);
             lock (_lock)
             {
+                InvalidateGroundLabelOnRemoval(id);
                 _blight.Remove(id);
                 _offscreenStructures.Remove(id);
                 _settlersOre.Remove(id);
@@ -323,6 +372,9 @@ internal sealed class EntityEventHub
             if (areaRevision != _areaRevision || !ReferenceEquals(controller, _subscribedController))
                 return;
 
+            if (added)
+                InvalidateGroundLabelOnAdd(id);
+
             if (isPoE1 && !_hasSeenSimulacrumStarter && MechanicIds.IsSimulacrumPath(path))
                 _hasSeenSimulacrumStarter = true;
             if (added && _hasSeenSimulacrumStarter
@@ -341,6 +393,31 @@ internal sealed class EntityEventHub
             if (isIceCaveFossil) _iceCaveFossils[id] = entity;
             if (isDelveEncounterNode) _delveEncounterNodes[id] = entity;
         }
+    }
+
+    // Only the snapshot cache registers IDs. These callbacks never add entries.
+    private void InvalidateGroundLabelOnAdd(long id)
+    {
+        _entityEventRevision++;
+        if (id <= 0)
+        {
+            // An unidentified add could represent reuse of any tracked ID.
+            _groundLabelGenerationFloor = ++_groundLabelGeneration;
+            Interlocked.Increment(ref _groundItemRevision);
+        }
+        else if (_groundLabelGenerations.ContainsKey(id))
+        {
+            _groundLabelGenerations[id] = ++_groundLabelGeneration;
+            Interlocked.Increment(ref _groundItemRevision);
+        }
+    }
+
+    private void InvalidateGroundLabelOnRemoval(long id)
+    {
+        _entityEventRevision++;
+        // Stream-out can raise removal while the retained index still confirms the same target.
+        if (id <= 0 || _groundLabelGenerations.ContainsKey(id))
+            Interlocked.Increment(ref _groundItemRevision);
     }
 
     // Path read is DIRECT first (the freeze-rule pattern: the entity-event burst must never do a dynamic dispatch per entity), falling back to a DynamicAccess read only for test probes whose base Path getter throws. In production the direct read succeeds, so the hub adds ZERO DLR reads per entity — the shared reseed and per-event classification stay off the DLR counter.

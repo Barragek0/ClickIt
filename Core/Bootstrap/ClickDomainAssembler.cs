@@ -49,7 +49,8 @@ namespace ClickIt.Core.Bootstrap
                 freezeDebugTelemetrySnapshot,
                 pluginManager,
                 inventory ?? core.InventoryInteractionPolicy,
-                () => core.InputHandler.IsClickHotkeyPressed(core.CachedLabels, core.LazyModeBlockerService.RestrictedItemsLookup)))
+                () => core.InputHandler.IsClickHotkeyPressed(core.CachedLabels, core.LazyModeBlockerService.RestrictedItemsLookup),
+                core.LabelReadModelService.GetVisibleLabels))
             {
                 BlightChestDebug = core.BlightService?.BlightChestDebug,
                 HarvestUpgrade = core.HarvestUpgrade

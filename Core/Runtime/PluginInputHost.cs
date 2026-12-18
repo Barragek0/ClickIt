@@ -11,6 +11,8 @@ namespace ClickIt.Core.Runtime
             state.Services.PathfindingService?.ReleasePreviousArea(EntityEventHub.Instance.AreaRevision);
             state.Services.ClickAutomationPort?.UpdatePortalScrollAutomation();
             state.Services.ClickAutomationPort?.ObserveSimulacrumRound();
+            if (settings?.Enable.Value == true)
+                state.Services.LabelReadModelService?.ObserveLatestGroundItems(Environment.TickCount64);
 
             bool enabled = settings?.DebugMode.Value == true;
             bool foreground = enabled && PluginClickRuntimeStateEvaluator.ResolvePoeForeground(gameController);

@@ -2024,7 +2024,7 @@ namespace ClickIt.Tests.UI
             const string warPath = "Metadata/Chests/Conquerors/Spoils";
             var settings = new ClickItSettings();
             var entries = settings.GetMechanicTableEntries().Where(x => x.GroupId == "league-chests" && x.Subgroup == "Conquerors").ToArray();
-            entries.Select(x => x.DisplayName).Should().Equal("Supplies", "Small", "Treasury", "War");
+            entries.Select(x => x.DisplayName).Should().Equal("Supplies", "Small", "Treasury", "War", "Gold Coffers");
             var entry = entries.Single(x => x.Id == MechanicIds.ConquerorsSmallChests);
             entry.Node.Value.Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
@@ -2078,6 +2078,36 @@ namespace ClickIt.Tests.UI
             enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
             MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, path, "").Should().Be(MechanicIds.ConquerorsTreasuryChests);
             ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: false).Should().NotContain(MechanicIds.ConquerorsTreasuryChests);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ConquerorsGoldCoffers_UseIndependentPoE2SettingAndMetadata()
+        {
+            const string path = "Metadata/Chests/Conquerors/EndgameGoldChest";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(entry => entry.Id == MechanicIds.ConquerorsGoldCoffers);
+            entry.DisplayName.Should().Be("Gold Coffers");
+            entry.GroupId.Should().Be("league-chests");
+            entry.Subgroup.Should().Be("Conquerors");
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+
+            var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, path.ToLowerInvariant(), "")
+                .Should().Be(MechanicIds.ConquerorsGoldCoffers);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Other/EndgameGoldChest", "")
+                .Should().BeNull();
+            ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: false)
+                .Should().NotContain(MechanicIds.ConquerorsGoldCoffers);
+
+            entry.Node.Value = false;
+            enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            enabled.Should().NotContain(MechanicIds.ConquerorsGoldCoffers);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, enabled, EntityType.Chest, path, "")
+                .Should().BeNull();
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, enabled, EntityType.Chest, "Metadata/Chests/Conquerors/Supplies", "")
+                .Should().Be(MechanicIds.ConquerorsChests);
         }
 
         [TestMethod]

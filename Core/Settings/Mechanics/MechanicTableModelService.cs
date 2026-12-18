@@ -152,6 +152,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.ConquerorsSmallChests, "Small", settings.ClickConquerorsSmallChests, "league-chests", true, "Conquerors"),
                 new(MechanicIds.ConquerorsTreasuryChests, "Treasury", settings.ClickConquerorsTreasuryChests, "league-chests", true, "Conquerors"),
                 new(MechanicIds.ConquerorsSpoilsChests, "War", settings.ClickConquerorsSpoilsChests, "league-chests", true, "Conquerors"),
+                new(MechanicIds.ConquerorsGoldCoffers, "Gold Coffers", settings.ClickConquerorsGoldCoffers, "league-chests", true, "Conquerors"),
                 new(MechanicIds.VaalBeaconChests, "Vaal Beacon", settings.ClickVaalBeaconChests, "league-chests", true, "Vaal"),
                 new(MechanicIds.DelveCurrency, "Currency", settings.ClickDelveCurrency, "league-chests", true, LeagueChestSubgroupDelve, "Matches any chest containing currency items."),
                 new(MechanicIds.DelveResonatorStash, "Resonator", settings.ClickDelveResonatorStash, "league-chests", true, LeagueChestSubgroupDelve, "Matches any chest containing resonators."),

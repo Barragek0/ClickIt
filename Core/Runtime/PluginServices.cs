@@ -9,6 +9,7 @@ namespace ClickIt.Core.Runtime
         public PerformanceMonitor? PerformanceMonitor { get; set; }
         public ErrorHandler? ErrorHandler { get; set; }
         public TimeCache<List<LabelOnGround>>? CachedLabels { get; set; }
+        internal LabelReadModelService? LabelReadModelService { get; set; }
         public AreaService? AreaService { get; set; }
         public AltarService? AltarService { get; set; }
         public ShrineService? ShrineService { get; set; }
@@ -33,6 +34,7 @@ namespace ClickIt.Core.Runtime
             PerformanceMonitor = null;
             ErrorHandler = null;
             CachedLabels = null;
+            LabelReadModelService = null;
             AreaService = null;
             AltarService = null;
             ShrineService = null;

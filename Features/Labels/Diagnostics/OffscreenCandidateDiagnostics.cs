@@ -10,6 +10,28 @@ internal static class OffscreenCandidateDiagnostics
         if (controller == null)
             return output.AppendLine("  Game controller unavailable").ToString();
 
+        output.AppendLine(filter.GetGroundItemObservationDiagnostics());
+        foreach (var item in filter.GetGroundLabelSnapshotsForDiagnostics())
+        {
+            output.AppendLine($"  Cached ground label: mechanic={item.MechanicId} id={item.ItemId} label=0x{item.LabelAddress:X} grid=({item.Grid.X:F1},{item.Grid.Y:F1}) metadata={item.Metadata} name={item.BaseName} text={item.LabelText}");
+            try
+            {
+                var invalid = controller.EntityListWrapper?.NotValidDict;
+                if (invalid == null)
+                    output.AppendLine("    NotValidDict: unavailable");
+                else if (EntityQueryService.TryGetInvalidEntityById(controller, item.ItemId, out Entity? retained) && retained != null)
+                {
+                    string grid = DynamicAccess.TryGetDynamicValue(retained, DynamicAccessProfiles.GridPosNum, out object? position)
+                        ? position?.ToString() ?? "unavailable" : "unavailable";
+                    string path = DynamicAccess.TryReadString(retained, DynamicAccessProfiles.Path, out string value) ? value : "unavailable";
+                    output.AppendLine($"    NotValidDict: found entity=0x{retained.Address:X} id={retained.Id} grid={grid} path={path} valid={ReadBool(retained, DynamicAccessProfiles.IsValid)} hidden={ReadBool(retained, DynamicAccessProfiles.IsHidden)}");
+                }
+                else
+                    output.AppendLine("    NotValidDict: not found");
+            }
+            catch (Exception ex) { output.AppendLine($"    NotValidDict: unreadable ({ex.GetType().Name})"); }
+        }
+
         Dictionary<long, Entity> visibleItems = [];
         HashSet<long> visibleItemIds = [];
         HashSet<string> visibleLabelTexts = new(StringComparer.OrdinalIgnoreCase);
@@ -63,6 +85,8 @@ internal static class OffscreenCandidateDiagnostics
                         if (!string.IsNullOrWhiteSpace(labelText) && labelText != "unavailable")
                             visibleLabelTexts.Add(labelText);
                         output.AppendLine($"    [{i}] label=0x{address:X} itemId={itemId} entity={(hasItem ? $"0x{item!.Address:X}" : "unavailable")} type={type} path={path} itemMetadata={itemMetadata} name={itemName} text={labelText} distance={distance} grid={grid} entityValid={valid} entityHidden={hidden} labelVisible={ReadBool(label, DynamicAccessProfiles.IsVisible)} labelVisibleLocal={localVisible} elementValid={ClickableLabelPolicy.IsLabelElementValid(label)} fullList={fullAddresses.Contains(address)} visibleList={visibleAddresses.Contains(address)} cached={cachedAddresses.Contains(address)} mechanic={mechanic}");
+                        if (visibleAddresses.Contains(address))
+                            output.AppendLine($"        groundLabelSnapshot: {filter.DescribeCachedGroundLabel(label)}");
                     }
                     catch (Exception ex) { output.AppendLine($"    [{i}] unreadable: {ex.GetType().Name}"); }
                 }

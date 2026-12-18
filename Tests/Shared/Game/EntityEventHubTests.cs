@@ -12,6 +12,48 @@ namespace ClickIt.Tests.Shared.Game
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void GroundLabelIdentity_PreservesStreamOutAndInvalidatesReuseOrUnknownAdds()
+        {
+            var hub = new EntityEventHub();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            MethodInfo added = typeof(EntityEventHub).GetMethod("InvalidateGroundLabelOnAdd", flags)!;
+            MethodInfo removed = typeof(EntityEventHub).GetMethod("InvalidateGroundLabelOnRemoval", flags)!;
+            long initial = hub.GroundItemRevision;
+
+            var untrackedObservation = hub.BeginGroundLabelObservation(42);
+            for (long id = 100; id < 20_100; id++)
+                added.Invoke(hub, [id]);
+            hub.GetGroundLabelGeneration(20_099).Should().BeNull();
+            hub.GroundItemRevision.Should().Be(initial);
+            hub.TryTrackGroundLabel(untrackedObservation, out _).Should().BeFalse();
+
+            var observed = hub.BeginGroundLabelObservation(42);
+            hub.TryTrackGroundLabel(observed, out long generation).Should().BeTrue();
+            var trackedObservation = hub.BeginGroundLabelObservation(42);
+            removed.Invoke(hub, [7L]);
+            hub.GroundItemRevision.Should().Be(initial);
+            removed.Invoke(hub, [42L]);
+            hub.GroundItemRevision.Should().Be(initial + 1);
+            hub.GetGroundLabelGeneration(42).Should().Be(generation);
+            hub.TryTrackGroundLabel(trackedObservation, out _).Should().BeTrue();
+
+            added.Invoke(hub, [42L]);
+            hub.GetGroundLabelGeneration(42).Should().BeGreaterThan(generation);
+            hub.TryTrackGroundLabel(trackedObservation, out _).Should().BeFalse();
+
+            var beforeUnknown = hub.BeginGroundLabelObservation(42);
+            added.Invoke(hub, [0L]);
+            hub.GetGroundLabelGeneration(42).Should().BeGreaterThan(beforeUnknown.Generation!.Value);
+            hub.TryTrackGroundLabel(beforeUnknown, out _).Should().BeFalse();
+
+            var beforeAreaChange = hub.BeginGroundLabelObservation(42);
+            hub.Dispose();
+            hub.GetGroundLabelGeneration(42).Should().BeNull();
+            hub.TryTrackGroundLabel(beforeAreaChange, out _).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         [DataRow(200f, true, false)]
         [DataRow(200.1f, true, true)]
         [DataRow(100f, false, true)]

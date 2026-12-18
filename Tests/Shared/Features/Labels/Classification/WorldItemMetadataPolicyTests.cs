@@ -5,6 +5,180 @@ namespace ClickIt.Tests.Features.Labels.Classification
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void GroundItemSnapshots_PreserveKnownFactsAndRejectOldAreaObservations()
+        {
+            var cache = new GroundLabelSnapshotCache();
+            var observed = new GroundLabelSnapshotCache.Snapshot(42, new NumericsVector2(12, 13),
+                "Metadata/Items/Currency/Test", "Test", true, 142, 242, "Test");
+            cache.Observe(1, observed);
+            long revision = cache.Revision(1);
+            cache.Observe(1, observed with { ObservedAtMs = 123 });
+            cache.Revision(1).Should().Be(revision);
+            var copy = new GroundLabelSnapshotCache.Snapshot[1];
+            cache.CopyTo(1, copy, out long copiedRevision).Should().Be(1);
+            copiedRevision.Should().Be(revision);
+            cache.Observe(1, observed with { BaseName = "Changed" });
+            cache.Revision(1).Should().BeGreaterThan(revision);
+            cache.Observe(1, observed);
+            cache.TryGetByItemId(1, 42, out var indexed).Should().BeTrue();
+            indexed.Should().Be(observed);
+            cache.Observe(1, observed with { BaseName = "", IsUnique = null });
+            cache.TryGet(1, 142, out var retained).Should().BeTrue();
+            retained.Should().Be(observed);
+
+            cache.TryGet(2, 142, out _).Should().BeFalse();
+            cache.TryGetByItemId(2, 42, out _).Should().BeFalse();
+            cache.Observe(1, observed);
+            cache.TryGet(2, 142, out _).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void GroundItemSnapshots_MatchRecreatedLabelOnlyForSameItemPositionAndText()
+        {
+            var cache = new GroundLabelSnapshotCache();
+            var item = new GroundLabelSnapshotCache.Snapshot(6669, new NumericsVector2(1076, 1077),
+                "Metadata/Items/Currency/CurrencyRerollRare", "Chaos Orb", false, 100, 200, "Chaos Orb");
+            cache.Observe(1, item);
+            cache.TryMatchRecreatedLabel(1, 6669, item.Grid, item.LabelText, 101, 201, out var match).Should().BeTrue();
+            match.Should().Be(item with { LabelAddress = 101, LabelElementAddress = 201 });
+            cache.TryGet(1, 100, out _).Should().BeFalse();
+            cache.TryGet(1, 101, out var rebound).Should().BeTrue();
+            rebound.Should().Be(match);
+            cache.TryGetByItemId(1, 6669, out rebound).Should().BeTrue();
+            rebound.Should().Be(match);
+            cache.TryMatchRecreatedLabel(1, 6670, item.Grid, item.LabelText, 101, 201, out _).Should().BeFalse();
+            cache.TryMatchRecreatedLabel(1, 6669, new NumericsVector2(1077, 1077), item.LabelText, 101, 201, out _).Should().BeFalse();
+            cache.TryMatchRecreatedLabel(1, 6669, item.Grid, "Different item", 101, 201, out _).Should().BeFalse();
+            cache.TryMatchRecreatedLabel(1, 6669, item.Grid, item.LabelText, 0, 201, out _).Should().BeFalse();
+            cache.TryMatchRecreatedLabel(2, 6669, item.Grid, item.LabelText, 101, 201, out _).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void GroundItemSnapshots_RebindingReusedAddressRemovesPreviousIdentity()
+        {
+            var cache = new GroundLabelSnapshotCache();
+            var item = new GroundLabelSnapshotCache.Snapshot(1, new NumericsVector2(12, 13),
+                "Metadata/Items/Currency/Test", "Test", true, 100, 200, "Test");
+            cache.Observe(1, item);
+            cache.Observe(1, item with { ItemId = 2, LabelAddress = 101, LabelElementAddress = 201 });
+
+            cache.TryMatchRecreatedLabel(1, 1, item.Grid, item.LabelText, 101, 202, out var rebound).Should().BeTrue();
+            cache.Count(1).Should().Be(1);
+            cache.TryGetByItemId(1, 2, out _).Should().BeFalse();
+            cache.TryGetByItemId(1, 1, out var current).Should().BeTrue();
+            current.Should().Be(rebound);
+            cache.TryGet(1, 100, out _).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void GroundItemSnapshots_BoundStorageAndDoNotMergeDifferentMetadata()
+        {
+            var cache = new GroundLabelSnapshotCache();
+            var first = new GroundLabelSnapshotCache.Snapshot(1, new NumericsVector2(1, 2),
+                "Metadata/Items/First", "First", true, 1, 10, "First");
+            cache.Observe(1, first);
+            cache.Observe(1, first with { Metadata = "Metadata/Items/Replacement", BaseName = "", IsUnique = null });
+            cache.TryGet(1, 1, out var replacement).Should().BeTrue();
+            replacement.BaseName.Should().BeEmpty();
+            replacement.IsUnique.Should().BeNull();
+
+            for (int id = 2; id <= 16_385; id++)
+                cache.Observe(1, first with { ItemId = id, LabelAddress = id });
+            cache.TryGet(1, 1, out _).Should().BeFalse();
+            cache.TryGetByItemId(1, 1, out _).Should().BeFalse();
+            cache.TryGet(1, 16_385, out _).Should().BeTrue();
+            cache.GetRecentForDiagnostics(1, 2).Select(item => item.ItemId).Should().Equal(16_385, 16_384);
+            cache.GetRecentForDiagnostics(2, 2).Should().BeEmpty();
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void GroundLabelSnapshots_RecycleIdentityCapacityAndRejectEvictedObservations()
+        {
+            var hub = new EntityEventHub();
+            var cache = new GroundLabelSnapshotCache(hub);
+            int area = hub.AreaRevision;
+            var first = new GroundLabelSnapshotCache.Snapshot(1, new NumericsVector2(1, 2),
+                "Metadata/Items/Currency/Test", "Original", true, 1, 10, "Test");
+            cache.Observe(area, first, hub.BeginGroundLabelObservation(1));
+            var staleObservation = hub.BeginGroundLabelObservation(1);
+
+            for (int id = 2; id <= GroundLabelSnapshotCache.MaxEntries + 10_000; id++)
+                cache.Observe(area, first with { ItemId = id, LabelAddress = id }, hub.BeginGroundLabelObservation(id));
+
+            cache.Count(area).Should().Be(GroundLabelSnapshotCache.MaxEntries);
+            hub.GetGroundLabelGeneration(1).Should().BeNull();
+            hub.GetGroundLabelGeneration(10_000).Should().BeNull();
+            cache.Observe(area, first, staleObservation);
+            cache.TryGetByItemId(area, 1, out _).Should().BeFalse();
+
+            cache.Observe(area, first with { BaseName = "New" }, hub.BeginGroundLabelObservation(1));
+            cache.TryGetByItemId(area, 1, out var replacement).Should().BeTrue();
+            replacement.Generation.Should().BeGreaterThan(staleObservation.Generation!.Value);
+            cache.Observe(area, first, staleObservation);
+            cache.TryGetByItemId(area, 1, out replacement).Should().BeTrue();
+            replacement.BaseName.Should().Be("New");
+
+            long otherId = GroundLabelSnapshotCache.MaxEntries + 10_001L;
+            cache.Observe(area, first with { ItemId = otherId }, hub.BeginGroundLabelObservation(otherId));
+            hub.GetGroundLabelGeneration(1).Should().BeNull();
+            hub.GetGroundLabelGeneration(otherId).Should().HaveValue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void GroundItemSnapshots_RecreatedLabelsDoNotConsumeAdditionalCapacity()
+        {
+            var cache = new GroundLabelSnapshotCache();
+            var item = new GroundLabelSnapshotCache.Snapshot(1, new NumericsVector2(12, 13),
+                "Metadata/Items/Currency/Test", "Test", true, 1, 2, "Test");
+            for (int id = 1; id <= 10_000; id++)
+                cache.Observe(1, item with { ItemId = id, LabelAddress = id });
+
+            for (int label = 10_001; label <= 30_000; label++)
+                cache.Observe(1, item with { LabelAddress = label, BaseName = "", IsUnique = null });
+
+            cache.Count(1).Should().Be(10_000);
+            cache.TryGet(1, 1, out _).Should().BeFalse();
+            cache.TryGetByItemId(1, 10_000, out _).Should().BeTrue();
+            cache.TryGetByItemId(1, 1, out var retained).Should().BeTrue();
+            retained.LabelAddress.Should().Be(30_000);
+            retained.BaseName.Should().Be("Test");
+            retained.IsUnique.Should().BeTrue();
+            cache.GetRecentForDiagnostics(1, 2).Should().HaveCount(2);
+            cache.Observe(1, item with { LabelAddress = 30_001, Grid = new NumericsVector2(99, 99), BaseName = "", IsUnique = null });
+            cache.TryGetByItemId(1, 1, out retained).Should().BeTrue();
+            retained.BaseName.Should().BeEmpty();
+            retained.IsUnique.Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void GroundItemSnapshots_DoNotCarryFactsAcrossReusedLabelIdentity()
+        {
+            var cache = new GroundLabelSnapshotCache();
+            var first = new GroundLabelSnapshotCache.Snapshot(1, new NumericsVector2(3, 4),
+                "Metadata/Items/Currency/Test", "Old name", true, 100, 200, "Old label");
+            cache.Observe(1, first);
+
+            cache.Observe(1, first with { ItemId = 2, BaseName = "", IsUnique = null });
+            cache.TryGetByItemId(1, 1, out _).Should().BeFalse();
+            cache.TryGetByItemId(1, 2, out _).Should().BeTrue();
+            cache.TryGet(1, 100, out var replacement).Should().BeTrue();
+            replacement.BaseName.Should().BeEmpty();
+            replacement.IsUnique.Should().BeNull();
+
+            cache.Observe(1, first with { LabelElementAddress = 201, BaseName = "", IsUnique = null });
+            cache.TryGet(1, 100, out replacement).Should().BeTrue();
+            replacement.BaseName.Should().BeEmpty();
+            replacement.IsUnique.Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void UniqueSelection_EnumeratesReadOnlyFilterLists()
         {
             var allow = new EnumeratorOnlyReadOnlyList<string>("SPECIAL:UNIQUE-ITEMS");

@@ -4,22 +4,21 @@ namespace ClickIt.Features.Pathfinding.Projection
     {
         internal static List<Vector2> BuildScreenPathApproximation(
             GameController gameController,
-            List<PathfindingService.GridPoint> gridPath,
+            IReadOnlyList<PathfindingService.GridPoint> gridPath,
             PathfindingService.GridPoint start,
             PathfindingService.GridPoint goal,
-            Entity target)
+            Entity? target)
         {
             if (gridPath.Count == 0)
                 return [];
 
-            if (HostGame.IsPoE2)
+            if (HostGame.IsPoE2 || target == null)
             {
                 try
                 {
                     Entity? player = gameController.Player;
                     if (player == null
-                        || !DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.IngameState, out object? state)
-                        || !DynamicAccess.TryGetDynamicValue(state, DynamicAccessProfiles.Camera, out object? camera)
+                        || !TryGetCamera(gameController, out object? camera)
                         || !DynamicAccess.TryGetDynamicValue(player, DynamicAccessProfiles.PosNum, out object? position)
                         || position is not NumericsVector3 playerWorld)
                         return [];
@@ -70,8 +69,9 @@ namespace ClickIt.Features.Pathfinding.Projection
             Vector2 xAxis = xPoint - origin;
             Vector2 yAxis = yPoint - origin;
             List<Vector2> points = new(gridPath.Count);
-            foreach (PathfindingService.GridPoint node in gridPath)
+            for (int i = 0; i < gridPath.Count; i++)
             {
+                PathfindingService.GridPoint node = gridPath[i];
                 float dx = (float)node.X - start.X;
                 float dy = (float)node.Y - start.Y;
                 Vector2 point = origin + (xAxis * dx) + (yAxis * dy);
@@ -112,19 +112,8 @@ namespace ClickIt.Features.Pathfinding.Projection
             if (entity == null)
                 return false;
 
-            object? rawCamera;
-            if (!DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.IngameState, out object? rawIngameState)
-                || !DynamicAccess.TryGetDynamicValue(rawIngameState, DynamicAccessProfiles.Camera, out rawCamera))
-            {
-                if (!DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.Game, out object? rawGame)
-                    || !DynamicAccess.TryGetDynamicValue(rawGame, DynamicAccessProfiles.IngameState, out rawIngameState)
-                    || !DynamicAccess.TryGetDynamicValue(rawIngameState, DynamicAccessProfiles.Camera, out rawCamera))
-                {
-                    return false;
-                }
-            }
-
-            if (!DynamicAccess.TryGetDynamicValue(entity, DynamicAccessProfiles.PosNum, out object? rawPosition)
+            if (!TryGetCamera(gameController, out object? rawCamera)
+                || !DynamicAccess.TryGetDynamicValue(entity, DynamicAccessProfiles.PosNum, out object? rawPosition)
                 || rawPosition is not NumericsVector3 position
                 || !DynamicAccess.TryProjectWorldToScreen(rawCamera, position, out object? rawProjected)
                 || !DynamicAccess.TryReadFloat(rawProjected, DynamicAccessProfiles.X, out float projectedX)
@@ -138,6 +127,17 @@ namespace ClickIt.Features.Pathfinding.Projection
 
             screen = new Vector2(projectedX, projectedY);
             return true;
+        }
+
+        private static bool TryGetCamera(GameController gameController, out object? camera)
+        {
+            camera = null;
+            if (DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.IngameState, out object? state)
+                && DynamicAccess.TryGetDynamicValue(state, DynamicAccessProfiles.Camera, out camera) && camera != null)
+                return true;
+            return DynamicAccess.TryGetDynamicValue(gameController, DynamicAccessProfiles.Game, out object? game)
+                && DynamicAccess.TryGetDynamicValue(game, DynamicAccessProfiles.IngameState, out state)
+                && DynamicAccess.TryGetDynamicValue(state, DynamicAccessProfiles.Camera, out camera) && camera != null;
         }
     }
 }

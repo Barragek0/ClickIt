@@ -162,8 +162,10 @@ namespace ClickIt.Features.Click.Runtime
                     return false;
             }
 
-            if (!TryStartTraversal(preferredTarget, out OffscreenTraversalTargetContext context))
+            if (!TryStartTraversal(preferredTarget, out OffscreenTraversalTargetContext context, out var cachedGroundTarget))
             {
+                if (cachedGroundTarget is { } cachedItem)
+                    return TryWalkTowardCachedLabel(cachedItem);
                 if (_dependencies.ClickDebugPublisher.ShouldCaptureClickDebug())
                     _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("WalkTowardNoTarget",
                         string.Format("preferredTarget={0} | TryStartTraversal returned no target",
@@ -296,6 +298,156 @@ namespace ClickIt.Features.Click.Runtime
         private bool IsTraversalTargetValid(Entity target)
             => (DynamicAccess.TryReadBool(target, DynamicAccessProfiles.IsValid, out bool valid) && valid)
                 || _dependencies.TraversalTargetResolver?.IsTraversalEntityValid(target) == true;
+
+        internal bool TryHandleRankedWalkTarget(ClickTickContext context, ClickCandidates candidates)
+        {
+            if (!_dependencies.TraversalTargetResolver.TryResolveRankedWalkTarget(
+                context, candidates, out Entity? entity, out var cached, out bool pending))
+                return pending;
+
+            if (cached is { } target)
+                return TryWalkTowardCachedLabel(target, out bool waitingForConfirmation) || waitingForConfirmation;
+            return entity != null && TryWalkTowardOffscreenTarget(entity);
+        }
+
+        private bool TryWalkTowardCachedLabel(OffscreenTraversalTargetResolver.CachedLabelTarget target)
+            => TryWalkTowardCachedLabel(target, out _);
+
+        private bool TryWalkTowardCachedLabel(OffscreenTraversalTargetResolver.CachedLabelTarget target,
+            out bool waitingForConfirmation)
+        {
+            waitingForConfirmation = false;
+            string targetPath = target.Item.EntityPath;
+            bool isSimulacrum = target.Item.LabelMechanicId == MechanicIds.Simulacrum;
+            _walkRejectedNoRoute = false;
+            bool IsEligible() => IsTraversalStillEnabled(true)
+                && _dependencies.IsAutomaticInputActive?.Invoke() != false
+                && !OffscreenPathingMath.ShouldSkipOffscreenPathfindingForRitual(EntityHelpers.IsRitualActive(_dependencies.GameController))
+                && _dependencies.TraversalTargetResolver.IsCachedLabelTargetEligible(target)
+                && (!isSimulacrum || _dependencies.CanApproachSimulacrum?.Invoke(true) == true);
+
+            if (OffscreenPathingMath.ShouldSkipOffscreenPathfindingForRitual(EntityHelpers.IsRitualActive(_dependencies.GameController))
+                || _dependencies.OnscreenMechanicPathingBlocker.ShouldAvoidOffscreenPathfindingBecauseOnscreenMechanicIsClickable()
+                || !IsTraversalStillEnabled(true)
+                || !_dependencies.TraversalTargetResolver.IsCachedLabelTargetEligible(target, requireCurrentList: false)
+                || (isSimulacrum && _dependencies.CanApproachSimulacrum?.Invoke(false) != true))
+                return false;
+            waitingForConfirmation = _traversalConfirmationGate.ShouldDelay(
+                OffscreenTraversalConfirmationGate.GroundItemKey(target.Item.ItemId), targetPath, out _);
+            if (waitingForConfirmation)
+                return false;
+            NumericsVector2 grid = target.Item.Grid;
+            if (grid.X < 0 || grid.Y < 0 || grid.X > int.MaxValue || grid.Y > int.MaxValue)
+                return false;
+
+            Vector2? playerGrid = ReadPlayerGridForNoRouteBackoff();
+            long targetKey = OffscreenTraversalConfirmationGate.GroundItemKey(target.Item.ItemId);
+            int retryMs = OffscreenPathingMath.ResolveNoRouteRetryIntervalMs(_dependencies.Settings.ClickFrequencyTarget?.Value ?? 80);
+            if (targetKey == _blockedTargetAddress && playerGrid == _blockedPlayerGrid
+                && OffscreenPathingMath.ShouldApplyNoRouteBackoff(targetKey, _blockedTargetAddress,
+                    Environment.TickCount64, _blockedAtMs, retryMs))
+            {
+                _walkRejectedNoRoute = _blockedNoRouteWasConfirmed;
+                return false;
+            }
+
+            bool builtPath;
+            try
+            {
+                builtPath = _dependencies.PathfindingService.TryBuildPathToPosition(_dependencies.GameController,
+                    new PathfindingService.GridPoint((int)grid.X, (int)grid.Y), targetPath,
+                    _dependencies.Settings.OffscreenPathfindingSearchBudget.Value,
+                    target.Item.LabelMechanicId == null ? target.Item.ItemId : 0);
+            }
+            catch (Exception ex)
+            {
+                _dependencies.DebugLog($"[TryWalkTowardCachedLabel] Path build failed: {ex.Message}");
+                return false;
+            }
+            if (!builtPath)
+            {
+                PathfindingDebugSnapshot failure = _dependencies.PathfindingService.GetDebugSnapshot();
+                if (OffscreenPathingMath.ShouldBlockOffscreenTraversalAfterPathBuildFailure(failure.LastFailureReason))
+                {
+                    _blockedTargetAddress = targetKey;
+                    _blockedPlayerGrid = playerGrid;
+                    _blockedAtMs = Environment.TickCount64;
+                    _walkRejectedNoRoute = failure.LastFailureReason == PathfindingService.AStarNoRouteFailureReason
+                        && OffscreenPathingMath.IsNoRouteConfirmed(failure.LastExpandedNodes, _dependencies.Settings.OffscreenPathfindingSearchBudget.Value);
+                    _blockedNoRouteWasConfirmed = _walkRejectedNoRoute;
+                }
+                return false;
+            }
+            ResetNoRouteBackoff();
+
+            if (!TryResolveOffscreenTargetScreenPointFromPath(out Vector2 targetScreen))
+                return false;
+            PathMovementMode mode = _runtimeSeam.ReadMovementBindings(_dependencies.GameController, out MovementBindings bindings);
+            if (mode == PathMovementMode.Unreadable)
+                return false;
+
+            LabelOnGround? protectedLabel = FindVisibleProtectedLabel(_dependencies.GetSimulacrumLabels?.Invoke(), MechanicIds.IsSimulacrumPath)
+                ?? FindVisibleProtectedLabel(_dependencies.GetDelveLabels?.Invoke(), MechanicIds.IsDelveCrawlerPath);
+            RectangleF protectedRect = default;
+            if (protectedLabel != null && !LabelGeometry.TryGetLabelRect(protectedLabel, out protectedRect))
+                return false;
+
+            if (_dependencies.MovementSkills.TryUseMovementSkillForOffscreenPathing(targetPath, targetScreen, true,
+                out _, out _, IsEligible))
+            {
+                AddPathfindingStage("Walk: movement skill toward cached label target");
+                return true;
+            }
+
+            if (mode == PathMovementMode.Keyboard)
+            {
+                if (_dependencies.InputHandler == null
+                    || !PathKeyboardMovement.TrySelectKeys(_dependencies.PathfindingService.GetLatestScreenPath(), bindings, out MovementShortcut first, out MovementShortcut? second))
+                    return false;
+                bool moved = false;
+                HeldPathKeys held = HeldPathKeys;
+                long revision = held.Revision;
+                _dependencies.InputHandler.TryDispatchInput(() =>
+                {
+                    if (_dependencies.IsAutomaticInputActive?.Invoke() == false || !IsEligible()
+                        || !_dependencies.InputHandler.CanClick(_dependencies.GameController, isRitualActive: EntityHelpers.IsRitualActive(_dependencies.GameController)))
+                        return;
+                    _heldPathAreaRevision = target.AreaRevision;
+                    moved = held.Update(first, second, revision);
+                });
+                if (!moved)
+                    _heldPathKeys?.Stop();
+                if (moved)
+                    AddPathfindingStage("Walk: keyboard movement toward cached label target");
+                return moved;
+            }
+
+            RectangleF window = _runtimeSeam.GetWindowRectangle(_dependencies.GameController);
+            Func<Vector2, string, bool> isClickable = (point, path) =>
+                (protectedLabel == null || !LabelClickPointSearch.IsPointInsideRect(point, protectedRect))
+                && _dependencies.PointIsInClickableArea(point, path);
+            if (!OffscreenPathingMath.TryResolveDirectionalWalkClickPosition(
+                new RectangleF(0, 0, window.Width, window.Height), targetScreen, targetPath, isClickable, out Vector2 clickPos))
+                return false;
+            clickPos = ResolveBlightIconSafeClickPosition(clickPos, targetScreen, targetPath);
+            if (protectedLabel != null && LabelClickPointSearch.IsPointInsideRect(clickPos, protectedRect))
+                return false;
+            Func<Element?, bool>? validateHover = protectedLabel == null ? null : _ =>
+            {
+                if (!LabelGeometry.TryGetLabelRect(protectedLabel, out RectangleF currentRect)
+                    || LabelClickPointSearch.IsPointInsideRect(clickPos, currentRect))
+                    return false;
+                SystemDrawingPoint cursor = Mouse.GetCursorPosition();
+                RectangleF currentWindow = _runtimeSeam.GetWindowRectangle(_dependencies.GameController);
+                return currentWindow.Width > 0 && currentWindow.Height > 0
+                    && !LabelClickPointSearch.IsPointInsideRect(new Vector2(cursor.X - currentWindow.X, cursor.Y - currentWindow.Y), currentRect);
+            };
+            bool clicked = _dependencies.LabelInteraction.PerformMechanicClick(
+                clickPos + new Vector2(window.X, window.Y), interval: IntervalKind.Walk,
+                validateSettledHover: validateHover, clientClickPosition: clickPos, canDispatchClick: IsEligible);
+            AddPathfindingStage(clicked ? "Walk: movement click toward cached label target" : "Walk: cached label target movement rejected");
+            return clicked;
+        }
 
         private bool TryKeyboardPathMovement(OffscreenTraversalTargetContext context, bool builtPath, MovementBindings bindings, bool requiresGeneralWalkSetting)
         {
@@ -807,10 +959,18 @@ namespace ClickIt.Features.Click.Runtime
             for (int i = 0; i < 32; i++)
             {
                 Entity? target = _dependencies.TraversalTargetResolver.ResolveHigherPriorityWalkTarget(
-                    excluded, MechanicIds.GetFallbackTier(fallbackId),
+                    excluded, MechanicIds.GetFallbackTier(fallbackId), out var cachedItem,
                     fallbackId == MechanicIds.FatesBoss ? MechanicIds.Fates : null);
+                if (cachedItem is { } cached)
+                {
+                    if (!excluded.Add(cached.Item.LabelAddress))
+                        return true;
+                    if (TryWalkTowardCachedLabel(cached) || !_walkRejectedNoRoute)
+                        return true;
+                    continue;
+                }
                 if (target == null)
-                    return false;
+                    return _dependencies.TraversalTargetResolver.HasPendingRetainedLabelSweep;
                 long address = DynamicAccess.TryGetDynamicValue(target, DynamicAccessProfiles.Address, out object? rawAddress)
                     && rawAddress != null ? Convert.ToInt64(rawAddress) : 0;
                 if (address == 0 || !excluded.Add(address))
@@ -830,6 +990,7 @@ namespace ClickIt.Features.Click.Runtime
         public void CancelTraversalState()
         {
             _heldPathKeys?.Stop();
+            _dependencies.TraversalTargetResolver?.ClearGroundItemHandoff();
             _unreachableCurrency.Clear();
             _unreachableCurrencyPlayerGrid = null;
             ResetTraversalState(resetConfirmation: true, clearStickyTarget: true, clearLatestPath: true);
@@ -1039,11 +1200,13 @@ namespace ClickIt.Features.Click.Runtime
             deltaY = targetGridPosition.Y - playerGridPosition.Y;
         }
 
-        private bool TryStartTraversal(Entity? preferredTarget, out OffscreenTraversalTargetContext context)
+        private bool TryStartTraversal(Entity? preferredTarget, out OffscreenTraversalTargetContext context,
+            out OffscreenTraversalTargetResolver.CachedLabelTarget? cachedGroundTarget)
         {
             context = default;
+            cachedGroundTarget = null;
 
-            if (!TryResolveTraversalTarget(preferredTarget, out Entity? target) || target == null)
+            if (!TryResolveTraversalTarget(preferredTarget, out Entity? target, out cachedGroundTarget) || target == null)
                 return false;
 
             string targetPath = ReadTraversalTarget(target).Path ?? string.Empty;
@@ -1213,9 +1376,13 @@ namespace ClickIt.Features.Click.Runtime
             return false;
         }
 
-        private bool TryResolveTraversalTarget(Entity? preferredTarget, out Entity? target)
+        private bool TryResolveTraversalTarget(Entity? preferredTarget, out Entity? target,
+            out OffscreenTraversalTargetResolver.CachedLabelTarget? cachedGroundTarget)
         {
-            target = preferredTarget ?? _dependencies.TraversalTargetResolver.ResolveNearestOffscreenWalkTarget();
+            cachedGroundTarget = null;
+            target = preferredTarget ?? _dependencies.TraversalTargetResolver.ResolveNearestOffscreenWalkTarget(out cachedGroundTarget);
+            if (target == null && cachedGroundTarget != null)
+                return false;
             if (target == null)
             {
                 string prefPath = preferredTarget != null
@@ -1225,7 +1392,8 @@ namespace ClickIt.Features.Click.Runtime
                 _dependencies.DebugLog($"[TryWalkTowardOffscreenTarget] ResolveTraversalTarget: preferred={prefPath} -> no target resolved");
                 _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("ResolveTargetNull",
                     $"preferred={prefPath} | ResolveNearestOffscreenWalkTarget returned null", null);
-                ResetTraversalState(resetConfirmation: true, clearStickyTarget: preferredTarget != null, clearLatestPath: true);
+                bool awaitingHandoff = _dependencies.TraversalTargetResolver.HasRecentGroundItemApproach;
+                ResetTraversalState(resetConfirmation: !awaitingHandoff, clearStickyTarget: preferredTarget != null, clearLatestPath: true);
                 return false;
             }
 

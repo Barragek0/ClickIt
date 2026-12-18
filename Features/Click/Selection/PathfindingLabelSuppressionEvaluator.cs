@@ -15,17 +15,20 @@ namespace ClickIt.Features.Click.Selection
             if (!ClickLabelSelectionMath.IsLeverLabel(label))
                 return false;
 
-            int cooldownMs = _dependencies.Settings.LazyModeLeverReclickDelay?.Value ?? 1200;
-            ulong currentLeverKey = ClickLabelSelectionMath.GetLeverIdentityKey(label);
-            long now = Environment.TickCount64;
+            return IsLeverOnCooldown(ClickLabelSelectionMath.GetLeverIdentityKey(label));
+        }
 
-            return ClickLabelSelectionMath.IsLeverClickSuppressedByCooldown(
+        internal bool ShouldSuppressCachedLever(string path, long entityAddress, long labelElementAddress)
+            => _dependencies.Settings.LazyMode.Value && ClickLabelSelectionMath.IsLeverPath(path)
+                && IsLeverOnCooldown(unchecked((ulong)(entityAddress != 0 ? entityAddress : labelElementAddress)));
+
+        private bool IsLeverOnCooldown(ulong currentLeverKey)
+            => ClickLabelSelectionMath.IsLeverClickSuppressedByCooldown(
                 _dependencies.RuntimeState.LastLeverKey,
                 _dependencies.RuntimeState.LastLeverClickTimestampMs,
                 currentLeverKey,
-                now,
-                cooldownMs);
-        }
+                Environment.TickCount64,
+                _dependencies.Settings.LazyModeLeverReclickDelay?.Value ?? 1200);
 
         public bool ShouldSuppressPathfindingLabel(LabelOnGround label, string? entityPath = null)
             => ClickLabelSelectionMath.ShouldSuppressPathfindingLabel(

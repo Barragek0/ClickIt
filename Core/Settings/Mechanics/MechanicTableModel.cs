@@ -11,6 +11,13 @@ namespace ClickIt
         internal static void SetMechanicGroupState(string groupId, IReadOnlyList<MechanicToggleTableEntry> entries, bool enabled)
             => MechanicTableModelService.SetGroupState(groupId, entries, enabled);
 
+        internal bool IsMechanicToggleEnabled(string id)
+        {
+            _ = GetMechanicTableEntries();
+            return TransientState.RuntimeCache.MechanicToggleNodeByIdCache?.TryGetValue(id, out ToggleNode? node) == true
+                && node.Value;
+        }
+
         internal IReadOnlyList<MechanicToggleTableEntry> GetMechanicTableEntries()
             => MechanicTableModelService.GetTableEntries(this);
     }

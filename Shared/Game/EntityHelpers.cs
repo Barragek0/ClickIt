@@ -25,7 +25,12 @@ namespace ClickIt.Shared.Game
                 return missingItemFallback;
 
 
-            Entity? itemEntity = TryGetWorldItemEntity(item);
+            return ResolveWorldItemMetadataPath(item, TryGetWorldItemEntity(item), missingItemEntityFallback, missingMetadataFallback);
+        }
+
+        internal static string ResolveWorldItemMetadataPath(Entity item, Entity? itemEntity,
+            string missingItemEntityFallback = "", string missingMetadataFallback = "")
+        {
             if (itemEntity == null)
                 return missingItemEntityFallback;
 
@@ -67,7 +72,7 @@ namespace ClickIt.Shared.Game
             return false;
         }
 
-        private static Entity? TryGetWorldItemEntity(Entity item)
+        internal static Entity? TryGetWorldItemEntity(Entity item)
         {
             if (!DynamicAccess.TryGetComponent(item, out WorldItem? world)
                 || world == null)

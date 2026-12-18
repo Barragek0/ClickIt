@@ -130,6 +130,7 @@ namespace ClickIt.Core.Bootstrap
             services.ErrorHandler = core.ErrorHandler;
             services.AreaService = core.AreaService;
             services.CachedLabels = core.CachedLabels;
+            services.LabelReadModelService = core.LabelReadModelService;
             services.AltarService = core.AltarService;
             services.LabelFilterPort = core.LabelFilterPort;
             services.LabelDebugService = core.LabelDebugService;

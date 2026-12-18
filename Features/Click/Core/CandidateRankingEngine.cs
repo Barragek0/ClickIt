@@ -92,6 +92,21 @@ namespace ClickIt.Features.Click.Core
                         : MechanicCandidateSignal.None]));
         }
 
+        internal static bool ShouldPreferWalkTarget(string mechanicId, float distance, ClickTickContext context,
+            ClickCandidates candidates, ClickLabelInteractionService labelInteraction)
+        {
+            var walk = new MechanicCandidateSignal(mechanicId, distance, null);
+            MechanicCandidateSignal label = ReadLabelRankSignal(context, candidates);
+            MechanicCandidateSignal shrine = ReadShrineRankSignal(labelInteraction, context);
+            MechanicCandidateSignal shipment = ReadShipmentRankSignal(context, candidates.LostShipment);
+            MechanicCandidateSignal settlers = candidates.SettlersOre is { } ore
+                ? new MechanicCandidateSignal(ore.MechanicId, ore.Distance,
+                    ManualCursorSelectionMath.GetCursorDistanceSquaredToPoint(ore.ClickPosition, context.CursorAbsolute, context.WindowTopLeft))
+                : MechanicCandidateSignal.None;
+            MechanicCandidateSignal currency = ReadCursedCurrencyRankSignal(context, candidates.CursedCurrency);
+            return ShouldPreferCandidate(walk, context.MechanicPriorityContext, [label, shrine, shipment, settlers, currency]);
+        }
+
         private static MechanicCandidateSignal ReadLabelRankSignal(in ClickTickContext context, in ClickCandidates candidates)
             => context.GroundItemsVisible
                 ? new MechanicCandidateSignal(

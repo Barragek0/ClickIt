@@ -46,12 +46,15 @@ namespace ClickIt.Core.Bootstrap
             AreaService areaService = new(settings);
             refreshScreenAreas(areaService, gameController);
 
+            LabelFilterPort? groundItemObserver = null;
             LabelReadModelService labelReadModelService = new(
                 gameController,
                 ms => performanceMonitor.RecordProcessingTiming(ProcessingSection.Label, ms),
                 bytes => performanceMonitor.RecordAllocation(ProcessingSection.Label, bytes),
                 breakdown => performanceMonitor.RecordLabelScanAllocation(breakdown),
-                () => performanceMonitor.MarkInterval(IntervalKind.Label));
+                () => performanceMonitor.MarkInterval(IntervalKind.Label),
+                label => groundItemObserver?.ObserveVisibleTraversalLabel(label),
+                () => groundItemObserver?.CanUseTraversalLabelCache() == true);
             TimeCache<List<LabelOnGround>> cachedLabels = labelReadModelService.CachedLabels;
 
             AltarService? altarService = HostGame.IsPoE2 ? null : new(owner, settings, cachedLabels,
@@ -63,6 +66,7 @@ namespace ClickIt.Core.Bootstrap
             };
             LabelFilterPort labelFilterPort = new(settings, new EssenceService(settings), errorHandler, gameController,
                 labelReadModelService.IsUnavailableSnapshot, inputHandler.IsClickHotkeyActiveForCurrentInputState);
+            groundItemObserver = labelFilterPort;
             ShrineService shrineService = new(gameController, camera);
             PathfindingService pathfindingService = new(
                 errorHandler,

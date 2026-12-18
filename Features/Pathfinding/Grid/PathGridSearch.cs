@@ -187,7 +187,7 @@ namespace ClickIt.Features.Pathfinding.Grid
             long startDx = (long)start.X - target.X;
             long startDy = (long)start.Y - target.Y;
             long startDistanceSquared = startDx * startDx + startDy * startDy;
-            long bestPlayerDistanceSquared = long.MaxValue;
+            float shortestCost = float.PositiveInfinity;
             long bestTargetDistanceSquared = long.MaxValue;
             int bestKey = -1;
             for (int y = SystemMath.Max(0, target.Y - radius); y <= SystemMath.Min(height - 1, target.Y + radius); y++)
@@ -200,18 +200,15 @@ namespace ClickIt.Features.Pathfinding.Grid
                     if (distanceSquared > (long)radius * radius || distanceSquared >= startDistanceSquared || !walkable[y][x])
                         continue;
 
-                    long playerDx = (long)x - start.X;
-                    long playerDy = (long)y - start.Y;
-                    long playerDistanceSquared = playerDx * playerDx + playerDy * playerDy;
-                    if (distanceSquared > bestTargetDistanceSquared
-                        || (distanceSquared == bestTargetDistanceSquared && playerDistanceSquared >= bestPlayerDistanceSquared))
+                    if (distanceSquared > bestTargetDistanceSquared)
                         continue;
 
                     int key = ToKey(x, y, width);
-                    if (!_nodes.TryGetValue(key, out SearchNode node) || !node.Closed)
+                    if (!_nodes.TryGetValue(key, out SearchNode node) || !node.Closed
+                        || (distanceSquared == bestTargetDistanceSquared && node.Cost >= shortestCost))
                         continue;
 
-                    bestPlayerDistanceSquared = playerDistanceSquared;
+                    shortestCost = node.Cost;
                     bestTargetDistanceSquared = distanceSquared;
                     bestKey = key;
                 }

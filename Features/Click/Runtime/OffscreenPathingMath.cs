@@ -60,7 +60,8 @@ namespace ClickIt.Features.Click.Runtime
 
         internal static bool ShouldBlockOffscreenTraversalAfterPathBuildFailure(string? failureReason)
             => string.Equals(failureReason, PathfindingService.AStarNoRouteFailureReason, StringComparison.Ordinal)
-                || string.Equals(failureReason, PathfindingService.UnconfirmedTerrainFailureReason, StringComparison.Ordinal);
+                || string.Equals(failureReason, PathfindingService.UnconfirmedTerrainFailureReason, StringComparison.Ordinal)
+                || string.Equals(failureReason, PathfindingService.InterruptedRouteFailureReason, StringComparison.Ordinal);
 
         internal static bool IsNoRouteConfirmed(int expandedNodes, int searchBudget)
             => expandedNodes > 0 && expandedNodes < SystemMath.Max(100, searchBudget);

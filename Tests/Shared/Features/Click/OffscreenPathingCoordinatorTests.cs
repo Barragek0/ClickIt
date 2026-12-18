@@ -1590,7 +1590,7 @@ namespace ClickIt.Tests.Features.Click
 
         private static bool InvokeTryStartTraversal(OffscreenPathingCoordinator coordinator, Entity preferredTarget, out object? context)
         {
-            object?[] args = [preferredTarget, null];
+            object?[] args = [preferredTarget, null, null];
             MethodInfo method = typeof(OffscreenPathingCoordinator).GetMethod("TryStartTraversal", BindingFlags.Instance | BindingFlags.NonPublic)
                 ?? throw new InvalidOperationException("TryStartTraversal method was not found.");
 

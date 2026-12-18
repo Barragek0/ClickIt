@@ -26,7 +26,7 @@ internal static class AreaClassification
     {
         try
         {
-            return gameController?.Area?.CurrentArea?.DisplayName?.Contains("Azurite Mine", StringComparison.OrdinalIgnoreCase) == true;
+            return gameController?.Area?.CurrentArea?.Name?.Contains("Azurite Mine", StringComparison.OrdinalIgnoreCase) == true;
         }
         catch
         {

@@ -281,7 +281,187 @@ namespace ClickIt.Tests.Features.Click
             snapshotProvider.RefreshCalls.Should().Be(0);
         }
 
-        private static OffscreenTraversalTargetResolver CreateResolver(ClickItSettings settings, CountingMechanicPrioritySnapshotProvider snapshotProvider, GameController? controller = null, Func<Vector2, string, bool>? isClickable = null)
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CachedLabelTarget_CandidateCheckUsesSharedListAndRejectsMissingLabel()
+        {
+            var settings = new ClickItSettings();
+            settings.WalkTowardOffscreenLabels.Value = true;
+            int reads = 0;
+            var resolver = CreateResolver(settings, new CountingMechanicPrioritySnapshotProvider(),
+                getVisibleLabels: () => { reads++; return []; });
+            var target = new OffscreenTraversalTargetResolver.CachedLabelTarget(new LabelProbe(), default, 0, EntityEventHub.Instance.AreaRevision);
+
+            resolver.IsCachedLabelTargetEligible(target, requireCurrentList: false).Should().BeFalse();
+            reads.Should().Be(1);
+            resolver.IsCachedLabelTargetEligible(target).Should().BeFalse();
+            reads.Should().Be(1);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RetainedGroundTarget_RejectsMissingPresenceWithoutReadingVisibleLabels()
+        {
+            var settings = new ClickItSettings();
+            settings.WalkTowardOffscreenLabels.Value = true;
+            int reads = 0;
+            var resolver = CreateResolver(settings, new CountingMechanicPrioritySnapshotProvider(),
+                getVisibleLabels: () => { reads++; return new LabelOnGround[10000]; });
+            var item = new GroundLabelSnapshotCache.Snapshot(42, new NumericsVector2(12, 13),
+                "Metadata/Items/Currency/Test", "Test", false, 100, 200, "Test");
+            var target = new OffscreenTraversalTargetResolver.CachedLabelTarget(null, item, -1, EntityEventHub.Instance.AreaRevision);
+
+            resolver.IsCachedLabelTargetEligible(target, requireCurrentList: false).Should().BeFalse();
+            resolver.IsCachedLabelTargetEligible(target).Should().BeFalse();
+            reads.Should().Be(0);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        [DoNotParallelize]
+        public void CachedGroundApproach_HandsOffOnFirstReadableLiveTickAfterMissingTarget()
+        {
+            var settings = new ClickItSettings();
+            settings.WalkTowardOffscreenLabels.Value = true;
+            settings.ClickShrines.Value = false;
+            settings.ClickUltimatumCursedCurrency.Value = false;
+            const string path = "Metadata/MiscellaneousObjects/WorldItem";
+            Entity live = EntityProbeFactory.Create(path: path, type: EntityType.WorldItem, address: 500,
+                distancePlayer: 150, gridX: 12, gridY: 13);
+            var staleLabel = new LabelProbe();
+            var currentLabel = new LabelProbe { ItemOnGround = live };
+            var address = typeof(RemoteMemoryObject).GetProperty(nameof(RemoteMemoryObject.Address))!;
+            address.SetValue(staleLabel, 100L);
+            address.SetValue(currentLabel, 100L);
+            IList<LabelOnGround> visible = [];
+            var port = new HandoffLabelInteractionPort(currentLabel);
+            GameController controller = ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities();
+            EntityEventHub hub = EntityEventHub.Instance;
+            hub.EnsureSubscribed(controller);
+            try
+            {
+                var resolver = CreateResolver(settings, new CountingMechanicPrioritySnapshotProvider(), controller,
+                    getVisibleLabels: () => visible, cachedLabels: [staleLabel], labelInteractionPort: port);
+                var item = new GroundLabelSnapshotCache.Snapshot(42, new NumericsVector2(12, 13),
+                    "Metadata/Items/Currency/Test", "Test", false, 100, 200, "Test");
+                RuntimeMemberAccessor.SetRequiredMember(resolver, "_lastGroundItemApproach", (item, hub.AreaRevision, Environment.TickCount64));
+
+                resolver.ResolveNearestOffscreenWalkTarget(out var missing).Should().BeNull();
+                missing.Should().BeNull();
+
+                visible = [currentLabel];
+                RuntimeMemberAccessor.SetRequiredMember(resolver, "_nextExtraVisibleLabelScanMs", long.MaxValue);
+                ReferenceEquals(resolver.ResolveNearestOffscreenWalkTarget(out var copied), live).Should().BeTrue();
+                copied.Should().BeNull();
+                ReferenceEquals(resolver.ResolveNearestOffscreenWalkTarget(), live).Should().BeTrue();
+            }
+            finally
+            {
+                hub.Dispose();
+            }
+        }
+
+        private sealed class HandoffLabelInteractionPort(LabelOnGround current) : ILabelInteractionPort
+        {
+            public SelectionDebugSummary GetSelectionDebugSummary(IReadOnlyList<LabelOnGround>? allLabels, int startIndex, int maxCount)
+                => default;
+
+            public void LogSelectionDiagnostics(IReadOnlyList<LabelOnGround>? allLabels, int startIndex, int maxCount) { }
+
+            public string? GetMechanicIdForLabel(LabelOnGround? label) => ReferenceEquals(label, current) ? MechanicIds.Items : null;
+
+            public bool ShouldCorruptEssence(LabelOnGround label) => false;
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RetainedGroundTarget_ExclusionChangesRestartEvenWhenHashesCollide()
+        {
+            HashSet<long> previous = [1, 2];
+            HashSet<long> same = [2, 1];
+            HashSet<long> collision = [4, 7];
+            OffscreenTraversalTargetResolver.RetainedSweepExclusionsMatch(previous, same).Should().BeTrue();
+            OffscreenTraversalTargetResolver.RetainedSweepExclusionsMatch(previous, collision).Should().BeFalse();
+            OffscreenTraversalTargetResolver.RetainedSweepExclusionsMatch(null, new HashSet<long>()).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void RetainedGroundTarget_SweepContinuesPastFirstBatchAndSkipsExcludedEntries()
+        {
+            var first = new GroundLabelSnapshotCache.Snapshot(1, new NumericsVector2(12, 13),
+                "Metadata/Items/Currency/Test", "Test", false, 1, 200, "Test");
+            var items = Enumerable.Range(1, 130).Select(id => first with { ItemId = id, LabelAddress = id }).ToArray();
+            HashSet<long> excluded = [1];
+            int index = 0;
+            int checkedCandidates = 0;
+            var found = new List<long>();
+            while (OffscreenTraversalTargetResolver.TryTakeRetainedSweepCandidate(items, items.Length, ref index,
+                excluded, ref checkedCandidates, out var item))
+                found.Add(item.ItemId);
+
+            checkedCandidates.Should().Be(64);
+            index.Should().Be(65);
+            found.Should().Equal(Enumerable.Range(2, 64).Select(id => (long)id));
+            checkedCandidates = 0;
+            while (OffscreenTraversalTargetResolver.TryTakeRetainedSweepCandidate(items, items.Length, ref index,
+                excluded, ref checkedCandidates, out var item))
+                found.Add(item.ItemId);
+            checkedCandidates.Should().Be(64);
+            checkedCandidates = 0;
+            OffscreenTraversalTargetResolver.TryTakeRetainedSweepCandidate(items, items.Length, ref index,
+                excluded, ref checkedCandidates, out var last).Should().BeTrue();
+            last.ItemId.Should().Be(130);
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void RetainedGroundTarget_PreparesTenThousandCachedItemsUsingRetainedIndex()
+        {
+            var first = new GroundLabelSnapshotCache.Snapshot(1, new NumericsVector2(1, 0),
+                "Metadata/Items/Currency/Test", "Test", false, 1, 200, "Test");
+            var items = Enumerable.Range(1, 10_000)
+                .Select(id => first with { ItemId = id, LabelAddress = id, Grid = new NumericsVector2(id, 0) }).ToArray();
+            var ranks = new OffscreenTraversalTargetResolver.RetainedTargetRank[items.Length];
+            Entity retained = EntityProbeFactory.Create();
+            Dictionary<uint, Entity> invalid = new() { [9_999] = retained, [65] = retained };
+
+            int count = OffscreenTraversalTargetResolver.PrepareRetainedSweepCandidates(items, ranks,
+                items.Length, invalid, NumericsVector2.Zero, new(new Dictionary<string, int>(), new HashSet<string>(), new Dictionary<string, int>(), 0));
+
+            count.Should().Be(2);
+            items.Take(count).Select(item => item.ItemId).Should().Equal(65, 9_999);
+            ranks.Take(count).Select(rank => rank.Distance).Should().Equal(65f, 9_999f);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RetainedLabelTargets_UseNormalPriorityAndKeepFallbacksLast()
+        {
+            var item = new GroundLabelSnapshotCache.Snapshot(1, new NumericsVector2(100, 0),
+                "Metadata/Items/Currency/Test", "Test", false, 1, 200, "Test");
+            GroundLabelSnapshotCache.Snapshot[] items =
+            [
+                item,
+                item with { ItemId = 2, LabelMechanicId = MechanicIds.Shrines, Grid = new NumericsVector2(110, 0) },
+                item with { ItemId = 3, LabelMechanicId = MechanicIds.DelveCrawler, Grid = new NumericsVector2(1, 0) }
+            ];
+            Entity retained = EntityProbeFactory.Create();
+            Dictionary<uint, Entity> invalid = new() { [1] = retained, [2] = retained, [3] = retained };
+            var ranks = new OffscreenTraversalTargetResolver.RetainedTargetRank[items.Length];
+            var context = new MechanicPriorityContext(
+                new Dictionary<string, int> { [MechanicIds.Shrines] = 0, [MechanicIds.Items] = 1 },
+                new HashSet<string>(), new Dictionary<string, int>(), 100);
+
+            int count = OffscreenTraversalTargetResolver.PrepareRetainedSweepCandidates(items, ranks, items.Length,
+                invalid, NumericsVector2.Zero, context);
+
+            count.Should().Be(3);
+            items.Select(candidate => candidate.ItemId).Should().Equal(2, 1, 3);
+        }
+
+        private static OffscreenTraversalTargetResolver CreateResolver(ClickItSettings settings, CountingMechanicPrioritySnapshotProvider snapshotProvider, GameController? controller = null, Func<Vector2, string, bool>? isClickable = null, Func<IList<LabelOnGround>?>? getVisibleLabels = null,
+            List<LabelOnGround>? cachedLabels = null, ILabelInteractionPort? labelInteractionPort = null)
         {
             GameController gameController = controller ?? ExileCoreVisibleObjectBuilder.CreateGameControllerWithWindow(new RectangleF(100f, 200f, 1280f, 720f));
             var runtimeState = new ClickRuntimeState();
@@ -292,8 +472,8 @@ namespace ClickIt.Tests.Features.Click
                 GameController: gameController,
                 MechanicPriorityContextProvider: new MechanicPriorityContextProvider(settings, snapshotProvider),
                 LabelInteraction: ClickTestServiceFactory.CreateLabelInteractionService(gameController: gameController),
-                LabelInteractionPort: ClickTestServiceFactory.CreateNoOpLabelInteractionPort(),
-                VisibleLabelSnapshots: new VisibleLabelSnapshotProvider(new TimeCache<List<LabelOnGround>>(() => [], 50)),
+                LabelInteractionPort: labelInteractionPort ?? ClickTestServiceFactory.CreateNoOpLabelInteractionPort(),
+                VisibleLabelSnapshots: new VisibleLabelSnapshotProvider(new TimeCache<List<LabelOnGround>>(() => cachedLabels ?? [], 50), getVisibleLabels),
                 IsClickableInEitherSpace: isClickable ?? (static (_, _) => false),
                 PathfindingLabelSuppression: pathfindingLabelSuppression));
         }

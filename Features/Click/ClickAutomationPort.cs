@@ -21,7 +21,8 @@ namespace ClickIt.Features.Click
         Action<string, int>? FreezeDebugTelemetrySnapshot,
         PluginManager? PluginManager = null,
         InventoryInteractionPolicy? Inventory = null,
-        Func<bool>? IsAutomaticInputActive = null);
+        Func<bool>? IsAutomaticInputActive = null,
+        Func<IList<LabelOnGround>?>? GetVisibleLabels = null);
 
     public sealed partial class ClickAutomationPort
     {
@@ -45,6 +46,7 @@ namespace ClickIt.Features.Click
         private readonly PathfindingService _pathfindingService;
         private readonly Func<bool> _groundItemsVisible;
         private readonly TimeCache<List<LabelOnGround>> _cachedLabels;
+        private readonly Func<IList<LabelOnGround>?>? _getVisibleLabels;
         private readonly PerformanceMonitor _performanceMonitor;
         private readonly InventoryInteractionPolicy? _inventory;
         private readonly Func<bool>? _isAutomaticInputActive;
@@ -95,6 +97,7 @@ namespace ClickIt.Features.Click
             _pathfindingService = dependencies.PathfindingService ?? throw new ArgumentNullException(nameof(dependencies.PathfindingService));
             _groundItemsVisible = dependencies.GroundItemsVisible ?? throw new ArgumentNullException(nameof(dependencies.GroundItemsVisible));
             _cachedLabels = dependencies.CachedLabels;
+            _getVisibleLabels = dependencies.GetVisibleLabels;
             PerformanceMonitor performanceMonitor = _performanceMonitor = dependencies.PerformanceMonitor ?? throw new ArgumentNullException(nameof(dependencies.PerformanceMonitor));
             Action<string, int>? freezeDebugTelemetrySnapshot = dependencies.FreezeDebugTelemetrySnapshot;
             _inventory = dependencies.Inventory;

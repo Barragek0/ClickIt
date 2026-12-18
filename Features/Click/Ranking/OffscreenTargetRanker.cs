@@ -12,10 +12,12 @@ namespace ClickIt.Features.Click.Ranking
             ref bool hasBest,
             Entity? candidate,
             string? mechanicId,
-            MechanicRank rank)
+            MechanicRank rank,
+            bool allowInvalidItem = false)
         {
             if (candidate == null || !DynamicAccess.TryReadBool(candidate, DynamicAccessProfiles.IsValid, out bool isValid)
-                || !isValid || OffscreenPathingMath.IsEntityHiddenByMinimapIcon(candidate) || string.IsNullOrWhiteSpace(mechanicId))
+                || (!isValid && (!allowInvalidItem || mechanicId != MechanicIds.Items))
+                || OffscreenPathingMath.IsEntityHiddenByMinimapIcon(candidate) || string.IsNullOrWhiteSpace(mechanicId))
                 return false;
 
             int tier = MechanicIds.GetFallbackTier(mechanicId);

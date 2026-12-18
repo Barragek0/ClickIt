@@ -58,6 +58,7 @@ namespace ClickIt.Tests.Features.Mechanics
         [DataRow(MechanicIds.AltarsSearingExarch, MechanicIds.AltarsEaterOfWorlds)]
         [DataRow(MechanicIds.ExpeditionShatterRemnants, MechanicIds.ExpeditionCurrencyChests)]
         [DataRow(MechanicIds.Conquerors, MechanicIds.ConquerorsSmallChests)]
+        [DataRow(MechanicIds.Conquerors, MechanicIds.ConquerorsGoldCoffers)]
         [DataRow(MechanicIds.DelveSulphiteVeins, MechanicIds.DelveFossil)]
         [DataRow(MechanicIds.Blight, MechanicIds.BlightCyst)]
         [DataRow(MechanicIds.LegionPillars, MechanicIds.LegionChest)]

@@ -2,6 +2,25 @@ namespace ClickIt.Shared.Game
 {
     internal static class EntityQueryService
     {
+        // The host's invalid-entity index is keyed by its 32-bit entity ID. It is a
+        // live collection: unreadable or changing state must fail closed.
+        internal static bool TryGetInvalidEntityById(GameController? gameController, long id, out Entity? entity)
+        {
+            entity = null;
+            if (id <= 0 || id > uint.MaxValue)
+                return false;
+            try
+            {
+                var invalid = gameController?.EntityListWrapper?.NotValidDict;
+                return invalid != null && invalid.TryGetValue((uint)id, out entity) && entity != null;
+            }
+            catch
+            {
+                entity = null;
+                return false;
+            }
+        }
+
         internal static bool VisitValidEntities(GameController? gameController, Func<Entity, bool> visitor)
         {
             ArgumentNullException.ThrowIfNull(visitor);

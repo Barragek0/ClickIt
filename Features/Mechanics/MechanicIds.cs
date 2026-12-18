@@ -134,6 +134,7 @@ namespace ClickIt.Features.Mechanics
         public const string UltimatumWaveRewardChest = "ultimatum-wave-reward-chest";
         public const string UltimatumWaveRewardChestPath = "Ultimatum/UltimatumWaveRewardChest";
         public const string ConquerorsSpoilsChests = "conquerors-spoils-chests";
+        public const string ConquerorsGoldCoffers = "conquerors-gold-coffers";
         public const string VaalBeaconChests = "vaal-beacon-chests";
         public const string Conquerors = "conquerors";
         public const string ConquerorsCorpse = "conquerors-corpse";

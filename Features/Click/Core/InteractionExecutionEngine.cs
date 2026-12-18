@@ -17,6 +17,18 @@ namespace ClickIt.Features.Click.Core
                     if (TryHandleBlightBlocking(context))
                         return StopExecution();
 
+                var settings = _dependencies.Policy.Settings;
+                if (settings.WalkTowardOffscreenLabels.Value
+                    && settings.PrioritizeOnscreenClickableMechanicsOverPathfinding?.Value != true
+                    && (candidates.NextLabel != null || candidates.SettlersOre.HasValue || candidates.LostShipment.HasValue
+                        || context.NextShrine != null)
+                    && !candidates.CursedCurrency.HasValue)
+                {
+                    using var traversal = Measure(PerformanceMonitor.ClickTraversalStageIndex);
+                    if (_dependencies.Pathing.OffscreenPathing.TryHandleRankedWalkTarget(context, candidates))
+                        return StopExecution();
+                }
+
                 using (Measure(PerformanceMonitor.ClickMechanicActionStageIndex))
                     if (TryExecuteMechanicSelections(context, candidates, decision, hiddenFallback: !decision.GroundItemsVisible))
                         return StopExecution();
@@ -562,6 +574,9 @@ namespace ClickIt.Features.Click.Core
                 _dependencies.Telemetry.DebugLog($"[ProcessRegularClick] Skipping click attempt while {chestLootSettleReason}.");
                 return StopExecution();
             }
+
+            if (nextLabelItem != null && candidates.NextLabelMechanicId is { } mechanicId)
+                _dependencies.Selection.LabelInteractionPort.ObserveTraversalLabel(nextLabel, nextLabelItem, mechanicId);
 
             bool harvestHandled;
             bool harvestNeedsApproach;

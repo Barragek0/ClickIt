@@ -107,7 +107,9 @@ namespace ClickIt.Features.Pathfinding
             if (!TryGetPlayerGrid(gameController!, out PathfindingService.GridPoint playerGrid))
                 return false;
 
-            int startIndex = PathGridSearch.FindClosestPathIndex(gridPath, playerGrid);
+            int startIndex = gridPath is GroundItemPath itemRoute
+                ? itemRoute.GetVisibleStartIndex(playerGrid)
+                : PathGridSearch.FindClosestPathIndex(gridPath, playerGrid);
             if (startIndex < 0 || startIndex >= gridPath.Count)
                 return false;
 
@@ -119,7 +121,8 @@ namespace ClickIt.Features.Pathfinding
             Vector2 playerPoint = TranslateGridToMap(playerGrid, playerGrid, playerHeight, rawHeights, mapCenter, mapScale);
             Vector2 firstPoint = TranslateGridToMap(gridPath[startIndex], playerGrid, playerHeight, rawHeights, mapCenter, mapScale);
 
-            DrawLine(ctx.DrawQueue, playerPoint, firstPoint, 2, Color.Red);
+            if (gridPath is not GroundItemPath && playerPoint != firstPoint)
+                DrawLine(ctx.DrawQueue, playerPoint, firstPoint, 2, Color.Red);
 
             Vector2 previous = firstPoint;
             for (int i = startIndex + 1; i < gridPath.Count; i++)

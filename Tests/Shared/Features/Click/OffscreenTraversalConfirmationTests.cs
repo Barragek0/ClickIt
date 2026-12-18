@@ -4,6 +4,22 @@ namespace ClickIt.Tests.Features.Click
     public class OffscreenTraversalConfirmationTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void GroundItemConfirmation_RemainsConfirmedAcrossLabelToEntityHandoff()
+        {
+            long now = 1000;
+            var gate = new OffscreenTraversalConfirmationGate(() => now);
+            const string path = "Metadata/MiscellaneousObjects/WorldItem";
+            long cachedKey = OffscreenTraversalConfirmationGate.GroundItemKey(12413);
+            gate.ShouldDelay(cachedKey, path, out _).Should().BeTrue();
+            now += 50;
+            gate.ShouldDelay(cachedKey, path, out _).Should().BeFalse();
+            now++;
+            gate.ShouldDelay(OffscreenTraversalConfirmationGate.GroundItemKey(12413), path, out _).Should().BeFalse();
+            gate.ShouldDelay(OffscreenTraversalConfirmationGate.GroundItemKey(12414), path, out _).Should().BeTrue();
+        }
+
+        [TestMethod]
         public void EvaluateOffscreenTraversalTargetConfirmation_Delays_FirstSighting()
         {
             var result = OffscreenPathingMath.EvaluateOffscreenTraversalTargetConfirmation(

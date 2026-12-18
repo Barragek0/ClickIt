@@ -140,6 +140,7 @@ namespace ClickIt.Features.Mechanics
             (MechanicIds.Conquerors, MechanicIds.ConquerorsTreasuryChests),
             (MechanicIds.Sanctum, MechanicIds.SanctumBasicChests),
             (MechanicIds.Conquerors, MechanicIds.ConquerorsSpoilsChests),
+            (MechanicIds.Conquerors, MechanicIds.ConquerorsGoldCoffers),
             (MechanicIds.VaalBeacon, MechanicIds.VaalBeaconChests),
             (MechanicIds.DelveSulphiteVeins, MechanicIds.DelveResonatorStash),
             (MechanicIds.DelveSulphiteVeins, MechanicIds.DelveFossil),

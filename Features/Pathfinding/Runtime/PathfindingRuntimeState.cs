@@ -25,6 +25,52 @@ namespace ClickIt.Features.Pathfinding.Runtime
         private string _goalAreaMap = string.Empty;
         private OffscreenMovementDebugSnapshot _lastOffscreenMovementDebug = OffscreenMovementDebugSnapshot.Empty;
 
+        private const long GroundItemStallTimeoutMs = 750;
+        private (GroundItemRouteKey Key, int BestRemaining, long ProgressAt)? _groundItemRoute;
+        internal readonly record struct GroundItemRouteKey(long ItemId, int AreaRevision, PathfindingService.GridPoint Goal, int SearchBudget);
+
+        internal bool TryGetGroundItemPath(GroundItemRouteKey key, PathfindingService.GridPoint player, bool[][] walkable, long now,
+            [NotNullWhen(true)] out GroundItemPath? previous, [NotNullWhen(true)] out GroundItemPath? remaining)
+        {
+            int bestRemaining;
+            long progressAt;
+            lock (_stateLock)
+            {
+                previous = null;
+                remaining = null;
+                if (_groundItemRoute is not { } route || route.Key != key || _lastGridPath is not GroundItemPath path)
+                    return false;
+                previous = path;
+                bestRemaining = route.BestRemaining;
+                progressAt = route.ProgressAt;
+            }
+
+            remaining = previous.Advance(player, walkable);
+            if (remaining == null || (remaining.Count == 1 && player != key.Goal))
+                return false;
+            return remaining.Count == 1 || remaining.Count < bestRemaining || now - progressAt < GroundItemStallTimeoutMs;
+        }
+
+        internal bool TryPublishGroundItemProgress(GroundItemPath previous, GroundItemPath remaining,
+            IReadOnlyList<Vector2> screenPath, PathfindingService.GridPoint player, long now)
+        {
+            lock (_stateLock)
+            {
+                if (!ReferenceEquals(previous, _lastGridPath) || _groundItemRoute is not { } route)
+                    return false;
+
+                if (remaining.Count < route.BestRemaining)
+                    _groundItemRoute = (route.Key, remaining.Count, now);
+                _lastStart = player;
+                _lastExpandedNodes = 0;
+                _lastComputeMs = 0;
+                _lastPathLength = remaining.Count;
+                _lastGridPath = remaining;
+                _lastScreenPath = screenPath;
+                return true;
+            }
+        }
+
         internal PathfindingDebugSnapshot GetDebugSnapshot()
             => ReadState(() => new PathfindingDebugSnapshot(
                 TerrainLoaded: _terrainLoaded,
@@ -71,6 +117,7 @@ namespace ClickIt.Features.Pathfinding.Runtime
             {
                 _lastGridPath = EmptyGridPath;
                 _lastScreenPath = EmptyScreenPath;
+                _groundItemRoute = null;
             });
         }
 
@@ -100,6 +147,7 @@ namespace ClickIt.Features.Pathfinding.Runtime
             {
                 _lastGridPath = gridPath ?? EmptyGridPath;
                 _lastScreenPath = screenPath ?? EmptyScreenPath;
+                _groundItemRoute = null;
                 _lastPathLength = _lastGridPath.Count;
                 _lastTargetPath = targetPath ?? string.Empty;
                 if (lastPathBuildAttemptTickMs.HasValue)
@@ -134,6 +182,7 @@ namespace ClickIt.Features.Pathfinding.Runtime
                 _lastGridPath = EmptyGridPath;
                 _lastScreenPath = EmptyScreenPath;
                 _lastPathLength = 0;
+                _groundItemRoute = null;
                 _searchSummary = searchSummary;
                 _goalAreaMap = goalAreaMap;
             });
@@ -154,7 +203,8 @@ namespace ClickIt.Features.Pathfinding.Runtime
             long computeMs,
             string targetPath,
             IReadOnlyList<PathfindingService.GridPoint> gridPath,
-            IReadOnlyList<Vector2> screenPath)
+            IReadOnlyList<Vector2> screenPath,
+            GroundItemRouteKey? groundItemRoute = null)
         {
             UpdateState(() =>
             {
@@ -169,6 +219,7 @@ namespace ClickIt.Features.Pathfinding.Runtime
                 _lastTargetPath = targetPath;
                 _lastGridPath = gridPath;
                 _lastScreenPath = screenPath;
+                _groundItemRoute = groundItemRoute is { } key ? (key, gridPath.Count, _lastPathBuildAttemptTickMs) : null;
             });
         }
 
@@ -203,6 +254,7 @@ namespace ClickIt.Features.Pathfinding.Runtime
             _lastGridPath = EmptyGridPath;
             _lastScreenPath = EmptyScreenPath;
             _lastPathLength = 0;
+            _groundItemRoute = null;
             _lastTargetPath = string.Empty;
             _lastResolvedGoal = default;
             _lastGoalResolutionUsedFallback = false;

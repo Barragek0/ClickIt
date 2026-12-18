@@ -7,6 +7,16 @@ namespace ClickIt.Features.Labels.Selection
         private readonly Action<long>? _recordAllocationBytes;
         private readonly Action<LabelScanAllocationBreakdown>? _recordAllocationBreakdown;
         private readonly Action? _markScan;
+        private readonly Action<LabelOnGround>? _observeGroundItem;
+        private readonly Func<bool>? _shouldObserveGroundItems;
+        private sealed record VisibleLabelRead(IList<LabelOnGround> Labels, int AreaRevision, long Sequence);
+        private VisibleLabelRead? _visibleLabels;
+        private long _visibleLabelSequence;
+        private long _observedLabelSequence;
+        private int _groundItemObservationIndex;
+        private long _nextGroundItemObservationMs;
+        private const int MaxGroundItemObservationsPerRefresh = 256;
+        private static readonly TimeSpan GroundItemObservationTimeBudget = TimeSpan.FromMilliseconds(1.5);
 
         public TimeCache<List<LabelOnGround>> CachedLabels { get; }
 
@@ -29,19 +39,29 @@ namespace ClickIt.Features.Labels.Selection
         internal bool IsUnavailableSnapshot(IReadOnlyList<LabelOnGround>? labels)
             => labels == null || ReferenceEquals(labels, _unavailableLabels);
 
-        public LabelReadModelService(GameController gameController, Action<double>? recordProcessingMs = null, Action<long>? recordAllocationBytes = null, Action<LabelScanAllocationBreakdown>? recordAllocationBreakdown = null, Action? markScan = null)
+        public LabelReadModelService(GameController gameController, Action<double>? recordProcessingMs = null, Action<long>? recordAllocationBytes = null, Action<LabelScanAllocationBreakdown>? recordAllocationBreakdown = null, Action? markScan = null,
+            Action<LabelOnGround>? observeGroundItem = null, Func<bool>? shouldObserveGroundItems = null)
         {
             _gameController = gameController;
             _recordProcessingMs = recordProcessingMs;
             _recordAllocationBytes = recordAllocationBytes;
             _recordAllocationBreakdown = recordAllocationBreakdown;
             _markScan = markScan;
+            _observeGroundItem = observeGroundItem;
+            _shouldObserveGroundItems = shouldObserveGroundItems;
             CachedLabels = new TimeCache<List<LabelOnGround>>(UpdateLabelComponent, 50);
         }
 
         public bool GroundItemsVisible()
         {
             return CachedLabels?.Value?.Count > 0;
+        }
+
+        internal IList<LabelOnGround>? GetVisibleLabels()
+        {
+            _ = CachedLabels.Value;
+            VisibleLabelRead? read = Volatile.Read(ref _visibleLabels);
+            return read?.AreaRevision == EntityEventHub.Instance.AreaRevision ? read.Labels : null;
         }
 
         public List<LabelOnGround> UpdateLabelComponent()
@@ -61,12 +81,14 @@ namespace ClickIt.Features.Labels.Selection
             LabelScanAllocationBreakdown breakdown = default;
             try
             {
+                int areaRevision = EntityEventHub.Instance.AreaRevision;
                 long readStart = GC.GetAllocatedBytesForCurrentThread();
                 IList<LabelOnGround>? groundLabels = _gameController.Game.IngameState.IngameUi.ItemsOnGroundLabelsVisible;
                 long readBytes = GC.GetAllocatedBytesForCurrentThread() - readStart;
 
                 if (groundLabels == null || groundLabels.Count == 0)
                 {
+                    PublishVisibleLabels(groundLabels, areaRevision);
                     breakdown = new LabelScanAllocationBreakdown(readBytes, 0, 0, 0, readBytes);
                     _stableSet.Reset();
                     return groundLabels == null ? _unavailableLabels : _emptyLabels;
@@ -114,10 +136,12 @@ namespace ClickIt.Features.Labels.Selection
                 breakdown = new LabelScanAllocationBreakdown(readBytes, listAllocBytes, validityBytes, sortBytes, totalBytes);
 
                 // Same instance while the visible label set is unchanged so downstream caches that key on the list reference only re-run on real label-set changes.
+                PublishVisibleLabels(groundLabels, areaRevision);
                 return _stableSet.Resolve(validLabels);
             }
             catch
             {
+                PublishVisibleLabels(null, EntityEventHub.Instance.AreaRevision);
                 _stableSet.Reset();
                 return _unavailableLabels;
             }
@@ -126,6 +150,55 @@ namespace ClickIt.Features.Labels.Selection
                 _recordProcessingMs?.Invoke((Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency);
                 _recordAllocationBytes?.Invoke(GC.GetAllocatedBytesForCurrentThread() - allocStart);
                 _recordAllocationBreakdown?.Invoke(breakdown);
+            }
+        }
+
+        private void PublishVisibleLabels(IList<LabelOnGround>? labels, int areaRevision)
+            => Volatile.Write(ref _visibleLabels, labels == null ? null : new VisibleLabelRead(labels, areaRevision, ++_visibleLabelSequence));
+
+        // Called on the input tick. Rendering may refresh the shared list but never runs this sampler.
+        internal void ObserveLatestGroundItems(long now)
+        {
+            if (_shouldObserveGroundItems?.Invoke() != true || now < _nextGroundItemObservationMs)
+                return;
+            VisibleLabelRead? read = Volatile.Read(ref _visibleLabels);
+            if (read == null || read.AreaRevision != EntityEventHub.Instance.AreaRevision)
+            {
+                _groundItemObservationIndex = 0;
+                return;
+            }
+            if (read.Sequence == _observedLabelSequence)
+                return;
+            _observedLabelSequence = read.Sequence;
+            ObserveGroundItems(read.Labels, now);
+        }
+
+        internal void ObserveGroundItems(IList<LabelOnGround> labels, long now)
+        {
+            if (_observeGroundItem == null || _shouldObserveGroundItems?.Invoke() != true || now < _nextGroundItemObservationMs)
+                return;
+
+            int count = labels.Count;
+            if (count == 0)
+            {
+                _groundItemObservationIndex = 0;
+                return;
+            }
+
+            _groundItemObservationIndex %= count;
+            long started = Stopwatch.GetTimestamp();
+            int budget = SystemMath.Min(count, MaxGroundItemObservationsPerRefresh);
+            for (int i = 0; i < budget; i++)
+            {
+                int index = _groundItemObservationIndex++;
+                if (_groundItemObservationIndex >= count)
+                    _groundItemObservationIndex = 0;
+                try { _observeGroundItem(labels[index]); }
+                catch { /* A changing list or unreadable item cannot invalidate the label snapshot. */ }
+                if (i + 1 == count)
+                    _nextGroundItemObservationMs = now + 500;
+                if (Stopwatch.GetElapsedTime(started) >= GroundItemObservationTimeBudget)
+                    break;
             }
         }
 

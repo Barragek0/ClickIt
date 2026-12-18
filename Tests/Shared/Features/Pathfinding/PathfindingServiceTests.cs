@@ -605,6 +605,87 @@ namespace ClickIt.Tests.Features.Pathfinding
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void GroundItemRoute_AdvancesTheSameRouteAndPublishesMatchingOverlayAndMovement()
+        {
+            var state = new PathfindingService().RuntimeState;
+            PathfindingService.GridPoint[] nodes = [new(1, 2), new(2, 2), new(3, 2), new(4, 3), new(5, 3)];
+            var key = new PathfindingRuntimeState.GroundItemRouteKey(1965, 2, nodes[^1], 50_000);
+            var path = new GroundItemPath(nodes);
+            bool[][] walkable = CreateGrid(8, 8, defaultValue: true);
+            state.MarkPathBuildAttempt();
+            long now = Environment.TickCount64;
+            state.SetSuccessfulPathBuildSnapshot(new(8, 8), 100, 5, "WorldItem", path, [], key);
+
+            state.TryGetGroundItemPath(key, nodes[2], walkable, now, out var previous, out var remaining).Should().BeTrue();
+            remaining.Should().Equal(nodes.Skip(2));
+            Vector2[] projected = [new(100, 100), new(110, 110), new(120, 110)];
+            state.TryPublishGroundItemProgress(previous!, remaining!, projected, nodes[2], now).Should().BeTrue();
+            state.GetLatestGridPath().Should().BeSameAs(remaining);
+            remaining!.GetVisibleStartIndex(nodes[3]).Should().Be(1);
+            remaining.GetVisibleStartIndex(new(5, 4)).Should().Be(0);
+            var (drawnGrid, drawnScreen) = state.GetPathForOverlay(1000);
+            drawnGrid.Should().BeSameAs(remaining);
+            drawnScreen.Should().BeSameAs(projected);
+            state.GetDebugSnapshot().LastExpandedNodes.Should().Be(0);
+            state.TryGetGroundItemPath(key, nodes[2], walkable, now + 1, out _, out var same).Should().BeTrue();
+            same.Should().BeSameAs(remaining);
+
+            state.TryGetGroundItemPath(key with { ItemId = 1966 }, nodes[2], walkable, now, out _, out _).Should().BeFalse();
+            state.TryGetGroundItemPath(key with { AreaRevision = 3 }, nodes[2], walkable, now, out _, out _).Should().BeFalse();
+            state.TryGetGroundItemPath(key with { Goal = new(6, 3) }, nodes[2], walkable, now, out _, out _).Should().BeFalse();
+            state.TryGetGroundItemPath(key, nodes[2], walkable, now + 750, out _, out _).Should().BeFalse();
+            state.ClearLatestPath();
+            state.TryPublishGroundItemProgress(remaining!, remaining!, projected, nodes[2], now).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void GroundItemRoute_ReplansFromCurrentTileInsteadOfBacktrackingToANearbyPathTile()
+        {
+            var state = new PathfindingService().RuntimeState;
+            PathfindingService.GridPoint[] nodes = [new(7, 2), new(6, 2), new(5, 2), new(4, 2), new(3, 2)];
+            var key = new PathfindingRuntimeState.GroundItemRouteKey(1965, 2, nodes[^1], 500);
+            var path = new GroundItemPath(nodes);
+            bool[][] walkable = CreateGrid(10, 8, defaultValue: true);
+            state.MarkPathBuildAttempt();
+            state.SetSuccessfulPathBuildSnapshot(new(10, 8), 100, 5, "WorldItem", path, [], key);
+            PathfindingService.GridPoint player = new(6, 3);
+
+            state.TryGetGroundItemPath(key, player, walkable, Environment.TickCount64, out _, out _).Should().BeFalse();
+
+            var newPath = _gridSearch.FindPathAStar(walkable, player, key.Goal, key.SearchBudget, out _);
+            newPath.Should().NotBeNull();
+            newPath![0].Should().Be(player);
+            newPath[1].X.Should().BeLessThan(player.X);
+            newPath[^1].Should().Be(key.Goal);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ExploredApproach_PrefersShorterViablePathBetweenEquallyCloseTiles()
+        {
+            bool[][] walkable = CreateGrid(8, 8, defaultValue: false);
+            PathfindingService.GridPoint start = new(1, 5);
+            PathfindingService.GridPoint target = new(5, 5);
+            PathfindingService.GridPoint cheaperApproach = new(5, 4);
+            PathfindingService.GridPoint moreExpensiveApproach = new(4, 5);
+            for (int x = 1; x <= 5; x++)
+                walkable[3][x] = true;
+            walkable[start.Y][start.X] = true;
+            walkable[4][1] = true;
+            walkable[cheaperApproach.Y][cheaperApproach.X] = true;
+            walkable[moreExpensiveApproach.Y][moreExpensiveApproach.X] = true;
+            walkable[7][7] = true;
+
+            _gridSearch.FindPathAStar(walkable, start, new(7, 7), 100, out _).Should().BeNull();
+
+            var approach = _gridSearch.BuildExploredApproachPath(walkable, start, target, 4);
+            approach.Should().NotBeNull();
+            approach![^1].Should().Be(cheaperApproach);
+        }
+
+        [TestMethod]
         public void ClearLatestPath_StopsUsingPathButPreservesLastAttempt()
         {
             var service = new PathfindingService();

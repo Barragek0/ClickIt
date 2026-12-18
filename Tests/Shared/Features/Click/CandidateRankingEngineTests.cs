@@ -49,6 +49,24 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void WalkRanking_UsesConfiguredPriorityAndPreservesFallbackTier()
+        {
+            var (_, interaction) = CreateEngine();
+            var priority = CreateContext(new Dictionary<string, int>
+            {
+                [MechanicIds.Strongboxes] = 0,
+                [MechanicIds.LostShipment] = 1
+            }, priorityDistancePenalty: 250);
+            var context = new ClickTickContext(default, default, false, string.Empty, [], null, priority, true);
+            var candidates = new ClickCandidates(CreateLostShipmentCandidate(Vector2.One, 20f), null, null, null);
+
+            CandidateRankingEngine.ShouldPreferWalkTarget(MechanicIds.Strongboxes, 200, context, candidates, interaction).Should().BeTrue();
+            CandidateRankingEngine.ShouldPreferWalkTarget(MechanicIds.Strongboxes, 400, context, candidates, interaction).Should().BeFalse();
+            CandidateRankingEngine.ShouldPreferWalkTarget(MechanicIds.DelveCrawler, 1, context, candidates, interaction).Should().BeFalse();
+        }
+
+        [TestMethod]
         public void BuildRank_AppliesPriorityPenalty_ToWeightedDistance()
         {
             MechanicPriorityContext context = CreateContext(new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
