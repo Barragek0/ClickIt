@@ -482,7 +482,7 @@ namespace ClickIt.Tests.UI
             const string path = "Metadata/Terrain/Caravan/DreadnoughtMarakethChestQuarryLandmark";
             var settings = new ClickItSettings();
             var entries = settings.GetMechanicTableEntries().Where(x => x.GroupId == "basic-chests" && MechanicSettingsVisibility.IsVisible(x, true)).ToArray();
-            entries.Select(x => x.DisplayName).Should().Equal("Mawdun Quarry Faridun War Cache", "Impaled Corpse", "Effigy", "Keth Chest", "Keth Lower Chest", "Deshar Unremembered", "Deshar Corpse Chest", "Path of Mourning Chests", "Sandswept Marsh Basket", "Jungle Ruins Chests", "Venom Crypts Sarcophagi", "Venom Crypts Vial", "Chimeral Wetlands Chests", "Drowned City Barrels", "Utzaal Idols", "Aggorat Idols", "Utzaal Chests", "Set Ablaze", "Isle of Kin Fossil", "Isle of Kin Flayed Sailer", "Isle of Kin Beast Pen", "Isle of Kin Rhoa Pen", "Kedge Bay Dead Mans Chest", "Journeys End Exploding Chests", "Whakapanu Island Petrified Pirate", "Singing Caverns Beckoning Clam", "Halls of the Dead Totem", "Arastas Bells", "Excavation Chest", "Abandoned Prison Lever", "Abandoned Prison Weapon Racks", "Oriath Harbour Chest", "Slums of Theopolis Chests", "Cisterns Chest", "Hallowed Tombs", "Gardens of Cecilia Maze Chests", "Fallen Estates", "High Templar Gem Chest", "High Templar Currency", "Cradle of the Nine Chests", "Procession Hall", "Noble Terraces Bell", "Square of the Saviour", "Lumerius Loot", "The Beast Loot", "Rare", "Magic", "Normal");
+            entries.Select(x => x.DisplayName).Should().Equal("Mawdun Quarry Faridun War Cache", "Impaled Corpse", "Effigy", "Keth Chest", "Keth Lower Chest", "Deshar Unremembered", "Deshar Corpse Chest", "Path of Mourning Chests", "Sandswept Marsh Basket", "Jungle Ruins Chests", "Venom Crypts Sarcophagi", "Venom Crypts Vial", "Chimeral Wetlands Chests", "Drowned City Barrels", "Utzaal Idols", "Aggorat Idols", "Utzaal Chests", "Set Ablaze", "Isle of Kin Fossil", "Isle of Kin Flayed Sailer", "Isle of Kin Beast Pen", "Isle of Kin Rhoa Pen", "Kedge Bay Dead Mans Chest", "Journeys End Exploding Chests", "Whakapanu Island Petrified Pirate", "Shrike Island Corpse Nest", "Singing Caverns Beckoning Clam", "Halls of the Dead Totem", "Arastas Bells", "Excavation Chest", "Abandoned Prison Lever", "Abandoned Prison Weapon Racks", "Oriath Harbour Chest", "Slums of Theopolis Chests", "Cisterns Chest", "Hallowed Tombs", "Gardens of Cecilia Maze Chests", "Fallen Estates", "High Templar Gem Chest", "High Templar Currency", "Cradle of the Nine Chests", "Procession Hall", "Noble Terraces Bell", "Square of the Saviour", "Lumerius Loot", "The Beast Loot", "Rare", "Magic", "Normal");
             entries.Take(8).Should().OnlyContain(x => x.Subgroup == "Act 2");
             entries.Last().Subgroup.Should().BeNull();
             var entry = entries[0];
@@ -1809,6 +1809,31 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void ShrikeIslandCorpseNest_UsesItsOwnActFourSetting()
+        {
+            const string path = "Metadata/Chests/QuestChests/IslandMap/IslandMapFragment04";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.ShrikeIslandCorpseNest);
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path, type: EntityType.Chest);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            entry.GroupId.Should().Be("basic-chests");
+            entry.Subgroup.Should().Be("Act 4");
+            entry.Node.Should().BeSameAs(settings.ClickShrikeIslandCorpseNest);
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Chests/QuestChests/IslandMap/IslandMapFragment4").Should().BeFalse();
+            settings.ClickWhakapanuPetrifiedPirate.Value = false;
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
+            settings.ClickShrikeIslandCorpseNest.Value = false;
+            settings.ClickWhakapanuPetrifiedPirate.Value = true;
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void KedgeBayDeadMansChest_UsesItsOwnActFourSetting()
         {
             const string path = "Metadata/Terrain/IslandMap/IslandMapFragment02";
@@ -1848,7 +1873,6 @@ namespace ClickIt.Tests.UI
             settings.ClickIsleOfKinFlayedSailer.Value = false;
             factory.Create(null).ClickIsleOfKinFlayedSailer.Should().BeFalse();
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/IslandMap/IslandMapFragment04").Should().BeFalse();
         }
 
         [TestMethod]

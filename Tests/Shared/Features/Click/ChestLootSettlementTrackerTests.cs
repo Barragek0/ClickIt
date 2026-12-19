@@ -116,6 +116,33 @@ namespace ClickIt.Tests.Features.Click
             state.PendingOpenConfirmationActive.Should().BeTrue();
         }
 
+        [DataTestMethod]
+        [DataRow(MechanicIds.BasicChests, "Metadata/Chests/MuddyChest2")]
+        [DataRow(MechanicIds.BreachGraspingCoffers, "Metadata/Chests/Breach/BreachBoxChest02")]
+        [TestCategory("Regression")]
+        public void PendingConfirmation_OpenedChestStartsLootWatchWhileLabelIsStillVisible(string mechanic, string path)
+        {
+            var settings = new ClickItSettings();
+            settings.PauseAfterOpeningBasicChests.Value = true;
+            var state = new ChestLootSettlementState();
+            Entity item = EntityProbeFactory.Create(path: path, address: 0x100, type: EntityType.Chest);
+            var chest = new OffscreenTraversalTargetResolverTests.TraversalChestProbe();
+            EntityProbeFactory.WithComponent<Chest>(item, chest);
+            LabelOnGround label = OffscreenStickyTargetGraphShaper.CreateVisibleLabel(item);
+            IList<LabelOnGround> labels = [label];
+            var tracker = CreateTracker(settings, state, addressProvider: new GroundLabelEntityAddressProvider(() => labels, () => labels),
+                labelInteractionPort: new ChestMechanicPort(mechanic));
+            tracker.MarkPendingChestOpenConfirmation(mechanic, label);
+            chest.IsOpened = true;
+            int retries = 0;
+
+            tracker.TryHandlePendingChestOpenConfirmation(default, [label], (_, _) => { retries++; return true; }).Should().BeTrue();
+
+            retries.Should().Be(0);
+            state.PendingOpenConfirmationActive.Should().BeFalse();
+            state.IsWatcherActive.Should().BeTrue();
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void PendingRetry_CancelsWhenOriginalMechanicIsNoLongerEligible()

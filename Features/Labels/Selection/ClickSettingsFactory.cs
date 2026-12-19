@@ -63,6 +63,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickIsleOfKinFlayedSailer = HostGame.IsPoE2 && _settings.ClickIsleOfKinFlayedSailer.Value,
                 ClickKedgeBayDeadMansChest = HostGame.IsPoE2 && _settings.ClickKedgeBayDeadMansChest.Value,
                 ClickWhakapanuPetrifiedPirate = HostGame.IsPoE2 && _settings.ClickWhakapanuPetrifiedPirate.Value,
+                ClickShrikeIslandCorpseNest = HostGame.IsPoE2 && _settings.ClickShrikeIslandCorpseNest.Value,
                 ClickSingingCavernsBeckoningClam = HostGame.IsPoE2 && _settings.ClickSingingCavernsBeckoningClam.Value,
                 ClickHallsOfTheDeadTotem = HostGame.IsPoE2 && _settings.ClickHallsOfTheDeadTotem.Value,
                 ClickArastasBells = HostGame.IsPoE2 && _settings.ClickArastasBells.Value,

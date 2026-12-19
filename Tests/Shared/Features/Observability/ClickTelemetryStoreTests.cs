@@ -48,6 +48,25 @@ namespace ClickIt.Tests.Features.Observability
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void ClickTrail_PreservesSuccessiveDispatchesAndChestRetryAfterOrdinaryTrailWraps()
+        {
+            var store = new ClickTelemetryStore(new ClickItSettings());
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { Stage = "ClickInputActive", TimestampMs = 100 });
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { Stage = "InputSent", Notes = "first click", TimestampMs = 150 });
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { Stage = "InputSent", Notes = "second click", TimestampMs = 250 });
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { Stage = "PostChestReclick", Notes = "chest retry", TimestampMs = 260 });
+            for (int i = 0; i < 150; i++)
+                store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { Stage = "Other", Notes = i.ToString() });
+
+            store.GetLatestClickDebugTrail().Should().ContainInOrder(
+                "Recent click dispatches:",
+                "  [150 ms] InputSent | first click",
+                "  [250 ms] InputSent | second click",
+                "  [260 ms] PostChestReclick | chest retry");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ClickTrail_PreservesDistinctTimedTickAndDispatchStages()
         {
             var store = new ClickTelemetryStore(new ClickItSettings());

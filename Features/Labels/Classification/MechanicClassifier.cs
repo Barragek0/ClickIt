@@ -66,6 +66,9 @@ namespace ClickIt.Features.Labels.Classification
                 && rawType is EntityType resolvedType
                 ? resolvedType
                 : default;
+            if (type == EntityType.Chest && IsChestOpened(item))
+                return null;
+
             string path = type == EntityType.WorldItem
                 ? worldItemMetadataPolicy.GetWorldItemMetadataPath(item)
                 : (DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string resolvedPath)
@@ -97,6 +100,10 @@ namespace ClickIt.Features.Labels.Classification
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && path.Contains(MechanicIds.WhakapanuPetrifiedPiratePath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickWhakapanuPetrifiedPirate ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.ShrikeIslandCorpseNestPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickShrikeIslandCorpseNest ? MechanicIds.BasicChests : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && path.Contains(MechanicIds.SingingCavernsBeckoningClamPath, StringComparison.OrdinalIgnoreCase))
@@ -592,9 +599,10 @@ namespace ClickIt.Features.Labels.Classification
                 catch { /* An unreadable area falls through to the ordinary chest rules. */ }
             }
 
+            // Brinerot Plunder has an unreliable IsLocked flag. Use IsOpened for this rule.
             bool brinerotPlunderOpened = IsAllflameBrinerotPlunderPath(path)
                 && DynamicAccess.TryGetLabelItemOnGround(label, out Entity? brinerotItem)
-                && IsBrinerotPlunderChestOpened(brinerotItem);
+                && IsChestOpened(brinerotItem);
             string? chest = GetChestMechanicIdFromConfiguredRules(
                 settings.ClickBasicChests,
                 settings.ClickLeagueChests,
@@ -1118,8 +1126,7 @@ namespace ClickIt.Features.Labels.Classification
             return false;
         }
 
-        // Brinerot Plunder chests have a broken IsLocked (game bug); the click decision uses IsOpened instead: an unopened chest (IsOpened=false) is clickable to open, an already-opened chest (IsOpened=true) is skipped. IsLocked is never consulted for this chest type.
-        internal static bool IsBrinerotPlunderChestOpened(object? item)
+        internal static bool IsChestOpened(object? item)
         {
             if (item == null
                 || !DynamicAccess.TryGetComponent<Chest>(item, out object? rawChest)

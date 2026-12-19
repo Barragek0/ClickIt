@@ -3,6 +3,7 @@ namespace ClickIt.Features.Observability
     internal sealed class ClickTelemetryStore
     {
         private const int ClickDebugTrailCapacity = 100;
+        private const int RecentClickDispatchCapacity = 20;
         private const int RuntimeDebugLogTrailCapacity = 80;
         private const int UltimatumDebugTrailCapacity = 80;
         private readonly ClickItSettings _settings;
@@ -12,6 +13,7 @@ namespace ClickIt.Features.Observability
         private readonly DebugSnapshotChannel<UltimatumDebugSnapshot, UltimatumDebugEvent> _ultimatumDebugChannel;
         private readonly Lock _attemptLock = new();
         private readonly Queue<ClickDebugSnapshot[]> _recentAttempts = new();
+        private readonly Queue<ClickDebugSnapshot> _recentDispatches = new();
         private List<ClickDebugSnapshot>? _activeAttempt;
 
         public ClickTelemetryStore(ClickItSettings settings)
@@ -54,6 +56,12 @@ namespace ClickIt.Features.Observability
                     AppendAttempt(result, attempt);
                 if (_activeAttempt is { Count: > 0 })
                     AppendAttempt(result, _activeAttempt);
+                if (_recentDispatches.Count != 0)
+                {
+                    result.Add("Recent click dispatches:");
+                    foreach (ClickDebugSnapshot entry in _recentDispatches)
+                        result.Add($"  [{entry.TimestampMs} ms] {entry.Stage} | {entry.Notes}");
+                }
             }
             return result;
         }
@@ -104,6 +112,12 @@ namespace ClickIt.Features.Observability
                     _activeAttempt[^1] = snapshot;
                 if (snapshot.Stage == "InputSent")
                     PreserveActiveAttempt();
+                if (snapshot.Stage is "InputSent" or "PostChestReclick")
+                {
+                    if (_recentDispatches.Count == RecentClickDispatchCapacity)
+                        _recentDispatches.Dequeue();
+                    _recentDispatches.Enqueue(snapshot);
+                }
             }
             _clickDebugChannel.PublishSnapshot(snapshot);
         }

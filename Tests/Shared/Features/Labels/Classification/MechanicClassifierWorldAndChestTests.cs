@@ -100,15 +100,15 @@ namespace ClickIt.Tests.Features.Labels.Classification
 
 
         [TestMethod]
-        public void IsBrinerotPlunderChestOpened_ReadsChestIsOpened()
+        public void IsChestOpened_ReadsChestComponentState()
         {
             var notOpened = new ChestItemProbe { ChestComponent = new OpenedChestProbe { IsOpened = false } };
-            MechanicClassifier.IsBrinerotPlunderChestOpened(notOpened).Should().BeFalse();
+            MechanicClassifier.IsChestOpened(notOpened).Should().BeFalse();
 
             var opened = new ChestItemProbe { ChestComponent = new OpenedChestProbe { IsOpened = true } };
-            MechanicClassifier.IsBrinerotPlunderChestOpened(opened).Should().BeTrue();
+            MechanicClassifier.IsChestOpened(opened).Should().BeTrue();
 
-            MechanicClassifier.IsBrinerotPlunderChestOpened(null).Should().BeFalse();
+            MechanicClassifier.IsChestOpened(null).Should().BeFalse();
         }
 
         // Public so the DynamicAccess DLR binder (running from the product assembly) can resolve GetComponent<T>()/IsOpened; private nested types fail the binder accessibility check and are swallowed as read failures.
@@ -213,6 +213,29 @@ namespace ClickIt.Tests.Features.Labels.Classification
 
             disabled.Should().BeNull();
             enabled.Should().Be(MechanicIds.BreachGraspingCoffers);
+        }
+
+        [DataTestMethod]
+        [DataRow(MechanicIds.BreachGraspingCoffers, "Metadata/Chests/Breach/BreachBoxChest02", "Grasping Coffers")]
+        [DataRow(MechanicIds.BasicChests, "Metadata/Chests/QuestChests/IslandMap/IslandMapFragment03", "Chest")]
+        [TestCategory("Regression")]
+        public void ChestClassification_RejectsOpenedChestWithRetainedLabel(string mechanic, string path, string name)
+        {
+            var chest = new OffscreenTraversalTargetResolverTests.TraversalChestProbe();
+            Entity item = EntityProbeFactory.Create(path: path, renderName: name, type: EntityType.Chest);
+            EntityProbeFactory.WithComponent<Chest>(item, chest);
+            var label = new LabelProbe { ItemOnGround = item };
+            var settings = new ClickSettings
+            {
+                ClickBasicChests = true,
+                ClickWhakapanuPetrifiedPirate = true,
+                ClickLeagueChests = true,
+                EnabledLeagueChestSpecificIds = new HashSet<string> { MechanicIds.BreachGraspingCoffers }
+            };
+
+            MechanicClassifier.GetClickableMechanicId(label, item, settings, null, null!, null!).Should().Be(mechanic);
+            chest.IsOpened = true;
+            MechanicClassifier.GetClickableMechanicId(label, item, settings, null, null!, null!).Should().BeNull();
         }
 
 

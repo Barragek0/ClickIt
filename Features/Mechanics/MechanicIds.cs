@@ -26,6 +26,8 @@ namespace ClickIt.Features.Mechanics
         public const string KedgeBayDeadMansChestPath = "IslandMap/IslandMapFragment02";
         public const string WhakapanuPetrifiedPirate = "whakapanu-petrified-pirate";
         public const string WhakapanuPetrifiedPiratePath = "IslandMap/IslandMapFragment03";
+        public const string ShrikeIslandCorpseNest = "shrike-island-corpse-nest";
+        public const string ShrikeIslandCorpseNestPath = "IslandMap/IslandMapFragment04";
         public const string SingingCavernsBeckoningClam = "singing-caverns-beckoning-clam";
         public const string SingingCavernsBeckoningClamPath = "4_3_2/Objects/SirenCaveShellChest";
         public const string HallsOfTheDeadTotem = "halls-of-the-dead-totem";

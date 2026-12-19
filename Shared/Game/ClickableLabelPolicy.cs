@@ -103,6 +103,7 @@ namespace ClickIt.Shared.Game
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.IsleOfKinFlayedSailerPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.KedgeBayDeadMansChestPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.WhakapanuPetrifiedPiratePath, StringComparison.OrdinalIgnoreCase))
+                || (HostGame.IsPoE2 && path.Contains(MechanicIds.ShrikeIslandCorpseNestPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.SingingCavernsBeckoningClamPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.HallsOfTheDeadTotemPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && MechanicClassifier.IsArastasBellsPath(path))

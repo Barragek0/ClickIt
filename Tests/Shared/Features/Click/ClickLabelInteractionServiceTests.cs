@@ -125,6 +125,39 @@ namespace ClickIt.Tests.Features.Click
             reads.Should().Be(4);
         }
 
+        [DataTestMethod]
+        [DataRow("automatic", MechanicIds.BreachGraspingCoffers, "Metadata/Chests/Breach/BreachBoxChest03")]
+        [DataRow("manual", MechanicIds.BasicChests, "Metadata/Chests/MuddyChest2")]
+        [DataRow("retry", MechanicIds.LeagueChests, "Metadata/Chests/Abyss/AbyssChestGeneric")]
+        [TestCategory("Regression")]
+        public void ChestDispatch_RejectsChestThatOpensWhileLabelRemains(string mode, string mechanic, string path)
+        {
+            var chest = new OffscreenTraversalTargetResolverTests.TraversalChestProbe();
+            Entity item = EntityProbeFactory.Create(path: path, address: 0x111, type: EntityType.Chest);
+            EntityProbeFactory.WithComponent<Chest>(item, chest);
+            LabelOnGround label = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(100, 100, 60, 20), item, 0x2001);
+            var settings = new ClickItSettings();
+            settings.VerifyUIHoverWhenNotLazy.Value = true;
+            var service = CreateService(request =>
+            {
+                request.CanDispatchClick!().Should().BeTrue();
+                request.FinalDispatchCheck!().Should().BeTrue();
+                chest.IsOpened = true;
+                return request.FinalDispatchCheck!();
+            }, labelInteractionPort: new MutableMechanicPort { MechanicId = mechanic }, settings: settings,
+                isLabelVisibleFresh: _ => true);
+
+            Vector2 point = new(120, 110);
+            bool clicked = mode switch
+            {
+                "manual" => service.PerformManualCursorInteraction(point, false, point, label, mechanic),
+                "retry" => service.PerformTrackedLabelClick(point, label, true, mechanic, [label], point),
+                _ => service.PerformResolvedLabelInteraction(point, label, mechanic, clientClickPosition: point)
+            };
+
+            clicked.Should().BeFalse();
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void RejectedLabelClick_DoesNotMarkTargetAsClicked()

@@ -249,6 +249,11 @@ namespace ClickIt.Features.Click.Runtime
             if (!ChestLootSettlementMath.ShouldContinueChestOpenRetries(state.PendingOpenConfirmationActive, chestLabelVisible) || pendingChestLabel == null)
                 return false;
 
+            DynamicAccess.TryGetLabelItemOnGround(pendingChestLabel, out Entity? pendingItem);
+            if (state.PendingOpenItemAddress != 0 && DynamicAccess.TryReadEntityAddress(pendingItem, out long itemAddress)
+                && itemAddress == state.PendingOpenItemAddress && MechanicClassifier.IsChestOpened(pendingItem))
+                return BeginConfirmedChestLootSettlement(state, "Chest component reports opened");
+
             // The cached label can outlive its entry in the live collection. Confirm
             // disappearance before entering the retry loop, or bound unreadable recovery.
             if (!_dependencies.LabelInteraction.IsRepeatLabelVisible(pendingChestLabel))
@@ -261,8 +266,7 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
             }
 
-            if (DynamicAccess.TryGetLabelItemOnGround(pendingChestLabel, out Entity? pendingItem)
-                && pendingItem != null && MechanicClassifier.IsLockedDelveChest(pendingItem)
+            if (pendingItem != null && MechanicClassifier.IsLockedDelveChest(pendingItem)
                 && !MechanicClassifier.HasVisibleDelveCompletionLabel(allLabels))
             {
                 ClearPendingChestOpenConfirmation();
@@ -304,7 +308,8 @@ namespace ClickIt.Features.Click.Runtime
                 clientClickPosition: clickPos - windowTopLeft);
             _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage(
                 clicked ? "PostChestReclick" : "PostChestReclickRejected",
-                clicked ? "Chest label still visible; reattempted chest click" : "Chest label still visible; chest reclick was rejected",
+                clicked ? $"Chest retry sent for {state.PendingOpenOriginalMechanicId} entity=0x{state.PendingOpenItemAddress:X} element=0x{state.PendingOpenLabelAddress:X}"
+                    : "Chest label still visible; chest reclick was rejected",
                 state.PendingOpenMechanicId);
             return true;
         }
@@ -315,7 +320,12 @@ namespace ClickIt.Features.Click.Runtime
                     || (state.PendingOpenItemAddress != 0 && currentAddresses.Contains(state.PendingOpenItemAddress))
                     || (state.PendingOpenItemAddress == 0 && currentAddresses.Count > 0))
                 return WaitForChestConfirmationRecovery(state);
-            _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("PostChestOpenDetected", "Chest label disappeared; starting loot settle watch", state.PendingOpenMechanicId);
+            return BeginConfirmedChestLootSettlement(state, "Chest label disappeared");
+        }
+
+        private bool BeginConfirmedChestLootSettlement(ChestLootSettlementState state, string reason)
+        {
+            _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("PostChestOpenDetected", $"{reason}; starting loot settle watch", state.PendingOpenMechanicId);
             StartPostChestLootSettlementWatch(state.PendingOpenMechanicId);
             return state.IsWatcherActive;
         }

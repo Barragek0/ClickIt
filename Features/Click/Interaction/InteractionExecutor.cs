@@ -96,7 +96,9 @@ namespace ClickIt.Features.Click.Interaction
                 : finalDispatchCheck == null ? canDispatchClick : () => canDispatchClick?.Invoke() != false && finalDispatchCheck();
             dispatchCheck = GuardPreparedCursor(dispatchCheck, position, before, avoidCursorMove, allowWhenHotkeyInactive, gameController, allowWhenPaused,
                 requireCursorCheck: finalDispatchCheck != null);
-            Action click = _settings?.LeftHanded?.Value == true ? Mouse.RightClick : Mouse.LeftClick;
+            bool rightButton = _settings?.LeftHanded?.Value == true;
+            Action click = rightButton ? Mouse.RightClick : Mouse.LeftClick;
+            long expectedElementAddress = captureTiming ? expectedElement?.Address ?? 0 : 0;
             double finalCheckMs = captureTiming ? Stopwatch.GetElapsedTime(finalCheckStart).TotalMilliseconds : 0;
             long dispatchStart = Stopwatch.GetTimestamp();
             long dispatchBytes = GC.GetAllocatedBytesForCurrentThread();
@@ -117,7 +119,7 @@ namespace ClickIt.Features.Click.Interaction
 
             if (captureTiming)
             {
-                reportDispatchTiming!($"initial={initialMs:0.000}ms prepare={prepareMs:0.000}ms finalCheck={finalCheckMs:0.000}ms dispatch={dispatchMs:0.000}ms (prepare includes hover settle)", inputSentAt);
+                reportDispatchTiming!($"{interval} {(rightButton ? "right" : "left")} click at ({position.X:0.0},{position.Y:0.0}) element=0x{expectedElementAddress:X} initial={initialMs:0.000}ms prepare={prepareMs:0.000}ms finalCheck={finalCheckMs:0.000}ms dispatch={dispatchMs:0.000}ms (prepare includes hover settle)", inputSentAt);
             }
 
             _performanceMonitor.MarkInterval(interval);

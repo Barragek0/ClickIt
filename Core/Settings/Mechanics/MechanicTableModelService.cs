@@ -99,6 +99,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.KedgeBayDeadMansChest, "Kedge Bay Dead Mans Chest", settings.ClickKedgeBayDeadMansChest, "basic-chests", true, "Act 4"),
                 new(MechanicIds.JourneysEndExplodingChests, "Journeys End Exploding Chests", settings.ClickJourneysEndExplodingChests, "basic-chests", true, "Act 4"),
                 new(MechanicIds.WhakapanuPetrifiedPirate, "Whakapanu Island Petrified Pirate", settings.ClickWhakapanuPetrifiedPirate, "basic-chests", true, "Act 4"),
+                new(MechanicIds.ShrikeIslandCorpseNest, "Shrike Island Corpse Nest", settings.ClickShrikeIslandCorpseNest, "basic-chests", true, "Act 4"),
                 new(MechanicIds.SingingCavernsBeckoningClam, "Singing Caverns Beckoning Clam", settings.ClickSingingCavernsBeckoningClam, "basic-chests", true, "Act 4", Tooltip: "Drops a quest item."),
                 new(MechanicIds.HallsOfTheDeadTotem, "Halls of the Dead Totem", settings.ClickHallsOfTheDeadTotem, "basic-chests", true, "Act 4", Tooltip: "Allows you to choose between two permanent buffs."),
                 new(MechanicIds.ArastasBells, "Arastas Bells", settings.ClickArastasBells, "basic-chests", true, "Act 4", "One bell drops 3 Exalted Orbs; the other drops 3 Regal Orbs."),

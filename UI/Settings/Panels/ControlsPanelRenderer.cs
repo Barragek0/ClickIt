@@ -60,7 +60,7 @@ namespace ClickIt.UI.Settings.Panels
             SettingsUiRenderHelpers.DrawToggleNodeControl("Avoid Overlapping Labels when Clicking##ControlsAvoidOverlappingLabels", _settings.AvoidOverlappingLabelClickPoints, "When enabled, the plugin attempts to click a visible, non-overlapped part of the target label instead of always clicking center. Helps when one label partially covers another.");
             SettingsUiRenderHelpers.DrawRangeNodeControl("Blocked UI Refresh Interval (ms)##ControlsBlockedUiRefreshInterval", _settings.BlockedUiRefreshIntervalMs, 50, 5000, "How often ClickIt refreshes blocked UI rectangles such as buffs, debuffs, quest tracker panels, chat, map, altar, ritual, and similar overlays.\n\nLower values react faster to UI changes but use more CPU. Higher values reduce CPU usage but increase the chance that a newly appeared UI element lags behind for a short time.");
             bool showChangelog = _settings.ShowChangelogOnUpdate.Value;
-            if (ImGui.Checkbox("Show changelog when a new version is loaded", ref showChangelog))
+            if (ImGui.Checkbox("Show Changelog when a New Version is Loaded", ref showChangelog))
             {
                 _settings.ShowChangelogOnUpdate.Value = showChangelog;
                 _settings.ChangelogPreferenceInitialized = true;

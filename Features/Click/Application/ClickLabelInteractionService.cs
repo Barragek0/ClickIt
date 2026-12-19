@@ -92,7 +92,8 @@ namespace ClickIt.Features.Click.Application
             _repeatLabelAreaRevision = area;
         }
 
-        private static bool TryGetLabelIdentity(LabelOnGround label, out (long Label, long Entity) identity, bool requireValidEntity = false)
+        private static bool TryGetLabelIdentity(LabelOnGround label, out (long Label, long Entity) identity,
+            bool requireValidEntity = false, bool rejectOpenedChest = false)
         {
             identity = default;
             try
@@ -100,6 +101,9 @@ namespace ClickIt.Features.Click.Application
                 if (label.Address == 0 || !DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item)
                     || !DynamicAccess.TryReadEntityAddress(item, out long address) || address == 0
                     || (requireValidEntity && (!DynamicAccess.TryReadBool(item, DynamicAccessProfiles.IsValid, out bool valid) || !valid)))
+                    return false;
+                if (rejectOpenedChest && DynamicAccess.TryGetDynamicValue(item, DynamicAccessProfiles.Type, out object? type)
+                    && type is EntityType.Chest && MechanicClassifier.IsChestOpened(item))
                     return false;
                 identity = (label.Address, address);
                 return true;
@@ -747,7 +751,7 @@ namespace ClickIt.Features.Click.Application
                 clientClickPosition: clientClickPosition,
                 canDispatchClick: CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
                     CreateLabelHoverIdentityCheck(label, expectedElement, forceUiHoverVerification)),
-                finalDispatchCheck: CreateFinalLabelDispatchCheck(label, clientClickPosition));
+                finalDispatchCheck: CreateFinalLabelDispatchCheck(label, clientClickPosition, mechanicId: mechanicId));
             if (clicked) RecordLabelClick(identity);
             return clicked;
         }
@@ -774,7 +778,7 @@ namespace ClickIt.Features.Click.Application
                 avoidCursorMove: true, clientClickPosition: clientClickPosition,
                 canDispatchClick: CombineDispatchChecks(expeditionCheck, CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels), canDispatchClick)),
                 finalDispatchCheck: CombineDispatchChecks(CreateFinalLabelDispatchCheck(label, expeditionCheck == null ? clientClickPosition : null,
-                    allowGroundProjection: true), expeditionCheck));
+                    allowGroundProjection: true, mechanicId: mechanicId), expeditionCheck));
             if (clicked) RecordLabelClick(identity);
             return clicked;
         }
@@ -812,12 +816,14 @@ namespace ClickIt.Features.Click.Application
                     allowWhenHotkeyInactive ? () => _dependencies.CanDispatchManualInput?.Invoke() != false : null,
                     CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
                         expedition ? null : CreateLabelHoverIdentityCheck(label, expectedElement, forceHoverVerification)))),
-                finalDispatchCheck: CombineDispatchChecks(CreateFinalLabelDispatchCheck(label, expedition ? null : clientClickPosition), expeditionCheck));
+                finalDispatchCheck: CombineDispatchChecks(CreateFinalLabelDispatchCheck(label, expedition ? null : clientClickPosition,
+                    mechanicId: mechanicId), expeditionCheck));
             if (clicked) RecordLabelClick(identity);
             return clicked;
         }
 
-        private Func<bool>? CreateFinalLabelDispatchCheck(LabelOnGround? label, Vector2? clientPoint = null, bool allowGroundProjection = false)
+        private Func<bool>? CreateFinalLabelDispatchCheck(LabelOnGround? label, Vector2? clientPoint = null, bool allowGroundProjection = false,
+            string? mechanicId = null)
         {
             if (label == null || _dependencies.IsLabelVisibleFresh == null)
                 return null;
@@ -832,10 +838,11 @@ namespace ClickIt.Features.Click.Application
 
             return () => (_dependencies.GetAreaRevision?.Invoke() ?? 0) == area
                 && _dependencies.IsLabelVisibleFresh(label)
-                && TryGetLabelIdentity(label, out var currentIdentity, requireValidEntity: true) && currentIdentity == expectedIdentity
                 && TryReadVisibleLabelRect(label, out long element, out RectangleF currentRect) && element == expectedElement
                 && (!clientPoint.HasValue || LabelClickPointSearch.IsPointInsideRect(clientPoint.Value, currentRect)
                     || (mayUseProjection && IsNearManualGroundProjection(label, clientPoint.Value)))
+                && TryGetLabelIdentity(label, out var currentIdentity, requireValidEntity: true, rejectOpenedChest: mechanicId != MechanicIds.Items)
+                && currentIdentity == expectedIdentity
                 && (_dependencies.GetAreaRevision?.Invoke() ?? 0) == area;
         }
 

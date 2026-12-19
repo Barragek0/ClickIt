@@ -40,6 +40,7 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.KedgeBayDeadMansChest,
             MechanicIds.JourneysEndExplodingChests,
             MechanicIds.WhakapanuPetrifiedPirate,
+            MechanicIds.ShrikeIslandCorpseNest,
             MechanicIds.SingingCavernsBeckoningClam,
             MechanicIds.HallsOfTheDeadTotem,
             MechanicIds.ArastasBells,
