@@ -35,7 +35,7 @@ namespace ClickIt
         public ToggleNode ClickDistanceEnabled { get; set; } = new ToggleNode(false);
 
         [IgnoreMenu]
-        public ToggleNode HumaniseMouseMovement { get; set; } = new ToggleNode(false);
+        public ToggleNode HumaniseMouseMovement { get; set; } = new ToggleNode(true);
 
         [IgnoreMenu]
         public ToggleNode RandomiseClickTiming { get; set; } = new ToggleNode(true);

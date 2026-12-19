@@ -20,6 +20,9 @@ namespace ClickIt.UI.Settings
         internal string UltimatumSearchFilter = string.Empty;
         internal string UltimatumTakeRewardSearchFilter = string.Empty;
         internal bool MechanicsAltarWeightTablesExpanded;
+        internal bool AltarWeightsExpanded;
+        internal bool AltarUpsidesExpanded;
+        internal bool AltarDownsidesExpanded;
         private long _alertSoundTestEndsAtTimestamp;
 
         internal bool IsAlertSoundTestPlaying

@@ -129,7 +129,8 @@ namespace ClickIt.Features.Click
             VisibleLabelSnapshots.GetCachedLabels,
             static () => EntityEventHub.Instance.AreaRevision,
             static () => EntityEventHub.Instance.HasSeenSimulacrumStarter,
-            static () => EntityEventHub.Instance.LastSimulacrumDropAt));
+            static () => EntityEventHub.Instance.LastSimulacrumDropAt,
+            (area, id, address) => (_labelInteractionPort as LabelFilterPort)?.ForgetOpenedChest(area, id, address)));
 
         private OffscreenStickyTargetHandler OffscreenStickyTargets => field ??= new(new OffscreenStickyTargetHandlerDependencies(
             _gameController,

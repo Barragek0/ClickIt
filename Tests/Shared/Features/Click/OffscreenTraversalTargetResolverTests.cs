@@ -206,6 +206,24 @@ namespace ClickIt.Tests.Features.Click
             OffscreenTraversalTargetResolver.CanApproachUnlabelledDelveTarget(target, path, [label]).Should().BeFalse();
         }
 
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CachedChestRequiresReadableUnopenedState()
+        {
+            const string path = "Metadata/Chests/Conquerors/SuppliesChestCampaign";
+            var snapshot = new GroundLabelSnapshotCache.Snapshot(42, new NumericsVector2(5, 10), path, "", null,
+                101, 102, "Supplies", LabelMechanicId: MechanicIds.ConquerorsChests);
+            Entity target = EntityProbeFactory.Create(path: path, type: EntityType.Chest, isValid: false);
+            OffscreenTraversalTargetResolver.CanApproachCachedMechanicChest(snapshot, target).Should().BeFalse();
+
+            var chest = new TraversalChestProbe();
+            EntityProbeFactory.WithComponent<Chest>(target, chest);
+            OffscreenTraversalTargetResolver.CanApproachCachedMechanicChest(snapshot, target).Should().BeTrue();
+
+            chest.IsOpened = true;
+            OffscreenTraversalTargetResolver.CanApproachCachedMechanicChest(snapshot, target).Should().BeFalse();
+        }
+
         public sealed class TraversalChestProbe : Chest
         {
             public new bool IsOpened { get; set; }

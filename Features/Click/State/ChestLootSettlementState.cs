@@ -14,6 +14,8 @@ namespace ClickIt.Features.Click.State
         internal string? PendingOpenMechanicId;
         internal string? PendingOpenOriginalMechanicId;
         internal long PendingOpenItemAddress;
+        internal long PendingOpenItemId;
+        internal int PendingOpenAreaRevision;
         internal long PendingOpenLabelAddress;
         internal long PendingOpenStartedAtMs;
         internal bool SourceGridValid;

@@ -2313,8 +2313,31 @@ namespace ClickIt.Tests.UI
             }
             settings.ClickExpeditionOtherChests.Value = true;
             var otherOnly = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            foreach (string path in paths[..^1])
+                MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, otherOnly, EntityType.Chest, path, "").Should().BeNull();
             MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, otherOnly, EntityType.Chest, "Metadata/Expedition/LeagueFaction/ChestCurrency1", "").Should().BeNull();
             MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, true, false, otherOnly, EntityType.Chest, "Metadata/Expedition/LeagueFaction/Object", "").Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        [DataRow("Metadata/Chests/LeaguesExpedition/Maps2Logbook")]
+        [DataRow("Chests/LeaguesExpedition/Maps2Logbook")]
+        [DataRow("Metadata/Chests/LeagueExpedition/Maps2Logbook")]
+        [DataRow("Metadata/Chests/Expedition/Maps2Logbook")]
+        public void UnlistedExpeditionChests_UseOtherToggle(string path)
+        {
+            var settings = new ClickItSettings();
+            var enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, enabled, EntityType.Chest, path, "")
+                .Should().Be(MechanicIds.ExpeditionOtherChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, enabled, EntityType.WorldItem, path, "")
+                .Should().BeNull();
+
+            settings.ClickExpeditionOtherChests.Value = false;
+            enabled = ClickSettingsFactory.BuildEnabledLeagueChestSpecificIds(settings, true, isPoE2: true);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, true, true, enabled, EntityType.Chest, path, "")
+                .Should().BeNull();
         }
 
         [TestMethod]

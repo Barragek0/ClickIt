@@ -349,6 +349,50 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [TestCategory("Regression")]
+        public void ConfirmedOpening_RemovesCachedChestWithOrWithoutLootWait(bool waitForLoot)
+        {
+            const string path = "Metadata/Chests/Conquerors/SuppliesChestCampaign";
+            var settings = new ClickItSettings();
+            settings.PauseAfterOpeningBasicChests.Value = waitForLoot;
+            var state = new ChestLootSettlementState
+            {
+                PendingOpenConfirmationActive = true,
+                PendingOpenMechanicId = MechanicIds.LeagueChests,
+                PendingOpenItemId = 7557,
+                PendingOpenItemAddress = 42,
+                PendingOpenAreaRevision = 3,
+                PendingOpenStartedAtMs = Environment.TickCount64
+            };
+            var cache = new GroundLabelSnapshotCache();
+            cache.Observe(3, new(7557, new NumericsVector2(735, 1546), path, "", null, 12, 13, "Supplies",
+                LabelMechanicId: MechanicIds.ConquerorsChests, EntityAddress: 42));
+            var chest = new OffscreenTraversalTargetResolverTests.TraversalChestProbe();
+            Entity item = EntityProbeFactory.Create(path: path, address: 42, type: EntityType.Chest);
+            EntityProbeFactory.WithComponent<Chest>(item, chest);
+            var label = new LabelProbe { ItemOnGround = item };
+            var tracker = new ChestLootSettlementTracker(new(settings, state, new(() => [label]),
+                ClickTestDebugPublisherFactory.Create(), ClickTestServiceFactory.CreateLabelInteractionService(
+                    labelInteractionPort: new ChestMechanicPort(MechanicIds.LeagueChests)),
+                GetAreaRevision: () => 3, ForgetOpenedChest: cache.RemoveMechanic));
+
+            int retries = 0;
+            tracker.TryHandlePendingChestOpenConfirmation(default, [label], (_, _) => { retries++; return true; })
+                .Should().Be(waitForLoot);
+            retries.Should().Be(waitForLoot ? 1 : 0);
+            cache.TryGetByItemId(3, 7557, out _).Should().BeTrue();
+            long revision = cache.Revision(3);
+
+            chest.IsOpened = true;
+            tracker.TryHandlePendingChestOpenConfirmation(default, [label]).Should().Be(waitForLoot);
+            state.IsWatcherActive.Should().Be(waitForLoot);
+            cache.TryGetByItemId(3, 7557, out _).Should().BeFalse();
+            cache.Revision(3).Should().BeGreaterThan(revision);
+        }
+
+        [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow(MechanicIds.AbyssChests)]
         [DataRow(MechanicIds.ExpeditionChests)]

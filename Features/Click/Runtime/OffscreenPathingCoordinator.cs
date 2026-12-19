@@ -395,7 +395,7 @@ namespace ClickIt.Features.Click.Runtime
             if (_dependencies.MovementSkills.TryUseMovementSkillForOffscreenPathing(targetPath, targetScreen, true,
                 out _, out _, IsEligible))
             {
-                AddPathfindingStage("Walk: movement skill toward cached label target");
+                AddPathfindingStage($"Walk: movement skill toward cached label target {targetPath} id={target.Item.ItemId}");
                 return true;
             }
 
@@ -418,7 +418,7 @@ namespace ClickIt.Features.Click.Runtime
                 if (!moved)
                     _heldPathKeys?.Stop();
                 if (moved)
-                    AddPathfindingStage("Walk: keyboard movement toward cached label target");
+                    AddPathfindingStage($"Walk: keyboard movement toward cached label target {targetPath} id={target.Item.ItemId}");
                 return moved;
             }
 
@@ -445,7 +445,7 @@ namespace ClickIt.Features.Click.Runtime
             bool clicked = _dependencies.LabelInteraction.PerformMechanicClick(
                 clickPos + new Vector2(window.X, window.Y), interval: IntervalKind.Walk,
                 validateSettledHover: validateHover, clientClickPosition: clickPos, canDispatchClick: IsEligible);
-            AddPathfindingStage(clicked ? "Walk: movement click toward cached label target" : "Walk: cached label target movement rejected");
+            AddPathfindingStage(clicked ? $"Walk: movement click toward cached label target {targetPath} id={target.Item.ItemId}" : "Walk: cached label target movement rejected");
             return clicked;
         }
 

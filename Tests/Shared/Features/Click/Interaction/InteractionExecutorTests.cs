@@ -172,10 +172,10 @@ namespace ClickIt.Tests.Features.Click.Interaction
 
         [TestMethod]
         [TestCategory("Settings")]
-        public void OptionalMouseControls_DefaultToTimingOnlyWithFiveMillisecondMaximum()
+        public void OptionalMouseControls_DefaultToEnabledWithFiveMillisecondMaximum()
         {
             var settings = new ClickItSettings();
-            settings.HumaniseMouseMovement.Value.Should().BeFalse();
+            settings.HumaniseMouseMovement.Value.Should().BeTrue();
             settings.RandomiseClickTiming.Value.Should().BeTrue();
             InteractionExecutor.GetExtraClickDelayMs(settings, new BoundaryRandom(useMaximum: true)).Should().Be(5);
 

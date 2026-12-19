@@ -1090,9 +1090,18 @@ namespace ClickIt.Features.Click.Selection
                 || (DynamicAccess.TryGetComponent(entity, out Targetable? targetable) && targetable != null
                     && DynamicAccess.TryReadBool(targetable, static value => value.isTargetable, out bool canTarget) && !canTarget))
                 return false;
-            return !DynamicAccess.TryGetComponent<Chest>(entity, out object? chest) || chest == null
-                || (!(DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.IsOpened, out bool opened) && opened)
-                    && !(DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.IsLocked, out bool locked) && locked));
+            return CanApproachCachedMechanicChest(item, entity);
+        }
+
+        internal static bool CanApproachCachedMechanicChest(GroundLabelSnapshotCache.Snapshot item, Entity entity)
+        {
+            bool requiresChestState = item.WasChest || item.EntityPath.StartsWith("Metadata/Chests/", StringComparison.OrdinalIgnoreCase);
+            if (!DynamicAccess.TryGetComponent<Chest>(entity, out object? chest) || chest == null)
+                return !requiresChestState;
+
+            bool openedReadable = DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.IsOpened, out bool opened);
+            return (openedReadable ? !opened : !requiresChestState)
+                && !(DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.IsLocked, out bool locked) && locked);
         }
 
         internal bool IsCachedLabelTargetEligible(CachedLabelTarget target, bool requireCurrentList = true)

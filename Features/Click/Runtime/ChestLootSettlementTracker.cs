@@ -10,7 +10,8 @@ namespace ClickIt.Features.Click.Runtime
         Func<IReadOnlyList<LabelOnGround>?>? GetSimulacrumLabels = null,
         Func<int>? GetAreaRevision = null,
         Func<bool>? HasSeenSimulacrumStarter = null,
-        Func<long>? GetLastSimulacrumDropAt = null);
+        Func<long>? GetLastSimulacrumDropAt = null,
+        Action<int, long, long>? ForgetOpenedChest = null);
 
     internal readonly struct ChestLootSettlementTiming(int initialDelayMs, int pollIntervalMs, int quietWindowMs)
     {
@@ -231,12 +232,13 @@ namespace ClickIt.Features.Click.Runtime
             if (!state.PendingOpenConfirmationActive)
                 return false;
 
-            if (_dependencies.Settings.PauseAfterOpeningBasicChests?.Value != true)
+            if (state.PendingOpenAreaRevision != (_dependencies.GetAreaRevision?.Invoke() ?? 0))
             {
                 ClearPendingChestOpenConfirmation();
-                ClearPostChestLootSettlementWatch();
                 return false;
             }
+
+            bool waitForLoot = _dependencies.Settings.PauseAfterOpeningBasicChests?.Value == true;
 
             if (allLabels == null)
                 return WaitForChestConfirmationRecovery(state);
@@ -253,6 +255,9 @@ namespace ClickIt.Features.Click.Runtime
             if (state.PendingOpenItemAddress != 0 && DynamicAccess.TryReadEntityAddress(pendingItem, out long itemAddress)
                 && itemAddress == state.PendingOpenItemAddress && MechanicClassifier.IsChestOpened(pendingItem))
                 return BeginConfirmedChestLootSettlement(state, "Chest component reports opened");
+
+            if (!waitForLoot)
+                return WaitForChestConfirmationRecovery(state);
 
             // The cached label can outlive its entry in the live collection. Confirm
             // disappearance before entering the retry loop, or bound unreadable recovery.
@@ -325,6 +330,13 @@ namespace ClickIt.Features.Click.Runtime
 
         private bool BeginConfirmedChestLootSettlement(ChestLootSettlementState state, string reason)
         {
+            if (state.PendingOpenItemId > 0 && state.PendingOpenItemAddress != 0)
+                _dependencies.ForgetOpenedChest?.Invoke(state.PendingOpenAreaRevision, state.PendingOpenItemId, state.PendingOpenItemAddress);
+            if (_dependencies.Settings.PauseAfterOpeningBasicChests?.Value != true)
+            {
+                ClearPendingChestOpenConfirmation();
+                return false;
+            }
             _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("PostChestOpenDetected", $"{reason}; starting loot settle watch", state.PendingOpenMechanicId);
             StartPostChestLootSettlementWatch(state.PendingOpenMechanicId);
             return state.IsWatcherActive;
@@ -334,14 +346,13 @@ namespace ClickIt.Features.Click.Runtime
         {
             if (state.PendingOpenStartedAtMs > 0
                 && Environment.TickCount64 - state.PendingOpenStartedAtMs < MaxUnavailableChestConfirmationMs)
-                return true;
+                return _dependencies.Settings.PauseAfterOpeningBasicChests?.Value == true;
             ClearPendingChestOpenConfirmation();
             return false;
         }
 
         public void MarkPendingChestOpenConfirmation(string? mechanicId, LabelOnGround? chestLabel)
         {
-            ClickItSettings settings = _dependencies.Settings;
             ChestLootSettlementState state = _dependencies.State;
             if (mechanicId == MechanicIds.Simulacrum)
                 return;
@@ -359,7 +370,7 @@ namespace ClickIt.Features.Click.Runtime
 
             if (!ChestLootSettlementMath.ShouldWaitForChestLootSettlement(
                 resolvedMechanicId,
-                settings.PauseAfterOpeningBasicChests?.Value == true))
+                waitAfterOpeningChests: true))
             {
                 return;
             }
@@ -368,6 +379,9 @@ namespace ClickIt.Features.Click.Runtime
             state.PendingOpenConfirmationActive = true;
             state.PendingOpenMechanicId = resolvedMechanicId;
             state.PendingOpenOriginalMechanicId = mechanicId;
+            state.PendingOpenAreaRevision = _dependencies.GetAreaRevision?.Invoke() ?? 0;
+            try { state.PendingOpenItemId = chestItem?.Id ?? 0; }
+            catch { state.PendingOpenItemId = 0; }
             state.PendingOpenItemAddress = DynamicAccess.TryGetDynamicValue(chestItem, DynamicAccessProfiles.Address, out object? rawAddress) && rawAddress is long address
                 ? address
                 : 0;
@@ -392,6 +406,8 @@ namespace ClickIt.Features.Click.Runtime
             state.PendingOpenMechanicId = null;
             state.PendingOpenOriginalMechanicId = null;
             state.PendingOpenItemAddress = 0;
+            state.PendingOpenItemId = 0;
+            state.PendingOpenAreaRevision = 0;
             state.PendingOpenLabelAddress = 0;
             state.PendingOpenStartedAtMs = 0;
         }

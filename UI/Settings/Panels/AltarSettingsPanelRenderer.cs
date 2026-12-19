@@ -40,7 +40,9 @@ namespace ClickIt.UI.Settings.Panels
 
         private bool DrawAltarWeightingSection()
         {
-            if (!ImGui.TreeNode("Altar Weights"))
+            ImGui.SetNextItemOpen(_settings.UiState.AltarWeightsExpanded, ImGuiCond.Always);
+            _settings.UiState.AltarWeightsExpanded = ImGui.TreeNode("Altar Weights");
+            if (!_settings.UiState.AltarWeightsExpanded)
                 return false;
 
             ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 1f, 0.35f, 1f));
@@ -158,6 +160,7 @@ namespace ClickIt.UI.Settings.Panels
                 _settings,
                 SettingsUiRenderHelpers.GetUpsideAltarModSectionDescriptor(),
                 ref _settings.UiState.UpsideSearchFilter,
+                ref _settings.UiState.AltarUpsidesExpanded,
                 AltarModsConstants.UpsideMods,
                 static (type, _) => SettingsUiRenderHelpers.GetAltarUpsideSectionStyle(type));
 
@@ -166,6 +169,7 @@ namespace ClickIt.UI.Settings.Panels
                 _settings,
                 SettingsUiRenderHelpers.GetDownsideAltarModSectionDescriptor(),
                 ref _settings.UiState.DownsideSearchFilter,
+                ref _settings.UiState.AltarDownsidesExpanded,
                 AltarModsConstants.DownsideMods,
                 static (_, defaultWeight) => SettingsUiRenderHelpers.GetAltarDownsideSectionStyle(defaultWeight));
 

@@ -479,7 +479,7 @@ namespace ClickIt.Features.Labels.Classification
                     : path?.Contains("Expedition", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Currency1", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ExpeditionCurrencyChests
                     : path?.Contains("Expedition", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Unique", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ExpeditionUniqueChests
                     : path?.Contains("Expedition", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Generic", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ExpeditionGenericChests
-                    : path?.Contains("Expedition", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("LeagueFaction", StringComparison.OrdinalIgnoreCase) ? MechanicIds.ExpeditionOtherChests
+                    : IsOtherExpeditionChestPath(path) ? MechanicIds.ExpeditionOtherChests
                     : path?.Contains("Abyss", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Depths", StringComparison.OrdinalIgnoreCase) && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Final", StringComparison.OrdinalIgnoreCase) ? MechanicIds.AbyssFinalDepthsChests
                     : path?.Contains("Abyss", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Weapon", StringComparison.OrdinalIgnoreCase) ? MechanicIds.AbyssWeaponChests
                     : path?.Contains("Abyss", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Chest", StringComparison.OrdinalIgnoreCase) && path.Contains("Armour", StringComparison.OrdinalIgnoreCase) ? MechanicIds.AbyssArmourChests
@@ -521,6 +521,15 @@ namespace ClickIt.Features.Labels.Classification
 
             return null;
         }
+
+        private static bool IsOtherExpeditionChestPath(string? path)
+            => path != null
+               && (path.Contains("Chests/LeaguesExpedition/", StringComparison.OrdinalIgnoreCase)
+                   || path.Contains("Chests/LeagueExpedition/", StringComparison.OrdinalIgnoreCase)
+                   || path.Contains("Chests/Expedition/", StringComparison.OrdinalIgnoreCase)
+                   || (path.Contains("Expedition", StringComparison.OrdinalIgnoreCase)
+                       && path.Contains("Chest", StringComparison.OrdinalIgnoreCase)
+                       && path.Contains("LeagueFaction", StringComparison.OrdinalIgnoreCase)));
 
         internal static bool IsOtherBasicChestRarityEnabled(MonsterRarity? rarity, bool rare, bool magic, bool normal)
             => rarity switch

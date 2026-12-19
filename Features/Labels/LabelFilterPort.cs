@@ -127,6 +127,9 @@ namespace ClickIt.Features.Labels
             return 0;
         }
 
+        internal void ForgetOpenedChest(int areaRevision, long itemId, long entityAddress)
+            => _groundLabelSnapshots.RemoveMechanic(areaRevision, itemId, entityAddress);
+
         void ILabelInteractionPort.ObserveTraversalLabel(LabelOnGround label, Entity entity, string mechanicId)
             => ObserveTraversalLabel(label, entity, mechanicId);
 
@@ -163,7 +166,8 @@ namespace ClickIt.Features.Labels
                 }
                 _groundLabelSnapshots.Observe(revision, new GroundLabelSnapshotCache.Snapshot(id, grid, path,
                     name, unique, labelAddress, elementAddress, text, Environment.TickCount64, LabelMechanicId: mechanicId,
-                    EntityAddress: entity.Address), observation);
+                    EntityAddress: entity.Address, WasChest: DynamicAccess.TryGetDynamicValue(entity, DynamicAccessProfiles.Type, out object? type)
+                        && type is EntityType.Chest), observation);
             }
             catch { }
         }

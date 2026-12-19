@@ -5,7 +5,7 @@ namespace ClickIt.Features.Labels.Classification
     {
         internal readonly record struct Snapshot(long ItemId, NumericsVector2 Grid, string Metadata, string BaseName, bool? IsUnique,
             long LabelAddress, long LabelElementAddress, string LabelText, long ObservedAtMs = 0, long Generation = 0,
-            string? LabelMechanicId = null, long EntityAddress = 0)
+            string? LabelMechanicId = null, long EntityAddress = 0, bool WasChest = false)
         {
             internal string MechanicId => LabelMechanicId ?? MechanicIds.Items;
             internal string EntityPath => LabelMechanicId == null ? "Metadata/MiscellaneousObjects/WorldItem" : Metadata;
@@ -194,6 +194,24 @@ namespace ClickIt.Features.Labels.Classification
                     _revision++;
                 _snapshots[snapshot.LabelAddress] = snapshot;
                 _labelsByEntityId[snapshot.ItemId] = snapshot.LabelAddress;
+            }
+        }
+
+        internal void RemoveMechanic(int areaRevision, long itemId, long entityAddress)
+        {
+            lock (_lock)
+            {
+                if (entityAddress == 0 || !ResetForArea(areaRevision)
+                    || !_labelsByEntityId.TryGetValue(itemId, out long labelAddress)
+                    || !_snapshots.TryGetValue(labelAddress, out Snapshot snapshot)
+                    || snapshot.LabelMechanicId == null || snapshot.EntityAddress != entityAddress)
+                    return;
+
+                _snapshots.Remove(labelAddress);
+                _insertionOrder.Remove(_orderNodes[labelAddress]);
+                _orderNodes.Remove(labelAddress);
+                ForgetIdentity(areaRevision, itemId, labelAddress);
+                _revision++;
             }
         }
 

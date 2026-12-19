@@ -55,10 +55,13 @@ namespace ClickIt.UI.Settings
             ClickItSettings settings,
             AltarModSectionDescriptor descriptor,
             ref string searchFilter,
+            ref bool expanded,
             IReadOnlyList<(string id, string name, string type, int defaultWeight)> mods,
             Func<string, int, AltarModSectionStyle> getSectionStyle)
         {
+            ImGui.SetNextItemOpen(expanded, ImGuiCond.Always);
             bool isOpen = ImGui.TreeNode(descriptor.TreeLabel);
+            expanded = isOpen;
             DrawInlineTooltip(descriptor.Tooltip);
             if (!isOpen)
                 return false;
