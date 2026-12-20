@@ -615,7 +615,7 @@ namespace ClickIt.UI.Settings.Panels
             {
                 (string Name, string Tooltip)[] choices =
                 [
-                    ("Apex Predators", "Adds an extra boss to all remaining waves. Generally the best choice for loot and the hardest option. Choose it if your build can handle the additional bosses."),
+                    ("Apex Predators", "Adds an extra boss to all remaining waves. Generally the best choice for loot, but more difficult than Pure Emotions. Choose it if your build can handle the additional bosses."),
                     ("Pure Emotions", "Adds extra monster packs to all remaining waves. Generally the best overall choice, providing more loot with a relatively small increase in difficulty."),
                     ("Escalating Threats", "Adds an area modifier to all remaining waves. It can provide good loot, but can be extremely dangerous and is generally the least desirable choice.")
                 ];
