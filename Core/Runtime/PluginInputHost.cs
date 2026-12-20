@@ -104,7 +104,7 @@ namespace ClickIt.Core.Runtime
                 clickHotkeyActive: false);
 
             if (!shouldRunManualUiHoverCoroutine || settings?.Enable?.Value != true)
-                services.ClickAutomationPort?.CancelPostChestLootSettlementState();
+                services.ClickAutomationPort?.CancelPostChestLootSettlementState(preservePendingConfirmation: settings?.Enable?.Value == true);
 
             UpdateManualUiHoverCoroutineForHotkeyRelease(runtime, shouldRunManualUiHoverCoroutine);
 

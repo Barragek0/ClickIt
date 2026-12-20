@@ -876,7 +876,7 @@ namespace ClickIt.Tests.UI
         [DataRow("harvest", "Harvest", 2, 0)]
         [DataRow("blight", "Blight", 2, 0)]
         [DataRow("betrayal", "Betrayal", 2, 0)]
-        [DataRow("simulacrum", "Simulacrum", 1, 0)]
+        [DataRow("simulacrum", "Simulacrum", 1, 1)]
         [DataRow("fates", "Fates", 1, 0)]
         [DataRow("altars", "Altars", 2, 0)]
         [DataRow("ultimatum", "Ultimatum", 3, 5)]
@@ -996,7 +996,10 @@ namespace ClickIt.Tests.UI
                 var groupEntries = entries.Where(x => x.GroupId == pair.Key).ToArray();
                 groupEntries.Select(x => x.DisplayName).Should().Equal(pair.Value);
                 groupEntries.Should().OnlyContain(x => MechanicSettingsVisibility.IsVisible(x, pair.Key == "conquerors"));
-                groupEntries.Should().OnlyContain(x => !MechanicSettingsVisibility.IsVisible(x, pair.Key != "conquerors"));
+                if (pair.Key != "simulacrum")
+                    groupEntries.Should().OnlyContain(x => !MechanicSettingsVisibility.IsVisible(x, pair.Key != "conquerors"));
+                else
+                    groupEntries.Should().OnlyContain(x => MechanicSettingsVisibility.IsVisible(x, true));
                 var group = new MechanicToggleGroupEntry(pair.Key, pair.Key);
                 ClickItSettings.SetMechanicGroupState(pair.Key, entries, false);
                 ClickItSettings.ShouldRenderMechanicGroup(group, entries, true, "").Should().BeTrue();
@@ -1072,7 +1075,6 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Settings")]
-        [DataRow(MechanicIds.Simulacrum)]
         [DataRow(MechanicIds.Beyond)]
         [DataRow(MechanicIds.Betrayal)]
         [DataRow(MechanicIds.Harvest)]

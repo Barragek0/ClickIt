@@ -383,7 +383,7 @@ namespace ClickIt.Tests.Behavior.Click
             RectangleF starterRect = new(500, 300, 160, 40);
             RectangleF lootRect = new(offscreen ? 2200 : 700, 410, 160, 40);
             LabelOnGround starter = ClickPipelineScenarioFactory.CreateLabel(starterRect,
-                EntityProbeFactory.Create(path: "Metadata/Terrain/DeliriumTown/Objects/RoundStarter", distancePlayer: 1, address: 1), 0x1001);
+                EntityProbeFactory.Create(path: HostGame.IsPoE2 ? "Metadata/Terrain/Gallows/Objects/DeliriumnatorVariant" : "Metadata/Terrain/DeliriumTown/Objects/RoundStarter", distancePlayer: 1, address: 1), 0x1001);
             LabelOnGround loot = WorldItem(50, 2, lootRect);
             harness.CurrentLabels = hasLoot ? [starter, loot] : [starter];
             if (offscreen)

@@ -611,6 +611,40 @@ namespace ClickIt.UI.Settings.Panels
                 firstSection = false;
             }
 
+            if (HostGame.IsPoE2 && groupId == "simulacrum")
+            {
+                (string Name, string Tooltip)[] choices =
+                [
+                    ("Apex Predators", "Adds an extra boss to all remaining waves. Generally the best choice for loot and the hardest option. Choose it if your build can handle the additional bosses."),
+                    ("Pure Emotions", "Adds extra monster packs to all remaining waves. Generally the best overall choice, providing more loot with a relatively small increase in difficulty."),
+                    ("Escalating Threats", "Adds an area modifier to all remaining waves. It can provide good loot, but can be extremely dangerous and is generally the least desirable choice.")
+                ];
+                int selected = _settings.SimulacrumEscalationChoice.Value;
+                ImGui.TableNextRow();
+                if (ImGui.TableSetColumnIndex(0))
+                    DrawBasicChestSectionHeader("Escalation Choice", false, false);
+                if (ImGui.TableSetColumnIndex(1))
+                    DrawBasicChestSectionHeader("Escalation Choice", true, false);
+                for (int i = 0; i < choices.Length; i++)
+                {
+                    int choice = i + 1;
+                    bool enabled = selected == choice;
+                    ImGui.TableNextRow();
+                    if (ImGui.TableSetColumnIndex(enabled ? 0 : 1))
+                    {
+                        if (enabled)
+                            ImGui.Indent();
+                        if (SettingsUiRenderHelpers.DrawTransferListRow("SimulacrumEscalation", choice.ToString(), choices[i].Name, !enabled,
+                            enabled ? SettingsUiPalette.WhitelistTextColor : SettingsUiPalette.BlacklistTextColor,
+                            tooltip: choices[i].Tooltip,
+                            rightInset: enabled ? 0f : ImGui.GetStyle().IndentSpacing))
+                            _settings.SimulacrumEscalationChoice.Value = enabled ? 0 : choice;
+                        if (enabled)
+                            ImGui.Unindent();
+                    }
+                }
+            }
+
             ImGui.TableNextRow();
             if (ImGui.TableSetColumnIndex(0))
             {
@@ -797,7 +831,8 @@ namespace ClickIt.UI.Settings.Panels
         {
             foreach (MechanicToggleTableEntry entry in GetVisibleEntries())
                 entry.Node.Value = entry.DefaultEnabled;
-
+            if (HostGame.IsPoE2)
+                _settings.SimulacrumEscalationChoice.Value = 2;
         }
 
         private static bool HasMechanicEntrySubmenu(string entryId)

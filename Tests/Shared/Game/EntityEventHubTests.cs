@@ -350,18 +350,15 @@ namespace ClickIt.Tests.Shared.Game
         {
             var hub = EntityEventHub.Instance;
             Entity starter = EntityProbeFactory.Create(
-                path: "Metadata/Terrain/Leagues/Affliction/Act4_DeliriumTown/Objects/AfflictionatorAct4");
+                path: HostGame.IsPoE2 ? "Metadata/Terrain/Gallows/Objects/DeliriumnatorVariant" : "Metadata/Terrain/Leagues/Affliction/Act4_DeliriumTown/Objects/AfflictionatorAct4");
             Entity drop = EntityProbeFactory.Create(path: "Metadata/MiscellaneousObjects/WorldItem", type: EntityType.WorldItem);
             hub.EnsureSubscribed(ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(starter, drop));
-            hub.HasSeenSimulacrumStarter.Should().Be(!HostGame.IsPoE2);
+            hub.HasSeenSimulacrumStarter.Should().BeTrue();
             hub.LastSimulacrumDropAt.Should().Be(0);
 
             InvokeEntityCallback("OnEntityAdded", drop);
             long seenAt = hub.LastSimulacrumDropAt;
-            if (HostGame.IsPoE2)
-                seenAt.Should().Be(0);
-            else
-                seenAt.Should().BeGreaterThan(0);
+            seenAt.Should().BeGreaterThan(0);
             hub.Reseed();
             hub.LastSimulacrumDropAt.Should().Be(seenAt);
             typeof(EntityEventHub).GetMethod("OnAreaChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(hub, [null]);

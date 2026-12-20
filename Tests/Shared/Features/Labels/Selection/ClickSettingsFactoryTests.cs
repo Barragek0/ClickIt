@@ -30,7 +30,7 @@ namespace ClickIt.Tests.Features.Labels.Selection
             result.ClickLabyrinthTrials.Should().Be(!HostGame.IsPoE2);
             result.ClickHarvest.Should().Be(!HostGame.IsPoE2);
             result.ClickSanctum.Should().BeTrue();
-            result.ClickSimulacrum.Should().Be(!HostGame.IsPoE2);
+            result.ClickSimulacrum.Should().BeTrue();
             result.ClickBeyond.Should().Be(!HostGame.IsPoE2);
             result.ClickFates.Should().Be(!HostGame.IsPoE2);
             result.ClickBetrayal.Should().Be(!HostGame.IsPoE2);

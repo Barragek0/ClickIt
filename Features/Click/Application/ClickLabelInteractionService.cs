@@ -22,7 +22,9 @@ namespace ClickIt.Features.Click.Application
         Func<Action, bool>? DispatchInput = null,
         Func<bool>? CanDispatchManualInput = null,
         Func<LabelOnGround, bool>? IsLabelVisibleFresh = null,
-        Func<int>? GetAreaRevision = null);
+        Func<int>? GetAreaRevision = null,
+        Action<long, long, int>? RecordSimulacrumChoice = null,
+        Func<LabelOnGround, bool>? IsCompletedSimulacrumChoice = null);
 
     internal sealed class ClickLabelInteractionService(ClickLabelInteractionServiceDependencies dependencies)
     {
@@ -69,8 +71,10 @@ namespace ClickIt.Features.Click.Application
             return !repeated || _dependencies.IsLabelVisibleFresh(label);
         }
 
-        private void RecordLabelClick((long Label, long Entity)? identity)
+        private void RecordLabelClick((long Label, long Entity)? identity, string? mechanicId, int areaRevision)
         {
+            if (identity.HasValue && mechanicId == MechanicIds.SimulacrumEscalation)
+                _dependencies.RecordSimulacrumChoice?.Invoke(identity.Value.Label, identity.Value.Entity, areaRevision);
             if (!identity.HasValue || _dependencies.IsLabelVisibleFresh == null)
                 return;
             lock (_repeatLabelLock)
@@ -268,6 +272,9 @@ namespace ClickIt.Features.Click.Application
 
         internal bool CanSelectLabel(LabelOnGround label, string? mechanicId)
         {
+            if (mechanicId == MechanicIds.SimulacrumEscalation
+                && _dependencies.IsCompletedSimulacrumChoice?.Invoke(label) == true)
+                return false;
             if (!IsRepeatLabelVisible(label))
                 return false;
 
@@ -739,6 +746,7 @@ namespace ClickIt.Features.Click.Application
                 return false;
 
             (long Label, long Entity)? identity = TryGetLabelIdentity(label, out var key) ? key : null;
+            int areaRevision = _dependencies.GetAreaRevision?.Invoke() ?? 0;
             CaptureBlightChestDebug(label, mechanicId: null, reason: "reclick", requireChestMechanic: false);
             Element? expectedElement = DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? rawLabel)
                 ? rawLabel as Element : null;
@@ -752,7 +760,7 @@ namespace ClickIt.Features.Click.Application
                 canDispatchClick: CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels),
                     CreateLabelHoverIdentityCheck(label, expectedElement, forceUiHoverVerification)),
                 finalDispatchCheck: CreateFinalLabelDispatchCheck(label, clientClickPosition, mechanicId: mechanicId));
-            if (clicked) RecordLabelClick(identity);
+            if (clicked) RecordLabelClick(identity, mechanicId, areaRevision);
             return clicked;
         }
 
@@ -769,6 +777,7 @@ namespace ClickIt.Features.Click.Application
             Func<bool>? canDispatchClick = null)
         {
             (long Label, long Entity)? identity = label != null && TryGetLabelIdentity(label, out var key) ? key : null;
+            int areaRevision = _dependencies.GetAreaRevision?.Invoke() ?? 0;
             Func<bool>? expeditionCheck = CreateExpeditionActionCheck(label, mechanicId, clientClickPosition);
             Element? expectedElement = mechanicId == MechanicIds.Items && _dependencies.IsLabelVisibleFresh != null
                 && DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? rawLabel)
@@ -779,7 +788,7 @@ namespace ClickIt.Features.Click.Application
                 canDispatchClick: CombineDispatchChecks(expeditionCheck, CombineDispatchChecks(CreateLabelDispatchCheck(label, mechanicId, allLabels), canDispatchClick)),
                 finalDispatchCheck: CombineDispatchChecks(CreateFinalLabelDispatchCheck(label, expeditionCheck == null ? clientClickPosition : null,
                     allowGroundProjection: true, mechanicId: mechanicId), expeditionCheck));
-            if (clicked) RecordLabelClick(identity);
+            if (clicked) RecordLabelClick(identity, mechanicId, areaRevision);
             return clicked;
         }
 
@@ -793,6 +802,7 @@ namespace ClickIt.Features.Click.Application
                 return false;
 
             (long Label, long Entity)? identity = TryGetLabelIdentity(label, out var key) ? key : null;
+            int areaRevision = _dependencies.GetAreaRevision?.Invoke() ?? 0;
 
             CaptureBlightChestDebug(label, mechanicId, "click", requireChestMechanic: true);
             bool expedition = mechanicId == MechanicIds.ExpeditionShatterRemnants;
@@ -818,7 +828,7 @@ namespace ClickIt.Features.Click.Application
                         expedition ? null : CreateLabelHoverIdentityCheck(label, expectedElement, forceHoverVerification)))),
                 finalDispatchCheck: CombineDispatchChecks(CreateFinalLabelDispatchCheck(label, expedition ? null : clientClickPosition,
                     mechanicId: mechanicId), expeditionCheck));
-            if (clicked) RecordLabelClick(identity);
+            if (clicked) RecordLabelClick(identity, mechanicId, areaRevision);
             return clicked;
         }
 

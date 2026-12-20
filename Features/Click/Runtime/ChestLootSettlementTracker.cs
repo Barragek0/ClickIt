@@ -11,7 +11,8 @@ namespace ClickIt.Features.Click.Runtime
         Func<int>? GetAreaRevision = null,
         Func<bool>? HasSeenSimulacrumStarter = null,
         Func<long>? GetLastSimulacrumDropAt = null,
-        Action<int, long, long>? ForgetOpenedChest = null);
+        Action<int, long, long>? ForgetOpenedChest = null,
+        Func<LabelOnGround, bool?>? IsEscalationLabelOnScreen = null);
 
     internal readonly struct ChestLootSettlementTiming(int initialDelayMs, int pollIntervalMs, int quietWindowMs)
     {
@@ -34,12 +35,60 @@ namespace ClickIt.Features.Click.Runtime
 
         private readonly HashSet<long> _simulacrumGroundItems = [];
         private readonly Lock _simulacrumLock = new();
+        private readonly HashSet<(long Label, long Entity)> _clickedSimulacrumChoices = [];
+        private readonly HashSet<(long Label, long Entity)> _completedSimulacrumChoices = [];
+        private int _choiceAreaRevision = int.MinValue;
+        private long _nextChoiceObservation;
         private long _simulacrumNextPoll;
         private long _simulacrumQuietUntil;
         private long? _simulacrumFirstStarterObservedAt;
         private bool _simulacrumHasBaseline;
         private bool _simulacrumPollSucceeded;
         private int _simulacrumAreaRevision;
+
+        internal void RecordSimulacrumChoice(long labelAddress, long entityAddress, int areaRevision)
+        {
+            lock (_simulacrumLock)
+            {
+                int currentArea = _dependencies.GetAreaRevision?.Invoke() ?? 0;
+                if (areaRevision != currentArea || labelAddress == 0 || entityAddress == 0)
+                    return;
+                if (_choiceAreaRevision != currentArea)
+                {
+                    _clickedSimulacrumChoices.Clear();
+                    _completedSimulacrumChoices.Clear();
+                    _choiceAreaRevision = currentArea;
+                }
+                _clickedSimulacrumChoices.Add((labelAddress, entityAddress));
+            }
+        }
+
+        internal bool IsCompletedSimulacrumChoice(LabelOnGround label)
+        {
+            if (!_simulacrumLock.TryEnter())
+                return true;
+            try { return IsCompletedSimulacrumChoiceCore(label); }
+            finally { _simulacrumLock.Exit(); }
+        }
+
+        private bool IsCompletedSimulacrumChoiceCore(LabelOnGround label)
+        {
+            if (_choiceAreaRevision != (_dependencies.GetAreaRevision?.Invoke() ?? 0)
+                || !DynamicAccess.TryGetLabelItemOnGround(label, out Entity? entity)
+                || !DynamicAccess.TryReadEntityAddress(entity, out long entityAddress))
+                return false;
+
+            var identity = (label.Address, entityAddress);
+            if (_completedSimulacrumChoices.Contains(identity))
+                return true;
+            if (!_clickedSimulacrumChoices.Contains(identity)
+                || _dependencies.IsEscalationLabelOnScreen?.Invoke(label) != false)
+                return false;
+
+            _clickedSimulacrumChoices.Remove(identity);
+            _completedSimulacrumChoices.Add(identity);
+            return true;
+        }
 
         internal void ObserveSimulacrumRound(long now)
         {
@@ -53,6 +102,42 @@ namespace ClickIt.Features.Click.Runtime
         {
             ClickItSettings settings = _dependencies.Settings;
             int areaRevision = _dependencies.GetAreaRevision?.Invoke() ?? 0;
+            if (_choiceAreaRevision != areaRevision)
+            {
+                _clickedSimulacrumChoices.Clear();
+                _completedSimulacrumChoices.Clear();
+                _choiceAreaRevision = areaRevision;
+                _nextChoiceObservation = 0;
+            }
+            if (_clickedSimulacrumChoices.Count > 0 && now >= _nextChoiceObservation)
+            {
+                _nextChoiceObservation = now + 100;
+                IReadOnlyList<LabelOnGround>? choiceLabels = _dependencies.GetSimulacrumLabels?.Invoke();
+                if (choiceLabels != null)
+                {
+                    var pending = new HashSet<(long Label, long Entity)>(_clickedSimulacrumChoices);
+                    var pendingLabels = new HashSet<long>(pending.Select(static identity => identity.Label));
+                    foreach (LabelOnGround label in choiceLabels)
+                    {
+                        if (!pendingLabels.Contains(label.Address))
+                            continue;
+                        if (!DynamicAccess.TryGetLabelItemOnGround(label, out Entity? entity)
+                            || !DynamicAccess.TryReadEntityAddress(entity, out long entityAddress))
+                        {
+                            pending.RemoveWhere(identity => identity.Label == label.Address);
+                            continue;
+                        }
+                        var identity = (label.Address, entityAddress);
+                        if (pending.Remove(identity))
+                            IsCompletedSimulacrumChoiceCore(label);
+                    }
+                    foreach (var identity in pending)
+                    {
+                        _clickedSimulacrumChoices.Remove(identity);
+                        _completedSimulacrumChoices.Add(identity);
+                    }
+                }
+            }
             bool enabled = settings.ClickSimulacrum.Value && settings.WaitForSimulacrumDropsToSettle.Value;
             if (areaRevision != _simulacrumAreaRevision || (!enabled && (_simulacrumNextPoll != 0 || _simulacrumFirstStarterObservedAt != null)))
             {
@@ -133,6 +218,34 @@ namespace ClickIt.Features.Click.Runtime
             {
                 reason = "Simulacrum clicking is disabled";
                 return false;
+            }
+            if (HostGame.IsPoE2 && settings.SimulacrumEscalationChoice.Value != 0)
+            {
+                int currentArea = _dependencies.GetAreaRevision?.Invoke() ?? 0;
+                if (_choiceAreaRevision != currentArea)
+                {
+                    _clickedSimulacrumChoices.Clear();
+                    _completedSimulacrumChoices.Clear();
+                    _choiceAreaRevision = currentArea;
+                }
+                IReadOnlyList<LabelOnGround>? labels = _dependencies.GetSimulacrumLabels?.Invoke();
+                if (labels == null)
+                {
+                    reason = "Waiting for Simulacrum escalation labels";
+                    return false;
+                }
+                foreach (LabelOnGround label in labels)
+                {
+                    if (DynamicAccess.TryGetLabelItemOnGround(label, out Entity? entity)
+                        && DynamicAccess.TryReadString(entity, DynamicAccessProfiles.Path, out string path)
+                        && MechanicIds.GetSimulacrumEscalationChoice(path) == settings.SimulacrumEscalationChoice.Value)
+                    {
+                        if (IsCompletedSimulacrumChoiceCore(label))
+                            continue;
+                        reason = "Waiting for the Simulacrum escalation choice";
+                        return false;
+                    }
+                }
             }
             if (!settings.WaitForSimulacrumDropsToSettle.Value)
                 return true;
@@ -410,6 +523,21 @@ namespace ClickIt.Features.Click.Runtime
             state.PendingOpenAreaRevision = 0;
             state.PendingOpenLabelAddress = 0;
             state.PendingOpenStartedAtMs = 0;
+        }
+
+        internal void CancelPostChestLootSettlementState(bool preservePendingConfirmation)
+        {
+            bool preserveSource = preservePendingConfirmation && _dependencies.State.PendingOpenConfirmationActive;
+            bool sourceValid = _dependencies.State.SourceGridValid;
+            Vector2 sourceGrid = _dependencies.State.SourceGrid;
+            if (!preservePendingConfirmation)
+                ClearPendingChestOpenConfirmation();
+            ClearPostChestLootSettlementWatch();
+            if (preserveSource)
+            {
+                _dependencies.State.SourceGridValid = sourceValid;
+                _dependencies.State.SourceGrid = sourceGrid;
+            }
         }
 
         public bool IsPostChestLootSettlementBlocking(long now, out string reason)

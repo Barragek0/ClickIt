@@ -190,6 +190,12 @@
             ClickableLabelPolicy.IsPathForClickableObject(path).Should().Be(expected);
         }
 
+        [DataTestMethod]
+        [DataRow("Metadata/Terrain/Gallows/Objects/Deliriumnator")]
+        [DataRow("Metadata/Terrain/Gallows/Objects/SimulacrumEscalationShardElite")]
+        public void PoE2SimulacrumObjects_AreClickable(string path)
+            => ClickableLabelPolicy.IsPathForClickableObject(path).Should().Be(HostGame.IsPoE2);
+
         [TestMethod]
         public void IsBasicLabelValid_ReturnsTrue_WhenItemEntityIsValid()
         {

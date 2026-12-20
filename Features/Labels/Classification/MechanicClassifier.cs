@@ -79,6 +79,13 @@ namespace ClickIt.Features.Labels.Classification
                 && MechanicIds.IsDelveAzuriteShardPath(worldEntityPath))
                 path = worldEntityPath;
 
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem)
+            {
+                int escalation = MechanicIds.GetSimulacrumEscalationChoice(path);
+                if (escalation != 0)
+                    return escalation == settings.SimulacrumEscalationChoice ? MechanicIds.SimulacrumEscalation : null;
+            }
+
             if (type != EntityType.WorldItem && IsExpeditionStrongbox(path))
                 return null;
 
@@ -309,6 +316,7 @@ namespace ClickIt.Features.Labels.Classification
                 || (HostGame.IsPoE2 && (path.Contains(MechanicIds.ConquerorsCorpsePath, StringComparison.OrdinalIgnoreCase)
                 || path.Contains(MechanicIds.ConquerorsWarProvisionsPath, StringComparison.OrdinalIgnoreCase)))
                 || MechanicIds.IsSimulacrumPath(path)
+                || (HostGame.IsPoE2 && MechanicIds.GetSimulacrumEscalationChoice(path) != 0)
                 || IsHarvestBossSeedPath(path)
                 || MechanicIds.IsDelveAzuriteShardPath(path)
                 || MechanicIds.IsDelveCrawlerPath(path)
@@ -448,6 +456,8 @@ namespace ClickIt.Features.Labels.Classification
 
             if (HostGame.IsPoE2)
             {
+                if (areaLevel is > 0 and < 60 && path?.Contains(MechanicIds.SlumsOfTheopolisCisternChestPath, StringComparison.OrdinalIgnoreCase) == true)
+                    return clickSlumsOfTheopolisChests ? MechanicIds.BasicChests : null;
                 if (path?.Contains("4_1_1/Objects/Landmark_Chest", StringComparison.OrdinalIgnoreCase) == true)
                     return clickIsleOfKinFossil ? MechanicIds.BasicChests : null;
                 if (path?.Contains("Chests/BarrelSunkenCity", StringComparison.OrdinalIgnoreCase) == true)
@@ -456,8 +466,6 @@ namespace ClickIt.Features.Labels.Classification
                     return clickUtzaalChests ? MechanicIds.BasicChests : null;
                 if (path?.Contains("Caravan/DreadnoughtMarakethChestQuarryLandmark", StringComparison.OrdinalIgnoreCase) == true)
                     return clickFaridunWarCache ? MechanicIds.BasicChests : null;
-                if (areaLevel is > 0 and < 60 && path?.Contains(MechanicIds.SlumsOfTheopolisCisternChestPath, StringComparison.OrdinalIgnoreCase) == true)
-                    return clickSlumsOfTheopolisChests ? MechanicIds.BasicChests : null;
                 if (path?.Contains("Chests/ImpaledGuardBodyLandmark", StringComparison.OrdinalIgnoreCase) == true)
                     return clickImpaledCorpse ? MechanicIds.BasicChests : null;
                 if (areaLevel is > 0 and <= 50 && path?.Contains("Chests/Effigy", StringComparison.OrdinalIgnoreCase) == true)
@@ -603,7 +611,8 @@ namespace ClickIt.Features.Labels.Classification
             bool suppressSanctum)
         {
             string? special = GetSpecialPathMechanicId(settings, path, label, gameController, inventoryInteractionPolicy, suppressSanctum);
-            if (!string.IsNullOrWhiteSpace(special) || MechanicIds.IsSimulacrumPath(path))
+            if (!string.IsNullOrWhiteSpace(special) || MechanicIds.IsSimulacrumPath(path)
+                || (HostGame.IsPoE2 && MechanicIds.GetSimulacrumEscalationChoice(path) != 0))
                 return special;
 
             string? altar = GetAltarMechanicId(settings, path);

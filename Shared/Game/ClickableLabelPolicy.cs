@@ -92,6 +92,7 @@ namespace ClickIt.Shared.Game
         public static bool IsPathForClickableObject(string path)
         {
             return path.Contains(Constants.DelveMineral)
+                || (HostGame.IsPoE2 && (MechanicIds.IsSimulacrumPath(path) || MechanicIds.GetSimulacrumEscalationChoice(path) != 0))
                 || path.Contains(Constants.DelveEncounter)
                 || path.Contains(Constants.AzuriteEncounterController)
                   || path.Contains("Harvest/Objects/HarvestEncounterTree", StringComparison.OrdinalIgnoreCase)

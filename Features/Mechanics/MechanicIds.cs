@@ -232,9 +232,19 @@ namespace ClickIt.Features.Mechanics
                 || path?.EndsWith("/" + DelveAzuriteShardPath, StringComparison.OrdinalIgnoreCase) == true;
 
         public const string Simulacrum = "simulacrum";
+        public const string SimulacrumEscalation = "simulacrum-escalation";
+
+        internal static int GetSimulacrumEscalationChoice(string? path)
+        {
+            if (path?.Contains("SimulacrumEscalationShardBoss", StringComparison.OrdinalIgnoreCase) == true) return 1;
+            if (path?.Contains("SimulacrumEscalationShardElite", StringComparison.OrdinalIgnoreCase) == true) return 2;
+            if (path?.Contains("SimulacrumEscalationShardMods", StringComparison.OrdinalIgnoreCase) == true) return 3;
+            return 0;
+        }
 
         internal static bool IsSimulacrumPath(string? path)
-            => path?.Contains("DeliriumTown/Objects", StringComparison.OrdinalIgnoreCase) == true;
+            => path?.Contains("DeliriumTown/Objects", StringComparison.OrdinalIgnoreCase) == true
+                || path?.Contains("Objects/Deliriumnator", StringComparison.OrdinalIgnoreCase) == true;
 
         internal static int GetFallbackTier(string? mechanicId)
             => mechanicId switch

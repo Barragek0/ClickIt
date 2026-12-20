@@ -385,6 +385,13 @@ namespace ClickIt.Tests.Features.Click
             cache.TryGetByItemId(3, 7557, out _).Should().BeTrue();
             long revision = cache.Revision(3);
 
+            state.SourceGridValid = true;
+            state.SourceGrid = new Vector2(5, 6);
+            tracker.CancelPostChestLootSettlementState(preservePendingConfirmation: true);
+            state.PendingOpenConfirmationActive.Should().BeTrue();
+            state.SourceGridValid.Should().BeTrue();
+            state.SourceGrid.Should().Be(new Vector2(5, 6));
+
             chest.IsOpened = true;
             tracker.TryHandlePendingChestOpenConfirmation(default, [label]).Should().Be(waitForLoot);
             state.IsWatcherActive.Should().Be(waitForLoot);
@@ -775,6 +782,7 @@ namespace ClickIt.Tests.Features.Click
         {
 
             var settings = new ClickItSettings();
+            settings.SimulacrumEscalationChoice.Value = 0;
             settings.SimulacrumInitialDelayMs.Value = 500;
             settings.SimulacrumQuietWindowMs.Value = 100;
             List<LabelOnGround> labels = [];
@@ -801,10 +809,94 @@ namespace ClickIt.Tests.Features.Click
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void SimulacrumEscalation_BlocksNextRoundUntilChoicesDisappear()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            var settings = new ClickItSettings();
+            settings.SimulacrumEscalationChoice.Value.Should().Be(2);
+            settings.WaitForSimulacrumDropsToSettle.Value = false;
+            List<LabelOnGround> labels = [new LabelProbe { ItemOnGround = EntityProbeFactory.Create(path: "Metadata/Objects/SimulacrumEscalationShardElite", address: 43) }];
+            var tracker = new ChestLootSettlementTracker(new ChestLootSettlementTrackerDependencies(
+                settings, new ChestLootSettlementState(), new GroundLabelEntityAddressProvider(() => labels),
+                ClickTestDebugPublisherFactory.Create(), ClickTestServiceFactory.CreateLabelInteractionService(),
+                GetSimulacrumLabels: () => labels));
+            tracker.CanApproachSimulacrum(1000, out _).Should().BeFalse();
+            settings.SimulacrumEscalationChoice.Value = 0;
+            tracker.CanApproachSimulacrum(1000, out _).Should().BeTrue();
+            settings.SimulacrumEscalationChoice.Value = 2;
+            labels.Clear();
+            tracker.CanApproachSimulacrum(1000, out _).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SimulacrumEscalation_OnlyIgnoresClickedChoiceAfterItLeavesScreen()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            var settings = new ClickItSettings();
+            settings.WaitForSimulacrumDropsToSettle.Value = false;
+            Entity item = EntityProbeFactory.Create(path: "Metadata/Objects/SimulacrumEscalationShardElite", address: 43);
+            LabelOnGround label = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(100, 100, 60, 20), item, 0x2001);
+            List<LabelOnGround> labels = [label];
+            int areaRevision = 1;
+            bool onScreen = true;
+            var tracker = new ChestLootSettlementTracker(new ChestLootSettlementTrackerDependencies(
+                settings, new ChestLootSettlementState(), new GroundLabelEntityAddressProvider(() => labels),
+                ClickTestDebugPublisherFactory.Create(), ClickTestServiceFactory.CreateLabelInteractionService(),
+                GetSimulacrumLabels: () => labels, GetAreaRevision: () => areaRevision,
+                IsEscalationLabelOnScreen: _ => onScreen));
+
+            tracker.RecordSimulacrumChoice(label.Address, 43, areaRevision);
+            tracker.IsCompletedSimulacrumChoice(label).Should().BeFalse();
+            tracker.CanApproachSimulacrum(1000, out _).Should().BeFalse("a sent click is not confirmation");
+            onScreen = false;
+            tracker.ObserveSimulacrumRound(1001);
+            onScreen = true;
+            tracker.IsCompletedSimulacrumChoice(label).Should().BeTrue("the background observer runs after the click key is released");
+            tracker.CanApproachSimulacrum(1001, out _).Should().BeTrue("the clicked choice has left the screen");
+            tracker.IsCompletedSimulacrumChoice(label).Should().BeTrue("a confirmed choice stays completed if its stale label returns on screen");
+            LabelOnGround next = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(100, 100, 60, 20),
+                EntityProbeFactory.Create(path: "Metadata/Objects/SimulacrumEscalationShardElite", address: 44), 0x2002);
+            labels.Add(next);
+            tracker.CanApproachSimulacrum(1002, out _).Should().BeFalse("a later choice has not been clicked");
+            labels.Remove(next);
+            areaRevision++;
+            tracker.IsCompletedSimulacrumChoice(label).Should().BeFalse();
+            tracker.CanApproachSimulacrum(1003, out _).Should().BeFalse("choices are cleared on area changes");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SimulacrumEscalation_ObservesRemovalAfterInputStops()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+            var settings = new ClickItSettings();
+            settings.WaitForSimulacrumDropsToSettle.Value = false;
+            LabelOnGround label = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(100, 100, 60, 20),
+                EntityProbeFactory.Create(path: "Metadata/Objects/SimulacrumEscalationShardElite", address: 43), 0x2001);
+            List<LabelOnGround> labels = [label];
+            var tracker = new ChestLootSettlementTracker(new ChestLootSettlementTrackerDependencies(
+                settings, new ChestLootSettlementState(), new GroundLabelEntityAddressProvider(() => labels),
+                ClickTestDebugPublisherFactory.Create(), ClickTestServiceFactory.CreateLabelInteractionService(),
+                GetSimulacrumLabels: () => labels, IsEscalationLabelOnScreen: _ => true));
+            tracker.RecordSimulacrumChoice(label.Address, 43, 0);
+            labels.Clear();
+            tracker.ObserveSimulacrumRound(1000);
+            labels.Add(label);
+            tracker.IsCompletedSimulacrumChoice(label).Should().BeTrue();
+            tracker.CanApproachSimulacrum(1001, out _).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void SimulacrumSettlement_ConcurrentObservationRejectsDispatchWithoutBlocking()
         {
 
             var settings = new ClickItSettings();
+            settings.SimulacrumEscalationChoice.Value = 0;
             using var entered = new ManualResetEventSlim();
             using var release = new ManualResetEventSlim();
             List<LabelOnGround> labels = [];

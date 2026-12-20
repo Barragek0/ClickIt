@@ -117,7 +117,9 @@ namespace ClickIt.Features.Click
             DispatchInput: _inputHandler.TryDispatchInput,
             CanDispatchManualInput: CanDispatchManualInput,
             IsLabelVisibleFresh: GroundLabelEntityAddresses.IsVisibleLabelFresh,
-            GetAreaRevision: static () => EntityEventHub.Instance.AreaRevision));
+            GetAreaRevision: static () => EntityEventHub.Instance.AreaRevision,
+            RecordSimulacrumChoice: (label, entity, area) => ChestLootSettlement.RecordSimulacrumChoice(label, entity, area),
+            IsCompletedSimulacrumChoice: label => ChestLootSettlement.IsCompletedSimulacrumChoice(label)));
 
         private ChestLootSettlementTracker ChestLootSettlement => field ??= new(new ChestLootSettlementTrackerDependencies(
             _settings,
@@ -130,7 +132,23 @@ namespace ClickIt.Features.Click
             static () => EntityEventHub.Instance.AreaRevision,
             static () => EntityEventHub.Instance.HasSeenSimulacrumStarter,
             static () => EntityEventHub.Instance.LastSimulacrumDropAt,
-            (area, id, address) => (_labelInteractionPort as LabelFilterPort)?.ForgetOpenedChest(area, id, address)));
+            (area, id, address) => (_labelInteractionPort as LabelFilterPort)?.ForgetOpenedChest(area, id, address),
+            IsEscalationLabelOnScreen: label =>
+            {
+                try
+                {
+                    if (DynamicAccess.TryReadBool(label, DynamicAccessProfiles.IsVisible, out bool labelVisible) && !labelVisible)
+                        return false;
+                    if (DynamicAccess.TryGetDynamicValue(label, DynamicAccessProfiles.Label, out object? rawElement)
+                        && rawElement is Element element
+                        && DynamicAccess.TryReadBool(element, DynamicAccessProfiles.IsValid, out bool elementValid) && !elementValid)
+                        return false;
+                    RectangleF window = GameWindowRectResolver.Resolve(_gameController);
+                    return window.Width > 0 && window.Height > 0 && LabelGeometry.TryGetLabelRect(label, out RectangleF rect)
+                        ? LabelGeometry.IsRectOnScreen(rect, window) : null;
+                }
+                catch { return null; }
+            }));
 
         private OffscreenStickyTargetHandler OffscreenStickyTargets => field ??= new(new OffscreenStickyTargetHandlerDependencies(
             _gameController,

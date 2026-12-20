@@ -166,16 +166,14 @@ namespace ClickIt.Features.Click
             _offscreenPathing?.CancelTraversalState();
         }
 
-        internal void CancelPostChestLootSettlementState()
+        internal void CancelPostChestLootSettlementState(bool preservePendingConfirmation = false)
         {
-            ChestLootSettlement.ClearPendingChestOpenConfirmation();
-            ChestLootSettlement.ClearPostChestLootSettlementWatch();
+            ChestLootSettlement.CancelPostChestLootSettlementState(preservePendingConfirmation);
         }
 
         internal void ObserveSimulacrumRound()
         {
-            if (!HostGame.IsPoE2)
-                ChestLootSettlement.ObserveSimulacrumRound(Environment.TickCount64);
+            ChestLootSettlement.ObserveSimulacrumRound(Environment.TickCount64);
         }
 
         internal bool TryClickManualUiHoverLabel(IReadOnlyList<LabelOnGround>? allLabels)

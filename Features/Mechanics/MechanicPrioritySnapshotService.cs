@@ -83,6 +83,7 @@ namespace ClickIt.Features.Mechanics
 
         private static readonly (string Group, string Specific)[] GroupAliases =
         [
+            (MechanicIds.Simulacrum, MechanicIds.SimulacrumEscalation),
             (MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumWindow),
             (MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumCursedCurrency),
             (MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumEntrancePedestal),

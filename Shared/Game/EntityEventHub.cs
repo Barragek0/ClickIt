@@ -375,7 +375,7 @@ internal sealed class EntityEventHub
             if (added)
                 InvalidateGroundLabelOnAdd(id);
 
-            if (isPoE1 && !_hasSeenSimulacrumStarter && MechanicIds.IsSimulacrumPath(path))
+            if (!_hasSeenSimulacrumStarter && MechanicIds.IsSimulacrumPath(path))
                 _hasSeenSimulacrumStarter = true;
             if (added && _hasSeenSimulacrumStarter
                 && path.Equals("Metadata/MiscellaneousObjects/WorldItem", StringComparison.OrdinalIgnoreCase))

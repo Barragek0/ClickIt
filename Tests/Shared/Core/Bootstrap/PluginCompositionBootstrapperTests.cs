@@ -5,7 +5,7 @@ namespace ClickIt.Tests.Core.Bootstrap
     {
         [TestMethod]
         [TestCategory("Regression")]
-        public void SimulacrumObserver_DoesNotReadLabelsInPoE2()
+        public void SimulacrumObserver_ReadsLabelsInPoE2()
         {
             if (!HostGame.IsPoE2)
                 return;
@@ -22,7 +22,7 @@ namespace ClickIt.Tests.Core.Bootstrap
 
             port.ObserveSimulacrumRound();
 
-            labelReads.Should().Be(0);
+            labelReads.Should().Be(1);
         }
 
         [TestMethod]

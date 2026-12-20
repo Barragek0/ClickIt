@@ -513,6 +513,9 @@ namespace ClickIt
         public ToggleNode ClickDelveCrawler { get; set; } = new ToggleNode(false);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickSimulacrum { get; set; } = new(true);
+
+        [IgnoreMenu]
+        public RangeNode<int> SimulacrumEscalationChoice { get; set; } = new(2, 0, 3);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode WaitForSimulacrumDropsToSettle { get; set; } = new(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]

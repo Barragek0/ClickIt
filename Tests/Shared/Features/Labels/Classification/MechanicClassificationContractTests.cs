@@ -8,7 +8,6 @@ namespace ClickIt.Tests.Features.Labels.Classification
 
         [DataTestMethod]
         [TestCategory("Regression")]
-        [DataRow("Metadata/Terrain/DELIRIUMTOWN/objects/RoundStarter", MechanicIds.Simulacrum)]
         [DataRow("Metadata/Monsters/BeyondDemons/BeyondInitiator", MechanicIds.Beyond)]
         public void UnsupportedHostMechanics_AreNotSelectedFromSavedSettings(string path, string mechanicId)
         {
@@ -21,6 +20,38 @@ namespace ClickIt.Tests.Features.Labels.Classification
                 factory.Create(null), path, DummyLabel, null, CreateInventoryInteractionPolicy());
 
             selected.Should().Be(HostGame.IsPoE2 ? null : mechanicId);
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("Metadata/Terrain/DELIRIUMTOWN/objects/RoundStarter")]
+        [DataRow("Metadata/Terrain/Gallows/objects/DELIRIUMNATORVariant")]
+        public void SimulacrumStarter_UsesItsSetting(string path)
+        {
+            var settings = new ClickItSettings();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var policy = CreateInventoryInteractionPolicy();
+            settings.ClickSimulacrum.Value = true;
+            InteractionMechanicRuleCatalog.TryResolve(factory.Create(null), path, DummyLabel, null, policy).Should().Be(MechanicIds.Simulacrum);
+            settings.ClickSimulacrum.Value = false;
+            InteractionMechanicRuleCatalog.TryResolve(factory.Create(null), path, DummyLabel, null, policy).Should().BeNull();
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("SimulacrumEscalationShardBoss", 1)]
+        [DataRow("SimulacrumEscalationShardElite", 2)]
+        [DataRow("SimulacrumEscalationShardMods", 3)]
+        public void SimulacrumEscalation_OnlyMatchesSelectedChoice(string path, int choice)
+        {
+            var settings = new ClickItSettings();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var policy = CreateInventoryInteractionPolicy();
+            settings.SimulacrumEscalationChoice.Value = choice;
+            InteractionMechanicRuleCatalog.TryResolve(factory.Create(null), path, DummyLabel, null, policy)
+                .Should().Be(HostGame.IsPoE2 ? MechanicIds.SimulacrumEscalation : null);
+            settings.SimulacrumEscalationChoice.Value = 0;
+            InteractionMechanicRuleCatalog.TryResolve(factory.Create(null), path, DummyLabel, null, policy).Should().BeNull();
         }
 
         [TestMethod]

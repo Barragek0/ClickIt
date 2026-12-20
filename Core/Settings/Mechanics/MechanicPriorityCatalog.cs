@@ -8,7 +8,7 @@ namespace ClickIt.Core.Settings.Mechanics
         {
             MechanicIds.BetrayalCorpseSculpture, MechanicIds.HarvestBossSeeds, MechanicIds.BlightTowers,
             MechanicIds.Blight, MechanicIds.BlightCyst, MechanicIds.LabyrinthTrials,
-            MechanicIds.Simulacrum, MechanicIds.Beyond,
+            MechanicIds.Beyond,
             MechanicIds.Betrayal, MechanicIds.LegionPillars, MechanicIds.Sentinel,
             MechanicIds.Fates, MechanicIds.Memories, MechanicIds.Harvest,
             MechanicIds.UltimatumWindow, MechanicIds.UltimatumCursedCurrency,
@@ -103,6 +103,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 MechanicIds.BetrayalCorpseSculpture => MechanicIds.Betrayal,
                 MechanicIds.HarvestBossSeeds => MechanicIds.Harvest,
                 MechanicIds.BlightTowers => MechanicIds.Blight,
+                MechanicIds.SimulacrumEscalation => MechanicIds.Simulacrum,
                 _ => id
             };
 

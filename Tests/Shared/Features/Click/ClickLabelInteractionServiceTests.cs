@@ -181,6 +181,45 @@ namespace ClickIt.Tests.Features.Click
             => request.CanDispatchClick?.Invoke() != false && request.FinalDispatchCheck?.Invoke() != false;
 
         [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [TestCategory("Regression")]
+        public void SimulacrumChoice_RecordsOnlySentClicks(bool manual)
+        {
+            var label = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(100, 100, 60, 20),
+                EntityProbeFactory.Create(path: "Metadata/Objects/SimulacrumEscalationShardElite", address: 0x111), 0x2001);
+            bool send = false;
+            var recorded = new List<(long Label, long Entity, int Area)>();
+            var service = CreateService(request => send && CheckDispatch(request),
+                labelInteractionPort: new MutableMechanicPort { MechanicId = MechanicIds.SimulacrumEscalation },
+                settings: new ClickItSettings(), isLabelVisibleFresh: _ => true, getAreaRevision: () => 7,
+                recordSimulacrumChoice: (labelAddress, entityAddress, area) => recorded.Add((labelAddress, entityAddress, area)));
+            bool Click() => manual
+                ? service.PerformManualCursorInteraction(Vector2.Zero, false, label: label, mechanicId: MechanicIds.SimulacrumEscalation)
+                : service.PerformResolvedLabelInteraction(Vector2.Zero, label, MechanicIds.SimulacrumEscalation);
+
+            Click().Should().BeFalse();
+            recorded.Should().BeEmpty();
+            send = true;
+            Click().Should().BeTrue();
+            recorded.Should().ContainSingle().Which.Should().Be((0x2001L, 0x111L, 7));
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CompletedSimulacrumChoice_IsExcludedFromSelection()
+        {
+            var label = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(100, 100, 60, 20),
+                EntityProbeFactory.Create(path: "Metadata/Objects/SimulacrumEscalationShardElite", address: 0x111), 0x2001);
+            bool completed = false;
+            var service = CreateService(_ => true, settings: new ClickItSettings(),
+                isCompletedSimulacrumChoice: _ => completed);
+            service.CanSelectLabel(label, MechanicIds.SimulacrumEscalation).Should().BeTrue();
+            completed = true;
+            service.CanSelectLabel(label, MechanicIds.SimulacrumEscalation).Should().BeFalse();
+        }
+
+        [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow(false, false, false)]
         [DataRow(true, false, true)]
@@ -581,7 +620,9 @@ namespace ClickIt.Tests.Features.Click
             ClickItSettings? settings = null,
             Func<object?>? getDelveChart = null,
             Func<LabelOnGround, bool>? isLabelVisibleFresh = null,
-            Func<int>? getAreaRevision = null)
+            Func<int>? getAreaRevision = null,
+            Action<long, long, int>? recordSimulacrumChoice = null,
+            Func<LabelOnGround, bool>? isCompletedSimulacrumChoice = null)
         {
             return new ClickLabelInteractionService(new ClickLabelInteractionServiceDependencies(
                 Settings: settings ?? (ClickItSettings)RuntimeHelpers.GetUninitializedObject(typeof(ClickItSettings)),
@@ -595,7 +636,9 @@ namespace ClickIt.Tests.Features.Click
                 DebugLog: static _ => { },
                 GetDelveChart: getDelveChart ?? (static () => null),
                 IsLabelVisibleFresh: isLabelVisibleFresh,
-                GetAreaRevision: getAreaRevision));
+                GetAreaRevision: getAreaRevision,
+                RecordSimulacrumChoice: recordSimulacrumChoice,
+                IsCompletedSimulacrumChoice: isCompletedSimulacrumChoice));
         }
 
         private static LabelOnGround CreateOpaqueLabel()
