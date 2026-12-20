@@ -140,6 +140,7 @@ namespace ClickIt.Shared.Game
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.AggoratExquisiteIdolPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && MechanicClassifier.IsPoE2AdditionalLeverPath(path))
                 || (HostGame.IsPoE2 && path.Contains("Doors/BrutalistDoor", StringComparison.OrdinalIgnoreCase))
+                || (HostGame.IsPoE2 && path.Contains("Objects/DoorRandom", StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.UltimatumEntrancePedestalPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.UltimatumCorruptionTrialPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.UltimatumSoulCoresPath, StringComparison.OrdinalIgnoreCase))
