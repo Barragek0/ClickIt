@@ -13,6 +13,15 @@ namespace ClickIt.Features.Labels
         public bool ClickOtherRareBasicChests { get; set; }
         public bool ClickOtherMagicBasicChests { get; set; }
         public bool ClickOtherNormalBasicChests { get; set; }
+        public bool ClickGrelwoodRunicSeal { get; set; }
+        public bool ClickTombOfTheConsortChest { get; set; }
+        public bool ClickCemeteryOfTheEternalsSarcophagus { get; set; }
+        public bool ClickOghamFarmlandsLuteBox { get; set; }
+        public bool ClickManorRampartsBody { get; set; }
+        public bool ClickVastiriOutskirtsChest { get; set; }
+        public bool ClickTraitorsPassageBellChest { get; set; }
+        public bool ClickTitanGrottoSword { get; set; }
+        public bool ClickDesharFallenDekhara { get; set; }
         public bool ClickFaridunWarCache { get; set; }
         public bool ClickImpaledCorpse { get; set; }
         public bool ClickEffigyChest { get; set; }

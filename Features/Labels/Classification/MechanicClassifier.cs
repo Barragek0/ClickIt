@@ -89,6 +89,42 @@ namespace ClickIt.Features.Labels.Classification
             if (type != EntityType.WorldItem && IsExpeditionStrongbox(path))
                 return null;
 
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.GrelwoodRunicSealPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickGrelwoodRunicSeal ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.TombOfTheConsortChestPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickTombOfTheConsortChest ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.CemeteryOfTheEternalsSarcophagusPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickCemeteryOfTheEternalsSarcophagus ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.OghamFarmlandsLuteBoxPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickOghamFarmlandsLuteBox ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.ManorRampartsBodyPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickManorRampartsBody ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.VastiriOutskirtsChestPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickVastiriOutskirtsChest ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.TraitorsPassageBellChestPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickTraitorsPassageBellChest ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.TitanGrottoSwordPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickTitanGrottoSword ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.DesharFallenDekharaPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickDesharFallenDekhara ? MechanicIds.BasicChests : null;
+
             if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsTreasuryDoorPath(path))
                 return settings.ClickTreasuryDoors ? MechanicIds.TreasuryDoors : null;
 

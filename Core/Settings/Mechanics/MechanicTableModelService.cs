@@ -74,13 +74,22 @@ namespace ClickIt.Core.Settings.Mechanics
         {
             return
             [
+                new(MechanicIds.GrelwoodRunicSeal, "Grelwood Runic Seal", settings.ClickGrelwoodRunicSeal, "basic-chests", true, "Act 1"),
+                new(MechanicIds.TombOfTheConsortChest, "Tomb of the Consort Chest", settings.ClickTombOfTheConsortChest, "basic-chests", true, "Act 1"),
+                new(MechanicIds.CemeteryOfTheEternalsSarcophagus, "Cemetery of the Eternals Sarcophagus", settings.ClickCemeteryOfTheEternalsSarcophagus, "basic-chests", true, "Act 1", Tooltip: "Always drops a random ring."),
+                new(MechanicIds.OghamFarmlandsLuteBox, "Ogham Farmlands Lute Box", settings.ClickOghamFarmlandsLuteBox, "basic-chests", true, "Act 1"),
+                new(MechanicIds.ManorRampartsBody, "Manor Ramparts Body", settings.ClickManorRampartsBody, "basic-chests", true, "Act 1"),
                 new(MechanicIds.FaridunWarCache, "Mawdun Quarry Faridun War Cache", settings.ClickFaridunWarCache, "basic-chests", true, "Act 2", Tooltip: "Always gives an Artificer's Orb."),
+                new(MechanicIds.VastiriOutskirtsChest, "Vastiri Outskirts Chest", settings.ClickVastiriOutskirtsChest, "basic-chests", true, "Act 2"),
+                new(MechanicIds.TraitorsPassageBellChest, "Traitor's Passage Bell Chest", settings.ClickTraitorsPassageBellChest, "basic-chests", true, "Act 2"),
+                new(MechanicIds.TitanGrottoSword, "Titan Grotto Sword", settings.ClickTitanGrottoSword, "basic-chests", true, "Act 2", Tooltip: "Drops a random rune."),
                 new(MechanicIds.ImpaledCorpse, "Impaled Corpse", settings.ClickImpaledCorpse, "basic-chests", true, "Act 2"),
                 new(MechanicIds.EffigyChest, "Effigy", settings.ClickEffigyChest, "basic-chests", true, "Act 2", Tooltip: "Drops a level 2 Uncut Support Gem."),
                 new(MechanicIds.KethChest, "Keth Chest", settings.ClickKethChest, "basic-chests", true, "Act 2", Tooltip: "Rare chest containing a magic amulet."),
                 new(MechanicIds.KethLowerChest, "Keth Lower Chest", settings.ClickKethLowerChest, "basic-chests", true, "Act 2", Tooltip: "Drops a level 7 spirit gem."),
                 new(MechanicIds.UnrememberedChest, "Deshar Unremembered", settings.ClickUnrememberedChest, "basic-chests", true, "Act 2", Tooltip: "Drops an Artificer's Orb."),
                 new(MechanicIds.DesharCorpseChest, "Deshar Corpse Chest", settings.ClickDesharCorpseChest, "basic-chests", true, "Act 2"),
+                new(MechanicIds.DesharFallenDekhara, "Deshar Fallen Dekhara", settings.ClickDesharFallenDekhara, "basic-chests", true, "Act 2", Tooltip: "+2 passive points."),
                 new(MechanicIds.PathOfMourningChests, "Path of Mourning Chests", settings.ClickPathOfMourningChests, "basic-chests", true, "Act 2", Tooltip: "Four rare chests and a tier 2 support gem."),
                 new(MechanicIds.SandsweptMarshBasket, "Sandswept Marsh Basket", settings.ClickSandsweptMarshBasket, "basic-chests", true, "Act 3", Tooltip: "Drops a Lesser Jeweller's Orb on the first run."),
                 new(MechanicIds.JungleRuinsChests, "Jungle Ruins Chests", settings.ClickJungleRuinsChests, "basic-chests", true, "Act 3"),
