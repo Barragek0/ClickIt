@@ -1198,7 +1198,6 @@ namespace ClickIt.Tests.UI
         [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow("Metadata/Terrain/5_2/Objects/LandmarkChest")]
-        [DataRow("Metadata/Chests/CisternChestCrate06")]
         public void SlumsOfTheopolisChests_UseTheirOwnActFiveSetting(string path)
         {
             var settings = new ClickItSettings();
@@ -1216,6 +1215,45 @@ namespace ClickIt.Tests.UI
             settings.ClickOtherRareBasicChests.Value = true;
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
             MechanicClassifier.IsSlumsOfTheopolisChestPath("Metadata/Chests/CisternChestCrate07").Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(1, true)]
+        [DataRow(59, true)]
+        [DataRow(60, false)]
+        [DataRow(83, false)]
+        [DataRow(0, false)]
+        public void CisternCrate_UsesSlumsSettingOnlyBelowLevelSixty(int areaLevel, bool campaignRule)
+        {
+            const string path = "Metadata/Chests/CisternChestCrate06";
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, false, false, null, EntityType.Chest, path.ToLowerInvariant(), "",
+                areaLevel: areaLevel, clickSlumsOfTheopolisChests: true).Should().Be(campaignRule ? MechanicIds.BasicChests : null);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, false, false, null, EntityType.Chest, path, "",
+                areaLevel: areaLevel, clickSlumsOfTheopolisChests: false).Should().Be(campaignRule ? null : MechanicIds.BasicChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, false, false, null, EntityType.Chest, path, "",
+                usePoE2ChestRarity: true, areaLevel: areaLevel, clickSlumsOfTheopolisChests: false).Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CisternCrate_UnknownAreaUsesOrdinaryChestRules()
+        {
+            const string path = "Metadata/Chests/CisternChestCrate06";
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, false, false, null, EntityType.Chest, path, "",
+                areaLevel: null, clickSlumsOfTheopolisChests: false).Should().Be(MechanicIds.BasicChests);
+            MechanicClassifier.GetChestMechanicIdFromConfiguredRules(true, false, false, null, EntityType.Chest, path, "",
+                usePoE2ChestRarity: true, areaLevel: null, clickSlumsOfTheopolisChests: true).Should().BeNull();
+
+            var settings = new ClickItSettings();
+            settings.ClickSlumsOfTheopolisChests.Value = true;
+            settings.ClickOtherRareBasicChests.Value = false;
+            settings.ClickOtherMagicBasicChests.Value = false;
+            settings.ClickOtherNormalBasicChests.Value = false;
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path, type: EntityType.Chest);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
         }
 
         [TestMethod]

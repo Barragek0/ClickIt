@@ -125,7 +125,23 @@ namespace ClickIt.Features.Labels.Classification
                 && path.Contains(MechanicIds.OriathHarbourChestPath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickOriathHarbourChest ? MechanicIds.BasicChests : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsSlumsOfTheopolisChestPath(path))
+            if (HostGame.IsPoE2 && type == EntityType.Chest
+                && path.Contains(MechanicIds.SlumsOfTheopolisCisternChestPath, StringComparison.OrdinalIgnoreCase))
+            {
+                int? areaLevel = null;
+                try { areaLevel = gameController?.Area?.CurrentArea?.RealLevel; }
+                catch { /* An unreadable area falls through to the ordinary chest rules. */ }
+                return GetChestMechanicIdFromConfiguredRules(
+                    settings.ClickBasicChests, settings.ClickLeagueChests, settings.ClickLeagueChestsOther,
+                    settings.EnabledLeagueChestSpecificIds, type, path, string.Empty,
+                    usePoE2ChestRarity: true, otherBasicChestEntity: item,
+                    clickOtherRareBasicChests: settings.ClickOtherRareBasicChests,
+                    clickOtherMagicBasicChests: settings.ClickOtherMagicBasicChests,
+                    clickOtherNormalBasicChests: settings.ClickOtherNormalBasicChests,
+                    areaLevel: areaLevel, clickSlumsOfTheopolisChests: settings.ClickSlumsOfTheopolisChests);
+            }
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem && path.Contains(MechanicIds.SlumsOfTheopolisLandmarkChestPath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickSlumsOfTheopolisChests ? MechanicIds.BasicChests : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
@@ -404,7 +420,8 @@ namespace ClickIt.Features.Labels.Classification
             bool clickOtherMagicBasicChests = false,
             bool clickOtherNormalBasicChests = false,
             bool clickIsleOfKinFossil = false,
-            int? areaLevel = null)
+            int? areaLevel = null,
+            bool clickSlumsOfTheopolisChests = false)
         {
             if (MechanicIds.IsTangledFossilInitiatorPath(path))
                 return null;
@@ -439,6 +456,8 @@ namespace ClickIt.Features.Labels.Classification
                     return clickUtzaalChests ? MechanicIds.BasicChests : null;
                 if (path?.Contains("Caravan/DreadnoughtMarakethChestQuarryLandmark", StringComparison.OrdinalIgnoreCase) == true)
                     return clickFaridunWarCache ? MechanicIds.BasicChests : null;
+                if (areaLevel is > 0 and < 60 && path?.Contains(MechanicIds.SlumsOfTheopolisCisternChestPath, StringComparison.OrdinalIgnoreCase) == true)
+                    return clickSlumsOfTheopolisChests ? MechanicIds.BasicChests : null;
                 if (path?.Contains("Chests/ImpaledGuardBodyLandmark", StringComparison.OrdinalIgnoreCase) == true)
                     return clickImpaledCorpse ? MechanicIds.BasicChests : null;
                 if (areaLevel is > 0 and <= 50 && path?.Contains("Chests/Effigy", StringComparison.OrdinalIgnoreCase) == true)
