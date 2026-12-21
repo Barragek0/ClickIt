@@ -37,8 +37,6 @@ namespace ClickIt.Shared.Diagnostics
 
             AppDomain.CurrentDomain.UnhandledException += HandleUnhandledException;
 
-            TaskScheduler.UnobservedTaskException += HandleUnobservedTaskException;
-
             _globalHandlersRegistered = true;
         }
 
@@ -48,7 +46,6 @@ namespace ClickIt.Shared.Diagnostics
                 return;
 
             AppDomain.CurrentDomain.UnhandledException -= HandleUnhandledException;
-            TaskScheduler.UnobservedTaskException -= HandleUnobservedTaskException;
             _globalHandlersRegistered = false;
         }
 
@@ -65,12 +62,6 @@ namespace ClickIt.Shared.Diagnostics
                 string terminatingMessage = "[Global] Runtime is terminating";
                 LogWithFallback(terminatingMessage);
             }
-        }
-
-        private void HandleUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
-        {
-            LogError($"[Global] Unobserved task exception: {e.Exception}", 10);
-            e.SetObserved();
         }
 
         private void LogWithFallback(string message)

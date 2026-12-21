@@ -5,34 +5,51 @@ namespace ClickIt.Tests.Shared.Diagnostics
     {
         [TestMethod]
         [TestCategory("Regression")]
-        public void UnobservedTaskException_LogsInnerExceptionAndStackTrace()
+        [DoNotParallelize]
+        public void GlobalHandlers_DoNotObserveOrLogOtherTasksExceptions()
         {
             var settings = new ClickItSettings();
             settings.DebugMode.Value = true;
             var logged = new List<string>();
             var handler = new ErrorHandler(settings, (message, _) => logged.Add(message), static (_, _) => { });
-            Exception exception;
+            var exception = new InvalidOperationException("other plugin failure");
+            using var notified = new ManualResetEventSlim();
+            bool? observed = null;
+            EventHandler<UnobservedTaskExceptionEventArgs> listener = (_, args) =>
+            {
+                if (!args.Exception.InnerExceptions.Contains(exception))
+                    return;
+
+                observed = args.Observed;
+                args.SetObserved();
+                notified.Set();
+            };
+
+            handler.RegisterGlobalExceptionHandlers();
+            TaskScheduler.UnobservedTaskException += listener;
             try
             {
-                throw new IndexOutOfRangeException("sample failure");
+                CreateUnobservedFaultedTask(exception);
+                for (var i = 0; i < 5 && !notified.IsSet; i++)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                }
+
+                notified.IsSet.Should().BeTrue("the runtime should publish the task exception");
+                observed.Should().BeFalse();
+                logged.Should().BeEmpty();
+                handler.RecentErrors.Should().BeEmpty();
             }
-            catch (IndexOutOfRangeException caught)
+            finally
             {
-                exception = caught;
+                TaskScheduler.UnobservedTaskException -= listener;
+                handler.UnregisterGlobalExceptionHandlers();
             }
-            var args = new UnobservedTaskExceptionEventArgs(new AggregateException(exception));
-            var callback = (EventHandler<UnobservedTaskExceptionEventArgs>)typeof(ErrorHandler)
-                .GetMethod("HandleUnobservedTaskException", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .CreateDelegate(typeof(EventHandler<UnobservedTaskExceptionEventArgs>), handler);
-
-            callback(null, args);
-
-            logged.Should().ContainSingle();
-            logged[0].Should().Contain("System.IndexOutOfRangeException: sample failure");
-            logged[0].Should().Contain(nameof(UnobservedTaskException_LogsInnerExceptionAndStackTrace));
-            handler.RecentErrors.Should().ContainSingle().Which.Should().Contain("sample failure");
-            args.Observed.Should().BeTrue();
         }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void CreateUnobservedFaultedTask(Exception exception) => _ = Task.FromException(exception);
 
         [TestMethod]
         public void LogError_WhenDebugModeDisabled_DoesNotLogButTracksRecentErrors()
