@@ -133,6 +133,7 @@ namespace ClickIt.Features.Labels.Classification
         internal void Observe(int areaRevision, Snapshot snapshot, EntityEventHub.GroundLabelObservation? observation = null)
         {
             if (snapshot.ItemId <= 0 || snapshot.LabelAddress <= 0
+                || snapshot.LabelMechanicId is MechanicIds.Doors or MechanicIds.Levers
                 || (snapshot.LabelMechanicId == null && (snapshot.LabelElementAddress <= 0 || string.IsNullOrWhiteSpace(snapshot.LabelText)))
                 || string.IsNullOrWhiteSpace(snapshot.Metadata)
                 || !float.IsFinite(snapshot.Grid.X) || !float.IsFinite(snapshot.Grid.Y))

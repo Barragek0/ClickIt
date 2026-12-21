@@ -3,6 +3,32 @@ namespace ClickIt.Tests.Features.Labels.Classification
     [TestClass]
     public class WorldItemMetadataPolicyTests
     {
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(MechanicIds.Doors, "Metadata/Objects/DoorRandom", false)]
+        [DataRow(MechanicIds.Levers, "Metadata/Objects/Switch_Once", false)]
+        [DataRow(MechanicIds.HeistDoors, "Metadata/Heist/Door", true)]
+        [DataRow(MechanicIds.AlvaTempleDoors, "Metadata/Incursion/Door", true)]
+        [DataRow(MechanicIds.AbyssDoors, "Metadata/Abyss/Door", true)]
+        [DataRow(MechanicIds.TreasuryDoors, "Metadata/Sanctum/TreasureDoor", true)]
+        [DataRow(MechanicIds.BasicChests, "Metadata/Terrain/4_5_1/Objects/PrisonLever", true)]
+        [DataRow(MechanicIds.Sanctum, "Metadata/Sanctum/Objects/Lever", true)]
+        [DataRow(MechanicIds.StoneAltar, "Metadata/Maps/Augury/Objects/DoorLever", true)]
+        [DataRow(MechanicIds.BasicChests, "Metadata/Chests/OrdinaryChest", true)]
+        [DataRow(null, "Metadata/Items/Currency/Test", true)]
+        public void GroundLabelSnapshots_ExcludeDoorsAndLevers(string? mechanicId, string path, bool retained)
+        {
+            var cache = new GroundLabelSnapshotCache();
+            var snapshot = new GroundLabelSnapshotCache.Snapshot(42, new NumericsVector2(12, 13),
+                path.ToLowerInvariant(), "Test", false, 142, 242, "Test", LabelMechanicId: mechanicId);
+
+            cache.Observe(1, snapshot);
+
+            cache.TryGet(1, 142, out _).Should().Be(retained);
+            cache.TryGetByItemId(1, 42, out _).Should().Be(retained);
+            cache.Count(1).Should().Be(retained ? 1 : 0);
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void GroundItemSnapshots_PreserveKnownFactsAndRejectOldAreaObservations()

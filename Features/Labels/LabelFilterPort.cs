@@ -258,7 +258,8 @@ namespace ClickIt.Features.Labels
         private bool IsMechanicCacheEnabled(string mechanicId, string? path = null)
             => mechanicId switch
             {
-                MechanicIds.Items or MechanicIds.BlightTowers or MechanicIds.UltimatumWindow or MechanicIds.UltimatumCursedCurrency
+                MechanicIds.Items or MechanicIds.Doors or MechanicIds.Levers or MechanicIds.BlightTowers
+                    or MechanicIds.UltimatumWindow or MechanicIds.UltimatumCursedCurrency
                     or MechanicIds.DelveCurrency or MechanicIds.DelveResonatorStash or MechanicIds.DelveFossil
                     or MechanicIds.DelveEssence or MechanicIds.DelveMaps or MechanicIds.DelveFlareChests or MechanicIds.DelveDynamiteChests
                     or MechanicIds.DelveSpecialArmour or MechanicIds.DelveSpecialTrinket or MechanicIds.DelveSpecialWeapon
