@@ -125,6 +125,10 @@ namespace ClickIt.Features.Labels.Classification
                 && path.Contains(MechanicIds.DesharFallenDekharaPath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickDesharFallenDekhara ? MechanicIds.BasicChests : null;
 
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.SpiresOfDesharSistersPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickSpiresOfDesharSisters ? MechanicIds.BasicChests : null;
+
             if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsTreasuryDoorPath(path))
                 return settings.ClickTreasuryDoors ? MechanicIds.TreasuryDoors : null;
 

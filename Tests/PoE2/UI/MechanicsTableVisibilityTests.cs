@@ -482,8 +482,8 @@ namespace ClickIt.Tests.UI
             const string path = "Metadata/Terrain/Caravan/DreadnoughtMarakethChestQuarryLandmark";
             var settings = new ClickItSettings();
             var entries = settings.GetMechanicTableEntries().Where(x => x.GroupId == "basic-chests" && MechanicSettingsVisibility.IsVisible(x, true)).ToArray();
-            entries.Select(x => x.DisplayName).Should().Equal("Grelwood Runic Seal", "Tomb of the Consort Chest", "Cemetery of the Eternals Sarcophagus", "Ogham Farmlands Lute Box", "Manor Ramparts Body", "Mawdun Quarry Faridun War Cache", "Vastiri Outskirts Chest", "Traitor's Passage Bell Chest", "Titan Grotto Sword", "Impaled Corpse", "Effigy", "Keth Chest", "Keth Lower Chest", "Deshar Unremembered", "Deshar Corpse Chest", "Deshar Fallen Dekhara", "Path of Mourning Chests", "Sandswept Marsh Basket", "Jungle Ruins Chests", "Venom Crypts Sarcophagi", "Venom Crypts Vial", "Chimeral Wetlands Chests", "Drowned City Barrels", "Utzaal Idols", "Aggorat Idols", "Utzaal Chests", "Set Ablaze", "Isle of Kin Fossil", "Isle of Kin Flayed Sailer", "Isle of Kin Beast Pen", "Isle of Kin Rhoa Pen", "Kedge Bay Dead Mans Chest", "Journeys End Exploding Chests", "Whakapanu Island Petrified Pirate", "Shrike Island Corpse Nest", "Singing Caverns Beckoning Clam", "Halls of the Dead Totem", "Arastas Bells", "Excavation Chest", "Abandoned Prison Lever", "Abandoned Prison Weapon Racks", "Oriath Harbour Chest", "Slums of Theopolis Chests", "Cisterns Chest", "Hallowed Tombs", "Gardens of Cecilia Maze Chests", "Fallen Estates", "High Templar Gem Chest", "High Templar Currency", "Cradle of the Nine Chests", "Procession Hall", "Noble Terraces Bell", "Square of the Saviour", "Lumerius Loot", "The Beast Loot", "Rare", "Magic", "Normal");
-            entries.Skip(5).Take(12).Should().OnlyContain(x => x.Subgroup == "Act 2");
+            entries.Select(x => x.DisplayName).Should().Equal("Grelwood Runic Seal", "Tomb of the Consort Chest", "Cemetery of the Eternals Sarcophagus", "Ogham Farmlands Lute Box", "Manor Ramparts Body", "Mawdun Quarry Faridun War Cache", "Vastiri Outskirts Chest", "Traitor's Passage Bell Chest", "Titan Grotto Sword", "Impaled Corpse", "Effigy", "Keth Chest", "Keth Lower Chest", "Deshar Unremembered", "Deshar Corpse Chest", "Deshar Fallen Dekhara", "Spires of Deshar Sisters", "Path of Mourning Chests", "Sandswept Marsh Basket", "Jungle Ruins Chests", "Venom Crypts Sarcophagi", "Venom Crypts Vial", "Chimeral Wetlands Chests", "Drowned City Barrels", "Utzaal Idols", "Aggorat Idols", "Utzaal Chests", "Set Ablaze", "Isle of Kin Fossil", "Isle of Kin Flayed Sailer", "Isle of Kin Beast Pen", "Isle of Kin Rhoa Pen", "Kedge Bay Dead Mans Chest", "Journeys End Exploding Chests", "Whakapanu Island Petrified Pirate", "Shrike Island Corpse Nest", "Singing Caverns Beckoning Clam", "Halls of the Dead Totem", "Arastas Bells", "Excavation Chest", "Abandoned Prison Lever", "Abandoned Prison Weapon Racks", "Oriath Harbour Chest", "Slums of Theopolis Chests", "Cisterns Chest", "Hallowed Tombs", "Gardens of Cecilia Maze Chests", "Fallen Estates", "High Templar Gem Chest", "High Templar Currency", "Cradle of the Nine Chests", "Procession Hall", "Noble Terraces Bell", "Square of the Saviour", "Lumerius Loot", "The Beast Loot", "Rare", "Magic", "Normal");
+            entries.Skip(5).Take(13).Should().OnlyContain(x => x.Subgroup == "Act 2");
             entries.Last().Subgroup.Should().BeNull();
             var entry = entries[5];
             entry.Id.Should().Be(MechanicIds.FaridunWarCache);
@@ -1842,6 +1842,32 @@ namespace ClickIt.Tests.UI
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
             settings.ClickWhakapanuPetrifiedPirate.Value = false;
             factory.Create(null).ClickWhakapanuPetrifiedPirate.Should().BeFalse();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SpiresOfDesharSisters_UsesItsOwnActTwoSetting()
+        {
+            const string path = "Metadata/Terrain/2_9_2/Objects/KinarhaActivator";
+            var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.SpiresOfDesharSisters);
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Monster);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+
+            entry.DisplayName.Should().Be("Spires of Deshar Sisters");
+            entry.GroupId.Should().Be("basic-chests");
+            entry.Subgroup.Should().Be("Act 2");
+            entry.Node.Should().BeSameAs(settings.ClickSpiresOfDesharSisters);
+            entry.Node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/2_9_2/Objects/OtherActivator").Should().BeFalse();
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
+            settings.ClickSpiresOfDesharSisters.Value = false;
+            settings.ClickBasicChests.Value = true;
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
         }
 

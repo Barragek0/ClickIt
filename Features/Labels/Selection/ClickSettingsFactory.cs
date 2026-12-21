@@ -54,6 +54,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickTraitorsPassageBellChest = HostGame.IsPoE2 && _settings.ClickTraitorsPassageBellChest.Value,
                 ClickTitanGrottoSword = HostGame.IsPoE2 && _settings.ClickTitanGrottoSword.Value,
                 ClickDesharFallenDekhara = HostGame.IsPoE2 && _settings.ClickDesharFallenDekhara.Value,
+                ClickSpiresOfDesharSisters = HostGame.IsPoE2 && _settings.ClickSpiresOfDesharSisters.Value,
                 ClickFaridunWarCache = HostGame.IsPoE2 && _settings.ClickFaridunWarCache.Value,
                 ClickImpaledCorpse = HostGame.IsPoE2 && _settings.ClickImpaledCorpse.Value,
                 ClickEffigyChest = HostGame.IsPoE2 && _settings.ClickEffigyChest.Value,

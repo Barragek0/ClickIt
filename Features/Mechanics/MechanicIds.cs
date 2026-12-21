@@ -23,6 +23,8 @@ namespace ClickIt.Features.Mechanics
         public const string TitanGrottoSwordPath = "2_7/Objects/LandmarkSwordChest";
         public const string DesharFallenDekhara = "deshar-fallen-dekhara";
         public const string DesharFallenDekharaPath = "Chests/SpireCorpseChest";
+        public const string SpiresOfDesharSisters = "spires-of-deshar-sisters";
+        public const string SpiresOfDesharSistersPath = "2_9_2/Objects/KinarhaActivator";
         public const string FaridunWarCache = "faridun-war-cache";
         public const string ImpaledCorpse = "impaled-corpse";
         public const string EffigyChest = "effigy-chest";

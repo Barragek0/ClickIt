@@ -46,6 +46,7 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.TraitorsPassageBellChest,
             MechanicIds.TitanGrottoSword,
             MechanicIds.DesharFallenDekhara,
+            MechanicIds.SpiresOfDesharSisters,
             MechanicIds.KedgeBayDeadMansChest,
             MechanicIds.JourneysEndExplodingChests,
             MechanicIds.WhakapanuPetrifiedPirate,

@@ -22,6 +22,7 @@ namespace ClickIt.Features.Labels
         public bool ClickTraitorsPassageBellChest { get; set; }
         public bool ClickTitanGrottoSword { get; set; }
         public bool ClickDesharFallenDekhara { get; set; }
+        public bool ClickSpiresOfDesharSisters { get; set; }
         public bool ClickFaridunWarCache { get; set; }
         public bool ClickImpaledCorpse { get; set; }
         public bool ClickEffigyChest { get; set; }

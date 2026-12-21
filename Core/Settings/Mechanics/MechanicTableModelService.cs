@@ -90,6 +90,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.UnrememberedChest, "Deshar Unremembered", settings.ClickUnrememberedChest, "basic-chests", true, "Act 2", Tooltip: "Drops an Artificer's Orb."),
                 new(MechanicIds.DesharCorpseChest, "Deshar Corpse Chest", settings.ClickDesharCorpseChest, "basic-chests", true, "Act 2"),
                 new(MechanicIds.DesharFallenDekhara, "Deshar Fallen Dekhara", settings.ClickDesharFallenDekhara, "basic-chests", true, "Act 2", Tooltip: "+2 passive points."),
+                new(MechanicIds.SpiresOfDesharSisters, "Spires of Deshar Sisters", settings.ClickSpiresOfDesharSisters, "basic-chests", true, "Act 2"),
                 new(MechanicIds.PathOfMourningChests, "Path of Mourning Chests", settings.ClickPathOfMourningChests, "basic-chests", true, "Act 2", Tooltip: "Four rare chests and a tier 2 support gem."),
                 new(MechanicIds.SandsweptMarshBasket, "Sandswept Marsh Basket", settings.ClickSandsweptMarshBasket, "basic-chests", true, "Act 3", Tooltip: "Drops a Lesser Jeweller's Orb on the first run."),
                 new(MechanicIds.JungleRuinsChests, "Jungle Ruins Chests", settings.ClickJungleRuinsChests, "basic-chests", true, "Act 3"),
