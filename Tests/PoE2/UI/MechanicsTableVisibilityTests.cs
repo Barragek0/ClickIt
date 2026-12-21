@@ -2207,6 +2207,7 @@ namespace ClickIt.Tests.UI
         [DataRow("Metadata/Terrain/UniqueReactor_02/Objects/BossPlatformLever", MechanicIds.Levers)]
         [DataRow("Metadata/Doors/BrutalistDoor", MechanicIds.Doors)]
         [DataRow("Metadata/Terrain/Objects/DoorRandom", MechanicIds.Doors)]
+        [DataRow("Metadata/Terrain/Objects/ChapelDoor", MechanicIds.Doors)]
         public void NewInteractables_UseTheirGenericSettings(string path, string expected)
         {
             var settings = new ClickItSettings();

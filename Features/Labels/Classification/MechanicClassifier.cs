@@ -308,7 +308,8 @@ namespace ClickIt.Features.Labels.Classification
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && (path.Contains("Doors/BrutalistDoor", StringComparison.OrdinalIgnoreCase)
-                    || path.Contains("Objects/DoorRandom", StringComparison.OrdinalIgnoreCase)))
+                    || path.Contains("Objects/DoorRandom", StringComparison.OrdinalIgnoreCase)
+                    || path.Contains("Objects/ChapelDoor", StringComparison.OrdinalIgnoreCase)))
                 return settings.ClickDoors ? MechanicIds.Doors : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
