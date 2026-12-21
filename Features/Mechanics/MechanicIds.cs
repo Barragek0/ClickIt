@@ -48,6 +48,10 @@ namespace ClickIt.Features.Mechanics
         public const string WhakapanuPetrifiedPiratePath = "IslandMap/IslandMapFragment03";
         public const string ShrikeIslandCorpseNest = "shrike-island-corpse-nest";
         public const string ShrikeIslandCorpseNestPath = "IslandMap/IslandMapFragment04";
+        public const string ShrikeIslandImpaledKarui = "shrike-island-impaled-karui";
+        public const string ShrikeIslandImpaledKaruiPath = "ShrikeIsland/ImpaledKaruiCorpse";
+        public const string HeartOfTheTribeChest = "heart-of-the-tribe-chest";
+        public const string HeartOfTheTribeChestPath = "Chests/KaruiChest_04";
         public const string SingingCavernsBeckoningClam = "singing-caverns-beckoning-clam";
         public const string SingingCavernsBeckoningClamPath = "4_3_2/Objects/SirenCaveShellChest";
         public const string HallsOfTheDeadTotem = "halls-of-the-dead-totem";
@@ -59,6 +63,10 @@ namespace ClickIt.Features.Mechanics
         public const string ExcavationChestPath = "PrecursorFloorChests/PrecursorLandmarkChest_02";
         public const string OriathHarbourChest = "oriath-harbour-chest";
         public const string OriathHarbourChestPath = "Oriath/FaustusBoatLandmark";
+        public const string PlazaOfPatronsChest = "plaza-of-patrons-chest";
+        public const string PlazaOfPatronsChestPath = "Chests/OriathPlazaChest";
+        public const string TheUndercroftChests = "the-undercroft-chests";
+        public const string TheUndercroftChestsPath = "5_12/Objects/LandmarkChest";
         public const string SlumsOfTheopolisChests = "slums-of-theopolis-chests";
         public const string SlumsOfTheopolisLandmarkChestPath = "5_2/Objects/LandmarkChest";
         public const string SlumsOfTheopolisCisternChestPath = "Chests/CisternChestCrate06";

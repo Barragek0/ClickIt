@@ -153,6 +153,10 @@ namespace ClickIt.Features.Labels.Classification
                 return settings.ClickShrikeIslandCorpseNest ? MechanicIds.BasicChests : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.ShrikeIslandImpaledKaruiPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickShrikeIslandImpaledKarui ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && path.Contains(MechanicIds.SingingCavernsBeckoningClamPath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickSingingCavernsBeckoningClam ? MechanicIds.BasicChests : null;
 
@@ -172,8 +176,17 @@ namespace ClickIt.Features.Labels.Classification
                 && path.Contains(MechanicIds.OriathHarbourChestPath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickOriathHarbourChest ? MechanicIds.BasicChests : null;
 
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.PlazaOfPatronsChestPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickPlazaOfPatronsChest ? MechanicIds.BasicChests : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.TheUndercroftChestsPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickTheUndercroftChests ? MechanicIds.BasicChests : null;
+
             if (HostGame.IsPoE2 && type == EntityType.Chest
-                && path.Contains(MechanicIds.SlumsOfTheopolisCisternChestPath, StringComparison.OrdinalIgnoreCase))
+                && (path.Contains(MechanicIds.SlumsOfTheopolisCisternChestPath, StringComparison.OrdinalIgnoreCase)
+                    || path.Contains(MechanicIds.HeartOfTheTribeChestPath, StringComparison.OrdinalIgnoreCase)))
             {
                 int? areaLevel = null;
                 try { areaLevel = gameController?.Area?.CurrentArea?.RealLevel; }
@@ -185,7 +198,8 @@ namespace ClickIt.Features.Labels.Classification
                     clickOtherRareBasicChests: settings.ClickOtherRareBasicChests,
                     clickOtherMagicBasicChests: settings.ClickOtherMagicBasicChests,
                     clickOtherNormalBasicChests: settings.ClickOtherNormalBasicChests,
-                    areaLevel: areaLevel, clickSlumsOfTheopolisChests: settings.ClickSlumsOfTheopolisChests);
+                    areaLevel: areaLevel, clickSlumsOfTheopolisChests: settings.ClickSlumsOfTheopolisChests,
+                    clickHeartOfTheTribeChest: settings.ClickHeartOfTheTribeChest);
             }
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem && path.Contains(MechanicIds.SlumsOfTheopolisLandmarkChestPath, StringComparison.OrdinalIgnoreCase))
@@ -471,7 +485,8 @@ namespace ClickIt.Features.Labels.Classification
             bool clickOtherNormalBasicChests = false,
             bool clickIsleOfKinFossil = false,
             int? areaLevel = null,
-            bool clickSlumsOfTheopolisChests = false)
+            bool clickSlumsOfTheopolisChests = false,
+            bool clickHeartOfTheTribeChest = false)
         {
             if (MechanicIds.IsTangledFossilInitiatorPath(path))
                 return null;
@@ -498,6 +513,8 @@ namespace ClickIt.Features.Labels.Classification
 
             if (HostGame.IsPoE2)
             {
+                if (areaLevel == 53 && path?.Contains(MechanicIds.HeartOfTheTribeChestPath, StringComparison.OrdinalIgnoreCase) == true)
+                    return clickHeartOfTheTribeChest ? MechanicIds.BasicChests : null;
                 if (areaLevel is > 0 and < 60 && path?.Contains(MechanicIds.SlumsOfTheopolisCisternChestPath, StringComparison.OrdinalIgnoreCase) == true)
                     return clickSlumsOfTheopolisChests ? MechanicIds.BasicChests : null;
                 if (path?.Contains("4_1_1/Objects/Landmark_Chest", StringComparison.OrdinalIgnoreCase) == true)

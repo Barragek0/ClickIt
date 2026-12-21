@@ -42,11 +42,15 @@ namespace ClickIt.Features.Labels
         public bool ClickKedgeBayDeadMansChest { get; set; }
         public bool ClickWhakapanuPetrifiedPirate { get; set; }
         public bool ClickShrikeIslandCorpseNest { get; set; }
+        public bool ClickShrikeIslandImpaledKarui { get; set; }
+        public bool ClickHeartOfTheTribeChest { get; set; }
         public bool ClickSingingCavernsBeckoningClam { get; set; }
         public bool ClickHallsOfTheDeadTotem { get; set; }
         public bool ClickArastasBells { get; set; }
         public bool ClickExcavationChest { get; set; }
         public bool ClickOriathHarbourChest { get; set; }
+        public bool ClickPlazaOfPatronsChest { get; set; }
+        public bool ClickTheUndercroftChests { get; set; }
         public bool ClickSlumsOfTheopolisChests { get; set; }
         public bool ClickCisternsChest { get; set; }
         public bool ClickHallowedTombs { get; set; }
