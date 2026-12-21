@@ -70,6 +70,7 @@ jobs:
         with:
           ref: ${{ steps.draft.outputs.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
@@ -81,8 +82,12 @@ jobs:
         env:
           CLICKIT_POE2_REFERENCE_KEY: ${{ secrets.CLICKIT_POE2_REFERENCE_KEY }}
         run: |
-          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe1-references.enc' -OutputPath 'ThirdParty/PoE1'
-          ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe2-references.enc' -OutputPath 'ThirdParty/PoE2'
+          try {
+            ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe1-references.enc' -OutputPath 'ThirdParty/PoE1' *> $null
+          } catch { throw 'Could not unlock the PoE1 host references. Check the configured reference key and bundle.' }
+          try {
+            ./Tests/Scripts/unlock-host-references.ps1 -BundlePath 'ThirdParty/poe2-references.enc' -OutputPath 'ThirdParty/PoE2' *> $null
+          } catch { throw 'Could not unlock the PoE2 host references. Check the configured reference key and bundle.' }
           Copy-Item -LiteralPath 'ThirdParty/PoE2/Hexa.NET.ImGui.dll', 'ThirdParty/PoE2/HexaGen.Runtime.dll' -Destination 'ThirdParty/PoE1'
 
       - name: Build and test PoE1 and PoE2
@@ -159,14 +164,21 @@ jobs:
             const { data: generated } = await safeCall('Generating changelog', () => github.rest.repos.generateReleaseNotes({ owner, repo, tag_name: tag, target_commitish: sha }));
             const changelog = generated.body?.match(/^\*\*Full Changelog\*\*:\s*\S+\s*$/m)?.[0].trim();
             if (!changelog) throw new Error('GitHub did not generate a Full Changelog link; the draft was not published.');
-            const existingAssets = await safeCall('Listing release assets', () => github.paginate(github.rest.repos.listReleaseAssets, { owner, repo, release_id, per_page: 100 }));
-            for (const artifact of artifacts) {
-              const existing = existingAssets.filter(asset => asset.name === artifact.name);
-              if (existing.length > 1 || (existing.length === 1 && existing[0].digest !== artifact.digest)) {
-                throw new Error(`Draft already contains a different or unverifiable ${artifact.name}; remove it before retrying.`);
+            async function readVerifiedAssets(requireComplete) {
+              const existingAssets = await safeCall('Listing release assets', () => github.paginate(github.rest.repos.listReleaseAssets, { owner, repo, release_id, per_page: 100 }));
+              if (existingAssets.some(asset => !artifacts.some(artifact => artifact.name === asset.name))) {
+                throw new Error('The draft contains an unexpected attachment. Remove extra attachments before publishing.');
               }
-              artifact.upload = existing.length === 0;
+              for (const artifact of artifacts) {
+                const existing = existingAssets.filter(asset => asset.name === artifact.name);
+                if (existing.length > 1 || (existing.length === 1 && existing[0].digest !== artifact.digest)) {
+                  throw new Error(`Draft already contains a different or unverifiable ${artifact.name}; remove it before retrying.`);
+                }
+                if (requireComplete && existing.length === 0) throw new Error('A verified release asset is missing.');
+                artifact.upload = existing.length === 0;
+              }
             }
+            await readVerifiedAssets(false);
             const previousLink = initial.draft.body?.match(/^\*\*Full Changelog\*\*:\s*\S+\s*$/m)?.[0].trim();
             if (previousLink && previousLink !== changelog) throw new Error('The draft already contains a different Full Changelog link.');
             for (const artifact of artifacts) {
@@ -176,6 +188,7 @@ jobs:
               }
             }
             const current = await checkedDraft();
+            await readVerifiedAssets(true);
             const body = current.draft.body || '';
             const currentLink = body.match(/^\*\*Full Changelog\*\*:\s*\S+\s*$/m)?.[0].trim();
             if (currentLink && currentLink !== changelog) throw new Error('The draft Full Changelog link changed during the build.');

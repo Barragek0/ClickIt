@@ -49,6 +49,7 @@ testBuildArguments();
 
 assert.ok(workflow.indexOf('Find draft release and resolve target') < workflow.indexOf('Checkout draft target'));
 assert.match(workflow, /ref: \$\{\{ steps\.draft\.outputs\.sha \}\}/);
+assert.match(workflow, /- name: Checkout draft target[\s\S]*?persist-credentials: false/);
 assert.doesNotMatch(workflow, /inputs\.(?:version|target|title|notes|release_type)/);
 assert.equal((workflow.match(/^          debug: false$/gm) || []).length, 2,
   'both GitHub API actions must disable request debug logging');
@@ -150,6 +151,8 @@ async function testPublication() {
   let uploads = [];
   let updates = [];
   let releaseFailure;
+  const crypto = require('node:crypto');
+  let extraAssetOnUpload = false;
   const github = {
     paginate: async () => assets,
     rest: {
@@ -159,7 +162,11 @@ async function testPublication() {
         getCommit: async () => ({ data: { sha: commitSha } }),
         generateReleaseNotes: async () => ({ data: { body: `## What's Changed\n\n${link}` } }),
         listReleaseAssets: () => {},
-        uploadReleaseAsset: async args => uploads.push(args),
+        uploadReleaseAsset: async args => {
+          uploads.push(args);
+          assets.push({ name: args.name, digest: 'sha256:' + crypto.createHash('sha256').update(args.data).digest('hex') });
+          if (extraAssetOnUpload) assets.push({ name: 'fake-sensitive-name.txt' });
+        },
         updateRelease: async args => updates.push(args)
       }
     }
@@ -179,7 +186,6 @@ async function testPublication() {
 
     uploads = []; updates = []; tagExists = true;
     draft = { ...draft, body: `${notes}\n\n${link}` };
-    const crypto = require('crypto');
     assets = ['ClickIt-PoE1.dll', 'ClickIt-PoE2.dll'].map(name => ({
       name, digest: 'sha256:' + crypto.createHash('sha256').update(`artifacts/Plugins/Compiled/ClickIt/${name}`).digest('hex')
     }));
@@ -191,6 +197,14 @@ async function testPublication() {
     updates = []; assets[0].digest = 'sha256:wrong';
     await assert.rejects(run(), /different or unverifiable/);
     assert.equal(updates.length, 0);
+    assets = [{ name: 'fake-sensitive-name.txt' }];
+    await assert.rejects(run(), error => /unexpected attachment/.test(error.message) &&
+      !error.message.includes('fake-sensitive-name'));
+    assert.equal(uploads.length, 0);
+    assets = []; extraAssetOnUpload = true;
+    await assert.rejects(run(), /unexpected attachment/);
+    assert.equal(updates.length, 0);
+    extraAssetOnUpload = false;
     assets = []; commitSha = 'b'.repeat(40);
     await assert.rejects(run(), /moved after the build/);
     assert.equal(updates.length, 0);
