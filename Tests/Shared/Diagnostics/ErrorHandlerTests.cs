@@ -4,6 +4,37 @@ namespace ClickIt.Tests.Shared.Diagnostics
     public class ErrorHandlerTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void UnobservedTaskException_LogsInnerExceptionAndStackTrace()
+        {
+            var settings = new ClickItSettings();
+            settings.DebugMode.Value = true;
+            var logged = new List<string>();
+            var handler = new ErrorHandler(settings, (message, _) => logged.Add(message), static (_, _) => { });
+            Exception exception;
+            try
+            {
+                throw new IndexOutOfRangeException("sample failure");
+            }
+            catch (IndexOutOfRangeException caught)
+            {
+                exception = caught;
+            }
+            var args = new UnobservedTaskExceptionEventArgs(new AggregateException(exception));
+            var callback = (EventHandler<UnobservedTaskExceptionEventArgs>)typeof(ErrorHandler)
+                .GetMethod("HandleUnobservedTaskException", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .CreateDelegate(typeof(EventHandler<UnobservedTaskExceptionEventArgs>), handler);
+
+            callback(null, args);
+
+            logged.Should().ContainSingle();
+            logged[0].Should().Contain("System.IndexOutOfRangeException: sample failure");
+            logged[0].Should().Contain(nameof(UnobservedTaskException_LogsInnerExceptionAndStackTrace));
+            handler.RecentErrors.Should().ContainSingle().Which.Should().Contain("sample failure");
+            args.Observed.Should().BeTrue();
+        }
+
+        [TestMethod]
         public void LogError_WhenDebugModeDisabled_DoesNotLogButTracksRecentErrors()
         {
             var settings = new ClickItSettings();
