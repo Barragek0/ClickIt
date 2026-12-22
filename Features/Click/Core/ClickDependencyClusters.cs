@@ -39,7 +39,8 @@ namespace ClickIt.Features.Click.Core
         LabelSelectionScanEngine LabelSelectionScan,
         SpecialLabelInteractionHandler SpecialLabelInteraction,
         ClickLabelInteractionService LabelInteraction,
-        ChestLootSettlementTracker ChestLootSettlement);
+        ChestLootSettlementTracker ChestLootSettlement,
+        Func<ClickTickContext, ClickCandidates, bool>? TryRankedExpedition = null);
 
     internal readonly record struct ClickPathingDependencies(
         PathfindingService PathfindingService,

@@ -31,6 +31,7 @@ namespace ClickIt.Shared.Input
         public const int MOUSEEVENTF_RIGHTUP = 0x0010;
         private const int MOUSEEVENTF_MIDDLEDOWN = 0x0020;
         private const int MOUSEEVENTF_MIDDLEUP = 0x0040;
+        private const int MOUSEEVENTF_WHEEL = 0x0800;
         private const int MOVEMENT_DELAY = 10;
         private const int CLICK_DELAY = 1;
         [StructLayout(LayoutKind.Sequential)]
@@ -76,6 +77,11 @@ namespace ClickIt.Shared.Input
         {
             if (DisableNativeInput) return;
             mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
+        }
+        internal static void Scroll(int delta)
+        {
+            if (DisableNativeInput || delta == 0) return;
+            mouse_event(MOUSEEVENTF_WHEEL, 0, 0, delta, 0);
         }
         internal static void PressButton(Keys button, int delay)
         {

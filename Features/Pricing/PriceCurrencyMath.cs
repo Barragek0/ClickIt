@@ -20,6 +20,33 @@ internal readonly record struct PriceRates(decimal? ExaltedPerDivine, decimal? C
 
 internal static class PriceCurrencyMath
 {
+    internal static Color Gradient(decimal value, decimal minimum, decimal maximum)
+    {
+        decimal fraction = maximum <= minimum ? 1m : SystemMath.Clamp((value - minimum) / (maximum - minimum), 0m, 1m);
+        Color red = HostColor.Rgba(255, 72, 72);
+        Color amber = HostColor.Rgba(255, 196, 54);
+        Color green = HostColor.Rgba(88, 255, 122);
+        Color from = fraction <= 0.5m ? red : amber;
+        Color to = fraction <= 0.5m ? amber : green;
+        decimal t = fraction <= 0.5m ? fraction * 2m : (fraction - 0.5m) * 2m;
+        return HostColor.Rgba((int)decimal.Round(from.R + (to.R - from.R) * t),
+            (int)decimal.Round(from.G + (to.G - from.G) * t), (int)decimal.Round(from.B + (to.B - from.B) * t));
+    }
+
+    internal static Color GoodValueColor(decimal value, PricingThresholdSettings goodValue,
+        PricingPreferences preferences, PriceRates rates, bool isPoE2)
+    {
+        decimal? target = GoodValueThreshold(goodValue, preferences, rates, isPoE2);
+        return target.HasValue ? Gradient(value, target.Value / 10m, target.Value) : Color.White;
+    }
+
+    internal static decimal? GoodValueThreshold(PricingThresholdSettings goodValue,
+        PricingPreferences preferences, PriceRates rates, bool isPoE2)
+    {
+        PriceCurrency unit = ThresholdCurrency(goodValue, preferences, isPoE2);
+        return ToDivines(ThresholdAmount(goodValue, unit), unit, rates);
+    }
+
     public static PriceCurrency LowerCurrency(string structure, bool isPoE2)
         => isPoE2 && structure == "chaos-divine" ? PriceCurrency.Chaos : PriceCurrency.Exalted;
 

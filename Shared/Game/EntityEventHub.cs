@@ -4,6 +4,9 @@ namespace ClickIt.Shared.Game;
 internal sealed class EntityEventHub
 {
     internal static EntityEventHub Instance { get; } = new();
+    internal const string ExpeditionRemnantPath = "Metadata/MiscellaneousObjects/Expedition2/Expedition2Encounter";
+    internal const string ExpeditionPlacementIndicatorPath = "Metadata/MiscellaneousObjects/Expedition/ExpeditionPlacementIndicator";
+    internal const string ExpeditionDetonatorPath = "Metadata/MiscellaneousObjects/Expedition/ExpeditionDetonator";
 
     private readonly Lock _lock = new();
     private readonly Lock _subscriptionLock = new();
@@ -19,10 +22,15 @@ internal sealed class EntityEventHub
     private readonly Dictionary<long, Entity> _spectres = [];
     private readonly Dictionary<long, Entity> _iceCaveFossils = [];
     private readonly Dictionary<long, Entity> _delveEncounterNodes = [];
+    private readonly Dictionary<long, Entity> _expeditionRemnants = [];
+    private readonly Dictionary<long, Entity> _expeditionIndicators = [];
+    private readonly Dictionary<long, Entity> _expeditionDetonators = [];
     private volatile GameController? _subscribedController;
     private EntityListWrapper? _subscribedWrapper;
     private Action? _unsubscribeArea;
     private long _lastReseedMs;
+    private long _retainedReseedSerial;
+    private long _retainedReseedStamp;
     private volatile int _areaRevision;
     private long _groundItemRevision;
     private long _entityEventRevision;
@@ -32,6 +40,8 @@ internal sealed class EntityEventHub
     private volatile bool _hasSeenSimulacrumStarter;
     private long _lastSimulacrumDropAt;
     internal int AreaRevision => _areaRevision;
+    internal long RetainedReseedStamp => Interlocked.Read(ref _retainedReseedStamp);
+    internal long EntityEventRevision => Interlocked.Read(ref _entityEventRevision);
     internal long GroundItemRevision => Interlocked.Read(ref _groundItemRevision);
 
     internal readonly record struct GroundLabelObservation(int AreaRevision, long EntityId, long? Generation, long EntityEventRevision);
@@ -93,6 +103,9 @@ internal sealed class EntityEventHub
     internal TrackedEntityView Spectres { get; }
     internal TrackedEntityView IceCaveFossils { get; }
     internal TrackedEntityView DelveEncounterNodes { get; }
+    internal TrackedEntityView ExpeditionRemnants { get; }
+    internal TrackedEntityView ExpeditionIndicators { get; }
+    internal TrackedEntityView ExpeditionDetonators { get; }
 
     internal EntityEventHub()
     {
@@ -108,6 +121,9 @@ internal sealed class EntityEventHub
         Spectres = new TrackedEntityView(_lock, _spectres);
         IceCaveFossils = new TrackedEntityView(_lock, _iceCaveFossils);
         DelveEncounterNodes = new TrackedEntityView(_lock, _delveEncounterNodes);
+        ExpeditionRemnants = new TrackedEntityView(_lock, _expeditionRemnants);
+        ExpeditionIndicators = new TrackedEntityView(_lock, _expeditionIndicators);
+        ExpeditionDetonators = new TrackedEntityView(_lock, _expeditionDetonators);
     }
 
     // Returns the accumulated entity-event cost since the last poll and resets the accumulator.
@@ -215,6 +231,7 @@ internal sealed class EntityEventHub
     {
         lock (_lock)
         {
+            Interlocked.Exchange(ref _retainedReseedStamp, 0);
             _areaRevision++;
             _hasSeenSimulacrumStarter = false;
             _groundLabelGenerations.Clear();
@@ -237,6 +254,9 @@ internal sealed class EntityEventHub
         _spectres.Clear();
         _iceCaveFossils.Clear();
         _delveEncounterNodes.Clear();
+        _expeditionRemnants.Clear();
+        _expeditionIndicators.Clear();
+        _expeditionDetonators.Clear();
     }
 
     // Shared reseed (one full retained-cache walk refills every category), gated at the hub level so concurrent consumer-driven reseeds (blight + offscreen both use a 2s cadence) run at most one walk per window.
@@ -257,6 +277,7 @@ internal sealed class EntityEventHub
     // Clears and re-seeds from the retained cache of the currently subscribed controller, classifying every entity into every category. Seed from the retained cache; fall back to the valid-only view when the retained cache is unreadable (test fakes, defensive).
     private void ReseedCore()
     {
+        Interlocked.Exchange(ref _retainedReseedStamp, 0);
         int areaRevision;
         lock (_lock)
         {
@@ -270,8 +291,13 @@ internal sealed class EntityEventHub
         long allocStart = GC.GetAllocatedBytesForCurrentThread();
         try
         {
-            if (!EntityQueryService.TryVisitRetainedEntities(gc, entity => Classify(entity, areaRevision)))
+            bool readable = true;
+            if (!EntityQueryService.TryVisitRetainedEntities(gc, entity => readable &= Classify(entity, areaRevision)))
                 EntityQueryService.VisitValidEntities(gc, entity => { Classify(entity, areaRevision); return false; });
+            else if (readable)
+                lock (_lock)
+                    if (areaRevision == _areaRevision && ReferenceEquals(gc, _subscribedController))
+                        Interlocked.Exchange(ref _retainedReseedStamp, Interlocked.Increment(ref _retainedReseedSerial));
         }
         finally
         {
@@ -323,6 +349,9 @@ internal sealed class EntityEventHub
                 _spectres.Remove(id);
                 _iceCaveFossils.Remove(id);
                 _delveEncounterNodes.Remove(id);
+                _expeditionRemnants.Remove(id);
+                _expeditionIndicators.Remove(id);
+                _expeditionDetonators.Remove(id);
             }
         }
         finally
@@ -337,14 +366,20 @@ internal sealed class EntityEventHub
         => ClearAll();
 
     // ONE path read shared by every category, plus a direct type read only for the offscreen AreaTransition fallback. This is the only read on the walking-triggered entity-event burst regardless of how many categories are registered.
-    private void Classify(Entity entity, int areaRevision, bool added = false)
+    private bool Classify(Entity entity, int areaRevision, bool added = false)
     {
         GameController? controller = _subscribedController;
         if (controller == null)
-            return;
+            return false;
 
         string path = ReadPath(entity);
         long id = TryGetEntityId(entity);
+        bool readable = true;
+        if (path.Length == 0 || id <= 0)
+        {
+            try { readable = !entity.IsValid; }
+            catch { readable = false; }
+        }
 
         // Most of these categories only have consumers in PoE1.
         bool isPoE1 = !HostGame.IsPoE2;
@@ -359,6 +394,9 @@ internal sealed class EntityEventHub
         bool isSpectre = isPoE1 && IsSpectrePath(path);
         bool isIceCaveFossil = isPoE1 && MechanicIds.IsIceCavesFossilPath(path);
         bool isDelveEncounterNode = isPoE1 && MechanicIds.IsDelveEncounterNodePath(path);
+        bool isExpeditionRemnant = !isPoE1 && path.StartsWith(ExpeditionRemnantPath, StringComparison.OrdinalIgnoreCase);
+        bool isExpeditionIndicator = !isPoE1 && path.Equals(ExpeditionPlacementIndicatorPath, StringComparison.OrdinalIgnoreCase);
+        bool isExpeditionDetonator = !isPoE1 && path.Contains("Expedition/ExpeditionDetonator", StringComparison.OrdinalIgnoreCase);
         bool isOffscreen = IsOffscreenStructurePath(path) || isShrine;
         if (!isOffscreen)
         {
@@ -369,7 +407,7 @@ internal sealed class EntityEventHub
         lock (_lock)
         {
             if (areaRevision != _areaRevision || !ReferenceEquals(controller, _subscribedController))
-                return;
+                return false;
 
             if (added)
                 InvalidateGroundLabelOnAdd(id);
@@ -391,7 +429,11 @@ internal sealed class EntityEventHub
             if (isSpectre) _spectres[id] = entity;
             if (isIceCaveFossil) _iceCaveFossils[id] = entity;
             if (isDelveEncounterNode) _delveEncounterNodes[id] = entity;
+            if (isExpeditionRemnant) _expeditionRemnants[id] = entity;
+            if (isExpeditionIndicator) _expeditionIndicators[id] = entity;
+            if (isExpeditionDetonator) _expeditionDetonators[id] = entity;
         }
+        return readable;
     }
 
     // Only the snapshot cache registers IDs. These callbacks never add entries.

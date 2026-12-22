@@ -219,7 +219,8 @@ namespace ClickIt.Features.Click
             Policy: new ClickPolicyDependencies(_settings, _inputHandler, PointIsInClickableArea, _clickSuccessAnchor),
             Selection: new ClickSelectionDependencies(
                 TickContextFactory, _labelInteractionPort, VisibleMechanics, LabelSelectionScan,
-                SpecialLabelInteraction, LabelInteraction, ChestLootSettlement),
+                SpecialLabelInteraction, LabelInteraction, ChestLootSettlement,
+                HostGame.IsPoE2 ? TryHandleRankedExpedition : null),
             Pathing: new ClickPathingDependencies(_pathfindingService, PathfindingLabelSuppression, OffscreenPathing),
             Mechanics: new ClickMechanicDependencies(
                 AltarAutomation, TryProgressBlightBuilding, GetBlightPathfindTarget, IsBlightEncounterActive)));
@@ -249,7 +250,8 @@ namespace ClickIt.Features.Click
             visibleMechanics: VisibleMechanics,
             mechanicPriorityContextProvider: _mechanicPriorityContextProvider,
             groundItemsVisible: _groundItemsVisible,
-            clickDebugPublisher: ClickDebugPublisher));
+            clickDebugPublisher: ClickDebugPublisher,
+            tryHandleExpedition: HostGame.IsPoE2 ? TryHandleExpeditionUi : null));
 
         private SpecialLabelInteractionHandler SpecialLabelInteraction => field ??= new(new SpecialLabelInteractionHandlerDependencies(
             _settings,

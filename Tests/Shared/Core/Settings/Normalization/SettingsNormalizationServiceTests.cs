@@ -8,6 +8,7 @@ namespace ClickIt.Tests.Core.Settings.Normalization
         [DataRow("{}")]
         [DataRow("""{"Pricing":{}}""")]
         [DataRow("""{"Pricing":{"Pickup":null,"Essence":null}}""")]
+        [DataRow("""{"Pricing":{"ItemGoodValue":null,"EssenceGoodValue":null,"ExpeditionGoodValue":null}}""")]
         [DataRow("""{"Pricing":{"Pickup":{},"Essence":{}}}""")]
         public void MissingPriceThresholdSettingsUseTheDefaultForEachEditor(string json)
         {
@@ -17,9 +18,14 @@ namespace ClickIt.Tests.Core.Settings.Normalization
             settings.Pricing.Pickup.Enabled.Should().BeFalse();
             settings.Pricing.Pickup.Unit.Should().Be("exalted");
             settings.Pricing.Pickup.ExaltedAmount.Should().Be(1m);
-            settings.Pricing.Essence.Enabled.Should().BeTrue();
+            settings.Pricing.Pickup.ShowPriceOverlay.Should().Be(HostGame.IsPoE2);
+            settings.Pricing.Essence.Enabled.Should().Be(!HostGame.IsPoE2);
+            settings.Pricing.Essence.ShowPriceOverlay.Should().Be(HostGame.IsPoE2);
             settings.Pricing.Essence.Unit.Should().Be("chaos");
             settings.Pricing.Essence.ChaosAmount.Should().Be(1m);
+            settings.Pricing.ItemGoodValue.Unit.Should().Be(HostGame.IsPoE2 ? "chaos" : "exalted");
+            settings.Pricing.EssenceGoodValue.Unit.Should().Be("chaos");
+            settings.Pricing.ExpeditionGoodValue.Unit.Should().Be("chaos");
         }
 
         [TestMethod]
@@ -28,10 +34,17 @@ namespace ClickIt.Tests.Core.Settings.Normalization
         {
             var settings = JsonConvert.DeserializeObject<ClickItSettings>("{}")!;
             settings.Pricing.Pickup.Enabled.Should().BeFalse();
+            settings.ClickExpeditionPathfindToRemnants.Value = true;
+            settings.ClickExpeditionPlaceExplosives.Value = true;
+            settings.ClickExpeditionDetonator.Value = true;
             settings.Pricing = settings.Pricing with
             {
                 PoE1Source = "poe2scout",
                 PoE2Structure = "chaos-divine",
+                ExpeditionPlanValuableRoute = true,
+                ExpeditionGoodValue = new PricingThresholdSettings { Unit = "chaos", ChaosAmount = 2.5m },
+                EssenceGoodValue = new PricingThresholdSettings { Unit = "divine", DivineAmount = 3m },
+                ItemGoodValue = new PricingThresholdSettings { Unit = "exalted", ExaltedAmount = 4m },
                 Pickup = new PricingThresholdSettings { Enabled = true, Unit = "chaos", ChaosAmount = 7m, ExaltedAmount = 50m },
                 Essence = new PricingThresholdSettings { Unit = "exalted", DivineAmount = 20m }
             };
@@ -40,6 +53,13 @@ namespace ClickIt.Tests.Core.Settings.Normalization
 
             restored.Pricing.PoE1Source.Should().Be("poe.ninja");
             restored.Pricing.PoE2Structure.Should().Be("chaos-divine");
+            restored.Pricing.ExpeditionPlanValuableRoute.Should().BeTrue();
+            restored.ClickExpeditionPathfindToRemnants.Value.Should().BeTrue();
+            restored.ClickExpeditionPlaceExplosives.Value.Should().BeTrue();
+            restored.ClickExpeditionDetonator.Value.Should().BeTrue();
+            restored.Pricing.ExpeditionGoodValue.ChaosAmount.Should().Be(2.5m);
+            restored.Pricing.EssenceGoodValue.DivineAmount.Should().Be(3m);
+            restored.Pricing.ItemGoodValue.ExaltedAmount.Should().Be(4m);
             restored.Pricing.Pickup.ChaosAmount.Should().Be(7m);
             restored.Pricing.Pickup.ExaltedAmount.Should().Be(50m);
             restored.Pricing.Pickup.Unit.Should().Be("chaos");
@@ -49,10 +69,49 @@ namespace ClickIt.Tests.Core.Settings.Normalization
             restored.Pricing.Essence.DivineAmount.Should().Be(10m);
 
             var fresh = new ClickItSettings();
+            fresh.Pricing.ExpeditionPlanValuableRoute.Should().Be(HostGame.IsPoE2);
+            fresh.Pricing.ExpeditionShowPriceOverlay.Should().Be(HostGame.IsPoE2);
+            fresh.ClickExpeditionRemnants.Value.Should().Be(HostGame.IsPoE2);
+            fresh.ClickExpeditionMostValuableRemnantOption.Value.Should().BeTrue();
+            fresh.ClickExpeditionPathfindToRemnants.Value.Should().Be(HostGame.IsPoE2);
+            fresh.ClickExpeditionPlaceExplosives.Value.Should().Be(HostGame.IsPoE2);
+            fresh.ClickExpeditionDetonator.Value.Should().Be(HostGame.IsPoE2);
             fresh.Pricing.Pickup.Enabled.Should().BeFalse();
             fresh.Pricing.Pickup.Unit.Should().Be("exalted");
-            fresh.Pricing.Essence.Enabled.Should().BeTrue();
+            fresh.Pricing.Essence.Enabled.Should().Be(!HostGame.IsPoE2);
             fresh.Pricing.Essence.Unit.Should().Be("chaos");
+            fresh.Pricing.ExpeditionGoodValue.ChaosAmount.Should().Be(1m);
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void ExplicitDisabledExpeditionAndOverlayChoicesSurviveTheNewDefaults()
+        {
+            var settings = new ClickItSettings();
+            settings.ClickExpeditionRemnants.Value = false;
+            settings.ClickExpeditionMostValuableRemnantOption.Value = false;
+            settings.ClickExpeditionPathfindToRemnants.Value = false;
+            settings.ClickExpeditionPlaceExplosives.Value = false;
+            settings.ClickExpeditionDetonator.Value = false;
+            settings.Pricing = settings.Pricing with
+            {
+                ExpeditionShowPriceOverlay = false,
+                ExpeditionPlanValuableRoute = false,
+                Pickup = settings.Pricing.Pickup with { ShowPriceOverlay = false },
+                Essence = settings.Pricing.Essence with { ShowPriceOverlay = false, Enabled = true }
+            };
+            var restored = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(settings))!;
+            new SettingsNormalizationService().Apply(restored);
+            restored.ClickExpeditionRemnants.Value.Should().BeFalse();
+            restored.ClickExpeditionMostValuableRemnantOption.Value.Should().BeFalse();
+            restored.ClickExpeditionPathfindToRemnants.Value.Should().BeFalse();
+            restored.ClickExpeditionPlaceExplosives.Value.Should().BeFalse();
+            restored.ClickExpeditionDetonator.Value.Should().BeFalse();
+            restored.Pricing.ExpeditionShowPriceOverlay.Should().BeFalse();
+            restored.Pricing.ExpeditionPlanValuableRoute.Should().BeFalse();
+            restored.Pricing.Pickup.ShowPriceOverlay.Should().BeFalse();
+            restored.Pricing.Essence.ShowPriceOverlay.Should().BeFalse();
+            restored.Pricing.Essence.Enabled.Should().BeTrue();
         }
 
         [TestMethod]

@@ -6,11 +6,13 @@ using global::ClickIt.Features.Pricing.Providers;
 [TestClass]
 public class PoeWatchExchangeParserTests
 {
-    [TestMethod]
+    [DataTestMethod]
+    [DataRow("Essence of Abrasion")]
+    [DataRow("Lesser Essence of the Body")]
+    [DataRow("Essence of the Breach")]
     [TestCategory("Regression")]
-    public void UsesEligiblePairsAndCanonicalEssenceQuote()
+    public void UsesEligiblePairsAndCanonicalEssenceQuote(string essence)
     {
-        string essence = ClickItSettings.GetEssenceTableNames(true)[0];
         var response = JObject.Parse("""
             {"items":[
               {"name":"Divine Orb","chaos":{"value":20,"lowConfidence":false},"exalted":{"value":100,"lowConfidence":false}},
@@ -70,6 +72,7 @@ public class PoeWatchExchangeParserTests
         JToken rows = JToken.Parse("""
             [{"name":"Existing Orb","group":"stackable","mean":1,"lowConfidence":false},
              {"name":"Other Orb","group":"stackable","mean":5,"lowConfidence":false},
+             {"name":"Deafening Essence of Greed","group":"stackable","mean":6,"lowConfidence":false},
              {"name":"Low Confidence Orb","group":"stackable","mean":5,"lowConfidence":true},
              {"name":"Ambiguous Item","group":"weapon","mean":5,"lowConfidence":false}]
             """);
@@ -78,6 +81,7 @@ public class PoeWatchExchangeParserTests
             PricingSnapshot result = PoeWatchPriceProvider.AddCompactPrices(snapshot, response);
             result.Quote(MarketItemKey.Create(MarketItemKind.Currency, "Existing Orb"), 1).Should().Be(0.4m);
             result.Quote(MarketItemKey.Create(MarketItemKind.Currency, "Other Orb"), 1).Should().Be(0.25m);
+            result.Quote(MarketItemKey.Create(MarketItemKind.Essence, "Deafening Essence of Greed"), 1).Should().Be(0.3m);
             result.Quote(MarketItemKey.Create(MarketItemKind.Currency, "Low Confidence Orb"), 1).Should().BeNull();
             result.Quote(MarketItemKey.Create(MarketItemKind.Item, "Ambiguous Item"), 1).Should().BeNull();
             result.DisplayRows.Should().Contain(row => row.Name == "Ambiguous Item" && row.SourcePrice == 5m && row.DivinePrice == 0.25m);

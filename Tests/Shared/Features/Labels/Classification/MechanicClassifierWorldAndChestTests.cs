@@ -240,6 +240,34 @@ namespace ClickIt.Tests.Features.Labels.Classification
 
 
 
+#if CLICKIT_POE2
+        [DataTestMethod]
+        [DataRow("ChestCurrency2", MechanicIds.ExpeditionBetterCurrencyChests)]
+        [DataRow("ChestCurrency1", MechanicIds.ExpeditionCurrencyChests)]
+        [DataRow("ChestUnique", MechanicIds.ExpeditionUniqueChests)]
+        [DataRow("ChestGeneric", MechanicIds.ExpeditionGenericChests)]
+        [DataRow("Maps2Logbook", MechanicIds.ExpeditionOtherChests)]
+        [TestCategory("Regression")]
+        public void ExpeditionChestRequiresAnOpenTriggerableBlockage(string name, string mechanic)
+        {
+            Entity item = EntityProbeFactory.Create(path: $"Metadata/Chests/Expedition/{name}", type: EntityType.Chest);
+            var label = new LabelProbe { ItemOnGround = item };
+            var settings = new ClickSettings { ClickLeagueChests = true, EnabledLeagueChestSpecificIds = new HashSet<string> { mechanic } };
+
+            MechanicClassifier.GetClickableMechanicId(label, item, settings, null, null!, null!).Should().BeNull();
+            var blockage = new ExpeditionBlockageProbe();
+            EntityProbeFactory.WithComponent<PoEMemoryComponents.TriggerableBlockage>(item, blockage);
+            MechanicClassifier.GetClickableMechanicId(label, item, settings, null, null!, null!).Should().BeNull();
+            blockage.IsOpened = true;
+            MechanicClassifier.GetClickableMechanicId(label, item, settings, null, null!, null!).Should().Be(mechanic);
+        }
+
+        public sealed class ExpeditionBlockageProbe : PoEMemoryComponents.TriggerableBlockage
+        {
+            public new bool IsOpened { get; set; }
+        }
+#endif
+
         [TestMethod]
         public void ShouldClickChest_UsesHeistHazardsToggle_ForHeistHazardsMetadataPath()
         {

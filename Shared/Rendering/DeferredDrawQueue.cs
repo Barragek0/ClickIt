@@ -15,7 +15,8 @@ namespace ClickIt.Shared.Rendering
         Text = 8,
         Image = 9,
         RightAlignedTextBox = 10,
-        ScaledLabelText = 11
+        ScaledLabelText = 11,
+        MapPriceText = 13
     }
 
     internal readonly record struct DeferredDrawItem(
@@ -34,7 +35,8 @@ namespace ClickIt.Shared.Rendering
         int Size,
         bool Shadow,
         RenderSection Section = RenderSection.Unknown,
-        float TextScale = 1f);
+        float TextScale = 1f,
+        bool Glow = false);
 
     /// <summary>
     /// Unified deferred draw queue: frames, lines, circles, filled discs and text, including
@@ -201,6 +203,22 @@ namespace ClickIt.Shared.Rendering
                 0, 0, color, 0, false, text, FontAlign.Left, 0, false, TextScale: textScale));
         }
 
+        internal void EnqueueCenteredTextBox(string text, Vector2 position, Color color, float textScale, bool glow = false)
+        {
+            if (string.IsNullOrEmpty(text) || !float.IsFinite(textScale) || textScale <= 0f)
+                return;
+            Add(new DeferredDrawItem(DeferredDrawKind.RightAlignedTextBox, new RectangleF(position.X, position.Y, 0f, 0f),
+                default, default, default, 0, 0, color, 0, false, text, FontAlign.Center, 0, false, TextScale: textScale, Glow: glow));
+        }
+
+        internal void EnqueueMapPriceText(string text, NumericsVector2 grid, Color color, bool glow = false)
+        {
+            if (string.IsNullOrEmpty(text) || !float.IsFinite(grid.X) || !float.IsFinite(grid.Y))
+                return;
+            Add(new DeferredDrawItem(DeferredDrawKind.MapPriceText, default, grid, default, default,
+                0, 0, color, 0, false, text, FontAlign.Center, 0, false, Glow: glow));
+        }
+
         public void Flush(Graphics graphics, Action<RenderSection, double>? recordSectionFlush = null)
         {
             if (graphics == null) return;
@@ -259,6 +277,9 @@ namespace ClickIt.Shared.Rendering
                             break;
                         case DeferredDrawKind.ScaledLabelText:
                             DrawScaledLabelText(graphics, item);
+                            break;
+                        case DeferredDrawKind.MapPriceText:
+                            DrawMapPriceText(graphics, item);
                             break;
                         case DeferredDrawKind.RightAlignedTextBox:
                             DrawRightAlignedTextBox(graphics, item);
@@ -326,8 +347,12 @@ namespace ClickIt.Shared.Rendering
         {
             using var scale = graphics.SetTextScale(item.TextScale);
             NumericsVector2 size = graphics.MeasureText(item.Text);
-            RectangleF box = GetRightAlignedTextBox(item.Rect, size);
+            RectangleF box = item.Align == FontAlign.Center
+                ? GetCenteredTextBox(new NumericsVector2(item.Rect.X, item.Rect.Y), size)
+                : GetRightAlignedTextBox(item.Rect, size);
             graphics.DrawBox(new Vector2(box.Left, box.Top), new Vector2(box.Right, box.Bottom), Color.Black);
+            if (item.Glow)
+                graphics.DrawFrame(box, Color.Gold, 1);
             // The visible glyphs sit slightly low inside the host font's measured line box.
             Vector2 position = new(box.Left + TextBoxPadding, box.Top + (box.Height - size.Y) / 2f + TextBoxOpticalOffsetY);
             graphics.DrawText(item.Text, position, item.Color, FontAlign.Left);
@@ -337,6 +362,24 @@ namespace ClickIt.Shared.Rendering
         {
             float width = textSize.X + 2f * TextBoxPadding;
             return new(label.Right - width, label.Top, width, label.Height > 0f ? label.Height : textSize.Y);
+        }
+
+        internal static RectangleF GetCenteredTextBox(NumericsVector2 position, NumericsVector2 textSize)
+        {
+            float width = textSize.X + 2f * TextBoxPadding;
+            return new(MathF.Round(position.X - width / 2f), MathF.Round(position.Y), width, textSize.Y + 2f * TextBoxPadding);
+        }
+
+        private static void DrawMapPriceText(Graphics graphics, in DeferredDrawItem item)
+        {
+            if (!HostGame.IsPoE2)
+                return;
+
+            NumericsVector2 position = graphics.GridToMap(item.A, item.A);
+            if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || position == NumericsVector2.Zero)
+                return;
+            using var clip = graphics.MapSurfaceClip();
+            DrawRightAlignedTextBox(graphics, item with { Rect = new RectangleF(position.X, position.Y + 12f, 0f, 0f) });
         }
 
         private void DrawFilledScreenDisc(Graphics graphics, NumericsVector2 center, float radius, Color color, int segments)
@@ -396,7 +439,7 @@ namespace ClickIt.Shared.Rendering
                 int frames = 0;
                 foreach (DeferredDrawItem item in _items)
                 {
-                    if (item.Kind is DeferredDrawKind.Text or DeferredDrawKind.ScaledLabelText or DeferredDrawKind.RightAlignedTextBox)
+                    if (item.Kind is DeferredDrawKind.Text or DeferredDrawKind.ScaledLabelText or DeferredDrawKind.RightAlignedTextBox or DeferredDrawKind.MapPriceText)
                         text++;
                     else if (item.Kind == DeferredDrawKind.Frame)
                         frames++;

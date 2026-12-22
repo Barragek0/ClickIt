@@ -67,6 +67,34 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ExpeditionRanking_UsesExpeditionGroupPriorityAgainstOtherCandidates()
+        {
+            var (_, interaction) = CreateEngine();
+            var priority = CreateContext(new Dictionary<string, int>
+            {
+                [MechanicIds.ExpeditionShatterRemnants] = 0,
+                [MechanicIds.LostShipment] = 1
+            }, priorityDistancePenalty: 250);
+            var context = new ClickTickContext(default, default, false, string.Empty, [], null, priority, true);
+            var candidates = new ClickCandidates(CreateLostShipmentCandidate(Vector2.One, 20f), null, null, null);
+
+            CandidateRankingEngine.ShouldPreferWalkTarget(MechanicIds.ExpeditionShatterRemnants, 200, context, candidates, interaction).Should().BeTrue();
+            CandidateRankingEngine.ShouldPreferWalkTarget(MechanicIds.ExpeditionShatterRemnants, 400, context, candidates, interaction).Should().BeFalse();
+            CandidateRankingEngine.ShouldPreferWalkTarget(MechanicIds.ExpeditionShatterRemnants, 200,
+                context, candidates, interaction, yieldToCloser: true).Should().BeFalse();
+            CandidateRankingEngine.ShouldPreferWalkTarget(MechanicIds.ExpeditionShatterRemnants, 10,
+                context, candidates, interaction, yieldToCloser: true).Should().BeTrue();
+            var expeditionLast = CreateContext(new Dictionary<string, int>
+            {
+                [MechanicIds.LostShipment] = 0,
+                [MechanicIds.ExpeditionShatterRemnants] = 1
+            }, priorityDistancePenalty: 250);
+            CandidateRankingEngine.ShouldPreferWalkTarget(MechanicIds.ExpeditionShatterRemnants, 1f,
+                context with { MechanicPriorityContext = expeditionLast }, candidates, interaction).Should().BeFalse();
+        }
+
+        [TestMethod]
         public void BuildRank_AppliesPriorityPenalty_ToWeightedDistance()
         {
             MechanicPriorityContext context = CreateContext(new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)

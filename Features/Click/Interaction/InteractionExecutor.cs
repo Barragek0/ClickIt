@@ -135,6 +135,35 @@ namespace ClickIt.Features.Click.Interaction
             return true;
         }
 
+        internal bool PerformScroll(Vector2 position, GameController gameController, int delta,
+            Func<Element?, bool> validateSettledHover, Func<bool> canDispatchScroll, Func<bool> finalDispatchCheck)
+        {
+            if (delta == 0 || IsPausedInputBlocked(gameController, false) || !canDispatchScroll())
+                return false;
+            _clickSleepStartMs = ClickPipelineTiming.ReadSleepTimeMs();
+            if (!TryPrepareClickExecution(position, null, gameController, false, false, false,
+                "scroll", "InteractionExecutor: UIHover verification failed for scroll.", false,
+                out Stopwatch timer, out SystemDrawingPoint before, validateSettledHover))
+                return false;
+            try
+            {
+                Func<bool> check = () => canDispatchScroll() && finalDispatchCheck();
+                bool sent = DispatchInput(() => Mouse.Scroll(delta), GuardPreparedCursor(check, position, before,
+                    false, false, gameController, false, requireCursorCheck: true));
+                if (sent)
+                {
+                    _performanceMonitor.MarkInterval(IntervalKind.Click);
+                    _performanceMonitor.RecordClickDispatch();
+                }
+                return sent;
+            }
+            finally
+            {
+                RestoreCursorIfLazyMode(before, gameController);
+                timer.Stop();
+            }
+        }
+
         internal bool PerformClickAndHold(
             Vector2 position,
             Element? expectedElement = null,

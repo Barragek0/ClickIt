@@ -43,6 +43,8 @@ public class Poe2ScoutPriceProviderTests
         snapshot.Rates.ExaltedPerDivine.Should().Be(100m);
         snapshot.Rates.ChaosPerDivine.Should().Be(20m);
         snapshot.Quote(MarketItemKey.Create(MarketItemKind.Essence, "Essence of Test"), 2).Should().Be(0.2m);
+        var essence = WorldItemPriceFactReader.Create("Metadata/Items/Currency/CurrencyEssenceTest", "Essence of Test", 2, true);
+        GroundItemPricePolicy.Quote(snapshot, essence!.Value).Should().Be(0.2m);
         snapshot.Quote(MarketItemKey.Create(MarketItemKind.Item, "Test Unique", "Metadata/Items/Test"), 1).Should().Be(0.5m);
         snapshot.Quote(MarketItemKey.Create(MarketItemKind.Item, "Ambiguous Unique"), 1).Should().BeNull();
         snapshot.DisplayRows.Should().Contain(row => row.Name == "Ambiguous Unique" && row.Variant == "Runic Fork"

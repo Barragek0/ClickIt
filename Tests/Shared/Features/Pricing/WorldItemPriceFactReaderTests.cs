@@ -63,6 +63,33 @@ public class WorldItemPriceFactReaderTests
     }
 
     [DataTestMethod]
+    [DataRow("Metadata/Items/Currency/Ritual/RitualPinnacleKey", "An Audience with the King", true)]
+    [DataRow("Metadata/Items/MapFragments/CurrencyBreachFragment", "Breachstone", true)]
+    [DataRow("Metadata/Items/Omens/OmenOfSanctification", "Omen of Sanctification", true)]
+    [DataRow("Metadata/Items/Heist/HeistCoin/HeistCoin1", "Rogue's Marker", false)]
+    [TestCategory("Regression")]
+    public void ExchangeStacksWithSeparatePickupCategoriesStillGetPriceFacts(string metadata, string name, bool isPoE2)
+        => WorldItemPriceFactReader.Create(metadata, name, 3, isPoE2)
+            .Should().Be(new GroundItemPriceFacts(MarketItemKey.Create(MarketItemKind.Currency, name), 3, metadata));
+
+    [DataTestMethod]
+    [DataRow("CurrencyCorruptedEssenceBreach", "Essence of the Breach")]
+    [DataRow("CurrencyLesserEssenceLife", "Lesser Essence of the Body")]
+    [TestCategory("Regression")]
+    public void PoE2GroundEssencesUseTheEncounterPriceKey(string leaf, string name)
+    {
+        string metadata = "Metadata/Items/Currency/" + leaf;
+        var key = MarketItemKey.Create(MarketItemKind.Essence, name);
+        var snapshot = new PricingSnapshot(new(PricingHost.PoE2, PricingProvider.PoeNinja, "Test"), DateTimeOffset.UtcNow,
+            new PriceRates(100m, 20m), System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(
+                new Dictionary<MarketItemKey, decimal> { [key] = 0.05m }), []);
+
+        var facts = WorldItemPriceFactReader.Create(metadata, name, 2, true);
+        facts.Should().Be(new GroundItemPriceFacts(key, 2, metadata));
+        GroundItemPricePolicy.Quote(snapshot, facts!.Value).Should().Be(0.10m);
+    }
+
+    [DataTestMethod]
     [DataRow("SkillGemUncut20", "Uncut Skill Gem", "Uncut Skill Gem (Level 20)")]
     [DataRow("ReservationGemUncut8", "Uncut Spirit Gem (Level 8)", "Uncut Spirit Gem (Level 8)")]
     [DataRow("SupportGemUncut5", "Uncut Support Gem", "Uncut Support Gem (Level 5)")]

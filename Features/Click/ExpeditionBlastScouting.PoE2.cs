@@ -1,0 +1,97 @@
+namespace ClickIt.Features.Click;
+
+// A placed blast is checked while the player is close enough for its entire radius to be streamed in.
+internal sealed class ExpeditionBlastScouting
+{
+    private const float LoadedRadius = 160f;
+    private readonly Lock _gate = new();
+    private readonly HashSet<Vector2> _checked = [];
+    private readonly Dictionary<Vector2, (long At, long Reseed)> _nearSince = [];
+    private int _area = -1;
+    private Vector2 _detonator;
+    private PricingPreferences? _preferences;
+    private PricingSnapshot? _market;
+    private float _radius;
+    private bool _sawValuable;
+
+    internal void Observe(ExpeditionPriceOverlay.RouteSite site, ExpeditionPriceOverlay.SiteFrame frame)
+    {
+        lock (_gate)
+            ObserveCore(site, frame);
+    }
+
+    private void ObserveCore(ExpeditionPriceOverlay.RouteSite site, ExpeditionPriceOverlay.SiteFrame frame)
+    {
+        if (_area != frame.Area || _detonator != site.Site.Grid || _preferences != frame.Preferences
+            || !ReferenceEquals(_market, frame.Market) || _radius != site.Range.Blast)
+        {
+            _checked.Clear();
+            _nearSince.Clear();
+            (_area, _detonator, _preferences, _market, _radius, _sawValuable) =
+                (frame.Area, site.Site.Grid, frame.Preferences, frame.Market, site.Range.Blast, false);
+        }
+        _checked.IntersectWith(site.Site.Placed);
+        foreach (Vector2 removed in _nearSince.Keys.Where(point => !site.Site.Placed.Contains(point)).ToArray())
+            _nearSince.Remove(removed);
+        decimal? threshold = PriceCurrencyMath.GoodValueThreshold(frame.Preferences.ExpeditionGoodValue, frame.Preferences, frame.Market.Rates, true);
+        if (!frame.AllTrackedRead || frame.RetainedReseed <= 0 || !threshold.HasValue || frame.Area != site.Remnants.Area
+            || frame.Preferences != site.Remnants.Preferences || !ReferenceEquals(frame.Market, site.Remnants.Market))
+        {
+            _nearSince.Clear();
+            return;
+        }
+        float radiusSquared = _radius * _radius;
+        foreach (Vector2 point in site.Site.Placed)
+        {
+            bool unselected = false;
+            foreach (var remnant in frame.Remnants)
+            {
+                if (remnant.Offer is not { } offer || offer.Price <= 0m || offer.Price < threshold.Value
+                    || !ExpeditionPriceOverlay.BelongsToSite(remnant.Grid, site.Site.Grid, site.Sites)
+                    || Vector2.DistanceSquared(point, remnant.Grid) > radiusSquared)
+                    continue;
+                _sawValuable = true;
+                unselected |= !remnant.HasSelection;
+            }
+            if (unselected)
+                _checked.Remove(point);
+            if (unselected || frame.Observer is not { } observer || !WithinLoadedRadius(point, observer, _radius))
+            {
+                _nearSince.Remove(point);
+                continue;
+            }
+            if (!_nearSince.TryGetValue(point, out var since) || frame.At < since.At || frame.RetainedReseed < since.Reseed)
+                _nearSince[point] = (frame.At, frame.RetainedReseed);
+            else if (frame.At > since.At)
+                _checked.Add(point);
+        }
+    }
+
+    internal static bool WithinLoadedRadius(Vector2 point, Vector2 observer, float blast)
+    {
+        float reach = LoadedRadius - blast;
+        return float.IsFinite(blast) && blast > 0f && float.IsFinite(reach) && reach > 0f
+            && Vector2.DistanceSquared(point, observer) <= reach * reach;
+    }
+
+    internal bool Complete(ExpeditionPriceOverlay.RouteSite site, ExpeditionPriceOverlay.SiteFrame frame)
+    {
+        lock (_gate)
+            return frame.AllTrackedRead && frame.RetainedReseed > 0 && frame.Area == _area && frame.Area == site.Remnants.Area
+                && site.Site.Grid == _detonator && frame.Preferences == _preferences && frame.Preferences == site.Remnants.Preferences
+                && ReferenceEquals(frame.Market, _market) && ReferenceEquals(frame.Market, site.Remnants.Market)
+                && site.Range.Blast == _radius && _sawValuable
+                && !site.Site.Placed.IsEmpty && site.Site.Placed.All(_checked.Contains);
+    }
+
+    internal Vector2? NextUnchecked(ExpeditionPriceOverlay.RouteSite site)
+    {
+        lock (_gate)
+        {
+            foreach (Vector2 point in site.Site.Placed)
+                if (!_checked.Contains(point))
+                    return point;
+            return null;
+        }
+    }
+}

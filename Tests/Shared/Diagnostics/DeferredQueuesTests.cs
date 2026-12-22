@@ -163,6 +163,17 @@ namespace ClickIt.Tests.Shared.Diagnostics
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void CenteredPriceBox_UsesTextWidthAndKeepsItsAnchor()
+        {
+            var box = DeferredDrawQueue.GetCenteredTextBox(new NumericsVector2(100, 40), new NumericsVector2(30, 12));
+            box.Left.Should().Be(83f);
+            box.Top.Should().Be(40f);
+            box.Width.Should().Be(34f);
+            box.Height.Should().Be(16f);
+        }
+
+        [TestMethod]
         public void DeferredDrawQueue_EnqueueText_IgnoresEmptyText()
         {
             var queue = new DeferredDrawQueue();

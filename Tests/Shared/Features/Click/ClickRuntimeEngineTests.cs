@@ -67,6 +67,36 @@ namespace ClickIt.Tests.Features.Click
             stages.Should().ContainInOrder(PerformanceMonitor.ClickContextStageIndex, PerformanceMonitor.ClickRankStageIndex);
         }
 
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void Run_RegularExecutionContinuesWhenExpeditionDoesNotHandleTheTick(bool expeditionHandled)
+        {
+            var harness = new ClickPipelineScenarioFactory.ScenarioHarness(
+                new ClickPipelineScenarioFactory.ScenarioConfig { WalkTowardOffscreenLabels = false });
+            var mechanics = new StubVisibleMechanicInteractionPort();
+            var snapshots = new List<ClickDebugSnapshot>();
+            bool called = false;
+            var engine = CreateEngine(visibleMechanics: mechanics, labelSelectionScan: harness.ScanEngine,
+                setLatestClickDebug: snapshots.Add,
+                tryRankedExpedition: (context, candidates) =>
+                {
+                    called = true;
+                    context.GroundItemsVisible.Should().BeFalse();
+                    candidates.NextLabel.Should().BeNull();
+                    mechanics.HiddenFallbackCalls.Should().Be(1);
+                    return expeditionHandled;
+                });
+
+            Drain(engine.Run());
+
+            called.Should().BeTrue();
+            snapshots.Any(snapshot => snapshot.Stage == "GroundItemsHiddenExit").Should().Be(!expeditionHandled);
+            mechanics.SettlersClicks.Should().Be(0);
+            mechanics.LostShipmentClicks.Should().Be(0);
+        }
+
         private static ClickRuntimeEngine CreateEngine(
             ClickItSettings? settings = null,
             StubVisibleMechanicInteractionPort? visibleMechanics = null,
@@ -76,7 +106,8 @@ namespace ClickIt.Tests.Features.Click
             Action<ClickAllocationBreakdown>? recordAllocationBreakdown = null,
             Action<int, long, double>? recordBreakdownStage = null,
             LabelSelectionScanEngine? labelSelectionScan = null,
-            bool groundItemsVisible = false)
+            bool groundItemsVisible = false,
+            Func<ClickTickContext, ClickCandidates, bool>? tryRankedExpedition = null)
         {
             ClickItSettings resolvedSettings = settings ?? new ClickItSettings();
             resolvedSettings.WalkTowardOffscreenLabels.Value = false;
@@ -123,7 +154,8 @@ namespace ClickIt.Tests.Features.Click
                     LabelSelectionScan: labelSelectionScan!,
                     SpecialLabelInteraction: null!,
                     LabelInteraction: ClickTestServiceFactory.CreateLabelInteractionService(),
-                    ChestLootSettlement: CreateChestLootSettlementTracker()),
+                    ChestLootSettlement: CreateChestLootSettlementTracker(),
+                    TryRankedExpedition: tryRankedExpedition),
                 Pathing: new ClickPathingDependencies(
                     PathfindingService: null!,
                     PathfindingLabelSuppression: null!,

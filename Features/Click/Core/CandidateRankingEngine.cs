@@ -93,7 +93,7 @@ namespace ClickIt.Features.Click.Core
         }
 
         internal static bool ShouldPreferWalkTarget(string mechanicId, float distance, ClickTickContext context,
-            ClickCandidates candidates, ClickLabelInteractionService labelInteraction)
+            ClickCandidates candidates, ClickLabelInteractionService labelInteraction, bool yieldToCloser = false)
         {
             var walk = new MechanicCandidateSignal(mechanicId, distance, null);
             MechanicCandidateSignal label = ReadLabelRankSignal(context, candidates);
@@ -104,7 +104,12 @@ namespace ClickIt.Features.Click.Core
                     ManualCursorSelectionMath.GetCursorDistanceSquaredToPoint(ore.ClickPosition, context.CursorAbsolute, context.WindowTopLeft))
                 : MechanicCandidateSignal.None;
             MechanicCandidateSignal currency = ReadCursedCurrencyRankSignal(context, candidates.CursedCurrency);
-            return ShouldPreferCandidate(walk, context.MechanicPriorityContext, [label, shrine, shipment, settlers, currency]);
+            ReadOnlySpan<MechanicCandidateSignal> others = [label, shrine, shipment, settlers, currency];
+            if (yieldToCloser)
+                foreach (var other in others)
+                    if (other.Exists && other.Distance <= distance)
+                        return false;
+            return ShouldPreferCandidate(walk, context.MechanicPriorityContext, others);
         }
 
         private static MechanicCandidateSignal ReadLabelRankSignal(in ClickTickContext context, in ClickCandidates candidates)

@@ -54,6 +54,18 @@ namespace ClickIt.Features.Click.Interaction
             }
         }
 
+        internal bool PerformScroll(Vector2 position, GameController controller, int delta,
+            Func<Element?, bool> validateHover, Func<bool> canDispatchScroll, Func<bool> finalDispatchCheck)
+        {
+            using (LockManager.AcquireStatic(ElementLock))
+            {
+                if (isPortalWaiting?.Invoke() == true)
+                    return false;
+                return _interactionExecutor.PerformScroll(position, controller, delta, validateHover,
+                    () => CanDispatch(controller, false, false, false, false, canDispatchScroll), finalDispatchCheck);
+            }
+        }
+
         internal bool PerformHoldClick(
             Vector2 clickPos,
             Element? expectedElement,

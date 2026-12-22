@@ -61,7 +61,7 @@ internal static class EssenceEncounterLabelReader
     {
         if (text.Length >= MaximumText)
             return null;
-        if (text.Length == 0)
+        if (!text.Contains("Essence of ", StringComparison.OrdinalIgnoreCase))
             return [];
 
         List<Row> names = [];

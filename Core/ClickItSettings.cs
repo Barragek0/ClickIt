@@ -207,6 +207,20 @@ namespace ClickIt
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickExpeditionShatterRemnants { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickExpeditionRemnants { get; set; } = new ToggleNode(HostGame.IsPoE2);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickExpeditionMostValuableRemnantOption { get; set; } = new ToggleNode(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickExpeditionPathfindToRemnants { get; set; } = new ToggleNode(HostGame.IsPoE2);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickExpeditionPlaceExplosives { get; set; } = new ToggleNode(HostGame.IsPoE2);
+#if CLICKIT_POE2
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public HotkeyNodeV2 ExpeditionPlacementKey { get; set; } = new HotkeyNodeV2(Keys.V);
+#endif
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickExpeditionDetonator { get; set; } = new ToggleNode(HostGame.IsPoE2);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickStoneAltar { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickPrecursorRelay { get; set; } = new ToggleNode(true);

@@ -32,6 +32,7 @@ namespace ClickIt.Core.Settings.Mechanics
         private static readonly HashSet<string> PoE2Only = new(StringComparer.OrdinalIgnoreCase)
         {
             MechanicIds.ExpeditionShatterRemnants,
+            MechanicIds.ExpeditionRemnants,
             MechanicIds.StoneAltar,
             MechanicIds.PrecursorRelay,
             MechanicIds.RunicSeal,
@@ -109,7 +110,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 "altars" or MechanicIds.AltarsSearingExarch or MechanicIds.AltarsEaterOfWorlds => MechanicIds.AltarsSearingExarch,
                 "miscellaneous" or MechanicIds.StoneAltar or MechanicIds.PrecursorRelay
                     or MechanicIds.RunicSeal or MechanicIds.Ballista => MechanicIds.StoneAltar,
-                "expedition" or MechanicIds.ExpeditionShatterRemnants => MechanicIds.ExpeditionShatterRemnants,
+                "expedition" or MechanicIds.ExpeditionShatterRemnants or MechanicIds.ExpeditionRemnants => MechanicIds.ExpeditionShatterRemnants,
                 MechanicIds.SetAblaze => MechanicIds.BasicChests,
                 "heist" or MechanicIds.HeistSecureLocker or MechanicIds.HeistSecureRepository
                     or MechanicIds.HeistHazards or MechanicIds.HeistDoors => MechanicIds.HeistSecureLocker,

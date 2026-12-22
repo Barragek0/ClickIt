@@ -24,6 +24,11 @@ internal sealed class GroundPriceOverlay : IOverlay
 
     public void Refresh(OverlayRefreshContext ctx)
     {
+        if (!IsEnabled(ctx.Settings))
+        {
+            _frame.Replace(null!);
+            return;
+        }
         PricingPreferences preferences = ctx.Settings.Pricing;
         PricingHost host = HostGame.IsPoE2 ? PricingHost.PoE2 : PricingHost.PoE1;
         PricingSnapshot? market = ctx.Settings.TransientState.PricingSnapshot?.Invoke().GetSelectedSnapshot(preferences, host);
@@ -38,19 +43,21 @@ internal sealed class GroundPriceOverlay : IOverlay
         for (int i = 0; i < ctx.Labels.Count; i++)
         {
             LabelOnGround label = ctx.Labels[i];
-            if (!DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item) || item == null
+            if (!DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item) || item == null)
+                continue;
+            bool worldItem = item.Type == EntityType.WorldItem;
+            if (!(worldItem ? preferences.Pickup.ShowPriceOverlay : preferences.Essence.ShowPriceOverlay)
                 || GetVisibleElement(label) is not { } element
                 || !LabelGeometry.TryGetElementRectOnScreen(element, ctx.WindowArea, out _))
                 continue;
 
-            if (item.Type == EntityType.WorldItem)
+            if (worldItem)
             {
-                if (preferences.Pickup.ShowPriceOverlay && WorldItemPriceFactReader.Read(item, HostGame.IsPoE2) is { } facts
+                if (WorldItemPriceFactReader.Read(item, HostGame.IsPoE2) is { } facts
                     && GroundItemPricePolicy.Quote(market, facts) is decimal price)
                     prices.Add(new(label, element.Address, CreatePrice(preferences, market.Rates, price, essence: false)));
             }
-            else if (preferences.Essence.ShowPriceOverlay
-                && EssenceEncounterLabelReader.ReadRows(element) is { } rows)
+            else if (EssenceEncounterLabelReader.ReadRows(element) is { } rows)
             {
                 prices.Add(CreateEssencePrices(label, element, preferences, market, rows));
             }
@@ -180,25 +187,9 @@ internal sealed class GroundPriceOverlay : IOverlay
         string text = essence ? PriceCurrencyMath.FormatEssenceAmount(value, rates, total)
             : value is decimal divines && PriceCurrencyMath.FromDivines(divines, unit, rates) is decimal priced
                 ? PriceCurrencyMath.FormatAmount(priced) : "?";
-        decimal? maximum = PriceCurrencyMath.EffectiveMaximum(unit, rates);
-        decimal? target = maximum.HasValue
-            ? PriceCurrencyMath.ToDivines(SystemMath.Min(PriceCurrencyMath.ThresholdAmount(threshold, unit), maximum.Value), unit, rates)
-            : null;
-        Color color = text != "?" && value.HasValue && target.HasValue
-            ? PriceColor(value.Value, target.Value, essence) : Color.White;
+        PricingThresholdSettings colorThreshold = essence ? preferences.EssenceGoodValue : preferences.ItemGoodValue;
+        Color color = text != "?" && value is decimal amount
+            ? PriceCurrencyMath.GoodValueColor(amount, colorThreshold, preferences, rates, HostGame.IsPoE2) : Color.White;
         return new(text, color);
-    }
-
-    internal static Color PriceColor(decimal value, decimal target, bool essence)
-    {
-        if (value >= target)
-            return essence ? Color.Red : Color.Lime;
-        if (!essence)
-            return Color.Red;
-
-        decimal progress = 1m - value / target;
-        int red = (int)(255m * SystemMath.Min(1m, 2m * (1m - progress)));
-        int green = (int)(255m * SystemMath.Min(1m, 2m * progress));
-        return HostColor.Rgba(red, green, 0);
     }
 }

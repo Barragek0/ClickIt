@@ -684,6 +684,46 @@ namespace ClickIt.UI.Settings.Panels
                 _basicChestOutlineMax.Y = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y;
                 ImGui.Indent();
                 _embeddedSettingsPanelRenderer.DrawMechanicGroupExtraSettings(groupId);
+                if (HostGame.IsPoE2 && groupId == "expedition")
+                {
+                    bool showPrices = _settings.Pricing.ExpeditionShowPriceOverlay;
+                    if (ImGui.Checkbox("Show Price Overlay##Expedition", ref showPrices))
+                        _settings.Pricing = _settings.Pricing with { ExpeditionShowPriceOverlay = showPrices };
+                    bool planRoute = _settings.Pricing.ExpeditionPlanValuableRoute;
+                    if (showPrices || planRoute)
+                    {
+                        ImGui.Indent();
+                        PricingPreferences preferences = _settings.Pricing;
+                        PricingThresholdSettings good = PricingThresholdEditor.DrawGoodValue("Good Remnant Value",
+                            preferences.ExpeditionGoodValue, preferences, _settings.UiState.ExpeditionGoodValueEdit);
+                        if (good != preferences.ExpeditionGoodValue)
+                            _settings.Pricing = preferences with { ExpeditionGoodValue = good };
+                        ImGui.Unindent();
+                    }
+                    if (ImGui.Checkbox("Plan Route through Valuable Remnants##Expedition", ref planRoute))
+                        _settings.Pricing = _settings.Pricing with { ExpeditionPlanValuableRoute = planRoute };
+                    SettingsUiRenderHelpers.DrawInlineTooltip("Show a proposed route through discovered remnants meeting Good Remnant Value. Explore the site to reveal more remnants before placing explosives.");
+                    if (planRoute)
+                    {
+                        ImGui.Indent();
+                        SettingsUiRenderHelpers.DrawToggleNodeControl("Pathfind to Remnants##Expedition", _settings.ClickExpeditionPathfindToRemnants,
+                            "While holding the click key, walk to valuable remnants covered by placed explosives when they cannot be reached directly.");
+                        SettingsUiRenderHelpers.DrawToggleNodeControl("Place Explosives##Expedition", _settings.ClickExpeditionPlaceExplosives,
+                            "While holding the click key, place the planned explosives after the game confirms each landing is valid.");
+#if CLICKIT_POE2
+                        if (_settings.ClickExpeditionPlaceExplosives.Value || _settings.ClickExpeditionDetonator.Value)
+                        {
+                            ImGui.Indent();
+                            SettingsUiRenderHelpers.DrawHotkeyNodeControl(_settings.ExpeditionPlacementKey, "Explosive Placement Key##Expedition",
+                                "Must match the game's Toggle Explosive Placement key. ClickIt uses it to enter and leave placement mode.");
+                            ImGui.Unindent();
+                        }
+#endif
+                        SettingsUiRenderHelpers.DrawToggleNodeControl("Pathfind to and Click the Detonator##Expedition", _settings.ClickExpeditionDetonator,
+                            "Return to and click the detonator while holding the click key after the planned blasts and covered valuable rewards are confirmed. Unused explosives can remain.");
+                        ImGui.Unindent();
+                    }
+                }
                 if (groupId is "simulacrum" or "blight")
                     _embeddedSettingsPanelRenderer.DrawMechanicEntrySubmenu(groupId);
                 ImGui.Unindent();
@@ -807,6 +847,11 @@ namespace ClickIt.UI.Settings.Panels
                 && entries.Any(entry => entry.Id == MechanicIds.SummoningCircles))
                 return new("summoning-circle-runes", "Runes", settings.ClickSummoningCircleRunes, true,
                     "Click runes that modify Summoning Circles, such as granting an additional use.");
+            if (groupId == "expedition" && settings.ClickExpeditionRemnants.Value
+                && entries.Any(entry => entry.Id == MechanicIds.ExpeditionRemnants))
+                return new("expedition-most-valuable-remnant-option", "Most Valuable Remnant Option",
+                    settings.ClickExpeditionMostValuableRemnantOption, true,
+                    "Select the highest-priced option in an open remnant window while the click key is held, even with Show Price Overlay off. This includes windows opened by explosives.");
             if (groupId == MechanicIds.Fates && settings.ClickFates.Value
                 && entries.Any(entry => entry.Id == MechanicIds.Fates))
                 return new("fates-recommendations", "Choose AutoAugury Recommendations", settings.ClickRecommendedFates,

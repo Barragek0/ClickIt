@@ -30,15 +30,52 @@ internal static class PricingThresholdEditor
         if (ImGui.Checkbox("Show Price Overlay", ref showOverlay))
             threshold = threshold with { ShowPriceOverlay = showOverlay };
 
+        PricingThresholdSettings good = essence ? preferences.EssenceGoodValue : preferences.ItemGoodValue;
+        if (showOverlay)
+        {
+            ImGui.Indent();
+            good = DrawGoodValue(essence ? "Good Essence Value" : "Good Item Value", good, preferences,
+                essence ? settings.UiState.EssenceGoodValueEdit : settings.UiState.ItemGoodValueEdit);
+            ImGui.Unindent();
+        }
+
         bool enabled = threshold.Enabled;
         if (ImGui.Checkbox(label, ref enabled))
             threshold = threshold with { Enabled = enabled };
 
+        threshold = DrawAmount(settings, preferences, threshold, state, tooltip, isGoodValue: false);
+        ImGui.PopID();
+
+        PricingPreferences updated = essence ? preferences with { Essence = threshold, EssenceGoodValue = good }
+            : preferences with { Pickup = threshold, ItemGoodValue = good };
+        if (updated != preferences)
+            settings.Pricing = updated;
+    }
+
+    internal static PricingThresholdSettings DrawGoodValue(string label, PricingThresholdSettings value,
+        PricingPreferences preferences, EditState state)
+    {
+        ImGui.PushID(label);
+        float labelWidth = SystemMath.Max(ImGui.CalcTextSize("Good Item Value").X,
+            SystemMath.Max(ImGui.CalcTextSize("Good Essence Value").X, ImGui.CalcTextSize("Good Remnant Value").X));
+        float amountSpacing = labelWidth - ImGui.CalcTextSize(label).X + ImGui.GetStyle().ItemSpacing.X;
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(label);
+        PricingThresholdSettings result = DrawAmount(null, preferences, value, state,
+            "Prices at or above this value are green. Prices at or below one tenth are red.", isGoodValue: true, amountSpacing: amountSpacing);
+        ImGui.PopID();
+        return result;
+    }
+
+    private static PricingThresholdSettings DrawAmount(ClickItSettings? settings, PricingPreferences preferences,
+        PricingThresholdSettings threshold, EditState state, string tooltip, bool isGoodValue, float? amountSpacing = null)
+    {
         bool isPoE2 = HostGame.IsPoE2;
         PriceCurrency unit = PriceCurrencyMath.ThresholdCurrency(threshold, preferences, isPoE2);
-        PricingSnapshot? snapshot = settings.TransientState.PricingSnapshot?.Invoke()
+        PricingSnapshot? snapshot = settings?.TransientState.PricingSnapshot?.Invoke()
             .GetSelectedSnapshot(preferences, isPoE2 ? PricingHost.PoE2 : PricingHost.PoE1);
-        decimal? maximum = PriceCurrencyMath.EffectiveMaximum(unit, snapshot?.Rates ?? default);
+        decimal? maximum = isGoodValue ? unit == PriceCurrency.Divine ? 10m : 10000000m
+            : PriceCurrencyMath.EffectiveMaximum(unit, snapshot?.Rates ?? default);
         decimal saved = PriceCurrencyMath.ThresholdAmount(threshold, unit);
         decimal effective = maximum.HasValue ? SystemMath.Min(saved, maximum.Value) : saved;
         if (!state.Editing || state.Unit != unit)
@@ -48,7 +85,10 @@ internal static class PricingThresholdEditor
             state.Editing = false;
         }
 
-        ImGui.SameLine();
+        if (amountSpacing is float spacing)
+            ImGui.SameLine(0f, spacing);
+        else
+            ImGui.SameLine();
         ImGui.BeginDisabled(!maximum.HasValue);
         ImGui.SetNextItemWidth(ImGui.CalcTextSize("000").X + 2 * ImGui.GetStyle().FramePadding.X);
         bool submitted = ImGui.InputText("##Amount", ref state.Text, 64, ImGuiInputTextFlags.EnterReturnsTrue);
@@ -86,10 +126,7 @@ internal static class PricingThresholdEditor
             ImGui.EndCombo();
         }
         SettingsUiRenderHelpers.DrawInlineTooltip(tooltip);
-        ImGui.PopID();
-
-        if (threshold != (essence ? preferences.Essence : preferences.Pickup))
-            settings.Pricing = essence ? preferences with { Essence = threshold } : preferences with { Pickup = threshold };
+        return threshold;
     }
 
     internal static bool TryParseAmount(string text, decimal? maximum, out decimal value)

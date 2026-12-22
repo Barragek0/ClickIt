@@ -206,6 +206,8 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.SummoningCircles, "Rocks", settings.ClickSummoningCircles, MechanicIds.SummoningCircles, true, Tooltip: "Click Summoning Circle rocks."),
                 new(MechanicIds.ConquerorsCorpse, "Search Corpse", settings.ClickConquerorsCorpse, "conquerors", true),
                 new(MechanicIds.ExpeditionShatterRemnants, "Shatter Remnants", settings.ClickExpeditionShatterRemnants, "expedition", true),
+                new(MechanicIds.ExpeditionRemnants, "Remnants", settings.ClickExpeditionRemnants, "expedition", false,
+                    Tooltip: "Open remnants with a priced reward while holding the click key."),
                 new(MechanicIds.StoneAltar, "Stone Altar", settings.ClickStoneAltar, "miscellaneous", true),
                 new(MechanicIds.PrecursorRelay, "Precursor Relay", settings.ClickPrecursorRelay, "miscellaneous", true, Tooltip: "Gives an Atlas point."),
                 new(MechanicIds.RunicSeal, "Runic Seal", settings.ClickRunicSeal, "miscellaneous", true),

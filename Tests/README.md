@@ -43,7 +43,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-dotnet-
 powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/invoke-dotnet-test-with-memory-guard.ps1 -ClickItHost PoE2 -Configuration Debug
 ```
 
-The normal `Test`, `Build and Test`, coverage, and CI entry points start a hidden sidecar monitor from `Tests/Scripts/memory-guard.ps1`. That sidecar watches combined `testhost*` memory, writes a temporary trip file if the threshold is exceeded, and the caller prints a memory-guard failure after `dotnet test` completes. Set `CLICKIT_TEST_MEMORY_THRESHOLD_MB` if you need to override the default `2048` MB threshold locally. This guard prevents your system from freezing in the case that a test is faulty and has a memory leak.
+The normal `Test`, `Build and Test`, coverage, and CI entry points start a hidden sidecar monitor from `Tests/Scripts/memory-guard.ps1`. It samples the runner's child `dotnet` and `testhost*` processes using a Windows process snapshot. If their combined private memory or working set exceeds the limit, it stops those processes and reports the trip to the runner. Set `CLICKIT_TEST_MEMORY_THRESHOLD_MB` to override the default `2048` MB limit locally.
 
 The **Build and Test** task in `.vscode/tasks.sample.json` builds and runs guarded tests for both hosts and verifies formatting. Copy the required DLLs into `ThirdParty/PoE1/` and `ThirdParty/PoE2/` as listed in the root README. Run **Build and Test: PoE1** or **Build and Test: PoE2** when only one host's references are available. Host-specific subfolders or a compatible flat `ThirdParty/` folder are selected automatically. Explicit package paths still take precedence. The encrypted CI bundles do not provide plaintext references to a normal checkout.
 

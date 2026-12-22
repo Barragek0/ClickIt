@@ -83,6 +83,30 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ExpeditionHandler_OnlyRunsAfterMovementAndChestSettlementGates()
+        {
+            int calls = 0;
+            bool Handle() { calls++; return true; }
+            var movement = new ClickRuntimeState { MovementSkillPostCastClickBlockUntilTimestampMs = Environment.TickCount64 + 10000 };
+            var blockedByMovement = CreateFactory(movementSkills: CreateMovementSkillCoordinator(movement), tryHandleExpedition: Handle);
+            blockedByMovement.TryCreateRegularClickContext(out _).Should().BeFalse();
+            calls.Should().Be(0);
+
+            var settings = new ClickItSettings();
+            var chest = new ChestLootSettlementState { IsWatcherActive = true, InitialDelayUntilTimestampMs = Environment.TickCount64 + 10000 };
+            var blockedByChest = CreateFactory(settings: settings,
+                chestLootSettlement: CreateChestLootSettlementTracker(settings, chest), tryHandleExpedition: Handle);
+            blockedByChest.TryCreateRegularClickContext(out var context).Should().BeTrue();
+            context.IsPostChestLootSettleBlocking.Should().BeTrue();
+            calls.Should().Be(0);
+
+            var ready = CreateFactory(tryHandleExpedition: Handle);
+            ready.TryCreateRegularClickContext(out _).Should().BeFalse();
+            calls.Should().Be(1);
+        }
+
+        [TestMethod]
         public void TryCreateRegularClickContext_CreatesContext_WithRefreshedMechanicPriorityAndChestBlockState()
         {
             var settings = new ClickItSettings();
@@ -137,7 +161,8 @@ namespace ClickIt.Tests.Features.Click
             VisibleMechanicCoordinator? visibleMechanics = null,
             MechanicPriorityContextProvider? mechanicPriorityContextProvider = null,
             Func<bool>? groundItemsVisible = null,
-            ClickDebugPublicationService? clickDebugPublisher = null)
+            ClickDebugPublicationService? clickDebugPublisher = null,
+            Func<bool>? tryHandleExpedition = null)
         {
             ClickItSettings resolvedSettings = settings ?? new ClickItSettings();
             resolvedSettings.ClickShrines.Value = false;
@@ -153,7 +178,8 @@ namespace ClickIt.Tests.Features.Click
                 visibleMechanics: visibleMechanics ?? CreateVisibleMechanicCoordinator(resolvedSettings),
                 mechanicPriorityContextProvider: mechanicPriorityContextProvider ?? new MechanicPriorityContextProvider(resolvedSettings, new FakeMechanicPrioritySnapshotProvider()),
                 groundItemsVisible: groundItemsVisible ?? (static () => false),
-                clickDebugPublisher: clickDebugPublisher ?? ClickTestDebugPublisherFactory.Create()));
+                clickDebugPublisher: clickDebugPublisher ?? ClickTestDebugPublisherFactory.Create(),
+                tryHandleExpedition: tryHandleExpedition));
         }
 
         private static MovementSkillCoordinator CreateMovementSkillCoordinator(ClickRuntimeState? runtimeState = null)

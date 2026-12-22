@@ -159,7 +159,14 @@ namespace ClickIt.Features.Click
                 performanceMonitor.RecordClickInterval, ClickAutomationSupport.DebugLog);
         }
 
-        internal void StopKeyboardMovement() => _offscreenPathing?.StopKeyboardMovement();
+        internal void StopKeyboardMovement()
+        {
+            _offscreenPathing?.StopKeyboardMovement();
+#if CLICKIT_POE2
+            if (_expeditionAimSample != 0 && !Keyboard.IsHotkeyDown(_settings.ClickLabelKey, Keyboard.IsKeyDown))
+                _expeditionAimSample = 0;
+#endif
+        }
 
         internal void CancelOffscreenPathingState()
         {
@@ -217,6 +224,27 @@ namespace ClickIt.Features.Click
                 yield break;
 
             yield return RegularClick.Run();
+        }
+
+        private bool TryHandleExpeditionUi()
+        {
+#if CLICKIT_POE2
+            return TryHandleExpeditionRemnant(allowNew: false, default, default);
+#else
+            return false;
+#endif
+        }
+
+        private bool TryHandleRankedExpedition(ClickTickContext context, ClickCandidates candidates)
+        {
+#if CLICKIT_POE2
+            ObserveExpeditionBlasts();
+            UpdateExpeditionCommitment();
+            return TryConfirmExpeditionPlacement() || TryHandleExpeditionRemnant(allowNew: true, context, candidates)
+                || TryPlaceExpeditionExplosive(context, candidates) || TryDetonateExpedition(context, candidates) || _expeditionCommitted.HasValue;
+#else
+            return false;
+#endif
         }
 
         internal void PrepareForFirstUse()

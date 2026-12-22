@@ -50,6 +50,8 @@ try {
         'Bypass',
         '-File',
         ('"{0}"' -f $guardScript),
+        '-RunnerProcessId',
+        $PID,
         '-MarkerPath',
         ('"{0}"' -f $tripPath),
         '-StopFilePath',

@@ -26,7 +26,6 @@ internal sealed class LinkAutomationService(
 
     private (bool Success, Keys Key, string Detail) ResolvePoE2Binding(object entry, int index)
     {
-#if CLICKIT_POE2
         try
         {
             if (!DynamicAccess.TryGetDynamicValue(entry, static e => e.Skill, out object? skill)
@@ -41,9 +40,6 @@ internal sealed class LinkAutomationService(
             return (true, key, $"shortcut {slot + 13}: {key}");
         }
         catch { return (false, Keys.None, "shortcuts unreadable"); }
-#else
-        return (false, Keys.None, "PoE 2 shortcuts unavailable");
-#endif
     }
 
     internal static bool TryResolvePoE2Shortcut(int mainKey, int modifier, out Keys binding)

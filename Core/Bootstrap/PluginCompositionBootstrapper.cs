@@ -82,6 +82,14 @@ namespace ClickIt.Core.Bootstrap
             CoreDomainServices core = CoreDomainAssembler.Assemble(owner, settings, gameController);
             RenderingDomainServices rendering = RenderingDomainAssembler.Assemble(owner, settings, core);
             ClickAutomationPort clickAutomationPort = ClickDomainAssembler.Assemble(owner, settings, gameController, core, rendering.AltarChoiceEvaluator);
+#if CLICKIT_POE2
+            ExpeditionPriceOverlay expedition = new();
+            clickAutomationPort.ExpeditionOverlay = expedition;
+            rendering.OverlayRenderHost.Register(expedition);
+            ExpeditionRouteOverlay expeditionRoute = new(expedition);
+            clickAutomationPort.ExpeditionRoute = expeditionRoute;
+            rendering.OverlayRenderHost.Register(expeditionRoute);
+#endif
             rendering.OverlayRenderHost.Register(RenderingDomainAssembler.CreateUltimatumOverlay(clickAutomationPort));
             rendering.InventoryFullWarningOverlay.EssenceCurrencyWarning = clickAutomationPort.GetEssenceCurrencyWarning;
             SettingsDomainServices settingsDomain = SettingsDomainAssembler.Assemble(owner);

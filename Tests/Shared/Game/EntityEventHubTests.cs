@@ -147,6 +147,54 @@ namespace ClickIt.Tests.Shared.Game
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ExpeditionRemnants_AreTrackedOnlyForPoE2AndRemovedWithTheirEntity()
+        {
+            Entity remnant = EntityProbeFactory.Create(path: "Metadata/MiscellaneousObjects/Expedition2/Expedition2Encounter");
+            var hub = EntityEventHub.Instance;
+            hub.EnsureSubscribed(ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(remnant));
+            hub.ExpeditionRemnants.Count.Should().Be(HostGame.IsPoE2 ? 1 : 0);
+            InvokeEntityCallback("OnEntityRemoved", remnant);
+            hub.ExpeditionRemnants.Count.Should().Be(0);
+            InvokeEntityCallback("OnEntityAdded", remnant);
+            hub.ExpeditionRemnants.Count.Should().Be(HostGame.IsPoE2 ? 1 : 0);
+            hub.Dispose();
+            hub.ExpeditionRemnants.Count.Should().Be(0);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ExpeditionIndicators_AreTrackedOnlyForPoE2AndRemovedWithTheirEntity()
+        {
+            Entity indicator = EntityProbeFactory.Create(path: EntityEventHub.ExpeditionPlacementIndicatorPath);
+            var hub = EntityEventHub.Instance;
+            hub.EnsureSubscribed(ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(indicator));
+            hub.ExpeditionIndicators.Count.Should().Be(HostGame.IsPoE2 ? 1 : 0);
+            InvokeEntityCallback("OnEntityRemoved", indicator);
+            hub.ExpeditionIndicators.Count.Should().Be(0);
+            InvokeEntityCallback("OnEntityAdded", indicator);
+            hub.ExpeditionIndicators.Count.Should().Be(HostGame.IsPoE2 ? 1 : 0);
+            hub.Dispose();
+            hub.ExpeditionIndicators.Count.Should().Be(0);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ExpeditionDetonators_AreTrackedOnlyForPoE2AndRemovedWithTheirEntity()
+        {
+            Entity detonator = EntityProbeFactory.Create(path: EntityEventHub.ExpeditionDetonatorPath);
+            var hub = EntityEventHub.Instance;
+            hub.EnsureSubscribed(ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(detonator));
+            hub.ExpeditionDetonators.Count.Should().Be(HostGame.IsPoE2 ? 1 : 0);
+            InvokeEntityCallback("OnEntityRemoved", detonator);
+            hub.ExpeditionDetonators.Count.Should().Be(0);
+            InvokeEntityCallback("OnEntityAdded", detonator);
+            hub.ExpeditionDetonators.Count.Should().Be(HostGame.IsPoE2 ? 1 : 0);
+            hub.Dispose();
+            hub.ExpeditionDetonators.Count.Should().Be(0);
+        }
+
+        [TestMethod]
         public void Reseed_ClassifiesAltar_IntoOffscreenStructuresOnly()
         {
             Entity altar = EntityProbeFactory.Create(path: "Metadata/Terrain/CleansingFireAltar");

@@ -17,6 +17,9 @@ namespace ClickIt.UI.Settings
         internal PricingMarket? PricingTableMarket;
         internal readonly PricingThresholdEditor.EditState PickupPriceEdit = new();
         internal readonly PricingThresholdEditor.EditState EssencePriceEdit = new();
+        internal readonly PricingThresholdEditor.EditState ItemGoodValueEdit = new();
+        internal readonly PricingThresholdEditor.EditState EssenceGoodValueEdit = new();
+        internal readonly PricingThresholdEditor.EditState ExpeditionGoodValueEdit = new();
         internal string MechanicsSearchFilter = string.Empty;
         internal string BasicChestSearchFilter = string.Empty;
         internal string LeagueChestSearchFilter = string.Empty;

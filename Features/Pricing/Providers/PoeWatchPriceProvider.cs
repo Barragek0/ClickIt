@@ -92,6 +92,7 @@ internal sealed class PoeWatchPriceProvider(PriceFeedHttpClient client, TimeProv
         var prices = snapshot.Prices.ToDictionary(pair => pair.Key, pair => pair.Value);
         var compactPrices = new Dictionary<MarketItemKey, decimal>();
         var ambiguous = new HashSet<MarketItemKey>();
+        var essenceNames = new HashSet<string>(ClickItSettings.EssenceAllTableNames, StringComparer.OrdinalIgnoreCase);
         var displayRows = snapshot.DisplayRows.ToBuilder();
         foreach (JToken row in rows)
         {
@@ -112,7 +113,7 @@ internal sealed class PoeWatchPriceProvider(PriceFeedHttpClient client, TimeProv
             if (string.IsNullOrWhiteSpace(name) || !string.Equals(group, "stackable", StringComparison.OrdinalIgnoreCase) ||
                 (bool?)row["lowConfidence"] != false || mean is not > 0 || snapshot.Rates.ChaosPerDivine is not > 0)
                 continue;
-            MarketItemKey key = MarketItemKey.Create(MarketItemKind.Currency, name);
+            MarketItemKey key = MarketItemKey.Create(essenceNames.Contains(name) ? MarketItemKind.Essence : MarketItemKind.Currency, name);
             decimal normalized = mean.Value / snapshot.Rates.ChaosPerDivine.Value;
             if (normalized > 0 && !ambiguous.Contains(key))
             {

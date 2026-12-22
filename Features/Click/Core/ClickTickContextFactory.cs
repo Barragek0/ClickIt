@@ -15,7 +15,8 @@ namespace ClickIt.Features.Click.Core
         IVisibleMechanicQueryPort visibleMechanics,
         MechanicPriorityContextProvider mechanicPriorityContextProvider,
         Func<bool> groundItemsVisible,
-        ClickDebugPublicationService clickDebugPublisher)
+        ClickDebugPublicationService clickDebugPublisher,
+        Func<bool>? tryHandleExpedition = null)
     {
         public Func<RectangleF> GetWindowRectangle { get; } = getWindowRectangle;
         public Func<Vector2> GetCursorAbsolutePosition { get; } = getCursorAbsolutePosition;
@@ -28,6 +29,7 @@ namespace ClickIt.Features.Click.Core
         public MechanicPriorityContextProvider MechanicPriorityContextProvider { get; } = mechanicPriorityContextProvider;
         public Func<bool> GroundItemsVisible { get; } = groundItemsVisible;
         public ClickDebugPublicationService ClickDebugPublisher { get; } = clickDebugPublisher;
+        public Func<bool>? TryHandleExpedition { get; } = tryHandleExpedition;
     }
 
     internal sealed class ClickTickContextFactory(ClickTickContextFactoryDependencies dependencies)
@@ -71,6 +73,11 @@ namespace ClickIt.Features.Click.Core
             IReadOnlyList<LabelOnGround>? allLabels = _dependencies.GetLabelsForRegularSelection();
             long labelsDone = captureTiming ? Stopwatch.GetTimestamp() : 0;
             if (_dependencies.ChestLootSettlement.TryHandlePendingChestOpenConfirmation(windowTopLeft, allLabels))
+            {
+                context = default;
+                return false;
+            }
+            if (!chestLootSettlementBlockState.IsBlocking && _dependencies.TryHandleExpedition?.Invoke() == true)
             {
                 context = default;
                 return false;

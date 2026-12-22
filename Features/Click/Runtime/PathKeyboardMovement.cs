@@ -10,7 +10,9 @@ namespace ClickIt.Features.Click.Runtime
         internal static PathMovementMode ReadBindings(GameController controller, out MovementBindings bindings)
         {
             bindings = default;
-#if CLICKIT_POE2
+            if (!HostGame.IsPoE2)
+                return PathMovementMode.Click;
+
             try
             {
                 var shortcuts = controller.IngameState?.ShortcutSettings?.Shortcuts;
@@ -29,9 +31,6 @@ namespace ClickIt.Features.Click.Runtime
             {
                 return PathMovementMode.Unreadable;
             }
-#else
-            return PathMovementMode.Click;
-#endif
         }
 
         internal static PathMovementMode ResolveBindings(IReadOnlyList<MovementShortcut> shortcuts, out MovementBindings bindings)
@@ -105,12 +104,13 @@ namespace ClickIt.Features.Click.Runtime
         private ThreadingTimer? _watchdog;
         private long _lastUpdate;
         private long _revision;
+        private Func<bool>? _movementGuard;
         private const int WatchdogIntervalMs = 50;
         private const int StalePathMs = 1500;
 
         internal long Revision { get { lock (_gate) return _revision; } }
 
-        internal bool Update(MovementShortcut first, MovementShortcut? second, long? expectedRevision = null)
+        internal bool Update(MovementShortcut first, MovementShortcut? second, long? expectedRevision = null, Func<bool>? movementGuard = null)
         {
             lock (_gate)
             {
@@ -152,6 +152,7 @@ namespace ClickIt.Features.Click.Runtime
                     throw;
                 }
                 _lastUpdate = Environment.TickCount64;
+                _movementGuard = movementGuard;
                 _revision++;
                 _watchdog ??= new ThreadingTimer(CheckSafety, null, Timeout.Infinite, Timeout.Infinite);
                 _watchdog.Change(WatchdogIntervalMs, WatchdogIntervalMs);
@@ -177,7 +178,7 @@ namespace ClickIt.Features.Click.Runtime
             lock (_gate)
             {
                 bool safe;
-                try { safe = mayContinue(); }
+                try { safe = mayContinue() && _movementGuard?.Invoke() != false; }
                 catch { safe = false; }
                 if (!safe || Environment.TickCount64 - _lastUpdate >= StalePathMs)
                     ReleaseCore();
@@ -190,6 +191,7 @@ namespace ClickIt.Features.Click.Runtime
             for (int i = _held.Count - 1; i >= 0; i--)
                 keyUp(_held[i]);
             _held.Clear();
+            _movementGuard = null;
             _watchdog?.Change(Timeout.Infinite, Timeout.Infinite);
         }
     }

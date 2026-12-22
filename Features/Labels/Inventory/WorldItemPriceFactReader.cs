@@ -8,7 +8,8 @@ internal static class WorldItemPriceFactReader
     private static readonly ItemCategoryDefinition[] StackableCategories = ItemCategoryCatalog.All
         .Where(category => category.Id is "currency" or "divination-cards" or "fossils" or "resonators"
             or "tattoos" or "runegrafts" or "scarabs" or "runes" or "soul-cores" or "idols" or "abyssal-eyes"
-            or "augment-shards" or "catalysts" or "abyssal-bones" or "expedition-materials" or "liquid-emotions")
+            or "augment-shards" or "catalysts" or "abyssal-bones" or "expedition-materials" or "liquid-emotions"
+            or "map-fragments" or "breachstones" or "omens" or "rogue-markers")
         .ToArray();
 
     public static GroundItemPriceFacts? Read(Entity worldItem, bool isPoE2)
@@ -62,10 +63,11 @@ internal static class WorldItemPriceFactReader
             return null;
         if (isPoE2 && CreateUncutGem(metadata, name, quantity) is { } gem)
             return gem;
-        bool essenceMetadata = isPoE2
+        bool isEssence = isPoE2
             ? ItemCategoryCatalog.TryGet("essences", out ItemCategoryDefinition essenceCategory) && Matches(essenceCategory, metadata, name, true)
-            : metadata.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase);
-        if (essenceMetadata && ClickItSettings.GetEssenceTableNames(isPoE2).Contains(name, StringComparer.OrdinalIgnoreCase))
+            : metadata.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase)
+                && ClickItSettings.EssenceAllTableNames.Contains(name, StringComparer.OrdinalIgnoreCase);
+        if (isEssence)
             return new(MarketItemKey.Create(MarketItemKind.Essence, name), quantity, metadata);
         foreach (ItemCategoryDefinition category in StackableCategories)
         {

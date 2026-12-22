@@ -144,6 +144,7 @@ namespace ClickIt.Features.Mechanics
         public const string BreachHands = "breach-hands";
         public const string ExpeditionChests = "expedition-chests";
         public const string ExpeditionShatterRemnants = "expedition-shatter-remnants";
+        public const string ExpeditionRemnants = "expedition-remnants";
         public const string ExpeditionEncounterPath = "Expedition2/Expedition2Encounter";
         public const string StoneAltar = "stone-altar";
         public const string StoneAltarPath = "Maps/Augury/Objects/DoorLever";

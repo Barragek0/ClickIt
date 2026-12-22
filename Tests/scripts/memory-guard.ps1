@@ -1,15 +1,16 @@
 <#
-Runs as a hidden sidecar monitor for native and dotnet-hosted VSTest processes.
+Runs as a hidden sidecar monitor for the guarded runner's native and dotnet-hosted test processes.
 Signals readiness after the first successful memory sample.
 
 Usage:
-    pwsh -NoProfile -ExecutionPolicy Bypass -File ./Tests/Scripts/memory-guard.ps1 \
-        -MarkerPath 'Tests/TestResults/memory-guard/trip.json' \
-        -StopFilePath 'Tests/TestResults/memory-guard/stop.signal'
+    Started by invoke-dotnet-test-with-memory-guard.ps1.
 #>
 
 [CmdletBinding()]
 param(
+    [Parameter(Mandatory)]
+    [ValidateRange(1, 2147483647)]
+    [int] $RunnerProcessId,
     [string] $MarkerPath = '',
     [string] $StopFilePath = '',
     [string] $ReadyFilePath = '',
@@ -69,33 +70,80 @@ if (-not [string]::IsNullOrWhiteSpace($stopDirectory)) {
 
 Remove-Item $MarkerPath, $StopFilePath -Force -ErrorAction SilentlyContinue
 
-function Get-TestHostProcesses([bool] $verifyManagedHostDiscovery) {
-    $nativeHosts = @(Get-Process -Name 'testhost*' -ErrorAction SilentlyContinue)
-    $dotnetProcesses = @(Get-Process -Name 'dotnet' -ErrorAction SilentlyContinue)
-    $managedHostIds = [System.Collections.Generic.HashSet[int]]::new()
-    if ($verifyManagedHostDiscovery -or $dotnetProcesses.Count -gt 0) {
-        foreach ($processInfo in (Get-CimInstance -ClassName Win32_Process -Filter "Name = 'dotnet.exe'" -Property ProcessId, CommandLine)) {
-            if ($processInfo.CommandLine -match '(?:^|[\\/"\s])testhost\.dll(?=$|["\s])') {
-                [void]$managedHostIds.Add([int]$processInfo.ProcessId)
-            }
-        }
+# Take one native process snapshot per sample. WMI can hang before the guard reports readiness.
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
+public static class ClickItTestProcesses
+{
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct Entry
+    {
+        public uint Size, Usage, Id;
+        public UIntPtr HeapId;
+        public uint ModuleId, Threads, ParentId;
+        public int Priority;
+        public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string Name;
     }
 
-    $nativeHosts
-    foreach ($process in $dotnetProcesses) {
-        if ($managedHostIds.Contains($process.Id)) {
-            $process
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern SafeFileHandle CreateToolhelp32Snapshot(uint flags, uint processId);
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool Process32First(SafeFileHandle snapshot, ref Entry entry);
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool Process32Next(SafeFileHandle snapshot, ref Entry entry);
+
+    public static int[] Read(int runnerId)
+    {
+        var entries = new Dictionary<uint, Entry>();
+        using (var snapshot = CreateToolhelp32Snapshot(2, 0))
+        {
+            var entry = new Entry { Size = (uint)Marshal.SizeOf(typeof(Entry)) };
+            if (snapshot.IsInvalid || !Process32First(snapshot, ref entry))
+                throw new Win32Exception();
+            do { entries[entry.Id] = entry; }
+            while (Process32Next(snapshot, ref entry));
+            if (Marshal.GetLastWin32Error() != 18)
+                throw new Win32Exception();
         }
+
+        var found = new List<int>();
+        foreach (var entry in entries.Values)
+        {
+            if (!entry.Name.Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase)
+                && !entry.Name.StartsWith("testhost", StringComparison.OrdinalIgnoreCase))
+                continue;
+            var parent = entry;
+            for (int depth = 0; depth < entries.Count && parent.ParentId != 0; depth++)
+            {
+                if (parent.ParentId == runnerId)
+                {
+                    found.Add((int)entry.Id);
+                    break;
+                }
+                if (!entries.TryGetValue(parent.ParentId, out parent))
+                    break;
+            }
+        }
+        return found.ToArray();
     }
 }
+'@
 
 $maxPrivateBytes = 0L
 $maxWorkingBytes = 0L
 $tripWritten = $false
 $firstSample = $true
 
-while (-not (Test-Path $StopFilePath)) {
-    [System.Diagnostics.Process[]]$testHosts = @(Get-TestHostProcesses $firstSample)
+while (-not (Test-Path -LiteralPath $StopFilePath)) {
+    $testHostIds = [ClickItTestProcesses]::Read($RunnerProcessId)
+    $testHosts = @(if ($testHostIds.Length -gt 0) { Get-Process -Id $testHostIds -ErrorAction SilentlyContinue })
     $combinedPrivateBytes = 0L
     $combinedWorkingBytes = 0L
 
@@ -159,7 +207,7 @@ while (-not (Test-Path $StopFilePath)) {
 
         foreach ($testHost in @($testHosts | Sort-Object PrivateMemorySize64 -Descending)) {
             try {
-                Stop-Process -Id $testHost.Id -Force -ErrorAction SilentlyContinue
+                Stop-Process -InputObject $testHost -Force -ErrorAction SilentlyContinue
             }
             catch {
             }

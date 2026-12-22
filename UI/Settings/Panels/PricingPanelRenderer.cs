@@ -132,13 +132,9 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
         float outerWidth = SystemMath.Min(contentWidth + style.ScrollbarSize, SystemMath.Max(1, ImGui.GetContentRegionAvail().X));
         ImGuiTableFlags flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersOuter | ImGuiTableFlags.BordersInnerV |
             ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.ScrollX | ImGuiTableFlags.ScrollY;
-        ImGui.PushStyleColor(ImGuiCol.TableHeaderBg, new Vector4(.16f, .25f, .34f, 1f));
-        ImGui.PushStyleColor(ImGuiCol.TableRowBgAlt, new Vector4(.30f, .44f, .58f, .13f));
         if (!ImGui.BeginTable("PricingMarketTable", 3, flags, new NumericsVector2(outerWidth, TableHeight()), contentWidth))
-        {
-            ImGui.PopStyleColor(2);
             return;
-        }
+
         ImGui.TableSetupColumn("Item", ImGuiTableColumnFlags.WidthFixed, widths.X);
         ImGui.TableSetupColumn("Category", ImGuiTableColumnFlags.WidthFixed, widths.Y);
         ImGui.TableSetupColumn("Price", ImGuiTableColumnFlags.WidthFixed, widths.Z);
@@ -162,7 +158,6 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
         {
             clipper.Destroy();
             ImGui.EndTable();
-            ImGui.PopStyleColor(2);
         }
     }
 
@@ -212,11 +207,8 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
     {
         ImGui.TableNextColumn();
         string indicator = state.PricingSort == sort ? state.PricingSortDescending ? " v" : " ^" : "";
-        ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0, 0, 0, 0));
-        ImGui.PushStyleColor(ImGuiCol.Text, Accent);
-        bool clicked = ImGui.Button($"{label}{indicator}###PricingSort{sort}");
-        ImGui.PopStyleColor(2);
-        if (!clicked)
+        ImGui.TableHeader($"{label}{indicator}###PricingSort{sort}");
+        if (!ImGui.IsItemClicked())
             return false;
         state.PricingSortDescending = state.PricingSort == sort && !state.PricingSortDescending;
         state.PricingSort = sort;

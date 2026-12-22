@@ -7,15 +7,43 @@ public class PriceCurrencyMathTests
 {
     [TestMethod]
     [TestCategory("Regression")]
-    public void OverlayColorsFollowPickupMinimumAndCorruptionCeiling()
+    public void GoodValueColorsUseVibrantGradientWithClampedEndpoints()
     {
-        GroundPriceOverlay.PriceColor(0.87m, 1m, essence: false).Should().Be(Color.Red);
-        GroundPriceOverlay.PriceColor(1m, 1m, essence: false).Should().Be(Color.Lime);
-        GroundPriceOverlay.PriceColor(1.25m, 1m, essence: false).Should().Be(Color.Lime);
-        GroundPriceOverlay.PriceColor(1m, 1m, essence: true).G.Should().Be(0);
-        GroundPriceOverlay.PriceColor(0.1m, 1m, essence: true).G.Should().Be(255);
-        GroundPriceOverlay.PriceColor(0.5m, 1m, essence: true).R.Should().Be(255);
-        GroundPriceOverlay.PriceColor(0.5m, 1m, essence: true).G.Should().Be(255);
+        var preferences = new PricingPreferences();
+        var rates = new PriceRates(100m, 100m);
+        var good = new PricingThresholdSettings { Unit = "chaos", ChaosAmount = 1m };
+        PriceCurrencyMath.GoodValueColor(0.001m, good, preferences, rates, true).Should().Be(HostColor.Rgba(255, 72, 72));
+        PriceCurrencyMath.GoodValueColor(0.0055m, good, preferences, rates, true).Should().Be(HostColor.Rgba(255, 196, 54));
+        PriceCurrencyMath.GoodValueColor(0.01m, good, preferences, rates, true).Should().Be(HostColor.Rgba(88, 255, 122));
+        PriceCurrencyMath.GoodValueColor(0.02m, good, preferences, rates, true).Should().Be(HostColor.Rgba(88, 255, 122));
+        PriceCurrencyMath.GoodValueColor(0.01m, good, preferences, default, true).Should().Be(Color.White);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void GoodValueUsesItsOwnCurrencyAndDoesNotDependOnCorruptionOrPickupLimits()
+    {
+        var preferences = new PricingPreferences { Essence = new() { Enabled = true, Unit = "divine", DivineAmount = 5m } };
+        var good = new PricingThresholdSettings { Unit = "exalted", ExaltedAmount = 2m };
+        var rates = new PriceRates(100m, 20m);
+        Color color = PriceCurrencyMath.GoodValueColor(0.02m, good, preferences, rates, true);
+        color.Should().Be(HostColor.Rgba(88, 255, 122));
+        PriceCurrencyMath.GoodValueColor(0.02m, good, preferences with { Essence = new() { Enabled = false } }, rates, true).Should().Be(color);
+        PriceCurrencyMath.GoodValueColor(0.002m, good, preferences, rates, true).Should().Be(HostColor.Rgba(255, 72, 72));
+    }
+
+    [TestMethod]
+    [TestCategory("Boundary")]
+    public void GoodValueThresholdConvertsTheSelectedCurrencyAndRequiresItsRate()
+    {
+        var preferences = new PricingPreferences { PoE2Structure = "chaos-divine" };
+        var rates = new PriceRates(100m, 20m);
+        var threshold = new PricingThresholdSettings { Unit = "chaos", ChaosAmount = 1m, ExaltedAmount = 2m, DivineAmount = 3m };
+
+        PriceCurrencyMath.GoodValueThreshold(threshold, preferences, rates, true).Should().Be(0.05m);
+        PriceCurrencyMath.GoodValueThreshold(threshold with { Unit = "exalted" }, preferences, rates, true).Should().Be(0.02m);
+        PriceCurrencyMath.GoodValueThreshold(threshold with { Unit = "divine" }, preferences, default, true).Should().Be(3m);
+        PriceCurrencyMath.GoodValueThreshold(threshold, preferences, default, true).Should().BeNull();
     }
 
     [DataTestMethod]

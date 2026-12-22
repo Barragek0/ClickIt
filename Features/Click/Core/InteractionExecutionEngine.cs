@@ -17,6 +17,9 @@ namespace ClickIt.Features.Click.Core
                     if (TryHandleBlightBlocking(context))
                         return StopExecution();
 
+                if (!context.IsPostChestLootSettleBlocking && _dependencies.Selection.TryRankedExpedition?.Invoke(context, candidates) == true)
+                    return StopExecution();
+
                 var settings = _dependencies.Policy.Settings;
                 if (settings.WalkTowardOffscreenLabels.Value
                     && settings.PrioritizeOnscreenClickableMechanicsOverPathfinding?.Value != true

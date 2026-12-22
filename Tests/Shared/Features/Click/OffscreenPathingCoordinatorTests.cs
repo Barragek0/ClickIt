@@ -42,6 +42,18 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [TestCategory("Boundary")]
+        public void GuardedPositionWalkRejectsInvalidCoordinatesAndWithdrawnTarget()
+        {
+            var settings = new ClickItSettings();
+            settings.Enable.Value = true;
+            var coordinator = CreateCoordinator(new ClickRuntimeState(), settings: settings);
+
+            coordinator.TryWalkTowardGuardedPosition(new NumericsVector2(float.NaN, 5), () => true).Should().BeFalse();
+            coordinator.TryWalkTowardGuardedPosition(new NumericsVector2(5, 5), () => false).Should().BeFalse();
+        }
+
+        [TestMethod]
         public void TryWalkTowardOffscreenTarget_ReturnsFalse_WhenOnscreenMechanicBlockerWins()
         {
             var settings = new ClickItSettings
@@ -959,9 +971,10 @@ namespace ClickIt.Tests.Features.Click
 
         [DataTestMethod]
         [TestCategory("Regression")]
-        [DataRow(false)]
-        [DataRow(true)]
-        public void OffscreenWalk_SendsDesktopInputAndClientSafetyPoint(bool stickyOutsideRadius)
+        [DataRow(false, false)]
+        [DataRow(true, false)]
+        [DataRow(false, true)]
+        public void OffscreenWalk_SendsDesktopInputAndClientSafetyPoint(bool stickyOutsideRadius, bool guarded)
         {
             ClickItSettings settings = new()
             {
@@ -1039,6 +1052,7 @@ namespace ClickIt.Tests.Features.Click
                     ProjectWorldToScreen = true
                 }));
 
+            bool allowMovement = true;
             bool walked;
             if (stickyOutsideRadius)
             {
@@ -1047,7 +1061,7 @@ namespace ClickIt.Tests.Features.Click
                     [OffscreenStickyTargetGraphShaper.CreateVisibleLabel(preferredTarget)]);
             }
             else
-                walked = coordinator.TryWalkTowardOffscreenTarget(preferredTarget);
+                walked = coordinator.TryWalkTowardOffscreenTarget(preferredTarget, targetGuard: guarded ? () => allowMovement : null);
 
             walked.Should().BeTrue();
             heldTelemetry.Should().ContainSingle().Which.Should().Contain("Offscreen traversal click succeeded: Metadata/Monsters/PublicTraversalSuccess");
@@ -1057,11 +1071,17 @@ namespace ClickIt.Tests.Features.Click
             snapshot.Stage.Should().Be("Clicked");
             snapshot.TargetPath.Should().Be("Metadata/Monsters/PublicTraversalSuccess");
             snapshot.MovementSkillDebug.Should().Contain("no fresh path available");
-            runtimeState.StickyOffscreenTargetAddress.Should().Be(64);
+            runtimeState.StickyOffscreenTargetAddress.Should().Be(guarded ? 0 : 64);
             walkRequest.Should().NotBeNull();
             walkRequest!.Value.Interval.Should().Be(IntervalKind.Walk);
             walkRequest!.Value.ClientClickPosition.Should().NotBeNull();
             walkRequest.Value.ClickPosition.Should().Be(walkRequest.Value.ClientClickPosition!.Value + new Vector2(100f, 200f));
+            if (guarded)
+            {
+                walkRequest.Value.CanDispatchClick!.Invoke().Should().BeTrue();
+                allowMovement = false;
+                walkRequest.Value.CanDispatchClick!.Invoke().Should().BeFalse();
+            }
         }
 
 
@@ -1590,7 +1610,7 @@ namespace ClickIt.Tests.Features.Click
 
         private static bool InvokeTryStartTraversal(OffscreenPathingCoordinator coordinator, Entity preferredTarget, out object? context)
         {
-            object?[] args = [preferredTarget, null, null];
+            object?[] args = [preferredTarget, null, null, true];
             MethodInfo method = typeof(OffscreenPathingCoordinator).GetMethod("TryStartTraversal", BindingFlags.Instance | BindingFlags.NonPublic)
                 ?? throw new InvalidOperationException("TryStartTraversal method was not found.");
 

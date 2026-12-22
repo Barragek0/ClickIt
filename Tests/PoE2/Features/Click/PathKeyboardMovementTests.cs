@@ -33,6 +33,20 @@ public sealed class PathKeyboardMovementTests
     }
 
     [TestMethod]
+    [TestCategory("Regression")]
+    public void HeldKeys_ReleaseWhenTargetGuardChangesWithoutAnotherPathUpdate()
+    {
+        using var released = new ManualResetEventSlim();
+        bool targetValid = true;
+        var held = new HeldPathKeys(_ => false, _ => { }, _ => released.Set(), () => true);
+        held.Update(new MovementShortcut(0, Keys.W, Keys.None), null,
+            movementGuard: () => Volatile.Read(ref targetValid)).Should().BeTrue();
+        Volatile.Write(ref targetValid, false);
+        released.Wait(TimeSpan.FromSeconds(3)).Should().BeTrue();
+        held.Stop();
+    }
+
+    [TestMethod]
     [TestCategory("Boundary")]
     public void HeldKeys_DoNotReleaseKeysAlreadyHeldByPlayer()
     {

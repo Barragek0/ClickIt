@@ -20,7 +20,9 @@ internal static class PoeWatchExchangeParser
         if (chaosPerDivine is not > 0 && exaltedPerDivine is not > 0)
             throw new InvalidDataException("No usable poe.watch Divine reference.");
 
-        var essenceNames = new HashSet<string>(ClickItSettings.GetEssenceTableNames(market.Host == PricingHost.PoE2), StringComparer.OrdinalIgnoreCase);
+        bool isPoE2 = market.Host == PricingHost.PoE2;
+        var essenceNames = new HashSet<string>(isPoE2 ? ClickItSettings.PoE2EssenceAllNames : ClickItSettings.EssenceAllTableNames,
+            StringComparer.OrdinalIgnoreCase);
         var prices = new Dictionary<MarketItemKey, decimal>();
         var displayRows = new List<PricingDisplayRow>();
         foreach (JToken item in items)
@@ -28,7 +30,8 @@ internal static class PoeWatchExchangeParser
             string? name = (string?)item["name"];
             if (string.IsNullOrWhiteSpace(name))
                 continue;
-            MarketItemKind kind = essenceNames.Contains(name) ? MarketItemKind.Essence : MarketItemKind.Currency;
+            MarketItemKind kind = essenceNames.Contains(name) || isPoE2 && name.StartsWith("Essence of ", StringComparison.OrdinalIgnoreCase)
+                ? MarketItemKind.Essence : MarketItemKind.Currency;
             decimal? price = string.Equals(name, "Divine Orb", StringComparison.OrdinalIgnoreCase) ? 1m
                 : string.Equals(name, "Chaos Orb", StringComparison.OrdinalIgnoreCase) ? Inverse(chaosPerDivine)
                 : string.Equals(name, "Exalted Orb", StringComparison.OrdinalIgnoreCase) ? Inverse(exaltedPerDivine)
