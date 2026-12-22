@@ -18,7 +18,7 @@ namespace ClickIt.Tests.Core.Settings.Normalization
             settings.Pricing.Pickup.Enabled.Should().BeFalse();
             settings.Pricing.Pickup.Unit.Should().Be("exalted");
             settings.Pricing.Pickup.ExaltedAmount.Should().Be(1m);
-            settings.Pricing.Pickup.ShowPriceOverlay.Should().Be(HostGame.IsPoE2);
+            settings.Pricing.Pickup.ShowPriceOverlay.Should().BeFalse();
             settings.Pricing.Essence.Enabled.Should().Be(!HostGame.IsPoE2);
             settings.Pricing.Essence.ShowPriceOverlay.Should().Be(HostGame.IsPoE2);
             settings.Pricing.Essence.Unit.Should().Be("chaos");
@@ -45,7 +45,7 @@ namespace ClickIt.Tests.Core.Settings.Normalization
                 ExpeditionGoodValue = new PricingThresholdSettings { Unit = "chaos", ChaosAmount = 2.5m },
                 EssenceGoodValue = new PricingThresholdSettings { Unit = "divine", DivineAmount = 3m },
                 ItemGoodValue = new PricingThresholdSettings { Unit = "exalted", ExaltedAmount = 4m },
-                Pickup = new PricingThresholdSettings { Enabled = true, Unit = "chaos", ChaosAmount = 7m, ExaltedAmount = 50m },
+                Pickup = new PricingThresholdSettings { Enabled = true, ShowPriceOverlay = true, Unit = "chaos", ChaosAmount = 7m, ExaltedAmount = 50m },
                 Essence = new PricingThresholdSettings { Unit = "exalted", DivineAmount = 20m }
             };
             var restored = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(settings))!;
@@ -64,6 +64,7 @@ namespace ClickIt.Tests.Core.Settings.Normalization
             restored.Pricing.Pickup.ExaltedAmount.Should().Be(50m);
             restored.Pricing.Pickup.Unit.Should().Be("chaos");
             restored.Pricing.Pickup.Enabled.Should().BeTrue();
+            restored.Pricing.Pickup.ShowPriceOverlay.Should().BeTrue();
             restored.Pricing.Essence.Unit.Should().Be("exalted");
             restored.Pricing.Essence.Enabled.Should().BeFalse();
             restored.Pricing.Essence.DivineAmount.Should().Be(10m);

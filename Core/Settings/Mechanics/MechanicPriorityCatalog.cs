@@ -35,6 +35,7 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.ExpeditionRemnants,
             MechanicIds.StoneAltar,
             MechanicIds.PrecursorRelay,
+            MechanicIds.PrecursorBeacon,
             MechanicIds.RunicSeal,
             MechanicIds.Ballista,
             MechanicIds.SummoningCircles,
@@ -109,7 +110,7 @@ namespace ClickIt.Core.Settings.Mechanics
                     or MechanicIds.DelveCrawler => MechanicIds.DelveSulphiteVeins,
                 "altars" or MechanicIds.AltarsSearingExarch or MechanicIds.AltarsEaterOfWorlds => MechanicIds.AltarsSearingExarch,
                 "miscellaneous" or MechanicIds.StoneAltar or MechanicIds.PrecursorRelay
-                    or MechanicIds.RunicSeal or MechanicIds.Ballista => MechanicIds.StoneAltar,
+                    or MechanicIds.PrecursorBeacon or MechanicIds.RunicSeal or MechanicIds.Ballista => MechanicIds.StoneAltar,
                 "expedition" or MechanicIds.ExpeditionShatterRemnants or MechanicIds.ExpeditionRemnants => MechanicIds.ExpeditionShatterRemnants,
                 MechanicIds.SetAblaze => MechanicIds.BasicChests,
                 "heist" or MechanicIds.HeistSecureLocker or MechanicIds.HeistSecureRepository

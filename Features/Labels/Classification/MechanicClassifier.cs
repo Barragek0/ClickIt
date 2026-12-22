@@ -265,6 +265,10 @@ namespace ClickIt.Features.Labels.Classification
                 return settings.ClickPrecursorRelay ? MechanicIds.PrecursorRelay : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.Contains(MechanicIds.PrecursorBeaconPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickPrecursorBeacon ? MechanicIds.PrecursorBeacon : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && path.Contains(MechanicIds.RunicSealPath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickRunicSeal ? MechanicIds.RunicSeal : null;
 

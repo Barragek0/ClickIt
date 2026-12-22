@@ -102,6 +102,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickExpeditionShatterRemnants = HostGame.IsPoE2 && _settings.ClickExpeditionShatterRemnants.Value,
                 ClickStoneAltar = HostGame.IsPoE2 && _settings.ClickStoneAltar.Value,
                 ClickPrecursorRelay = HostGame.IsPoE2 && _settings.ClickPrecursorRelay.Value,
+                ClickPrecursorBeacon = HostGame.IsPoE2 && _settings.ClickPrecursorBeacon.Value,
                 ClickRunicSeal = HostGame.IsPoE2 && _settings.ClickRunicSeal.Value,
                 ClickBallista = HostGame.IsPoE2 && _settings.ClickBallista.Value,
                 ClickTheBeastLoot = HostGame.IsPoE2 && _settings.ClickTheBeastLoot.Value,

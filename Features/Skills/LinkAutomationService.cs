@@ -59,6 +59,7 @@ internal sealed class LinkAutomationService(
 
     internal void Update()
     {
+        const string battlePaused = "Paused while the Conquerors Battle window is visible";
         string linkName = _destructive ? "Destructive Link" : HostGame.IsPoE2 ? "Holyflame Link" : "Flame Link";
         bool castOnMercenaries = (_destructive ? _settings.CastDestructiveLinkOnMercenaries : _settings.CastFlameLinkOnMercenaries)?.Value == true;
         bool castOnAnimateGuardian = !HostGame.IsPoE2 && (_destructive ? _settings.CastDestructiveLinkOnAnimateGuardian : _settings.CastFlameLinkOnAnimateGuardian)?.Value == true;
@@ -80,6 +81,12 @@ internal sealed class LinkAutomationService(
         if (!castOnMercenaries && !castOnAnimateGuardian && !castOnSpectres)
         {
             PublishDebugSnapshot(debug with { Status = "Disabled in settings" });
+            return;
+        }
+
+        if (IsConquerorsBattleWindowVisible())
+        {
+            PublishDebugSnapshot(debug with { Status = battlePaused });
             return;
         }
 
@@ -265,7 +272,16 @@ internal sealed class LinkAutomationService(
                 return;
             }
 
-            attempted = _inputHandler.TryDispatchBackgroundInput(_gameController, () => Keyboard.PressSkillBinding(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs));
+            _inputHandler.TryDispatchBackgroundInput(_gameController, () =>
+            {
+                if (IsConquerorsBattleWindowVisible())
+                {
+                    PublishDebugSnapshot(debug with { AutomationAllowed = false, Status = battlePaused });
+                    return;
+                }
+                Keyboard.PressSkillBinding(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs);
+                attempted = true;
+            });
             if (!attempted)
                 return;
         }
@@ -292,6 +308,9 @@ internal sealed class LinkAutomationService(
 
         DebugLog($"Used {linkName} on target {targetId} with key {binding.BoundKey} (attempt {attempts}); waiting for its target buff before selecting another target.");
     }
+
+    private bool IsConquerorsBattleWindowVisible()
+        => HostGame.IsPoE2 && LinkAutomationPolicy.IsConquerorsBattleWindowVisible(_gameController.IngameState?.IngameUi);
 
     private bool TryRefreshLocallyOwnedCompanionAddresses()
     {

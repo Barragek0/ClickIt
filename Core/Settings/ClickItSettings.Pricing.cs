@@ -23,7 +23,7 @@ public sealed record PricingThresholdSettings
 
 public sealed record PricingPreferences
 {
-    private static PricingThresholdSettings CreateDefaultPickup() => new() { Unit = "exalted", ShowPriceOverlay = HostGame.IsPoE2 };
+    private static PricingThresholdSettings CreateDefaultPickup() => new() { Unit = "exalted" };
     private static PricingThresholdSettings CreateDefaultEssence() => new() { Enabled = !HostGame.IsPoE2, Unit = "chaos", ShowPriceOverlay = HostGame.IsPoE2 };
     private static PricingThresholdSettings CreateDefaultItemGoodValue() => new() { Unit = HostGame.IsPoE2 ? "chaos" : "exalted" };
 

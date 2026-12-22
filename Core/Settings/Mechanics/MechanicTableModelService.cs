@@ -210,6 +210,7 @@ namespace ClickIt.Core.Settings.Mechanics
                     Tooltip: "Open remnants with a priced reward while holding the click key."),
                 new(MechanicIds.StoneAltar, "Stone Altar", settings.ClickStoneAltar, "miscellaneous", true),
                 new(MechanicIds.PrecursorRelay, "Precursor Relay", settings.ClickPrecursorRelay, "miscellaneous", true, Tooltip: "Gives an Atlas point."),
+                new(MechanicIds.PrecursorBeacon, "Precursor Beacon", settings.ClickPrecursorBeacon, "miscellaneous", true),
                 new(MechanicIds.RunicSeal, "Runic Seal", settings.ClickRunicSeal, "miscellaneous", true),
                 new(MechanicIds.Ballista, "Ballista", settings.ClickBallista, "miscellaneous", true),
                 new(MechanicIds.ConquerorsWarProvisions, "War Provisions", settings.ClickConquerorsWarProvisions, "conquerors", true),

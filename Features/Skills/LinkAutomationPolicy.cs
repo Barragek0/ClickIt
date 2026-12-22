@@ -15,6 +15,10 @@ internal static class LinkAutomationPolicy
     internal static bool ShouldRunInArea(bool? isHideout)
         => isHideout == false;
 
+    // The window member is missing from older PoE2 host references.
+    internal static bool IsConquerorsBattleWindowVisible(object? ingameUi)
+        => DynamicAccess.TryReadBool(ingameUi, static ui => ui.ConquerorsBattleWindow?.IsVisible, out bool visible) && visible;
+
     internal static bool IsTargetBuffName(string? name, bool destructive = false)
         => string.Equals(name, destructive ? "critical_link_target" : TargetBuffName, StringComparison.OrdinalIgnoreCase);
 

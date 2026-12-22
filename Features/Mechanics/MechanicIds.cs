@@ -150,6 +150,8 @@ namespace ClickIt.Features.Mechanics
         public const string StoneAltarPath = "Maps/Augury/Objects/DoorLever";
         public const string PrecursorRelay = "precursor-relay";
         public const string PrecursorRelayPath = "MiscellaneousObjects/AtlasPointDoodad";
+        public const string PrecursorBeacon = "precursor-beacon";
+        public const string PrecursorBeaconPath = "Endgame/TowerCompletion";
         public const string RunicSeal = "runic-seal";
         public const string RunicSealPath = "Objects/BossChainAnchor_";
         public const string Ballista = "ballista";

@@ -77,6 +77,25 @@ public sealed class LinkAutomationPolicyTests
 
     [TestMethod]
     [TestCategory("Regression")]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    [DataRow(null, false)]
+    public void ConquerorsBattleWindow_BlocksOnlyWhenVisible(bool? isVisible, bool expected)
+    {
+        var ui = new ConquerorsUiProbe(isVisible is bool visible ? new BattleWindowProbe(visible) : null);
+        LinkAutomationPolicy.IsConquerorsBattleWindowVisible(ui).Should().Be(expected);
+    }
+
+    [TestMethod]
+    [TestCategory("Boundary")]
+    public void ConquerorsBattleWindow_AllowsHostsWithoutTheMember()
+        => LinkAutomationPolicy.IsConquerorsBattleWindowVisible(new object()).Should().BeFalse();
+
+    public sealed record ConquerorsUiProbe(BattleWindowProbe? ConquerorsBattleWindow);
+    public sealed record BattleWindowProbe(bool IsVisible);
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void IsTargetBuffName_MatchesOnlyTargetBuffCaseInsensitively()
     {
         LinkAutomationPolicy.IsTargetBuffName("flame_link_target").Should().BeTrue();
