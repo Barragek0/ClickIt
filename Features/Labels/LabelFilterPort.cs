@@ -28,7 +28,7 @@ namespace ClickIt.Features.Labels
             _isLabelSnapshotUnavailable = isLabelSnapshotUnavailable;
             _isClickHotkeyActive = isClickHotkeyActive;
             _worldItemMetadataPolicy = new WorldItemMetadataPolicy(_groundLabelSnapshots,
-                CanUseTraversalLabelCache);
+                CanUseTraversalLabelCache, () => _settings.Pricing?.Pickup.Enabled == true);
         }
 
         internal bool CanUseTraversalLabelCache()
@@ -115,6 +115,16 @@ namespace ClickIt.Features.Labels
 
         long ILabelInteractionPort.GroundLabelCacheRevision
             => _groundLabelSnapshots.Revision(EntityEventHub.Instance.AreaRevision);
+
+        private PricingEligibilityVersion CurrentPricingEligibilityVersion()
+        {
+            PricingPreferences? preferences = _settings.Pricing;
+            return preferences?.Pickup.Enabled == true
+                ? new(preferences, _settings.TransientState.PricingSnapshot?.Invoke().Revision ?? -1)
+                : default;
+        }
+
+        PricingEligibilityVersion ILabelInteractionPort.PricingEligibilityVersion => CurrentPricingEligibilityVersion();
 
         bool ILabelInteractionPort.IsCachedGroundItemInventoryFull
             => InventoryProbeService.IsInventoryFull(_gameController, out _);
@@ -296,7 +306,15 @@ namespace ClickIt.Features.Labels
                 return false;
 
             // Without the live item, a full inventory's stack/fit checks cannot be confirmed.
-            return !InventoryProbeService.IsInventoryFull(_gameController, out _);
+            if (InventoryProbeService.IsInventoryFull(_gameController, out _))
+                return false;
+            PricingPreferences pricing = _settings.Pricing ?? new();
+            if (!pricing.Pickup.Enabled)
+                return true;
+            PricingSnapshot? priceSnapshot = _settings.TransientState.PricingSnapshot?.Invoke()
+                .GetSelectedSnapshot(pricing, HostGame.IsPoE2 ? PricingHost.PoE2 : PricingHost.PoE1);
+            return GroundItemPricePolicy.AllowsPickup(pricing, HostGame.IsPoE2, priceSnapshot, snapshot.PriceFacts,
+                snapshot.Metadata, snapshot.BaseName, snapshot.IsUnique == true);
         }
 
         public bool ShouldCorruptEssence(LabelOnGround label)

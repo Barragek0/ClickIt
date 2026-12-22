@@ -29,6 +29,8 @@ namespace ClickIt.Shared.Input
         public const int MOUSEEVENTF_LEFTUP = 0x04;
         public const int MOUSEEVENTF_RIGHTDOWN = 0x0008;
         public const int MOUSEEVENTF_RIGHTUP = 0x0010;
+        private const int MOUSEEVENTF_MIDDLEDOWN = 0x0020;
+        private const int MOUSEEVENTF_MIDDLEUP = 0x0040;
         private const int MOVEMENT_DELAY = 10;
         private const int CLICK_DELAY = 1;
         [StructLayout(LayoutKind.Sequential)]
@@ -74,6 +76,16 @@ namespace ClickIt.Shared.Input
         {
             if (DisableNativeInput) return;
             mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
+        }
+        internal static void PressButton(Keys button, int delay)
+        {
+            if (DisableNativeInput) return;
+            int down = button switch { Keys.LButton => MOUSEEVENTF_LEFTDOWN, Keys.RButton => MOUSEEVENTF_RIGHTDOWN, Keys.MButton => MOUSEEVENTF_MIDDLEDOWN, _ => 0 };
+            int up = button switch { Keys.LButton => MOUSEEVENTF_LEFTUP, Keys.RButton => MOUSEEVENTF_RIGHTUP, Keys.MButton => MOUSEEVENTF_MIDDLEUP, _ => 0 };
+            if (down == 0) return;
+            mouse_event(down, 0, 0, 0, 0);
+            try { if (delay > 0) ClickPipelineTiming.Sleep(delay); }
+            finally { mouse_event(up, 0, 0, 0, 0); }
         }
         public static void LeftClick()
         {

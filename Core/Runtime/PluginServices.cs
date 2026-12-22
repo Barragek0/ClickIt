@@ -10,6 +10,7 @@ namespace ClickIt.Core.Runtime
         public ErrorHandler? ErrorHandler { get; set; }
         public TimeCache<List<LabelOnGround>>? CachedLabels { get; set; }
         internal LabelReadModelService? LabelReadModelService { get; set; }
+        internal PluginPricingRuntime? PricingRuntime { get; set; }
         public AreaService? AreaService { get; set; }
         public AltarService? AltarService { get; set; }
         public ShrineService? ShrineService { get; set; }
@@ -35,6 +36,7 @@ namespace ClickIt.Core.Runtime
             ErrorHandler = null;
             CachedLabels = null;
             LabelReadModelService = null;
+            PricingRuntime = null;
             AreaService = null;
             AltarService = null;
             ShrineService = null;

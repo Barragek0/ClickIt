@@ -8,6 +8,7 @@ namespace ClickIt.Core.Runtime
             if (runtime.IsShuttingDown)
                 return;
 
+            state.Services.PricingRuntime?.Tick(gameController, settings, EntityEventHub.Instance.AreaRevision, Environment.TickCount64);
             state.Services.PathfindingService?.ReleasePreviousArea(EntityEventHub.Instance.AreaRevision);
             state.Services.ClickAutomationPort?.UpdatePortalScrollAutomation();
             state.Services.ClickAutomationPort?.ObserveSimulacrumRound();

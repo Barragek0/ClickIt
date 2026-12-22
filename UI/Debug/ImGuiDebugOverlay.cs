@@ -419,21 +419,21 @@ internal sealed partial class ImGuiDebugOverlay(
 
         ImGui.Spacing();
         bool renderInGame = _settings.RenderPerformanceInGame.Value;
-        if (ImGui.Checkbox("Render in-game", ref renderInGame))
+        if (ImGui.Checkbox("Render In-Game", ref renderInGame))
         {
             _settings.RenderPerformanceInGame.Value = renderInGame;
             _settings.TransientState.UiPersistence.MarkOverlayChange();
         }
         ImGui.SameLine();
         bool onlyInMap = _settings.OnlyShowPerformanceInGameWhileInMap.Value;
-        if (ImGui.Checkbox("Only in map", ref onlyInMap))
+        if (ImGui.Checkbox("Only in Map", ref onlyInMap))
         {
             _settings.OnlyShowPerformanceInGameWhileInMap.Value = onlyInMap;
             _settings.TransientState.UiPersistence.MarkOverlayChange();
         }
         ImGui.SameLine();
         ImGui.SameLine(summaryColX);
-        if (ImGui.Button("Reset setup flag"))
+        if (ImGui.Button("Reset Setup Flag"))
         {
             if (_settings.ShownPerformanceConfirmation.Value || !_settings.ForcePerformanceSetupOnNextLoad)
                 _settings.TransientState.UiPersistence.MarkOverlayChange();
@@ -444,7 +444,7 @@ internal sealed partial class ImGuiDebugOverlay(
         ImGui.SameLine();
         DrawLiteralColored(GcPauseColor(mem.GcPauseMaxMs), $"  GC Pause: {mem.GcPauseLastMs:F0}/{mem.GcPauseAvgMs:F0}/{mem.GcPauseMaxMs:F0} ms");
 
-        // When the in-game overlay is already rendering the same tables, they are redundant here - skip them to keep the debug box cheap while "Render in-game" is on.
+        // When the in-game overlay is already rendering the same tables, they are redundant here - skip them to keep the debug box cheap while "Render In-Game" is on.
         if (renderInGame && (!onlyInMap || (_isInMapProvider?.Invoke() ?? false)))
             return;
 

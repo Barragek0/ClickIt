@@ -16,6 +16,7 @@ namespace ClickIt.Features.Observability.Performance
         private readonly RollingSampleBuffer _uiRegionRectangle = new();
         private readonly RollingSampleBuffer _performanceOverlay = new();
         private readonly RollingSampleBuffer _delveRevealOverlay = new();
+        private readonly RollingSampleBuffer _groundPriceOverlay = new();
 
         internal void Record(RenderSection section, double ms)
         {
@@ -63,6 +64,9 @@ namespace ClickIt.Features.Observability.Performance
                 case RenderSection.DelveRevealOverlay:
                     _delveRevealOverlay.Record(ms);
                     break;
+                case RenderSection.GroundPriceOverlay:
+                    _groundPriceOverlay.Record(ms);
+                    break;
                 case RenderSection.Unknown:
                 default:
                     break;
@@ -87,6 +91,7 @@ namespace ClickIt.Features.Observability.Performance
                 RenderSection.UiRegionRectangle => _uiRegionRectangle.Stats,
                 RenderSection.PerformanceOverlay => _performanceOverlay.Stats,
                 RenderSection.DelveRevealOverlay => _delveRevealOverlay.Stats,
+                RenderSection.GroundPriceOverlay => _groundPriceOverlay.Stats,
                 RenderSection.Unknown => (0, 0, 0, 0),
                 _ => (0, 0, 0, 0)
             };

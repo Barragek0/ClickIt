@@ -142,13 +142,28 @@ namespace ClickIt.Tests.Features.Essence
         {
             var settings = new ClickItSettings();
             settings.CorruptAllEssences.Value = true;
+            settings.Pricing = settings.Pricing with { Essence = settings.Pricing.Essence with { Enabled = false } };
 
-            // The second corruption deliberately revisits a corrupted essence, so the table selection must ignore
-            // "Corrupted"; the safeguards are applied separately, by IsBlockedBySafeguard.
-            EssenceService.IsSelectedForCorruption(settings, Adapter("Corrupted Screaming Essence of Misery"))
-                .Should().BeTrue();
-            EssenceService.IsBlockedBySafeguard(settings, Adapter("Corrupted Screaming Essence of Misery"))
+            IElementAdapter label = Adapter("Corrupted Screaming Essence of Misery");
+            EssenceService.MeetsCorruptionRules(settings, label, allowAlreadyCorrupted: false).Should().BeFalse();
+            EssenceService.MeetsCorruptionRules(settings, label, allowAlreadyCorrupted: true).Should().BeTrue();
+            EssenceService.MeetsCorruptionRules(settings, Adapter("Corrupted Essence of Insanity"), allowAlreadyCorrupted: true)
                 .Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void MissingEssencePricesDeferToNormalCorruptionRules()
+        {
+            var settings = new ClickItSettings();
+            settings.CorruptAllEssences.Value = true;
+            settings.Pricing = settings.Pricing with { Essence = settings.Pricing.Essence with { Enabled = true } };
+
+            EssenceService.MeetsCorruptionRules(settings, Adapter("Screaming Essence of Misery"), false, out bool priceVeto)
+                .Should().BeTrue();
+            priceVeto.Should().BeFalse();
+            EssenceService.MeetsCorruptionRules(settings, Adapter("Corrupted Screaming Essence of Misery"), true).Should().BeTrue();
+            EssenceService.MeetsCorruptionRules(settings, Adapter("Essence of Insanity"), false).Should().BeFalse();
         }
 
         [TestMethod]

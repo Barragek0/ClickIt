@@ -48,7 +48,8 @@ namespace ClickIt.Features.Observability.TelemetryProjection
             InventoryTelemetrySnapshot inventoryTelemetry = Capture("Inventory", () => BuildInventoryTelemetry(inventoryProbeService), InventoryTelemetrySnapshot.Empty);
             AltarTelemetrySnapshot altarTelemetry = Capture("Altar", () => BuildAltarTelemetry(altarService, weightCalculator, settings, gameController), AltarTelemetrySnapshot.Empty);
             HoveredItemMetadataTelemetrySnapshot hoveredItemTelemetry = Capture("Hovered Item", () => BuildHoveredItemMetadataTelemetry(gameController), HoveredItemMetadataTelemetrySnapshot.Empty);
-            SkillAutomationTelemetrySnapshot skillAutomationTelemetry = Capture("Skill Automation", () => contingencyPlanAutomationService?.GetDebugSnapshot()
+            SkillAutomationTelemetrySnapshot skillAutomationTelemetry = Capture("Skill Automation", () => (HostGame.IsPoE2 && settings?.CastFlameLinkOnMercenaries?.Value == true ? skillAutomationService?.GetDebugSnapshot() : null)
+                ?? contingencyPlanAutomationService?.GetDebugSnapshot()
                 ?? skillAutomationService?.GetDebugSnapshot()
                 ?? SkillAutomationTelemetrySnapshot.Empty, SkillAutomationTelemetrySnapshot.Empty) with
             { CooldownSkills = cooldownSkillAutomationService?.GetDiagnostic() };

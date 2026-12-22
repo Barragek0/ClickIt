@@ -7,6 +7,8 @@ namespace ClickIt.Features.Labels
         public bool ClickDistanceEnabled { get; set; }
         public int ClickDistance { get; set; }
         public bool ClickItems { get; set; }
+        public PricingPreferences? PricingPreferences { get; set; }
+        public PricingSnapshot? PricingSnapshot { get; set; }
         public IReadOnlyList<string> ItemTypeWhitelistMetadata { get; set; }
         public IReadOnlyList<string> ItemTypeBlacklistMetadata { get; set; }
         public bool ClickBasicChests { get; set; }

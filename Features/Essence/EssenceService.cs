@@ -30,7 +30,7 @@ namespace ClickIt.Features.Essence
         }
 
         public bool ShouldCorruptEssence(Element? label)
-            => ShouldCorruptEssence(label == null ? null : new ElementAdapter(label));
+            => MeetsCorruptionRules(_settings, label == null ? null : new ElementAdapter(label), allowAlreadyCorrupted: false);
 
         /// <summary>
         /// Whether the corruption table selects an essence, ignoring whether it already reads "Corrupted". Used by the
@@ -90,16 +90,33 @@ namespace ClickIt.Features.Essence
                     || (HostGame.IsPoE2 && LabelElementSearch.ElementContainsAnyStringsCore(label, ["Essence of the Abyss", "Essence of the Breach"])));
         }
 
-        private bool ShouldCorruptEssence(IElementAdapter? label)
+        internal static bool MeetsCorruptionRules(ClickItSettings settings, IElementAdapter? label, bool allowAlreadyCorrupted)
+            => MeetsCorruptionRules(settings, label, allowAlreadyCorrupted, out _);
+
+        internal static bool MeetsCorruptionRules(ClickItSettings settings, IElementAdapter? label, bool allowAlreadyCorrupted,
+            out bool priceVeto)
         {
+            priceVeto = false;
             if (label == null)
                 return false;
-            if (LabelElementSearch.ElementContainsAnyStringsCore(label, ["Corrupted"]))
+            if (!allowAlreadyCorrupted && LabelElementSearch.ElementContainsAnyStringsCore(label, ["Corrupted"]))
                 return false;
-            if (IsBlockedBySafeguard(_settings, label))
+            if (IsBlockedBySafeguard(settings, label))
                 return false;
 
-            return IsSelectedForCorruption(_settings, label);
+            if (!IsSelectedForCorruption(settings, label))
+                return false;
+            PricingPreferences preferences = settings.Pricing;
+            if (!preferences.Essence.Enabled)
+                return true;
+
+            bool isPoE2 = HostGame.IsPoE2;
+            PricingSnapshot? snapshot = settings.TransientState.PricingSnapshot?.Invoke()
+                .GetSelectedSnapshot(preferences, isPoE2 ? PricingHost.PoE2 : PricingHost.PoE1);
+            IReadOnlyList<string>? names = snapshot == null ? null : EssenceEncounterLabelReader.Read(label.Underlying);
+            priceVeto = EssenceEncounterPricePolicy.Evaluate(preferences, isPoE2, snapshot, names, names != null)
+                == PricingDecision.Rejected;
+            return !priceVeto;
         }
     }
 }

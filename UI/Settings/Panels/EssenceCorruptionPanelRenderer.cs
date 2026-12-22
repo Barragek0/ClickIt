@@ -10,6 +10,12 @@ namespace ClickIt.UI.Settings.Panels
 
         public void DrawPanel()
         {
+            PricingThresholdEditor.DrawEssence(_settings);
+            DrawTable();
+        }
+
+        internal void DrawTable()
+        {
             (HashSet<string> corrupt, HashSet<string> dontCorrupt) = GetEssenceSelectionSnapshot();
 
             SettingsUiRenderHelpers.DrawSearchBar("##EssenceSearch", "Clear##EssenceSearchClear", ref _settings.UiState.EssenceSearchFilter);

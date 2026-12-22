@@ -89,6 +89,8 @@ global using ClickIt.Features.Pathfinding.Grid;
 global using ClickIt.Features.Pathfinding.Projection;
 global using ClickIt.Features.Pathfinding.Runtime;
 global using ClickIt.Features.Pathfinding.Terrain;
+global using ClickIt.Features.Pricing;
+global using ClickIt.Features.Pricing.Providers;
 global using ClickIt.Features.Skills;
 global using ClickIt.Features.Shrines;
 global using ClickIt.Features.Strongboxes;

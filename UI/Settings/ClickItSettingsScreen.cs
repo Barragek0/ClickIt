@@ -3,6 +3,7 @@ namespace ClickIt.UI.Settings
     internal sealed record ClickItSettingsScreenNodes(
         CustomNode DebugTestingPanel,
         CustomNode ControlsPanel,
+        CustomNode PricingPanel,
         CustomNode PerformancePanel,
         CustomNode ControlsSliderWidthStart,
         CustomNode ControlsSliderWidthEnd,
@@ -31,6 +32,7 @@ namespace ClickIt.UI.Settings
 
             settings.DebugTestingPanel = DebugTestingPanel;
             settings.ControlsPanel = ControlsPanel;
+            settings.PricingPanel = PricingPanel;
             settings.PerformancePanel = PerformancePanel;
             settings.ControlsSliderWidthStart = ControlsSliderWidthStart;
             settings.ControlsSliderWidthEnd = ControlsSliderWidthEnd;
@@ -58,6 +60,7 @@ namespace ClickIt.UI.Settings
     internal sealed record ClickItSettingsScreenBindings(
         Action DrawDebugTestingPanel,
         Action DrawControlsPanel,
+        Action DrawPricingPanel,
         Action DrawPerformancePanel,
         Action DrawLazyModeNearbyMonsterRulesPanel,
         Action DrawAltarsPanel,
@@ -79,6 +82,7 @@ namespace ClickIt.UI.Settings
             => new(
                 SettingsScreenComposer.CreateSafePanelNode("DebugTestingPanel", bindings.DrawDebugTestingPanel, bindings.DrawPanelSafe),
                 SettingsScreenComposer.CreateSafePanelNode("ControlsPanel", bindings.DrawControlsPanel, bindings.DrawPanelSafe),
+                SettingsScreenComposer.CreateSafePanelNode("PricingPanel", bindings.DrawPricingPanel, bindings.DrawPanelSafe),
                 SettingsScreenComposer.CreateSafePanelNode("PerformancePanel", bindings.DrawPerformancePanel, bindings.DrawPanelSafe),
                 SettingsScreenComposer.CreateSliderWidthBoundaryNode(bindings.PushStandardSliderWidth),
                 SettingsScreenComposer.CreateSliderWidthBoundaryNode(bindings.PopStandardSliderWidth),

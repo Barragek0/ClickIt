@@ -31,6 +31,8 @@ namespace ClickIt.Features.Labels.Selection
                 ignoreDistanceWithinByMechanicId);
             (IReadOnlyList<string> itemWhitelist, IReadOnlyList<string> itemBlacklist) = _settings.GetItemTypeMetadataIdentifiers();
             (IReadOnlyList<string> strongboxClick, IReadOnlyList<string> strongboxDontClick) = _settings.GetStrongboxMetadataIdentifiers();
+            PricingPreferences pricing = _settings.Pricing ?? new();
+            PricingReadContext? pricingContext = pricing.Pickup.Enabled ? _settings.TransientState.PricingSnapshot?.Invoke() : null;
 
             return new ClickSettings
             {
@@ -39,6 +41,8 @@ namespace ClickIt.Features.Labels.Selection
                 ClickDistanceEnabled = _settings.ClickDistanceEnabled.Value,
                 ClickDistance = _settings.ClickDistance.Value,
                 ClickItems = _settings.ClickItems.Value,
+                PricingPreferences = pricing,
+                PricingSnapshot = pricingContext?.GetSelectedSnapshot(pricing, HostGame.IsPoE2 ? PricingHost.PoE2 : PricingHost.PoE1),
                 ItemTypeWhitelistMetadata = itemWhitelist,
                 ItemTypeBlacklistMetadata = itemBlacklist,
                 ClickBasicChests = _settings.ClickBasicChests.Value,

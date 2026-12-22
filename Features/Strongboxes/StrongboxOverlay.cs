@@ -299,6 +299,9 @@ namespace ClickIt.Features.Strongboxes
             if (string.IsNullOrEmpty(path) || MechanicClassifier.IsExpeditionStrongbox(path) || clickMetadata == null || clickMetadata.Count == 0)
                 return false;
 
+            if (HostGame.IsPoE2 && MechanicClassifier.IsCampaignStrongboxPath(path))
+                return MechanicClassifier.AllowsCampaignStrongbox(path, clickMetadata, dontClickMetadata ?? []);
+
             if (HostGame.IsPoE2 && isUniqueStrongbox == null && ContainsStrongboxUniqueIdentifier(dontClickMetadata))
                 return false;
             if (isUniqueStrongbox == true)

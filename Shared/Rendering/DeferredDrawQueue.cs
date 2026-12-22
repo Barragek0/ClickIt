@@ -13,7 +13,9 @@ namespace ClickIt.Shared.Rendering
         FilledCircleOnLargeMap = 6,
         FilledScreenDisc = 7,
         Text = 8,
-        Image = 9
+        Image = 9,
+        RightAlignedTextBox = 10,
+        ScaledLabelText = 11
     }
 
     internal readonly record struct DeferredDrawItem(
@@ -31,7 +33,8 @@ namespace ClickIt.Shared.Rendering
         FontAlign Align,
         int Size,
         bool Shadow,
-        RenderSection Section = RenderSection.Unknown);
+        RenderSection Section = RenderSection.Unknown,
+        float TextScale = 1f);
 
     /// <summary>
     /// Unified deferred draw queue: frames, lines, circles, filled discs and text, including
@@ -44,6 +47,8 @@ namespace ClickIt.Shared.Rendering
     {
         private const int MaxBufferedItems = 8192;
         private const int MaxPolySegments = 64;
+        private const float TextBoxPadding = 2f;
+        private const float TextBoxOpticalOffsetY = -2f;
         private static readonly NumericsVector2[] TextOutlineOffsets =
         [
             new(-1, 0), new(1, 0), new(0, -1), new(0, 1),
@@ -167,12 +172,33 @@ namespace ClickIt.Shared.Rendering
         internal void EnqueueOutlinedText(string text, Vector2 position, Color color, int size, FontAlign align, int outline)
             => EnqueueTextCore(text, position, color, size, align, shadow: false, outline);
 
+        internal void EnqueueScaledText(string text, RectangleF bounds, Color color, float textScale, int outline = 0,
+            bool centerHorizontally = false)
+        {
+            if (string.IsNullOrEmpty(text) || !float.IsFinite(textScale) || textScale <= 0f)
+                return;
+
+            Add(new DeferredDrawItem(DeferredDrawKind.ScaledLabelText, bounds, default, default, default,
+                0, outline, color, 0, false, text, centerHorizontally ? FontAlign.Center : FontAlign.Left,
+                0, false, TextScale: textScale));
+        }
+
         private void EnqueueTextCore(string text, Vector2 position, Color color, int size, FontAlign align, bool shadow, int outline)
         {
             if (string.IsNullOrEmpty(text))
                 return;
 
-            Add(new DeferredDrawItem(DeferredDrawKind.Text, default, default, default, new NumericsVector3(position.X, position.Y, 0f), 0, outline, color, 0, false, text, align, size, shadow));
+            Add(new DeferredDrawItem(DeferredDrawKind.Text, default, default, default, new NumericsVector3(position.X, position.Y, 0f),
+                0, outline, color, 0, false, text, align, size, shadow));
+        }
+
+        internal void EnqueueRightAlignedTextBox(string text, RectangleF label, Color color, float textScale)
+        {
+            if (string.IsNullOrEmpty(text) || !float.IsFinite(textScale) || textScale <= 0f)
+                return;
+
+            Add(new DeferredDrawItem(DeferredDrawKind.RightAlignedTextBox, label, default, default, default,
+                0, 0, color, 0, false, text, FontAlign.Left, 0, false, TextScale: textScale));
         }
 
         public void Flush(Graphics graphics, Action<RenderSection, double>? recordSectionFlush = null)
@@ -229,15 +255,13 @@ namespace ClickIt.Shared.Rendering
                             DrawFilledScreenDisc(graphics, new NumericsVector2(item.Center.X, item.Center.Y), item.Radius, item.Color, item.Segments);
                             break;
                         case DeferredDrawKind.Text:
-                            var textPosition = new NumericsVector2(item.Center.X, item.Center.Y);
-                            if (item.Thickness > 0)
-                            {
-                                for (int offset = 0; offset < TextOutlineOffsets.Length; offset++)
-                                    graphics.DrawText(item.Text, textPosition + TextOutlineOffsets[offset] * item.Thickness, Color.Black, item.Align);
-                            }
-                            if (item.Shadow)
-                                graphics.DrawText(item.Text, textPosition + NumericsVector2.One, Color.Black, item.Align);
-                            graphics.DrawText(item.Text, textPosition, item.Color, item.Align);
+                            DrawTextItem(graphics, item);
+                            break;
+                        case DeferredDrawKind.ScaledLabelText:
+                            DrawScaledLabelText(graphics, item);
+                            break;
+                        case DeferredDrawKind.RightAlignedTextBox:
+                            DrawRightAlignedTextBox(graphics, item);
                             break;
                     }
                 }
@@ -264,6 +288,55 @@ namespace ClickIt.Shared.Rendering
             }
 
             _spare.Clear();
+        }
+
+        private static void DrawTextItem(Graphics graphics, in DeferredDrawItem item)
+            => DrawStyledText(graphics, new NumericsVector2(item.Center.X, item.Center.Y), item, item.Align);
+
+        private static void DrawStyledText(Graphics graphics, NumericsVector2 position, in DeferredDrawItem item, FontAlign align)
+        {
+            if (item.Thickness > 0)
+            {
+                foreach (NumericsVector2 offset in TextOutlineOffsets)
+                    graphics.DrawText(item.Text, position + offset * item.Thickness, Color.Black, align);
+            }
+            if (item.Shadow)
+                graphics.DrawText(item.Text, position + NumericsVector2.One, Color.Black, align);
+            graphics.DrawText(item.Text, position, item.Color, align);
+        }
+
+        private static void DrawScaledLabelText(Graphics graphics, in DeferredDrawItem item)
+        {
+            using var scale = graphics.SetTextScale(item.TextScale);
+            bool centered = item.Align == FontAlign.Center;
+            NumericsVector2 size = centered || item.Rect.Height > 0f ? graphics.MeasureText(item.Text) : default;
+            DrawStyledText(graphics, GetScaledTextPosition(item.Rect, size, centered), item, FontAlign.Left);
+        }
+
+        internal static NumericsVector2 GetScaledTextPosition(RectangleF bounds, NumericsVector2 size, bool centered)
+        {
+            float x = centered ? bounds.Left - size.X / 2f : bounds.Left;
+            float y = bounds.Height > 0f
+                ? bounds.Top + (bounds.Height - size.Y) / 2f + TextBoxOpticalOffsetY : bounds.Top;
+            // Keep moving scaled labels on whole-pixel origins.
+            return new(MathF.Round(x), MathF.Round(y));
+        }
+
+        private static void DrawRightAlignedTextBox(Graphics graphics, in DeferredDrawItem item)
+        {
+            using var scale = graphics.SetTextScale(item.TextScale);
+            NumericsVector2 size = graphics.MeasureText(item.Text);
+            RectangleF box = GetRightAlignedTextBox(item.Rect, size);
+            graphics.DrawBox(new Vector2(box.Left, box.Top), new Vector2(box.Right, box.Bottom), Color.Black);
+            // The visible glyphs sit slightly low inside the host font's measured line box.
+            Vector2 position = new(box.Left + TextBoxPadding, box.Top + (box.Height - size.Y) / 2f + TextBoxOpticalOffsetY);
+            graphics.DrawText(item.Text, position, item.Color, FontAlign.Left);
+        }
+
+        internal static RectangleF GetRightAlignedTextBox(RectangleF label, NumericsVector2 textSize)
+        {
+            float width = textSize.X + 2f * TextBoxPadding;
+            return new(label.Right - width, label.Top, width, label.Height > 0f ? label.Height : textSize.Y);
         }
 
         private void DrawFilledScreenDisc(Graphics graphics, NumericsVector2 center, float radius, Color color, int segments)
@@ -323,7 +396,7 @@ namespace ClickIt.Shared.Rendering
                 int frames = 0;
                 foreach (DeferredDrawItem item in _items)
                 {
-                    if (item.Kind == DeferredDrawKind.Text)
+                    if (item.Kind is DeferredDrawKind.Text or DeferredDrawKind.ScaledLabelText or DeferredDrawKind.RightAlignedTextBox)
                         text++;
                     else if (item.Kind == DeferredDrawKind.Frame)
                         frames++;

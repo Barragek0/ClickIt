@@ -16,11 +16,13 @@ namespace ClickIt.Features.Labels.Application
         Func<LabelOnGround?, string?> GetMechanicIdForLabelCore)
     {
         public Func<RectangleF>? GetViewport { get; init; }
+        public Func<PricingEligibilityVersion>? GetPricingEligibilityVersion { get; init; }
     }
 
     internal sealed class LabelSelectionService(LabelSelectionServiceDependencies dependencies) : ILabelSelectionService
     {
         private readonly LabelSelectionServiceDependencies _dependencies = dependencies;
+        private PricingEligibilityVersion _pricingEligibilityVersion;
 
         // Selection cache (single-threaded click coroutine): the full label scan only re-runs when the label-list reference changes, a new range is queried, or the cached result goes stale. A null result must not be pinned for the life of a stable label set because screen position, clickability, and lock state can change without the label-list reference changing.
         private IReadOnlyList<LabelOnGround>? _selectionCacheLabelsRef;
@@ -85,6 +87,13 @@ namespace ClickIt.Features.Labels.Application
             Func<LabelOnGround, LabelCandidateBuildResult, bool>? isAcceptable)
         {
             long now = Environment.TickCount64;
+            PricingEligibilityVersion pricingVersion = _dependencies.GetPricingEligibilityVersion?.Invoke() ?? default;
+            if (pricingVersion != _pricingEligibilityVersion)
+            {
+                _pricingEligibilityVersion = pricingVersion;
+                _buildCache.Clear();
+                _selectionCacheByRange.Clear();
+            }
             PruneExpiredBuildCacheEntries(now);
 
             if (ReferenceEquals(allLabels, _selectionCacheLabelsRef))

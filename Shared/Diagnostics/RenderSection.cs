@@ -15,6 +15,7 @@ namespace ClickIt.Shared.Diagnostics
         UiRegionRectangle = 12,
         PerformanceOverlay = 13,
         DelveRevealOverlay = 14,
+        GroundPriceOverlay = 15,
         TextFlush = 7,
         FrameFlush = 8
     }

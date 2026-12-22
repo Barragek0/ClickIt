@@ -1784,7 +1784,7 @@ namespace ClickIt.Tests.UI
         [TestCategory("Regression")]
         [DataRow("Metadata/Chests/StrongBoxes/LandmarkStrongbox/4_5_1LandmarkStrongbox", "campaign-act4")]
         [DataRow("Metadata/Chests/StrongBoxes/LandmarkStrongbox/4_5_2LandmarkStrongbox", "campaign-act4")]
-        [DataRow("Metadata/Chests/StrongBoxes/LandmarkStrongbox/6_6_2LandmarkStrongbox", "campaign-act6")]
+        [DataRow("Metadata/Chests/StrongBoxes/LandmarkStrongbox/6_6_2LandmarkStrongbox1", "campaign-act6")]
         public void CampaignStrongboxes_UseStrongboxSettingAndRespectLock(string path, string id)
         {
             var settings = new ClickItSettings();
@@ -1794,6 +1794,13 @@ namespace ClickIt.Tests.UI
             EntityProbeFactory.WithComponent<Chest>(entity, chest);
             var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
             var entry = ClickItSettings.StrongboxTableEntriesById[id];
+            IReadOnlyList<string> click = settings.GetStrongboxClickMetadataIdentifiers();
+            IReadOnlyList<string> dontClick = settings.GetStrongboxDontClickMetadataIdentifiers();
+            foreach (bool? unique in new bool?[] { true, false, null })
+            {
+                StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, click, dontClick, unique).Should().BeTrue();
+                StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, dontClick, click, unique).Should().BeFalse();
+            }
             entry.Section.Should().Be("Campaign");
             entry.IsAvailable(false).Should().BeFalse();
             ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();

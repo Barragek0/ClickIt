@@ -112,7 +112,7 @@ namespace ClickIt.Features.Labels.Inventory
                || DynamicObjectAdapter.TryReadBool(stack, static s => s.IsFull, out fullStack)
                || DynamicObjectAdapter.TryReadBool(stack, static s => s.Full, out fullStack);
 
-        private static bool TryReadStackSize(object? stack, out int stackSize)
+        internal static bool TryReadStackSize(object? stack, out int stackSize)
             => DynamicObjectAdapter.TryReadInt(stack, static s => s.Size, out stackSize)
                || DynamicObjectAdapter.TryReadInt(stack, static s => s.Count, out stackSize)
                || DynamicObjectAdapter.TryReadInt(stack, static s => s.StackSize, out stackSize)

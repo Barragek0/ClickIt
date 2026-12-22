@@ -17,6 +17,7 @@ internal enum GameStateDumpTarget
     DelveWindow,
     UltimatumWindow,
     UltimatumGroundChoices,
+    EssenceGroundLabel,
 }
 
 internal readonly record struct GameStateDumpSnapshot(
@@ -134,6 +135,17 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
         PriorityMembers = ["ChoicesPanel", "ChoiceElements", "Address", "IsVisible", "Text", "Children", "Tooltip"],
         SkipMemberNames = DumpOptions.SkipMemberNames!.AsValueEnumerable().Where(static name => name is not "Tooltip")
             .Concat(new[] { "Modifiers", "ChoicesElements" }).ToArray(),
+        ExtraChildrenProvider = null
+    };
+    private static readonly RuntimeObjectIntrospectionOptions EssenceGroundLabelDumpOptions = DumpOptions with
+    {
+        Title = "Essence Ground Label",
+        MaxDepth = 18,
+        MaxCollectionItems = 96,
+        MaxMembersPerObject = 7,
+        MaxTotalNodes = 1500,
+        ProgressNodeTotal = 1500,
+        PriorityMembers = ["Address", "Text", "TextNoTags", "IsVisible", "ChildCount", "Children"],
         ExtraChildrenProvider = null
     };
     private static Func<GameStateDumpCoordinator?>? s_source;
@@ -311,6 +323,7 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
                     {
                         GameStateDumpTarget.DelveWindow => DelveDumpOptions,
                         GameStateDumpTarget.UltimatumWindow or GameStateDumpTarget.UltimatumGroundChoices => UltimatumDumpOptions,
+                        GameStateDumpTarget.EssenceGroundLabel => EssenceGroundLabelDumpOptions,
                         GameStateDumpTarget.GameController => DumpOptions with
                         {
                             MaxMembersPerObject = 128,
@@ -586,6 +599,7 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
             GameStateDumpTarget.DelveWindow => HostUi.GetDelveChart(gc),
             GameStateDumpTarget.UltimatumWindow => UltimatumPanelUiQuery.TryGetVisiblePanelObject(gc, false, static _ => { }, out object? panel) ? panel : null,
             GameStateDumpTarget.UltimatumGroundChoices => UltimatumUiTreeResolver.GetGroundChoicePanelForDump(_dependencies.State.Services.CachedLabels?.Value),
+            GameStateDumpTarget.EssenceGroundLabel => ResolveEssenceGroundLabel(_dependencies.State.Services.CachedLabels?.Value),
             GameStateDumpTarget.PluginWrappers => _dependencies.State.Services,
             GameStateDumpTarget.UiHover => gc?.IngameState?.UIHover,
             GameStateDumpTarget.UiHoverTooltip => gc?.IngameState?.UIHoverElement?.Tooltip,
@@ -595,6 +609,21 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
             GameStateDumpTarget.UiHoverImageDetails => DescribeHoveredIcon(gc?.IngameState?.UIHoverElement),
             _ => null,
         };
+    }
+
+    private static Element? ResolveEssenceGroundLabel(IReadOnlyList<LabelOnGround>? labels)
+    {
+        if (labels == null)
+            return null;
+        int count = SystemMath.Min(labels.Count, 64);
+        for (int i = 0; i < count; i++)
+        {
+            LabelOnGround label = labels[i];
+            if (MechanicClassifier.ShouldClickEssence(true, label)
+                && LabelElementSearch.TryGetLabelAdapter(label, out IElementAdapter? adapter))
+                return adapter?.Underlying;
+        }
+        return null;
     }
 
     private static IReadOnlyList<string> DescribeGlobalTooltip(Element? tooltip)

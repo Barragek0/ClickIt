@@ -1,5 +1,7 @@
 namespace ClickIt.Tests.Features.Click
 {
+    using global::ClickIt.Features.Pricing;
+
     [TestClass]
     public class OffscreenTraversalTargetResolverTests
     {
@@ -381,14 +383,64 @@ namespace ClickIt.Tests.Features.Click
 
         private sealed class HandoffLabelInteractionPort(LabelOnGround current) : ILabelInteractionPort
         {
+            public bool IsEligible { get; set; } = true;
+            public PricingEligibilityVersion PricingEligibilityVersion { get; set; }
+            public long GroundLabelCacheRevision { get; set; }
+
             public SelectionDebugSummary GetSelectionDebugSummary(IReadOnlyList<LabelOnGround>? allLabels, int startIndex, int maxCount)
                 => default;
 
             public void LogSelectionDiagnostics(IReadOnlyList<LabelOnGround>? allLabels, int startIndex, int maxCount) { }
 
-            public string? GetMechanicIdForLabel(LabelOnGround? label) => ReferenceEquals(label, current) ? MechanicIds.Items : null;
+            public string? GetMechanicIdForLabel(LabelOnGround? label) => IsEligible && ReferenceEquals(label, current) ? MechanicIds.Items : null;
 
             public bool ShouldCorruptEssence(LabelOnGround label) => false;
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        [DoNotParallelize]
+        public void PricingRevisionRefreshesACachedOffscreenMissImmediately()
+        {
+            var settings = new ClickItSettings();
+            settings.WalkTowardOffscreenLabels.Value = true;
+            settings.ClickShrines.Value = false;
+            settings.ClickUltimatumCursedCurrency.Value = false;
+            Entity live = EntityProbeFactory.Create(path: "Metadata/MiscellaneousObjects/WorldItem", type: EntityType.WorldItem,
+                address: 500, distancePlayer: 150, gridX: 12, gridY: 13);
+            var label = new LabelProbe { ItemOnGround = live };
+            typeof(RemoteMemoryObject).GetProperty(nameof(RemoteMemoryObject.Address))!.SetValue(label, 100L);
+            var preferences = new PricingPreferences { Pickup = new() { Enabled = true } };
+            var port = new HandoffLabelInteractionPort(label) { IsEligible = false, PricingEligibilityVersion = new(preferences, 1) };
+            GameController controller = ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities();
+            EntityEventHub hub = EntityEventHub.Instance;
+            hub.EnsureSubscribed(controller);
+            try
+            {
+                var resolver = CreateResolver(settings, new CountingMechanicPrioritySnapshotProvider(), controller,
+                    getVisibleLabels: () => [label], cachedLabels: [label], labelInteractionPort: port);
+                resolver.ResolveNearestOffscreenWalkTarget().Should().BeNull();
+
+                // Keep the existing miss inside the cache window independent of test-runner timing.
+                RuntimeMemberAccessor.SetRequiredMember(resolver, "_cachedWalkTargetAtMs", long.MaxValue);
+                port.IsEligible = true;
+                resolver.ResolveNearestOffscreenWalkTarget().Should().BeNull();
+                port.PricingEligibilityVersion = new(preferences, 2);
+                resolver.ResolveNearestOffscreenWalkTarget().Should().BeSameAs(live);
+
+                port.IsEligible = false;
+                port.GroundLabelCacheRevision++;
+                resolver.ResolveNearestOffscreenWalkTarget().Should().BeNull();
+                RuntimeMemberAccessor.SetRequiredMember(resolver, "_cachedWalkTargetAtMs", long.MaxValue);
+                port.IsEligible = true;
+                resolver.ResolveNearestOffscreenWalkTarget().Should().BeNull();
+                port.GroundLabelCacheRevision++;
+                resolver.ResolveNearestOffscreenWalkTarget().Should().BeSameAs(live);
+            }
+            finally
+            {
+                hub.Dispose();
+            }
         }
 
         [TestMethod]

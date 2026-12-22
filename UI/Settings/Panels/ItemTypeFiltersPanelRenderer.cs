@@ -19,6 +19,7 @@ namespace ClickIt.UI.Settings.Panels
 
         public void DrawPanel()
         {
+            DrawPriceThreshold();
             DrawControls();
             SettingsUiRenderHelpers.DrawDualTransferTable(
                 tableId: "ItemTypeFilterLists",
@@ -30,6 +31,8 @@ namespace ClickIt.UI.Settings.Panels
                 drawRight: static () => { },
                 drawBody: () => DrawRows(embedded: false));
         }
+
+        internal void DrawPriceThreshold() => PricingThresholdEditor.DrawPickup(settings);
 
         internal void DrawControls()
         {

@@ -93,7 +93,7 @@ namespace ClickIt.Features.Mechanics
         public const string LumeriusLootPath = "Four_Act5/LumeriusLootCache";
         public const string TheBeastLoot = "the-beast-loot";
         public const string TheBeastLootPath = "Four_Act6/BeastLootCache";
-        public const string NexusOfNightmareStrongboxPath = "StrongBoxes/LandmarkStrongbox/6_6_2LandmarkStrongbox";
+        public const string NexusOfNightmareStrongboxPath = "StrongBoxes/LandmarkStrongbox/6_6_2LandmarkStrongbox1";
         public const string SquareOfTheSaviourPath = "5_16/Objects/LanddmarkChest";
         public const string SquareOfTheSaviourAlternatePath = "5_16/Objects/LandmarkChest";
         public const string NobleTerracesBellPath = "5_15/Objects/BellChance";

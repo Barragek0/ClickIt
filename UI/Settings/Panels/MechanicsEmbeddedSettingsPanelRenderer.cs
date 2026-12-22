@@ -48,25 +48,27 @@ namespace ClickIt.UI.Settings.Panels
 
             else if (string.Equals(entryId, MechanicIds.Essences, StringComparison.OrdinalIgnoreCase))
             {
-                SettingsUiRenderHelpers.DrawToggleNodeControl(
-                    "Corrupt ALL Essences##MechanicsEssenceCorruptAll",
-                    _settings.CorruptAllEssences,
-                    "Overrides the essence table and attempts to corrupt every eligible essence encounter.",
-                    GetSettingTextColor(_settings.CorruptAllEssences.Value));
                 if (!HostGame.IsPoE2)
                     SettingsUiRenderHelpers.DrawToggleNodeControl(
-                    "Only corrupt when there are no Deafening##EssenceSkipIfDeafening",
-                    _settings.EssenceCorruptionSkipIfDeafening,
-                    "Never corrupt an essence whose label reads Deafening, whether it is the first corruption or a second one.");
+                        "Only Corrupt when there are No Deafening##EssenceSkipIfDeafening",
+                        _settings.EssenceCorruptionSkipIfDeafening,
+                        "Never corrupt an essence whose label reads Deafening, whether it is the first corruption or a second one.");
                 SettingsUiRenderHelpers.DrawToggleNodeControl(
-                    "Only corrupt when there are no special essences##EssenceSkipIfSpecialEssence",
+                    "Only Corrupt when there are No Special Essences##EssenceSkipIfSpecialEssence",
                     _settings.EssenceCorruptionSkipIfSpecialEssence,
                     HostGame.IsPoE2
                         ? "Never corrupt an essence containing Hysteria, Insanity, Horror, Delirium, the Abyss, or the Breach."
                         : "Never corrupt an essence that is one of the corruption-only essences (Hysteria, Insanity, Horror, Delirium, Desolation, or Trickery).\n\nThis applies to the first corruption and to the second, so a special essence is left alone rather than risked.");
 
+                SettingsUiRenderHelpers.DrawToggleNodeControl(
+                    "Corrupt All Essences##MechanicsEssenceCorruptAll",
+                    _settings.CorruptAllEssences,
+                    "Overrides the essence table and attempts to corrupt every eligible essence encounter.",
+                    GetSettingTextColor(_settings.CorruptAllEssences.Value));
+
                 if (_settings.ShowEssenceCorruptionTablePanel)
-                    _essenceCorruptionPanelRenderer.DrawPanel();
+                    _essenceCorruptionPanelRenderer.DrawTable();
+
 
             }
             else if (string.Equals(entryId, MechanicIds.Strongboxes, StringComparison.OrdinalIgnoreCase))
@@ -77,10 +79,10 @@ namespace ClickIt.UI.Settings.Panels
                 ImGui.Spacing();
                 SettingsUiRenderHelpers.DrawToggleNodeControl("Wait for Drops to Settle##Simulacrum", _settings.WaitForSimulacrumDropsToSettle,
                     "Wait for loot from the previous round to finish dropping.\nEligible loot still takes priority.");
-                SettingsUiRenderHelpers.DrawRangeNodeControl("Initial delay (ms)##Simulacrum", _settings.SimulacrumInitialDelayMs, 100, 1500,
+                SettingsUiRenderHelpers.DrawRangeNodeControl("Initial Delay (ms)##Simulacrum", _settings.SimulacrumInitialDelayMs, 100, 1500,
                     "Time to wait after first detecting the starter before the initial drop observation.");
-                SettingsUiRenderHelpers.DrawRangeNodeControl("Poll interval (ms)##Simulacrum", _settings.SimulacrumPollIntervalMs, 50, 500, "How often to check for new drops.");
-                SettingsUiRenderHelpers.DrawRangeNodeControl("Quiet window (ms)##Simulacrum", _settings.SimulacrumQuietWindowMs, 100, 2000, "Time without new drops required to start the next round.");
+                SettingsUiRenderHelpers.DrawRangeNodeControl("Poll Interval (ms)##Simulacrum", _settings.SimulacrumPollIntervalMs, 50, 500, "How often to check for new drops.");
+                SettingsUiRenderHelpers.DrawRangeNodeControl("Quiet Window (ms)##Simulacrum", _settings.SimulacrumQuietWindowMs, 100, 2000, "Time without new drops required to start the next round.");
             }
             else if (string.Equals(entryId, MechanicIds.Harvest, StringComparison.OrdinalIgnoreCase))
             {
@@ -258,14 +260,14 @@ namespace ClickIt.UI.Settings.Panels
                 $"Allow Nearby Mechanics while Waiting##{descriptor.IdPrefix}AllowNearbyMechanics",
                 _settings.AllowNearbyMechanicsWhileWaitingForChestDropsToSettle,
                 "When enabled, nearby mechanics around the opened chest can still be clicked while drops are settling.",
-                $"Nearby mechanic distance##{descriptor.IdPrefix}AllowNearbyMechanicsDistance",
+                $"Nearby Mechanic Distance##{descriptor.IdPrefix}AllowNearbyMechanicsDistance",
                 _settings.AllowNearbyMechanicsWhileWaitingForChestDropsToSettleDistance,
                 0,
                 100,
                 "Maximum distance from the opened chest where mechanics are still allowed during settle wait.");
-            SettingsUiRenderHelpers.DrawRangeNodeControl($"Initial delay (ms)##{descriptor.IdPrefix}InitialDelayMs", descriptor.InitialDelayNode, 100, 1500, "How long to wait after click confirmation before checking for new labels.");
-            SettingsUiRenderHelpers.DrawRangeNodeControl($"Poll interval (ms)##{descriptor.IdPrefix}PollIntervalMs", descriptor.PollIntervalNode, 50, 500, "How frequently ClickIt checks ItemsOnGroundLabels for newly added drops.");
-            SettingsUiRenderHelpers.DrawRangeNodeControl($"Quiet window (ms)##{descriptor.IdPrefix}QuietWindowMs", descriptor.QuietWindowNode, 100, 2000, "Loot is considered settled after this many milliseconds pass without new labels.");
+            SettingsUiRenderHelpers.DrawRangeNodeControl($"Initial Delay (ms)##{descriptor.IdPrefix}InitialDelayMs", descriptor.InitialDelayNode, 100, 1500, "How long to wait after click confirmation before checking for new labels.");
+            SettingsUiRenderHelpers.DrawRangeNodeControl($"Poll Interval (ms)##{descriptor.IdPrefix}PollIntervalMs", descriptor.PollIntervalNode, 50, 500, "How frequently ClickIt checks ItemsOnGroundLabels for newly added drops.");
+            SettingsUiRenderHelpers.DrawRangeNodeControl($"Quiet Window (ms)##{descriptor.IdPrefix}QuietWindowMs", descriptor.QuietWindowNode, 100, 2000, "Loot is considered settled after this many milliseconds pass without new labels.");
         }
 
         private void DrawStrongboxSettings()
@@ -296,6 +298,10 @@ namespace ClickIt.UI.Settings.Panels
 
         internal (NumericsVector2 Min, NumericsVector2 Max) DrawSharedItemRows()
             => _itemTypeFiltersPanelRenderer.DrawRows(embedded: true);
+
+        internal void DrawItemPriceThreshold() => _itemTypeFiltersPanelRenderer.DrawPriceThreshold();
+
+        internal void DrawEssencePriceThreshold() => PricingThresholdEditor.DrawEssence(_settings);
 
         internal void PrepareSharedStrongboxColumns()
             => _strongboxFilterPanelRenderer.PrepareSharedColumns();
@@ -428,9 +434,9 @@ namespace ClickIt.UI.Settings.Panels
 
             SettingsUiRenderHelpers.DrawToggleNodeControl("Show Remaining Node Count", _settings.ShowDelveTargetNodeCounts,
                 "Shows the number of unfinished encounters along each green route at the bottom of its target icon. Includes the destination.");
-            SettingsUiRenderHelpers.DrawToggleNodeControl("Show Nodes Along Target Routes", _settings.ShowDelveTargetRouteNodes,
+            SettingsUiRenderHelpers.DrawToggleNodeControl("Show Nodes along Target Routes", _settings.ShowDelveTargetRouteNodes,
                 "Shows hidden encounter icons along the green routes to selected targets.");
-            SettingsUiRenderHelpers.DrawToggleNodeControl("Combine Target Routes Into One Trip", _settings.CombineDelveTargetRoutes,
+            SettingsUiRenderHelpers.DrawToggleNodeControl("Combine Target Routes into One Trip", _settings.CombineDelveTargetRoutes,
                 "Chains connected targets into a numbered, color-coded trip across the fully zoomed-out chart,\n"
                 + "using connected explored paths where useful while limiting other backtracking; each unfinished\n"
                 + "encounter counts once, even if revisited, and unconnected targets keep plain green routes.\n\n"
@@ -549,7 +555,7 @@ namespace ClickIt.UI.Settings.Panels
         private static void DrawDelveSupplyWarning(string supply, ToggleNode enabled, RangeNode<int> threshold)
         {
             bool value = enabled.Value;
-            if (ImGui.Checkbox($"Show warning when less than##DelveWarning{supply}", ref value))
+            if (ImGui.Checkbox($"Show Warning when Less than##DelveWarning{supply}", ref value))
                 enabled.Value = value;
             ImGui.SameLine();
             int count = SystemMath.Clamp(threshold.Value, 1, 10);

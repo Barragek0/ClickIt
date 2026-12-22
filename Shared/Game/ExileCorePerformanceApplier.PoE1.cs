@@ -27,10 +27,10 @@ namespace ClickIt.Shared.Game
                 List<RecommendedSettingChange> changes = [];
                 AddBoolChange(changes, "Coroutine Multi Threading", performance.CoroutineMultiThreading.Value, true);
                 AddBoolChange(changes, "Parse Entities in Multi Thread", performance.ParseEntitiesInMultiThread.Value, true);
-                AddIntChange(changes, "Threads count", performance.Threads.Value, ResolveRecommendedThreadCount());
+                AddIntChange(changes, "Threads Count", performance.Threads.Value, ResolveRecommendedThreadCount());
                 AddIntChange(changes, "Target FPS", performance.TargetFps.Value, RecommendedTargetFps);
                 AddIntChange(changes, "Target Parallel Coroutine FPS", performance.TargetParallelCoroutineFps.Value, RecommendedTargetFps);
-                AddIntChange(changes, "Entities Fps", performance.EntitiesFps.Value, RecommendedTargetFps);
+                AddIntChange(changes, "Entities FPS", performance.EntitiesFps.Value, RecommendedTargetFps);
                 AddBoolChange(changes, "Parse Server Entities", performance.ParseServerEntities.Value, true);
                 return changes;
             }

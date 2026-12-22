@@ -461,6 +461,34 @@ namespace ClickIt.UI.Settings.Panels
                 || ClickItSettings.ShouldRenderMechanicEntry(entry, true, filter));
         }
 
+        private void DrawSharedPriceThreshold(bool essence, int column)
+        {
+            ImGui.TableNextRow();
+            ImGui.TableSetColumnIndex(1);
+            float right = ImGui.GetWindowDrawList().GetClipRectMax().X;
+            if (!ImGui.TableSetColumnIndex(column))
+                return;
+
+            var drawList = ImGui.GetWindowDrawList();
+            NumericsVector2 max = drawList.GetClipRectMax();
+            max.X = SystemMath.Max(max.X, right);
+            // This row has one editor and no right-column content. Allow its controls to span both cells.
+            ImGui.PushClipRect(drawList.GetClipRectMin(), max, false);
+            ImGui.Indent();
+            try
+            {
+                if (essence)
+                    _embeddedSettingsPanelRenderer.DrawEssencePriceThreshold();
+                else
+                    _embeddedSettingsPanelRenderer.DrawItemPriceThreshold();
+            }
+            finally
+            {
+                ImGui.Unindent();
+                ImGui.PopClipRect();
+            }
+        }
+
         private void DrawSharedFilterTable(string rowId)
         {
             if (IsMechanicGroup(rowId))
@@ -479,10 +507,15 @@ namespace ClickIt.UI.Settings.Panels
             if (ImGui.TableSetColumnIndex(1))
                 DrawMechanicsTableList(DontClickMechanicsListId, true, SettingsUiPalette.BlacklistTextColor, 2, row);
 
+            bool essence = rowId == MechanicIds.Essences;
+            int column = essence && !_settings.ClickEssences.Value ? 1 : 0;
+            if (essence || rowId == MechanicIds.Items)
+                DrawSharedPriceThreshold(essence, column);
+
             ImGui.TableNextRow();
-            if (rowId == MechanicIds.Essences)
+            if (essence)
             {
-                if (ImGui.TableSetColumnIndex(_settings.ClickEssences.Value ? 0 : 1))
+                if (ImGui.TableSetColumnIndex(column))
                     _embeddedSettingsPanelRenderer.DrawMechanicEntrySubmenu(rowId);
                 return;
             }

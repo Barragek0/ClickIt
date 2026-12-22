@@ -24,11 +24,49 @@ internal sealed class LinkAutomationService(
     internal SkillAutomationTelemetrySnapshot GetDebugSnapshot()
         => Volatile.Read(ref _debugSnapshot);
 
+    private (bool Success, Keys Key, string Detail) ResolvePoE2Binding(object entry, int index)
+    {
+#if CLICKIT_POE2
+        try
+        {
+            if (!DynamicAccess.TryGetDynamicValue(entry, static e => e.Skill, out object? skill)
+                || !DynamicAccess.TryReadInt(skill, static s => s.SkillSlotIndex, out int slot) || slot != index || slot is < 0 or > 12)
+                return (false, Keys.None, "skill slot is unavailable or does not match the skill bar");
+            var shortcuts = _gameController.IngameState?.ShortcutSettings?.Shortcuts;
+            if (shortcuts == null || shortcuts.Count > 512)
+                return (false, Keys.None, "shortcuts unavailable");
+            var matches = shortcuts.Where(s => (int)s.Usage == slot + 13).ToArray();
+            if (matches.Length != 1 || !TryResolvePoE2Shortcut((int)matches[0].MainKey, (int)matches[0].Modifier, out Keys key))
+                return (false, Keys.None, "shortcut missing, ambiguous, or unsupported");
+            return (true, key, $"shortcut {slot + 13}: {key}");
+        }
+        catch { return (false, Keys.None, "shortcuts unreadable"); }
+#else
+        return (false, Keys.None, "PoE 2 shortcuts unavailable");
+#endif
+    }
+
+    internal static bool TryResolvePoE2Shortcut(int mainKey, int modifier, out Keys binding)
+    {
+        binding = Keys.None;
+        if (mainKey is not (1 or 2 or 4) && (mainKey < 8 || mainKey > 255 || !Enum.IsDefined(typeof(Keys), mainKey)))
+            return false;
+        Keys key = (Keys)mainKey;
+        if (key is Keys.ShiftKey or Keys.ControlKey or Keys.Menu or Keys.LWin or Keys.RWin)
+            return false;
+        Keys flags = modifier switch { 0 => Keys.None, 16 => Keys.Shift, 17 => Keys.Control, 18 => Keys.Alt, _ => (Keys)(-1) };
+        if (flags == (Keys)(-1))
+            return false;
+        binding = key | flags;
+        return true;
+    }
+
     internal void Update()
     {
+        string linkName = _destructive ? "Destructive Link" : HostGame.IsPoE2 ? "Holyflame Link" : "Flame Link";
         bool castOnMercenaries = (_destructive ? _settings.CastDestructiveLinkOnMercenaries : _settings.CastFlameLinkOnMercenaries)?.Value == true;
-        bool castOnAnimateGuardian = (_destructive ? _settings.CastDestructiveLinkOnAnimateGuardian : _settings.CastFlameLinkOnAnimateGuardian)?.Value == true;
-        bool castOnSpectres = (_destructive ? _settings.CastDestructiveLinkOnSpectres : _settings.CastFlameLinkOnSpectres)?.Value == true;
+        bool castOnAnimateGuardian = !HostGame.IsPoE2 && (_destructive ? _settings.CastDestructiveLinkOnAnimateGuardian : _settings.CastFlameLinkOnAnimateGuardian)?.Value == true;
+        bool castOnSpectres = !HostGame.IsPoE2 && (_destructive ? _settings.CastDestructiveLinkOnSpectres : _settings.CastFlameLinkOnSpectres)?.Value == true;
         SkillAutomationTelemetrySnapshot debug = GetDebugSnapshot() with
         {
             ServiceAvailable = true,
@@ -115,7 +153,7 @@ internal sealed class LinkAutomationService(
         {
             PublishDebugSnapshot(debug with
             {
-                Status = _destructive ? "No locally owned tracked target is missing Destructive Link" : "No locally owned tracked target is missing Flame Link"
+                Status = $"No locally owned tracked target is missing {linkName}"
             });
             return;
         }
@@ -124,7 +162,7 @@ internal sealed class LinkAutomationService(
         _castAttemptsByEntityId.TryGetValue(targetId, out int previousAttempts);
         debug = debug with
         {
-            Status = _destructive ? "Target is missing Destructive Link" : "Target is missing Flame Link",
+            Status = $"Target is missing {linkName}",
             TargetEntityId = targetId,
             TargetPath = ReadTargetPath(target),
             TargetBuffState = LinkTargetBuffState.Missing,
@@ -133,11 +171,12 @@ internal sealed class LinkAutomationService(
         PublishDebugSnapshot(debug);
 
         object? skillBar = _gameController.IngameState?.IngameUi?.SkillBar;
-        if (!SkillBarBindingResolver.TryFindReadySkillBinding(skillBar, _destructive ? "destructive_link" : "flame_link", out SkillBinding binding, out string diagnostic)
+        if (!SkillBarBindingResolver.TryFindReadySkillBinding(skillBar, HostGame.IsPoE2 ? "holyflame_link" : _destructive ? "destructive_link" : "flame_link", out SkillBinding binding, out string diagnostic,
+                HostGame.IsPoE2 ? ResolvePoE2Binding : null)
             && !(_destructive && SkillBarBindingResolver.TryFindReadySkillBinding(skillBar, "critical_link", out binding, out diagnostic)))
         {
-            DebugLog($"{(_destructive ? "Destructive Link" : "Flame Link")} target is missing its buff, but no ready key was found ({diagnostic}).");
-            PublishDebugSnapshot(debug with { Status = _destructive ? "No ready Destructive Link binding" : "No ready Flame Link binding", SkillBinding = diagnostic });
+            DebugLog($"{linkName} target is missing its buff, but no ready key was found ({diagnostic}).");
+            PublishDebugSnapshot(debug with { Status = $"No ready {linkName} binding", SkillBinding = diagnostic });
             return;
         }
 
@@ -213,7 +252,7 @@ internal sealed class LinkAutomationService(
         }
         if (!_inputHandler.TryDispatchBackgroundInput(_gameController, () => Input.SetCursorPos(new NumericsVector2(targetScreenPosition.X, targetScreenPosition.Y))))
             return;
-        PublishDebugSnapshot(debug with { Status = _destructive ? "Cursor move requested; casting Destructive Link" : "Cursor move requested; casting Flame Link" });
+        PublishDebugSnapshot(debug with { Status = $"Cursor move requested; casting {linkName}" });
 
         bool attempted = false;
         try
@@ -230,7 +269,7 @@ internal sealed class LinkAutomationService(
                 return;
             }
 
-            attempted = _inputHandler.TryDispatchBackgroundInput(_gameController, () => Keyboard.KeyPressSkillBinding(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs));
+            attempted = _inputHandler.TryDispatchBackgroundInput(_gameController, () => Keyboard.PressSkillBinding(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs));
             if (!attempted)
                 return;
         }
@@ -255,7 +294,7 @@ internal sealed class LinkAutomationService(
             HasTargetPosition = true
         });
 
-        DebugLog($"Used {(_destructive ? "Destructive Link" : "Flame Link")} on target {targetId} with key {binding.BoundKey} (attempt {attempts}); waiting for its target buff before selecting another target.");
+        DebugLog($"Used {linkName} on target {targetId} with key {binding.BoundKey} (attempt {attempts}); waiting for its target buff before selecting another target.");
     }
 
     private bool TryRefreshLocallyOwnedCompanionAddresses()

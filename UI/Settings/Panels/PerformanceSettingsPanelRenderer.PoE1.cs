@@ -10,18 +10,18 @@ namespace ClickIt.UI.Settings.Panels
             ImGui.Indent();
             DrawSettingRow("Coroutine Multi Threading", "ON");
             DrawSettingRow("Parse Entities in Multi Thread", "ON");
-            DrawSettingRow("Threads count", ExileCorePerformanceApplier.ResolveRecommendedThreadCount().ToString());
+            DrawSettingRow("Threads Count", ExileCorePerformanceApplier.ResolveRecommendedThreadCount().ToString());
             DrawSettingRow("Target FPS", "70");
             DrawFpsExplanation();
             DrawSettingRow("Target Parallel Coroutine FPS", "70");
-            DrawSettingRow("Entities Fps", "70");
+            DrawSettingRow("Entities FPS", "70");
             DrawSettingRow("Parse Server Entities", "ON");
             DrawParseServerExplanation();
             ImGui.Unindent();
         }
 
         private static bool IsFpsSetting(string name)
-            => name is "Target FPS" or "Target Parallel Coroutine FPS" or "Entities Fps";
+            => name is "Target FPS" or "Target Parallel Coroutine FPS" or "Entities FPS";
 
         private void ApplyRecommended()
         {

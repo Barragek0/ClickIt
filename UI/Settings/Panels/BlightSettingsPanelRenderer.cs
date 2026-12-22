@@ -40,7 +40,7 @@ internal sealed class BlightSettingsPanelRenderer(ClickItSettings settings)
     private void DrawBlockOtherInteractionsToggle()
     {
         SettingsUiRenderHelpers.DrawToggleNodeControl(
-            "Block Other Interactions During Blight##BlightBlockOtherInteractions",
+            "Block Other Interactions during Blight##BlightBlockOtherInteractions",
             _settings.BlightBlockOtherInteractions,
             "When enabled, ClickIt blocks all other interactions (e.g. clicking items, chests, etc.) while a Blight encounter is active.\n\n" +
             "This prevents interacting with other objects while the plugin is trying to build towers.\n\n" +

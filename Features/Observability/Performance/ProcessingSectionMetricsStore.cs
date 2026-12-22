@@ -14,6 +14,7 @@ namespace ClickIt.Features.Observability.Performance
         private readonly PeriodTrackedBuffer _areaBlockedUi = new();
         private readonly PeriodTrackedBuffer _manualUiHover = new();
         private readonly PeriodTrackedBuffer _gameStateDump = new();
+        private readonly PeriodTrackedBuffer _groundPrices = new();
 
         internal void Record(ProcessingSection section, double ms)
         {
@@ -52,6 +53,9 @@ namespace ClickIt.Features.Observability.Performance
                 case ProcessingSection.GameStateDump:
                     _gameStateDump.Record(ms);
                     break;
+                case ProcessingSection.GroundPrices:
+                    _groundPrices.Record(ms);
+                    break;
                 case ProcessingSection.Unknown:
                 default:
                     break;
@@ -73,6 +77,7 @@ namespace ClickIt.Features.Observability.Performance
                 ProcessingSection.AreaBlockedUi => _areaBlockedUi.Stats,
                 ProcessingSection.ManualUiHover => _manualUiHover.Stats,
                 ProcessingSection.GameStateDump => _gameStateDump.Stats,
+                ProcessingSection.GroundPrices => _groundPrices.Stats,
                 ProcessingSection.Unknown => (0, 0, 0, 0, 0),
                 _ => (0, 0, 0, 0, 0)
             };

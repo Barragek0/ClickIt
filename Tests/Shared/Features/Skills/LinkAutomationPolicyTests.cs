@@ -3,6 +3,36 @@ namespace ClickIt.Tests.Features.Skills;
 [TestClass]
 public sealed class LinkAutomationPolicyTests
 {
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(1, 0, 1)]
+    [DataRow(4, 0, 4)]
+    [DataRow(2, 0, 2)]
+    [DataRow(49, 0, 49)]
+    [DataRow(81, 17, 131153)]
+    [DataRow(70, 17, 131142)]
+    public void PoE2Shortcut_ResolvesMouseKeyboardAndModifiers(int key, int modifier, int expected)
+    {
+        LinkAutomationService.TryResolvePoE2Shortcut(key, modifier, out Keys binding).Should().BeTrue();
+        ((int)binding).Should().Be(expected);
+    }
+
+    [DataTestMethod]
+    [TestCategory("Boundary")]
+    [DataRow(0, 0)]
+    [DataRow(81, 99)]
+    [DataRow(17, 0)]
+    public void PoE2Shortcut_RejectsUnsupportedBindings(int key, int modifier)
+        => LinkAutomationService.TryResolvePoE2Shortcut(key, modifier, out _).Should().BeFalse();
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void PoE2MercenaryPath_DoesNotMatchOtherCompanions()
+    {
+        EntityEventHub.IsPoE2MercenaryPath("Metadata/Monsters/Companions/SquirePlayerSummoned").Should().BeTrue();
+        EntityEventHub.IsPoE2MercenaryPath("Metadata/Monsters/Companions/Other").Should().BeFalse();
+    }
+
     [TestMethod]
     [TestCategory("Regression")]
     public void LocallyOwnedTargetCount_UsesReadablePositiveAddressesAndCountsDuplicates()

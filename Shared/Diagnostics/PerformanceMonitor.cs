@@ -27,7 +27,8 @@ namespace ClickIt.Shared.Diagnostics
         Ultimatum = 8,
         AreaBlockedUi = 9,
         ManualUiHover = 10,
-        GameStateDump = 11
+        GameStateDump = 11,
+        GroundPrices = 12
     }
 
     // Periodic-work cadence markers: the measured time between consecutive occurrences of the same event (click run, blight refresh, label scan, blocked-UI refresh, ultimatum poll, flare poll), shown in the perf tables so the real in-game cadence is visible next to the configured targets.
@@ -312,6 +313,8 @@ namespace ClickIt.Shared.Diagnostics
                 GetClickAllocationStats(),
                 GetMemorySnapshot(),
                 GetBreakdownStats(),
+                GroundPriceRendering: MapRenderSection(RenderSection.GroundPriceOverlay),
+                GroundPriceProcessing: MapProcessingSection(ProcessingSection.GroundPrices),
                 ClickSleepTiming: new TimingMetricsSnapshot(clickSleepStats.LastMs, clickSleepStats.AverageMs, clickSleepStats.MaxMs, clickSleepStats.SampleCount),
                 Intervals: _intervalTiming.GetSnapshots(),
                 PluginUptimeSeconds: Volatile.Read(ref _startupTimestamp) is long startup && startup > 0

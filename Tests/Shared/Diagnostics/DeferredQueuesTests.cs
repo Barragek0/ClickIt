@@ -118,6 +118,50 @@ namespace ClickIt.Tests.Shared.Diagnostics
             q.GetPendingTextSnapshot().Should().ContainSingle().Which.Should().Be("hello");
         }
 
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(1f, 1, false)]
+        [DataRow(2f, 2, true)]
+        public void ScaledLabelText_PreservesOutlineScaleAndAlignment(float scale, int outline, bool centered)
+        {
+            var queue = new DeferredDrawQueue();
+            queue.EnqueueScaledText("2 c", new RectangleF(20, 40, 0, 12), Color.Lime, scale,
+                outline: outline, centerHorizontally: centered);
+
+            var item = queue.SnapshotPendingItems().Should().ContainSingle().Which;
+            item.Kind.Should().Be(DeferredDrawKind.ScaledLabelText);
+            item.TextScale.Should().Be(scale);
+            item.Thickness.Should().Be(outline);
+            item.Align.Should().Be(centered ? FontAlign.Center : FontAlign.Left);
+            queue.GetPendingTextSnapshot().Should().Equal("2 c");
+            queue.GetPendingTextAndFrameCounts().Text.Should().Be(1);
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(46f, false, 366f)]
+        [DataRow(46f, true, 343f)]
+        [DataRow(92f, true, 320f)]
+        public void ScaledLabelText_CentersUsingTheMeasuredWidth(float width, bool centered, float expectedX)
+        {
+            var position = DeferredDrawQueue.GetScaledTextPosition(new RectangleF(366f, 120f, 0f, 24f),
+                new NumericsVector2(width, 18f), centered);
+
+            position.Should().Be(new NumericsVector2(expectedX, 121f));
+        }
+
+        [TestMethod]
+        public void RightAlignedPriceBox_UsesLabelHeightAndFitsMeasuredText()
+        {
+            var label = new RectangleF(20, 40, 150, 31);
+
+            var shortPrice = DeferredDrawQueue.GetRightAlignedTextBox(label, new NumericsVector2(24, 18));
+            var longPrice = DeferredDrawQueue.GetRightAlignedTextBox(label, new NumericsVector2(54, 18));
+
+            shortPrice.Should().Be(new RectangleF(142, 40, 28, 31));
+            longPrice.Should().Be(new RectangleF(112, 40, 58, 31));
+        }
+
         [TestMethod]
         public void DeferredDrawQueue_EnqueueText_IgnoresEmptyText()
         {

@@ -50,13 +50,13 @@ namespace ClickIt.UI.Settings.Panels
                 SettingsUiRenderHelpers.DrawRangeNodeControl("Disable Clicking after Toggle Items (ms)##ControlsToggleItemsPostClickBlock", _settings.ToggleItemsPostToggleClickBlockMs, 0, 250, "Temporarily blocks further clicks after Toggle Item View triggers.\n\nIncrease this if clicks right after toggling are clicking incorrect labels.");
             });
 
-            SettingsUiRenderHelpers.DrawToggleNodeControl("Block when Left or Right Panel open##ControlsBlockOnOpenPanels", _settings.BlockOnOpenLeftRightPanel, "Prevent clicks when the inventory or character screen are open");
+            SettingsUiRenderHelpers.DrawToggleNodeControl("Block when Left or Right Panel Open##ControlsBlockOnOpenPanels", _settings.BlockOnOpenLeftRightPanel, "Prevent clicks when the inventory or character screen are open");
             SettingsUiRenderHelpers.DrawToggleNodeControl("Verify Cursor is within Game Window before Clicking##ControlsVerifyCursorInWindow", _settings.VerifyCursorInGameWindowBeforeClick, "When enabled, the plugin will verify the OS cursor is inside the Path of Exile window before performing any automated clicks. If the cursor is outside the window, the click will be skipped.");
             SettingsUiRenderHelpers.DrawToggleNodeControl("Allow Mouse Movement and Clicking while the Game is Paused##ControlsAllowMouseInputWhilePaused", _settings.AllowMouseInputWhilePaused, "Allows ClickIt input while the game is paused. Other input restrictions still apply.");
-            SettingsUiRenderHelpers.DrawToggleNodeControl("Left-handed##ControlsLeftHanded", _settings.LeftHanded, "Changes the primary mouse button the plugin uses from left to right.");
+            SettingsUiRenderHelpers.DrawToggleNodeControl("Left-Handed##ControlsLeftHanded", _settings.LeftHanded, "Changes the primary mouse button the plugin uses from left to right.");
             SettingsUiRenderHelpers.DrawToggleNodeControl("Toggle Item View##ControlsToggleItems", _settings.ToggleItems, "This will occasionally double tap your Toggle Items Hotkey to correct the position of ground items / labels.");
             SettingsUiRenderHelpers.DrawHotkeyNodeControl(_settings.ToggleItemsHotkey, "Toggle Items Hotkey##ControlsToggleItemsHotkey", "Hotkey to toggle the display of ground items / labels.");
-            SettingsUiRenderHelpers.DrawToggleNodeControl("UIHover Verification (non-lazy)##ControlsVerifyUiHoverWhenNotLazy", _settings.VerifyUIHoverWhenNotLazy, "When enabled, the plugin verifies UIHover before clicking while not in Lazy Mode.\n\nThis extra verification step can make clicking slower and less frequent, however, enabling this helps prevent accidentally picking up blacklisted items.\n\nI'd recommend keeping this disabled unless you frequently encounter issues with blacklisted items being picked up.");
+            SettingsUiRenderHelpers.DrawToggleNodeControl("UIHover Verification (Non-Lazy)##ControlsVerifyUiHoverWhenNotLazy", _settings.VerifyUIHoverWhenNotLazy, "When enabled, the plugin verifies UIHover before clicking while not in Lazy Mode.\n\nThis extra verification step can make clicking slower and less frequent, however, enabling this helps prevent accidentally picking up blacklisted items.\n\nI'd recommend keeping this disabled unless you frequently encounter issues with blacklisted items being picked up.");
             SettingsUiRenderHelpers.DrawToggleNodeControl("Avoid Overlapping Labels when Clicking##ControlsAvoidOverlappingLabels", _settings.AvoidOverlappingLabelClickPoints, "When enabled, the plugin attempts to click a visible, non-overlapped part of the target label instead of always clicking center. Helps when one label partially covers another.");
             SettingsUiRenderHelpers.DrawRangeNodeControl("Blocked UI Refresh Interval (ms)##ControlsBlockedUiRefreshInterval", _settings.BlockedUiRefreshIntervalMs, 50, 5000, "How often ClickIt refreshes blocked UI rectangles such as buffs, debuffs, quest tracker panels, chat, map, altar, ritual, and similar overlays.\n\nLower values react faster to UI changes but use more CPU. Higher values reduce CPU usage but increase the chance that a newly appeared UI element lags behind for a short time.");
             bool showChangelog = _settings.ShowChangelogOnUpdate.Value;
@@ -103,7 +103,10 @@ namespace ClickIt.UI.Settings.Panels
                 DrawCooldownSkillSettings("Order: To Me!", "OrderToMe", _settings.OrderToMeEnabled, new Vector4(1f, 0.85f, 0.25f, 1f));
             }
             else
+            {
                 DrawContingencyPlanSettings();
+                DrawHolyflameLinkSettings();
+            }
 
             ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.45f, 0.8f, 1.0f, 1.0f));
             bool portalOpen = ImGui.TreeNodeEx(HostGame.IsPoE2 ? "Portal##ControlsPortalScroll" : "Portal Scroll##ControlsPortalScroll", ImGuiTreeNodeFlags.DefaultOpen);
@@ -133,6 +136,17 @@ namespace ClickIt.UI.Settings.Panels
             if (!open)
                 return;
             SettingsUiRenderHelpers.DrawToggleNodeControl($"Enable##Controls{id}Enabled", enabled, $"Uses {name} whenever it is off cooldown and available.");
+            ImGui.TreePop();
+        }
+
+        private void DrawHolyflameLinkSettings()
+        {
+            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1.0f, 0.52f, 0.18f, 1.0f));
+            bool open = ImGui.TreeNodeEx("Holyflame Link##ControlsHolyflameLink", ImGuiTreeNodeFlags.DefaultOpen);
+            ImGui.PopStyleColor();
+            SettingsUiRenderHelpers.DrawInlineTooltip("Automatically casts Holyflame Link on your squire, even when the Click Hotkey is not held.");
+            if (!open) return;
+            SettingsUiRenderHelpers.DrawToggleNodeControl("Squire##ControlsHolyflameLinkMercenaries", _settings.CastFlameLinkOnMercenaries, "Keep Holyflame Link active on your squire.");
             ImGui.TreePop();
         }
 
@@ -180,11 +194,11 @@ namespace ClickIt.UI.Settings.Panels
             ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1.0f, 0.3f, 0.3f, 1.0f));
             bool vaalMoltenShellOpen = ImGui.TreeNodeEx("Vaal Molten Shell##ControlsVaalMoltenShell", ImGuiTreeNodeFlags.DefaultOpen);
             ImGui.PopStyleColor();
-            SettingsUiRenderHelpers.DrawInlineTooltip("Enabled Life and Energy Shield thresholds must both be met. If any monster conditions are enabled, at least one of them must also be met.\n\nFor example, with Life below 90 percent and Magic, Rare and Unique monster conditions enabled, Life must be below 90 percent and any one of those monster conditions must be met.\n\nAlways use when available overrides the other conditions.");
+            SettingsUiRenderHelpers.DrawInlineTooltip("Enabled Life and Energy Shield thresholds must both be met. If any monster conditions are enabled, at least one of them must also be met.\n\nFor example, with Life below 90 percent and Magic, Rare and Unique monster conditions enabled, Life must be below 90 percent and any one of those monster conditions must be met.\n\nAlways Use when Available overrides the other conditions.");
             if (vaalMoltenShellOpen)
             {
                 bool always = _settings.VaalMoltenShellAlways.Value;
-                if (ImGui.Checkbox("Always use when available##VaalMoltenShellAlways", ref always))
+                if (ImGui.Checkbox("Always Use when Available##VaalMoltenShellAlways", ref always))
                     _settings.VaalMoltenShellAlways.Value = always;
                 if (!always)
                 {

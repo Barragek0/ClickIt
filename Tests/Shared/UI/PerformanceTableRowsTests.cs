@@ -1,4 +1,4 @@
-﻿namespace ClickIt.Tests.UI;
+namespace ClickIt.Tests.UI;
 
 [TestClass]
 public class PerformanceTableRowsTests
@@ -16,6 +16,7 @@ public class PerformanceTableRowsTests
             "Delve Reveal",
             "Flush.Frame",
             "Flush.Text",
+            "Ground Prices",
 
             "Inv.Full",
             "Lazy",
@@ -128,6 +129,7 @@ public class PerformanceTableRowsTests
             ("Click", ProcessingSection.Click),
             ("Dump", ProcessingSection.GameStateDump),
             ("Flare", ProcessingSection.Flare),
+            ("Ground Prices", ProcessingSection.GroundPrices),
             ("Label Scan", ProcessingSection.Label),
             ("Manual Hover", ProcessingSection.ManualUiHover),
             ("Pathfinding", ProcessingSection.Pathfinding),
@@ -152,6 +154,7 @@ public class PerformanceTableRowsTests
             ("Click", ProcessingSection.Click, PerfBreakdownKind.Click),
             ("Dump", ProcessingSection.GameStateDump, PerfBreakdownKind.None),
             ("Flare", ProcessingSection.Flare, PerfBreakdownKind.None),
+            ("Ground Prices", ProcessingSection.GroundPrices, PerfBreakdownKind.None),
             ("Label Scan", ProcessingSection.Label, PerfBreakdownKind.None),
             ("Manual Hover", ProcessingSection.ManualUiHover, PerfBreakdownKind.None),
             ("Pathfinding", ProcessingSection.Pathfinding, PerfBreakdownKind.Generic),
@@ -176,6 +179,7 @@ public class PerformanceTableRowsTests
             ("Click", ProcessingSection.Click, PerfBreakdownKind.Click),
             ("Dump", ProcessingSection.GameStateDump, PerfBreakdownKind.None),
             ("Flare", ProcessingSection.Flare, PerfBreakdownKind.None),
+            ("Ground Prices", ProcessingSection.GroundPrices, PerfBreakdownKind.None),
             ("Label Scan", ProcessingSection.Label, PerfBreakdownKind.LabelScan),
             ("Manual Hover", ProcessingSection.ManualUiHover, PerfBreakdownKind.None),
             ("Pathfinding", ProcessingSection.Pathfinding, PerfBreakdownKind.Generic),

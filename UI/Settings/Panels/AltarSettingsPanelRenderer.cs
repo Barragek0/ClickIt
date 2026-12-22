@@ -105,14 +105,14 @@ namespace ClickIt.UI.Settings.Panels
                 "Minimum final weight (1 - 100) an option must have to be considered valid. If both options are below this value, neither will be auto-chosen.",
                 rangeWidthOverride: 300f);
             SettingsUiRenderHelpers.DrawToggleNodeControl(
-                "Choose higher upside when weights tie##AltarTieHigherUpside",
+                "Choose Higher Upside when Weights Tie##AltarTieHigherUpside",
                 _settings.ChooseHigherUpsideWhenAltarWeightsTie,
                 "When both altar options have the same final weight, automatically choose the option with the higher upside weight.");
             if (_settings.ChooseHigherUpsideWhenAltarWeightsTie.Value)
             {
                 ImGui.Indent();
                 SettingsUiRenderHelpers.DrawToggleNodeControl(
-                    "Choose a random option when both upsides tie##AltarRandomTie",
+                    "Choose a Random Option when Both Upsides Tie##AltarRandomTie",
                     _settings.ChooseRandomOptionWhenAltarUpsidesTie,
                     "When both final weights and upside weights tie, choose one option at random. If disabled, choose manually.");
                 ImGui.Unindent();
@@ -128,7 +128,7 @@ namespace ClickIt.UI.Settings.Panels
             if (!alertSoundOpen)
                 return;
 
-            SettingsUiRenderHelpers.DrawToggleNodeControl("Auto-download Default Alert Sound", _settings.AutoDownloadAlertSound, "When enabled the plugin will attempt to download a default 'alert.wav' from the project's GitHub repository into your plugin config folder if the file is missing.");
+            SettingsUiRenderHelpers.DrawToggleNodeControl("Auto-Download Default Alert Sound", _settings.AutoDownloadAlertSound, "When enabled the plugin will attempt to download a default 'alert.wav' from the project's GitHub repository into your plugin config folder if the file is missing.");
 
             SettingsUiRenderHelpers.DrawButtonNodeControl("Open Config Directory", _settings.OpenConfigDirectory, "Open the plugin config directory where you should put 'alert.wav'");
             SettingsUiRenderHelpers.DrawButtonNodeControl("Reload Alert Sound", _settings.ReloadAlertSound, "Reloads the 'alert.wav' sound file from the config directory");

@@ -34,7 +34,7 @@ namespace ClickIt.UI.Settings.Panels
                     "When greater than 0, ClickIt holds the current debug telemetry snapshot for this many milliseconds after a successful automated click or offscreen traversal.");
 
                 SettingsUiRenderHelpers.DrawToggleNodeControl(
-                    "Log messages",
+                    "Log Messages",
                     _settings.LogMessages,
                     "This will flood your log and screen with debug text.");
 
@@ -55,7 +55,7 @@ namespace ClickIt.UI.Settings.Panels
                     if (ImGui.Button("Dump"))
                         dump.QueueDump((GameStateDumpTarget)_selectedDumpTarget);
                     ImGui.SameLine();
-                    if (ImGui.Button("Dump all"))
+                    if (ImGui.Button("Dump All"))
                         dump.QueueDumpAll();
                     ImGui.EndDisabled();
                     if (dumpState.InProgress)

@@ -10,6 +10,7 @@ namespace ClickIt.Core.Settings.Normalization
         public void Apply(ClickItSettings settings)
         {
             ArgumentNullException.ThrowIfNull(settings);
+            settings.Pricing = (settings.Pricing ?? new()).Normalize();
             settings.ClickFrequencyTarget.Value = SystemMath.Max(80, settings.ClickFrequencyTarget.Value);
             settings.RandomClickDelayMs.Value = SystemMath.Clamp(settings.RandomClickDelayMs.Value,
                 ClickItSettings.RandomClickDelayMinMs, ClickItSettings.RandomClickDelayMaxMs);

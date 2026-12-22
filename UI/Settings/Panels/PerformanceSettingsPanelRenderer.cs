@@ -136,7 +136,7 @@ namespace ClickIt.UI.Settings.Panels
             if (DrawGreenButton("Apply Recommended Settings"))
                 ApplyRecommended();
             ImGui.SameLine();
-            if (DrawRedButton("Confirm, don't show this again"))
+            if (DrawRedButton("Confirm, Don't Show This Again"))
                 _showSkipConfirmation = true;
             DrawApplyResult();
 

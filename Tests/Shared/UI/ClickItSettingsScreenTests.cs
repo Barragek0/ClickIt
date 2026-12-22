@@ -85,6 +85,7 @@ namespace ClickIt.Tests.UI
             var nodes = new ClickItSettingsScreenNodes(
                 DebugTestingPanel: new CustomNode(),
                 ControlsPanel: new CustomNode(),
+                PricingPanel: new CustomNode(),
                 PerformancePanel: new CustomNode(),
                 ControlsSliderWidthStart: new CustomNode(),
                 ControlsSliderWidthEnd: new CustomNode(),
@@ -111,6 +112,7 @@ namespace ClickIt.Tests.UI
 
             settings.DebugTestingPanel.Should().BeSameAs(nodes.DebugTestingPanel);
             settings.ControlsPanel.Should().BeSameAs(nodes.ControlsPanel);
+            settings.PricingPanel.Should().BeSameAs(nodes.PricingPanel);
             settings.PerformancePanel.Should().BeSameAs(nodes.PerformancePanel);
             settings.ControlsSliderWidthStart.Should().BeSameAs(nodes.ControlsSliderWidthStart);
             settings.ControlsSliderWidthEnd.Should().BeSameAs(nodes.ControlsSliderWidthEnd);

@@ -3,6 +3,7 @@ namespace ClickIt.Features.Click.Application;
 internal static class LabelActionButtons
 {
     internal const int DefaultRowIndex = 1;
+    internal const int EssenceAlternateRowIndex = 2;
     internal const string ScrollOfWisdom = "Scroll of Wisdom";
     internal const string OrbOfScouring = "Orb of Scouring";
     internal const string OrbOfAlchemy = "Orb of Alchemy";

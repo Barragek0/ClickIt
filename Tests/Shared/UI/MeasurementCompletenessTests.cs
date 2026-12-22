@@ -1,4 +1,4 @@
-﻿namespace ClickIt.Tests.UI
+namespace ClickIt.Tests.UI
 {
     [TestClass]
     public class MeasurementCompletenessTests
@@ -9,7 +9,7 @@
         {
             int valueCount = Enum.GetValues<ProcessingSection>().Length;
 
-            valueCount.Should().Be(12, "ProcessingSection is Unknown + 11 sections (Altar/Blight/Click/Flare/Label/Pathfinding/Strongbox/Ultimatum/AreaBlockedUi/ManualUiHover/GameStateDump)");
+            valueCount.Should().Be(13);
             DynamicAccess.DlrSectionCount.Should().Be(valueCount, "DynamicAccess sizes its per-section DLR counters from the ProcessingSection cardinality");
         }
 

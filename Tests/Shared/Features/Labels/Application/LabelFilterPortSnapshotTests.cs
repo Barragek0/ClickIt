@@ -1,5 +1,7 @@
 namespace ClickIt.Tests.Features.Labels.Application
 {
+    using global::ClickIt.Features.Pricing;
+
     [TestClass]
     [DoNotParallelize]
     public class LabelFilterPortSnapshotTests
@@ -14,6 +16,7 @@ namespace ClickIt.Tests.Features.Labels.Application
             var settings = new ClickItSettings();
             settings.WalkTowardOffscreenLabels.Value = true;
             settings.ClickItems.Value = true;
+            settings.Pricing = new() { Pickup = new() { Enabled = true, Unit = "divine", DivineAmount = 1m } };
             settings.ItemTypeWhitelistIds = ["currency"];
             settings.ItemTypeBlacklistIds = [];
             var filter = new LabelFilterPort(settings, new EssenceService(settings),
@@ -35,6 +38,19 @@ namespace ClickIt.Tests.Features.Labels.Application
             port.IsCachedGroundLabelAllowed(snapshot).Should().BeTrue();
             port.TryGetCachedGroundItem(label, out var actual).Should().BeTrue();
             actual.Should().Be(snapshot);
+
+            var market = new PricingMarket(HostGame.IsPoE2 ? PricingHost.PoE2 : PricingHost.PoE1, PricingProvider.PoeNinja, "Test");
+            var key = MarketItemKey.Create(MarketItemKind.Currency, "Vaal Orb");
+            var quotes = new Dictionary<MarketItemKey, decimal> { [key] = 0.5m };
+            var prices = new PricingSnapshot(market, DateTimeOffset.UtcNow, default,
+                System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(quotes), []);
+            settings.TransientState.PricingSnapshot = () => new(market, settings.Pricing, prices, 1);
+            snapshot = Observe(cache, snapshot with { PriceFacts = new(MarketItemKey.Create(MarketItemKind.Currency, "Unknown"), 1) });
+            port.IsCachedGroundLabelAllowed(snapshot).Should().BeTrue();
+            snapshot = Observe(cache, snapshot with { PriceFacts = new(key, 1) });
+            port.IsCachedGroundLabelAllowed(snapshot).Should().BeFalse();
+            snapshot = Observe(cache, snapshot with { PriceFacts = new(key, 3) });
+            port.IsCachedGroundLabelAllowed(snapshot).Should().BeTrue();
 
             settings.ItemTypeBlacklistIds.Add("unique-items");
             port.TryGetCachedGroundItem(label, out _).Should().BeTrue();
@@ -63,6 +79,35 @@ namespace ClickIt.Tests.Features.Labels.Application
             port.CopyCachedGroundLabels(copies, out _).Should().Be(0);
             port.IsCachedGroundLabelAllowed(snapshot).Should().BeFalse();
             port.TryGetCachedGroundItem(label, out _).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CachedPriceExemptionStillRespectsTheItemsColumns()
+        {
+            var settings = new ClickItSettings();
+            settings.WalkTowardOffscreenLabels.Value = true;
+            settings.ClickItems.Value = true;
+            settings.ItemTypeWhitelistIds = ["gems"];
+            settings.Pricing = new() { Pickup = new() { Enabled = true, Unit = "divine", DivineAmount = 1m } };
+            var filter = new LabelFilterPort(settings, new EssenceService(settings),
+                new ErrorHandler(settings, static (_, _) => { }, static (_, _) => { }), null);
+            var cache = (GroundLabelSnapshotCache)RuntimeMemberAccessor.GetRequiredMemberValue(filter, "_groundLabelSnapshots")!;
+            var market = new PricingMarket(HostGame.IsPoE2 ? PricingHost.PoE2 : PricingHost.PoE1, PricingProvider.PoeNinja, "Test");
+            const string path = "Metadata/Items/Gems/SkillGemFireball";
+            var key = MarketItemKey.Create(MarketItemKind.Item, "Fireball");
+            var quotes = new Dictionary<MarketItemKey, decimal> { [key] = 0.25m };
+            var prices = new PricingSnapshot(market, DateTimeOffset.UtcNow, default,
+                System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(quotes), []);
+            settings.TransientState.PricingSnapshot = () => new(market, settings.Pricing, prices, 1);
+            var entry = Observe(cache, new GroundLabelSnapshotCache.Snapshot(43, new NumericsVector2(12, 13), path,
+                "Fireball", false, 100, 200, "Fireball", PriceFacts: new(key, 1, path)));
+            ILabelInteractionPort port = filter;
+
+            port.IsCachedGroundLabelAllowed(entry).Should().BeTrue();
+            settings.ItemTypeWhitelistIds.Remove("gems");
+            settings.ItemTypeBlacklistIds.Add("gems");
+            port.IsCachedGroundLabelAllowed(entry).Should().BeFalse();
         }
 
         [TestMethod]

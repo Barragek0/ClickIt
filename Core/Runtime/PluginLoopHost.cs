@@ -515,11 +515,15 @@ namespace ClickIt.Core.Runtime
 
             if (HostGame.IsPoE2)
             {
+                _flameLinkAutomationService ??= new LinkAutomationService(_settings, _gameController, inputHandler,
+                    point => _state.Services.AreaService?.PointIsInClickableArea(_gameController, point, forceBlockedUiRefresh: false) == true,
+                    message => _errorHandler.LogMessage(message, 5));
+                _state.Services.LinkAutomationService = _flameLinkAutomationService;
                 _contingencyPlanAutomationService ??= new ContingencyPlanAutomationService(_settings, _gameController, inputHandler);
                 _state.Services.ContingencyPlanAutomationService = _contingencyPlanAutomationService;
                 PerformanceMonitor? monitor = _state.Services.PerformanceMonitor;
                 monitor?.StartCoroutineTiming(TimingChannel.SkillAutomation);
-                try { _contingencyPlanAutomationService.Update(); }
+                try { _flameLinkAutomationService.Update(); _contingencyPlanAutomationService.Update(); }
                 finally { monitor?.StopCoroutineTiming(TimingChannel.SkillAutomation); }
                 yield break;
             }

@@ -282,8 +282,7 @@ namespace ClickIt.Features.Labels.Classification
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsCampaignStrongboxPath(path))
                 return !IsLockedChest(item)
-                    && !MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, settings.StrongboxDontClickMetadata ?? [])
-                    && MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, settings.StrongboxClickMetadata ?? [])
+                    && AllowsCampaignStrongbox(path, settings.StrongboxClickMetadata ?? [], settings.StrongboxDontClickMetadata ?? [])
                         ? MechanicIds.Strongboxes : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
@@ -923,6 +922,10 @@ namespace ClickIt.Features.Labels.Classification
                 || path?.Contains(MechanicIds.SolitaryConfinementStrongboxPath, StringComparison.OrdinalIgnoreCase) == true
                 || path?.Contains(MechanicIds.NexusOfNightmareStrongboxPath, StringComparison.OrdinalIgnoreCase) == true;
 
+        internal static bool AllowsCampaignStrongbox(string path, IReadOnlyList<string> clickMetadata, IReadOnlyList<string> dontClickMetadata)
+            => !MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, dontClickMetadata)
+                && MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, clickMetadata);
+
         internal static bool IsSquareOfTheSaviourPath(string? path)
             => path?.Contains(MechanicIds.SquareOfTheSaviourPath, StringComparison.OrdinalIgnoreCase) == true
                 || path?.Contains(MechanicIds.SquareOfTheSaviourAlternatePath, StringComparison.OrdinalIgnoreCase) == true;
@@ -1450,7 +1453,8 @@ namespace ClickIt.Features.Labels.Classification
 
     internal sealed class WorldItemMetadataPolicy(
         GroundLabelSnapshotCache? groundItemSnapshots = null,
-        Func<bool>? shouldObserveGroundItems = null) : IWorldItemMetadataPolicy
+        Func<bool>? shouldObserveGroundItems = null,
+        Func<bool>? shouldObservePrices = null) : IWorldItemMetadataPolicy
     {
         internal void ObserveVisibleGroundItem(GameController gameController, LabelOnGround label, Entity item)
         {
@@ -1460,7 +1464,7 @@ namespace ClickIt.Features.Labels.Classification
             {
                 EntityEventHub hub = EntityEventHub.Instance;
                 hub.EnsureSubscribed(gameController);
-                ObserveGroundItem(hub, label, item);
+                ObserveGroundItem(hub, label, item, out _);
             }
             catch
             {
@@ -1502,71 +1506,88 @@ namespace ClickIt.Features.Labels.Classification
             IReadOnlyList<string> blacklist = settings.ItemTypeBlacklistMetadata ?? [];
 
             bool isUnique = MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, ["special:unique-items"]);
+            GroundItemPriceFacts? observedPrice = null;
+            bool readPrice = false;
             if (groundItemSnapshots != null && shouldObserveGroundItems?.Invoke() == true && gameController != null && label != null)
             {
                 try
                 {
                     EntityEventHub hub = EntityEventHub.Instance;
                     hub.EnsureSubscribed(gameController);
-                    ObserveGroundItem(hub, label, item);
+                    readPrice = ObserveGroundItem(hub, label, item, out observedPrice);
                 }
                 catch { /* Optional observations must not affect live filtering. */ }
             }
-            return AllowsItemByCategory(metadata, itemName, item, labelText, whitelist, blacklist, isUnique, HostGame.IsPoE2)
-                && shouldAllowWhenInventoryFull(item, gameController);
+            if (!AllowsItemByCategory(metadata, itemName, item, labelText, whitelist, blacklist, isUnique, HostGame.IsPoE2)
+                || !shouldAllowWhenInventoryFull(item, gameController))
+                return false;
+            PricingPreferences? pricing = settings.PricingPreferences;
+            if (pricing?.Pickup.Enabled != true || isUnique || settings.PricingSnapshot == null)
+                return true;
+            GroundItemPriceFacts? facts = readPrice ? observedPrice : WorldItemPriceFactReader.Read(item, HostGame.IsPoE2);
+            return GroundItemPricePolicy.AllowsPickup(pricing, HostGame.IsPoE2, settings.PricingSnapshot, facts, metadata, itemName, isUnique, item);
         }
 
-        private void ObserveGroundItem(EntityEventHub hub, LabelOnGround label, Entity item)
+        private bool ObserveGroundItem(EntityEventHub hub, LabelOnGround label, Entity item, out GroundItemPriceFacts? priceFacts)
         {
+            priceFacts = null;
             if (groundItemSnapshots == null)
-                return;
+                return false;
 
             try
             {
                 int areaRevision = hub.AreaRevision;
                 long itemId = item.Id;
                 if (itemId <= 0)
-                    return;
+                    return false;
                 var observation = hub.BeginGroundLabelObservation(itemId);
                 if (!DynamicAccess.TryReadBool(item, DynamicAccessProfiles.IsValid, out bool valid) || !valid
                     || !DynamicAccess.TryReadBool(item, DynamicAccessProfiles.IsHidden, out bool hidden) || hidden
                     || !DynamicAccess.TryReadBool(label, DynamicAccessProfiles.IsVisible, out bool visible) || !visible
                     || !ClickableLabelPolicy.IsLabelElementValid(label))
-                    return;
+                    return false;
                 long labelAddress = label.Address;
                 if (labelAddress == 0 || !TryReadLabelIdentity(label, out long elementAddress, out string labelText))
-                    return;
+                    return false;
                 if (!DynamicAccess.TryGetDynamicValue(item, DynamicAccessProfiles.GridPosNum, out object? rawGrid)
                     || rawGrid is not NumericsVector2 grid)
-                    return;
+                    return false;
+                bool readPrice = shouldObservePrices?.Invoke() == true;
                 if (groundItemSnapshots.TryGet(areaRevision, labelAddress, out var existing)
                     && existing.ItemId == itemId && existing.Generation == observation.Generation && existing.Grid == grid
                     && existing.LabelElementAddress == elementAddress && existing.LabelText == labelText
                     && !string.IsNullOrWhiteSpace(existing.BaseName)
+                    && !readPrice
                     && (existing.IsUnique.HasValue || Environment.TickCount64 - existing.ObservedAtMs < 5_000))
-                    return;
+                    return false;
 
                 bool? isUnique = null;
                 Entity? inner = EntityHelpers.TryGetWorldItemEntity(item);
                 string metadata = EntityHelpers.ResolveWorldItemMetadataPath(item, inner);
                 if (string.IsNullOrWhiteSpace(metadata))
-                    return;
+                    return false;
                 string itemName = string.Empty;
+                Base? baseItem = null;
                 try
                 {
-                    itemName = inner?.GetComponent<Base>()?.Name ?? string.Empty;
+                    baseItem = inner?.GetComponent<Base>();
+                    itemName = baseItem?.Name ?? string.Empty;
                     Mods? mods = inner?.GetComponent<Mods>();
                     if (mods != null)
                         isUnique = mods.ItemRarity == ItemRarity.Unique
                             && !(inner?.Path?.StartsWith("Metadata/Items/Metamorphosis/", StringComparison.OrdinalIgnoreCase) ?? false);
                 }
                 catch { }
+                if (readPrice && inner != null)
+                    priceFacts = WorldItemPriceFactReader.ReadItem(inner, metadata, baseItem, HostGame.IsPoE2);
                 groundItemSnapshots.Observe(areaRevision, new(itemId, grid, metadata, itemName, isUnique,
-                    labelAddress, elementAddress, labelText, Environment.TickCount64), observation);
+                    labelAddress, elementAddress, labelText, Environment.TickCount64, PriceFacts: priceFacts), observation);
+                return readPrice;
             }
             catch
             {
                 // Observation is optional; a failed remote read cannot change the current selection.
+                return false;
             }
         }
 

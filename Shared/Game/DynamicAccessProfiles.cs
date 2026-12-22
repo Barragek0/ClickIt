@@ -60,6 +60,7 @@ namespace ClickIt.Shared.Game
         internal static readonly IDynamicMemberReaderProfile IngameUiSkillBarSkills = new DynamicMemberReaderProfile(static ui => ui.SkillBar.Skills);
 
         internal static readonly IDynamicMemberReaderProfile ServerData = new DynamicMemberReaderProfile(static source => source.ServerData);
+        internal static readonly IDynamicMemberReaderProfile League = new DynamicMemberReaderProfile(static source => source.League);
         internal static readonly IDynamicMemberReaderProfile PlayerInventories = new DynamicMemberReaderProfile(static source => source.PlayerInventories);
         internal static readonly IDynamicMemberReaderProfile Inventory = new DynamicMemberReaderProfile(static source => source.Inventory);
         internal static readonly IDynamicMemberReaderProfile InventorySlotItems = new DynamicMemberReaderProfile(static source => source.InventorySlotItems);

@@ -202,7 +202,9 @@ namespace ClickIt.Features.Observability
         IReadOnlyDictionary<IntervalKind, IntervalTimingSnapshot>? Intervals = null,
         double? PluginUptimeSeconds = null,
         double? ClickStartupPreparationMs = null,
-        IReadOnlyList<string>? SlowClickRuns = null)
+        IReadOnlyList<string>? SlowClickRuns = null,
+        TimingMetricsSnapshot GroundPriceRendering = default,
+        TimingMetricsSnapshot GroundPriceProcessing = default)
     {
         public GcAllocationSnapshot GetAllocationSection(ProcessingSection section)
             => Allocations != null && Allocations.TryGetValue(section, out GcAllocationSnapshot value)
@@ -224,6 +226,7 @@ namespace ClickIt.Features.Observability
                 RenderSection.UiRegionRectangle => UiRegionRectangle,
                 RenderSection.PerformanceOverlay => PerformanceOverlay,
                 RenderSection.DelveRevealOverlay => DelveRevealOverlay,
+                RenderSection.GroundPriceOverlay => GroundPriceRendering,
                 RenderSection.TextFlush => TextFlush,
                 RenderSection.FrameFlush => FrameFlush,
                 RenderSection.Unknown => default,
@@ -244,6 +247,7 @@ namespace ClickIt.Features.Observability
                 ProcessingSection.AreaBlockedUi => AreaBlockedUiProcessing,
                 ProcessingSection.ManualUiHover => ManualUiHoverProcessing,
                 ProcessingSection.GameStateDump => GameStateDumpProcessing,
+                ProcessingSection.GroundPrices => GroundPriceProcessing,
                 ProcessingSection.Unknown => default,
                 _ => default,
             };

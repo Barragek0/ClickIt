@@ -18,6 +18,14 @@ namespace ClickIt.Core.Bootstrap
 
             CompositionRootParts parts = AssembleCompositionParts(owner, settings);
             PublishCompositionState(context, settings, parts);
+            context.Services.PricingRuntime = new PluginPricingRuntime(owner.ConfigDirectory);
+            settings.TransientState.PricingSnapshot = context.Services.PricingRuntime.Cache.Capture;
+            settings.TransientState.PricingStatus = context.Services.PricingRuntime.CaptureStatus;
+            context.ServiceRegistry.Register(() =>
+            {
+                settings.TransientState.PricingSnapshot = null;
+                settings.TransientState.PricingStatus = null;
+            });
             RegisterCompositionShutdownActions(context);
 
             long started = Stopwatch.GetTimestamp();
@@ -98,6 +106,7 @@ namespace ClickIt.Core.Bootstrap
 
         private static void RegisterCompositionShutdownActions(PluginContext context)
         {
+            context.ServiceRegistry.Register(() => context.Services.PricingRuntime?.Dispose());
             context.ServiceRegistry.Register(() => context.Rendering.OverlayRenderHost?.DisposeOverlays());
             context.ServiceRegistry.Register(() => context.Services.ErrorHandler?.UnregisterGlobalExceptionHandlers());
             context.ServiceRegistry.Register(() => context.Services.PerformanceMonitor?.ShutdownForHotReload());

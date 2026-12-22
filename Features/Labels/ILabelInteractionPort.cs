@@ -11,6 +11,7 @@ namespace ClickIt.Features.Labels
         int CachedGroundLabelCount => 0;
         bool HasCachedGroundLabels => CachedGroundLabelCount > 0;
         long GroundLabelCacheRevision => -1;
+        PricingEligibilityVersion PricingEligibilityVersion => default;
         bool IsCachedGroundItemInventoryFull => true;
         int CopyCachedGroundLabels(Span<GroundLabelSnapshotCache.Snapshot> destination, out long revision)
         {

@@ -25,6 +25,8 @@ namespace ClickIt.Features.Click.Selection
         private CachedLabelTarget? _cachedGroundTarget;
         private (GroundLabelSnapshotCache.Snapshot Item, int AreaRevision, long SeenAtMs)? _lastGroundItemApproach;
         private long _cachedWalkTargetAtMs;
+        private PricingEligibilityVersion _cachedWalkPricingVersion;
+        private long _cachedWalkPricedLabelRevision;
         private int _extraVisibleLabelCursor;
         private long _nextExtraVisibleLabelScanMs;
         private GroundLabelSnapshotCache.Snapshot[]? _retainedSweepItems;
@@ -42,7 +44,8 @@ namespace ClickIt.Features.Click.Selection
 
         private readonly record struct RetainedSweepKey(int Area, long CacheRevision, long GroundItemRevision,
             NumericsVector2 Player, IReadOnlyList<string> Whitelist, IReadOnlyList<string> Blacklist,
-            bool ClickItems, bool InventoryFull, bool IsFallback, int FallbackTier, string? RequiredMechanic, MechanicPriorityContext Priority);
+            bool ClickItems, bool InventoryFull, bool IsFallback, int FallbackTier, string? RequiredMechanic, MechanicPriorityContext Priority,
+            PricingEligibilityVersion PricingVersion);
         internal bool HasPendingRetainedLabelSweep => _retainedSweepItems != null && _retainedSweepIndex < _retainedSweepCount;
         private const long OffscreenTargetCacheWindowMs = 250;
         private readonly record struct TraversalProbe(IReadOnlySet<long>? Excluded, int FallbackTier, string? RequiredMechanicId)
@@ -178,6 +181,16 @@ namespace ClickIt.Features.Click.Selection
             groundTarget = null;
             long now = Environment.TickCount64;
             EntityEventHub hub = EntityEventHub.Instance;
+            PricingEligibilityVersion pricingVersion = _dependencies.LabelInteractionPort.PricingEligibilityVersion;
+            long labelRevision = pricingVersion.Preferences != null ? _dependencies.LabelInteractionPort.GroundLabelCacheRevision : 0;
+            bool pricingChanged = _cachedWalkPricingVersion != pricingVersion || _cachedWalkPricedLabelRevision != labelRevision;
+            if (pricingChanged)
+            {
+                _cachedWalkPricingVersion = pricingVersion;
+                _cachedWalkPricedLabelRevision = labelRevision;
+                ClearGroundItemHandoff();
+                ResetRetainedSweep();
+            }
             if (!HostGame.IsPoE2 && _dependencies.Settings.ClickUltimatumCursedCurrency.Value)
             {
                 hub.EnsureSubscribed(_dependencies.GameController);
@@ -193,7 +206,7 @@ namespace ClickIt.Features.Click.Selection
                 }
             }
 
-            if (now - _cachedWalkTargetAtMs < OffscreenTargetCacheWindowMs)
+            if (!pricingChanged && now - _cachedWalkTargetAtMs < OffscreenTargetCacheWindowMs)
             {
                 if (_cachedGroundTarget is { } cachedGround && MechanicIds.GetFallbackTier(cachedGround.Item.MechanicId) == 0
                     && IsCachedLabelTargetEligible(cachedGround, requireCurrentList: false))
@@ -944,7 +957,7 @@ namespace ClickIt.Features.Click.Selection
             var key = new RetainedSweepKey(revision, _dependencies.LabelInteractionPort.GroundLabelCacheRevision,
                 EntityEventHub.Instance.GroundItemRevision, player, whitelist, blacklist, settings.ClickItems.Value,
                 _dependencies.LabelInteractionPort.IsCachedGroundItemInventoryFull, probe.IsFallback,
-                probe.FallbackTier, probe.RequiredMechanicId, priority);
+                probe.FallbackTier, probe.RequiredMechanicId, priority, _dependencies.LabelInteractionPort.PricingEligibilityVersion);
             if (_retainedSweepItems != null && (_retainedSweepKey != key
                 || !RetainedSweepExclusionsMatch(_retainedSweepExcluded, probe.Excluded)))
                 ResetRetainedSweep();

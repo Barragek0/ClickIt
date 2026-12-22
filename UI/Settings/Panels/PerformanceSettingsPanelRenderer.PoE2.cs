@@ -10,14 +10,14 @@ namespace ClickIt.UI.Settings.Panels
             ImGui.Indent();
             DrawSettingRow("Target FPS", "70");
             DrawFpsExplanation();
-            DrawSettingRow("Entities Fps", "70");
+            DrawSettingRow("Entities FPS", "70");
             DrawSettingRow("Parse Server Entities", "ON");
             DrawParseServerExplanation();
             ImGui.Unindent();
         }
 
         private static bool IsFpsSetting(string name)
-            => name is "Target FPS" or "Entities Fps";
+            => name is "Target FPS" or "Entities FPS";
 
         private void ApplyRecommended()
         {

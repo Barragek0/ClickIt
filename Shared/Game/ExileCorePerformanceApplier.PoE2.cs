@@ -44,7 +44,7 @@ namespace ClickIt.Shared.Game
         {
             List<RecommendedSettingChange> changes = [];
             AddIntChange(changes, "Target FPS", performance.TargetFps.Value);
-            AddIntChange(changes, "Entities Fps", performance.EntitiesFps.Value);
+            AddIntChange(changes, "Entities FPS", performance.EntitiesFps.Value);
             if (!performance.ParseServerEntities.Value)
                 changes.Add(new("Parse Server Entities", "OFF", "ON"));
             return changes;

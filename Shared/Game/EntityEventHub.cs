@@ -346,8 +346,7 @@ internal sealed class EntityEventHub
         string path = ReadPath(entity);
         long id = TryGetEntityId(entity);
 
-        // These categories only have consumers in PoE1. Avoid classifying and
-        // retaining them for every streamed entity in PoE2.
+        // Most of these categories only have consumers in PoE1.
         bool isPoE1 = !HostGame.IsPoE2;
         bool isBlight = isPoE1 && IsBlightPath(path);
         bool isSettlers = isPoE1 && MechanicRuleCatalog.IsSettlersOrePath(path);
@@ -355,7 +354,7 @@ internal sealed class EntityEventHub
         bool isRitual = path.Contains(RitualBlockerMarker, StringComparison.Ordinal);
         bool isLostShipment = isPoE1 && IsLostShipmentPath(path);
         bool isUltimatumCursedCurrency = isPoE1 && MechanicIds.IsUltimatumCursedCurrencyPath(path);
-        bool isMercenary = isPoE1 && IsMercenaryPath(path);
+        bool isMercenary = isPoE1 ? IsMercenaryPath(path) : IsPoE2MercenaryPath(path);
         bool isAnimateGuardian = isPoE1 && IsAnimateGuardianPath(path);
         bool isSpectre = isPoE1 && IsSpectrePath(path);
         bool isIceCaveFossil = isPoE1 && MechanicIds.IsIceCavesFossilPath(path);
@@ -478,6 +477,9 @@ internal sealed class EntityEventHub
     internal static bool IsMercenaryPath(string path)
         => path.Contains(MercenaryPathMarker, StringComparison.OrdinalIgnoreCase)
             && path.Contains("Allied", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsPoE2MercenaryPath(string path)
+        => path.Contains("Companions/SquirePlayerSummoned", StringComparison.OrdinalIgnoreCase);
 
     internal static bool IsAnimateGuardianPath(string path)
         => path.Contains(AnimateGuardianPathMarker, StringComparison.OrdinalIgnoreCase);

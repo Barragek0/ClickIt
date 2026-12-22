@@ -84,6 +84,33 @@ namespace ClickIt.Shared.Input
             else
                 KeyPress(binding, delay);
         }
+
+        internal static void PressSkillBinding(Keys binding, int delay)
+        {
+            Keys key = binding & Keys.KeyCode;
+            if (key is not (Keys.LButton or Keys.RButton or Keys.MButton))
+            {
+                KeyPressSkillBinding(binding, delay);
+                return;
+            }
+
+            bool shift = (binding & Keys.Shift) != 0 && !IsKeyDown(Keys.ShiftKey);
+            bool control = (binding & Keys.Control) != 0 && !IsKeyDown(Keys.ControlKey);
+            bool alt = (binding & Keys.Alt) != 0 && !IsKeyDown(Keys.Menu);
+            try
+            {
+                if (shift) KeyDown(Keys.ShiftKey);
+                if (control) KeyDown(Keys.ControlKey);
+                if (alt) KeyDown(Keys.Menu);
+                Mouse.PressButton(ResolvePhysicalMouseKey(key, GetSystemMetrics(23) != 0), delay);
+            }
+            finally
+            {
+                if (alt) KeyUp(Keys.Menu);
+                if (control) KeyUp(Keys.ControlKey);
+                if (shift) KeyUp(Keys.ShiftKey);
+            }
+        }
         public static bool IsKeyDown(Keys key)
         {
             if (HostGame.IsPoE2)

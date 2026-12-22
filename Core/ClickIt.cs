@@ -177,6 +177,12 @@ namespace ClickIt
                 ImGui.TreePop();
             }
 
+            if (ImGui.TreeNodeEx("Pricing##ClickItPricing"))
+            {
+                settings.PricingPanel.DrawDelegate?.Invoke();
+                ImGui.TreePop();
+            }
+
             base.DrawSettings();
 
         }

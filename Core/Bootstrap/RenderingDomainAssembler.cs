@@ -25,6 +25,7 @@ namespace ClickIt.Core.Bootstrap
             Action<string, int> logMessage)
         {
             OverlayRenderHost overlayRenderHost = new();
+            overlayRenderHost.Register(new GroundPriceOverlay());
             overlayRenderHost.Register(new StrongboxOverlay(
                 (ReadOnlySpan<long> bytes, ReadOnlySpan<double> ms) => core.PerformanceMonitor.RecordBreakdown(ProcessingSection.Strongbox, bytes, ms)));
 

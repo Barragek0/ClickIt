@@ -1,5 +1,7 @@
 namespace ClickIt.Tests.Features.Click
 {
+    using global::ClickIt.Features.Pricing;
+
     [TestClass]
     public class ClickLabelInteractionServiceTests
     {
@@ -366,6 +368,60 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [DataTestMethod]
+        [DataRow("automatic", false)]
+        [DataRow("manual", true)]
+        [DataRow("tracked", false)]
+        [TestCategory("Regression")]
+        public void ItemDispatchRechecksStackValueAndMarketAfterSelection(string route, bool changeMarket)
+        {
+            var settings = new ClickItSettings
+            {
+                Pricing = new() { Pickup = new() { Enabled = true, Unit = "divine", DivineAmount = 1m } }
+            };
+            var host = HostGame.IsPoE2 ? PricingHost.PoE2 : PricingHost.PoE1;
+            var key = MarketItemKey.Create(MarketItemKind.Currency, "Example Orb");
+            var prices = new Dictionary<MarketItemKey, decimal> { [key] = 0.5m };
+            var snapshot = new PricingSnapshot(new(host, PricingProvider.PoeNinja, "Test League"), DateTimeOffset.UtcNow,
+                new PriceRates(100m, 20m), System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(prices), []);
+            int quantity = 3;
+            var port = new MutableMechanicPort
+            {
+                ResolveCurrentMechanic = () => GroundItemPricePolicy.Evaluate(settings.Pricing, HostGame.IsPoE2, snapshot,
+                    new GroundItemPriceFacts(key, quantity)) != PricingDecision.Rejected ? MechanicIds.Items : null
+            };
+            var entity = EntityProbeFactory.Create(address: 0x111, type: EntityType.WorldItem,
+                path: "Metadata/MiscellaneousObjects/WorldItem");
+            LabelOnGround label = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(100, 100, 60, 20), entity, 0x2001);
+            IReadOnlyList<LabelOnGround> labels = [label];
+            int checks = 0;
+            var service = CreateService(request =>
+            {
+                CheckDispatch(request).Should().BeTrue();
+                port.Labels.Should().BeSameAs(labels);
+                checks++;
+                if (changeMarket)
+                {
+                    settings.Pricing = HostGame.IsPoE2
+                        ? settings.Pricing with { PoE2Source = "poe.watch" }
+                        : settings.Pricing with { PoE1Source = "poe.watch" };
+                }
+                else
+                    quantity = 1;
+                return CheckDispatch(request);
+            }, labelInteractionPort: port, settings: settings, isLabelVisibleFresh: _ => true);
+
+            Vector2 point = new(120, 110);
+            bool sent = route switch
+            {
+                "automatic" => service.PerformResolvedLabelInteraction(point, label, MechanicIds.Items, clientClickPosition: point, allLabels: labels),
+                "manual" => service.PerformManualCursorInteraction(point, false, clientClickPosition: point, label: label, mechanicId: MechanicIds.Items, allLabels: labels),
+                _ => service.PerformTrackedLabelClick(point, label, false, MechanicIds.Items, labels, point)
+            };
+            checks.Should().Be(1);
+            sent.Should().Be(changeMarket);
+        }
+
+        [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow(false, MechanicIds.DelveAzuriteOnGround, false)]
         [DataRow(true, MechanicIds.DelveAzuriteOnGround, false)]
@@ -663,6 +719,7 @@ namespace ClickIt.Tests.Features.Click
         private sealed class MutableMechanicPort : ILabelInteractionPort
         {
             internal string? MechanicId { get; set; }
+            internal Func<string?>? ResolveCurrentMechanic { get; init; }
             internal IReadOnlyList<LabelOnGround>? Labels { get; private set; }
             public SelectionDebugSummary GetSelectionDebugSummary(IReadOnlyList<LabelOnGround>? labels, int startIndex, int maxCount) => default;
             public void LogSelectionDiagnostics(IReadOnlyList<LabelOnGround>? labels, int startIndex, int maxCount) { }
@@ -670,7 +727,7 @@ namespace ClickIt.Tests.Features.Click
             public string? GetMechanicIdForLabelInContext(LabelOnGround? label, IReadOnlyList<LabelOnGround>? labels)
             {
                 Labels = labels;
-                return MechanicId;
+                return ResolveCurrentMechanic == null ? MechanicId : ResolveCurrentMechanic();
             }
             public bool ShouldCorruptEssence(LabelOnGround label) => false;
         }

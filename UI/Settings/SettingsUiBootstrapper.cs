@@ -12,6 +12,7 @@ namespace ClickIt.UI.Settings
             SettingsPanelSafeRenderer safePanelRenderer = new(settings);
             DebugTestingPanelRenderer debugTestingPanelRenderer = new(settings);
             ControlsPanelRenderer controlsPanelRenderer = new(settings);
+            PricingPanelRenderer pricingPanelRenderer = new(settings);
             PerformanceSettingsPanelRenderer performancePanelRenderer = new(settings);
             PerformanceSettingsPanelRenderer.SetCurrent(() => performancePanelRenderer);
             ItemTypeFiltersPanelRenderer itemTypeFiltersPanelRenderer = new(settings);
@@ -28,6 +29,7 @@ namespace ClickIt.UI.Settings
             return ClickItSettingsScreen.Compose(new ClickItSettingsScreenBindings(
                 debugTestingPanelRenderer.Draw,
                 controlsPanelRenderer.Draw,
+                pricingPanelRenderer.Draw,
                 performancePanelRenderer.Draw,
                 lazyModeNearbyMonsterRulesPanelRenderer.Draw,
                 () => altarSettingsPanelRenderer?.DrawAltarsPanel(),

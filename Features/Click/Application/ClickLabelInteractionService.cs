@@ -405,14 +405,16 @@ namespace ClickIt.Features.Click.Application
                     return TryFirstCorruption(id);
                 }
 
-                if (IsRecrystallisationActive() && ShouldCorruptEssenceSecondTime(label))
+                bool priceVeto = false;
+                if (IsRecrystallisationActive() && ShouldCorruptEssenceSecondTime(label, out priceVeto))
                 {
                     if (TryClickVaalOrb(label, windowTopLeft, () => IsRecrystallisationActive() && ShouldCorruptEssenceSecondTime(label), allowWhenHotkeyInactive))
                         _essenceSecondCorruptionLabels.Add(id);
                     return true;
                 }
 
-                _essenceSecondCorruptionLabels.Add(id);
+                if (!priceVeto)
+                    _essenceSecondCorruptionLabels.Add(id);
                 return false;
             }
 
@@ -466,19 +468,19 @@ namespace ClickIt.Features.Click.Application
         }
 
         private bool TryClickVaalOrb(LabelOnGround label, Vector2 windowTopLeft, Func<bool> canStillClick, bool allowWhenHotkeyInactive)
-            => TryClickLabelAction(label, windowTopLeft, LabelActionButtons.VaalOrb, alternateRowIndex: 2,
+            => TryClickLabelAction(label, windowTopLeft, LabelActionButtons.VaalOrb, alternateRowIndex: LabelActionButtons.EssenceAlternateRowIndex,
                 allowWhenHotkeyInactive: allowWhenHotkeyInactive, canStillClick: canStillClick) == LabelActionResult.Clicked;
 
         private bool ShouldCorruptEssenceSecondTime(LabelOnGround label)
+            => ShouldCorruptEssenceSecondTime(label, out _);
+
+        private bool ShouldCorruptEssenceSecondTime(LabelOnGround label, out bool priceVeto)
         {
+            priceVeto = false;
             if (!LabelElementSearch.TryGetLabelAdapter(label, out IElementAdapter? adapter) || adapter == null)
                 return false;
 
-            // The table selection ignores "Corrupted", since this path deliberately revisits a corrupted essence.
-            // The Deafening and special-essence safeguards are shared with the first corruption, so both paths apply
-            // the same rule rather than keeping a second copy that can drift.
-            return EssenceService.IsSelectedForCorruption(_dependencies.Settings, adapter)
-                && !EssenceService.IsBlockedBySafeguard(_dependencies.Settings, adapter);
+            return EssenceService.MeetsCorruptionRules(_dependencies.Settings, adapter, allowAlreadyCorrupted: true, out priceVeto);
         }
 
         private bool IsRecrystallisationActive()

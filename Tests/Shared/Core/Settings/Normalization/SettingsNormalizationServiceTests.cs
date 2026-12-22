@@ -4,6 +4,70 @@ namespace ClickIt.Tests.Core.Settings.Normalization
     public class SettingsNormalizationServiceTests
     {
         [DataTestMethod]
+        [TestCategory("Settings")]
+        [DataRow("{}")]
+        [DataRow("""{"Pricing":{}}""")]
+        [DataRow("""{"Pricing":{"Pickup":null,"Essence":null}}""")]
+        [DataRow("""{"Pricing":{"Pickup":{},"Essence":{}}}""")]
+        public void MissingPriceThresholdSettingsUseTheDefaultForEachEditor(string json)
+        {
+            var settings = JsonConvert.DeserializeObject<ClickItSettings>(json)!;
+            new SettingsNormalizationService().Apply(settings);
+
+            settings.Pricing.Pickup.Enabled.Should().BeFalse();
+            settings.Pricing.Pickup.Unit.Should().Be("exalted");
+            settings.Pricing.Pickup.ExaltedAmount.Should().Be(1m);
+            settings.Pricing.Essence.Enabled.Should().BeTrue();
+            settings.Pricing.Essence.Unit.Should().Be("chaos");
+            settings.Pricing.Essence.ChaosAmount.Should().Be(1m);
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void PricingPreferencesRoundTripAndNormalizeWithoutLosingSeparateAmounts()
+        {
+            var settings = JsonConvert.DeserializeObject<ClickItSettings>("{}")!;
+            settings.Pricing.Pickup.Enabled.Should().BeFalse();
+            settings.Pricing = settings.Pricing with
+            {
+                PoE1Source = "poe2scout",
+                PoE2Structure = "chaos-divine",
+                Pickup = new PricingThresholdSettings { Enabled = true, Unit = "chaos", ChaosAmount = 7m, ExaltedAmount = 50m },
+                Essence = new PricingThresholdSettings { Unit = "exalted", DivineAmount = 20m }
+            };
+            var restored = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(settings))!;
+            new SettingsNormalizationService().Apply(restored);
+
+            restored.Pricing.PoE1Source.Should().Be("poe.ninja");
+            restored.Pricing.PoE2Structure.Should().Be("chaos-divine");
+            restored.Pricing.Pickup.ChaosAmount.Should().Be(7m);
+            restored.Pricing.Pickup.ExaltedAmount.Should().Be(50m);
+            restored.Pricing.Pickup.Unit.Should().Be("chaos");
+            restored.Pricing.Pickup.Enabled.Should().BeTrue();
+            restored.Pricing.Essence.Unit.Should().Be("exalted");
+            restored.Pricing.Essence.Enabled.Should().BeFalse();
+            restored.Pricing.Essence.DivineAmount.Should().Be(10m);
+
+            var fresh = new ClickItSettings();
+            fresh.Pricing.Pickup.Enabled.Should().BeFalse();
+            fresh.Pricing.Pickup.Unit.Should().Be("exalted");
+            fresh.Pricing.Essence.Enabled.Should().BeTrue();
+            fresh.Pricing.Essence.Unit.Should().Be("chaos");
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void PricingPreferencesIgnoreRemovedOverlaySettingWithoutLosingOtherChoices()
+        {
+            var settings = JsonConvert.DeserializeObject<ClickItSettings>("""{"Pricing":{"ShowGroundItemPrices":true,"PoE2PricingLeague":"Old League","PoE2Source":"poe.watch","Pickup":{"Enabled":true}}}""")!;
+            new SettingsNormalizationService().Apply(settings);
+
+            settings.Pricing.PoE2Source.Should().Be("poe.watch");
+            settings.Pricing.Pickup.Enabled.Should().BeTrue();
+            JsonConvert.SerializeObject(settings.Pricing).Should().NotContain("ShowGroundItemPrices");
+        }
+
+        [DataTestMethod]
         [DataRow(50, 80)]
         [DataRow(79, 80)]
         [DataRow(80, 80)]

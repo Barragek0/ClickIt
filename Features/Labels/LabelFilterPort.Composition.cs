@@ -82,7 +82,10 @@ namespace ClickIt.Features.Labels
                         LabelTargetabilityPolicy.IsEntityTargetableForClick,
                         LabelMechanicResolutionService.ResolveMechanicId,
                         out item, out mechanicId, out rejectReason),
-                LabelMechanicResolutionService.GetMechanicIdForLabel);
+                LabelMechanicResolutionService.GetMechanicIdForLabel)
+            {
+                GetPricingEligibilityVersion = CurrentPricingEligibilityVersion
+            };
 
         private InventoryDomainFactoryDependencies CreateInventoryDomainFactoryDependencies()
             => new(

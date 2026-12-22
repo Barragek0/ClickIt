@@ -2,7 +2,7 @@ namespace ClickIt.UI.Settings.Panels
 {
     internal sealed class ChangelogPopupRenderer(ClickItSettings settings)
     {
-        private const string Title = "What's new in ClickIt##ClickItChangelog";
+        private const string Title = "What's New in ClickIt##ClickItChangelog";
         private IReadOnlyList<ChangelogLine>? _lines;
         private string? _tag;
         private bool _showingStatus;
@@ -92,7 +92,7 @@ namespace ClickIt.UI.Settings.Panels
             }
             ImGui.EndChild();
             bool disabled = !settings.ShowChangelogOnUpdate.Value;
-            if (ImGui.Checkbox("Don't show changelogs for future versions", ref disabled))
+            if (ImGui.Checkbox("Don't Show Changelogs for Future Versions", ref disabled))
             {
                 settings.ShowChangelogOnUpdate.Value = !disabled;
                 settings.ChangelogPreferenceInitialized = true;
