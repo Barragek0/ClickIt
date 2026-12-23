@@ -213,6 +213,26 @@ public sealed class VaalMoltenShellPolicyTests
     public void ContingencyPlan_RetainsDiagnosticBrieflyOnlyAfterFocusLoss(bool focused, long previous, long now, bool expected)
         => ContingencyPlanAutomationService.ShouldRetainFocusedDiagnostic(focused, previous, now).Should().Be(expected);
 
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(true, true, true, true, false)]
+    [DataRow(false, true, true, true, true)]
+    [DataRow(true, true, false, true, true)]
+    [DataRow(true, true, true, false, true)]
+    [DataRow(true, true, true, null, true)]
+    public void MonsterSkill_RuntimeFlagsRespectWhispersSkillState(bool whispers, bool usingSkill, bool? allowed, bool? usable, bool blocked)
+        => ContingencyPlanAutomationService.RuntimeFlagsBlockCast(whispers, usingSkill, allowed, usable).Should().Be(blocked);
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(true, "whispers_of_the_damned", 3000L, 800d, true)]
+    [DataRow(true, null, 3000L, 800d, true)]
+    [DataRow(true, "other_skill", 3000L, 800d, false)]
+    [DataRow(false, null, 1200L, 2000d, true)]
+    [DataRow(false, null, 2000L, 2000d, false)]
+    public void Whispers_WaitsForCurrentCastOrHostCastTime(bool usingAbility, string? skill, long elapsed, double castTime, bool pending)
+        => ContingencyPlanAutomationService.WhispersCastPending(usingAbility, skill, elapsed, castTime).Should().Be(pending);
+
     [TestMethod]
     [TestCategory("Regression")]
     public void ContingencyPlan_DisabledStateIsReportedByItsService()

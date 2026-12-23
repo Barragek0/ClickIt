@@ -7,10 +7,16 @@ internal sealed class ContingencyPlanAutomationService(ClickItSettings settings,
     private const string ContingencySkill = "contingency_plan";
     private const string WhispersBuff = "shadow_dark_whispers";
     private long _lastCastAtMs;
+    private double _whispersCastTimeMs;
     private const int CastRetryDelayMs = 500;
     private const int FocusDiagnosticHoldMs = 5000;
     private long _lastFocusedDebugAtMs;
     private SkillAutomationTelemetrySnapshot? _lastFocusedDebug;
+    private readonly Queue<string> _history = new();
+    private string _lastHistoryState = string.Empty;
+    private long _lastHistoryAtMs;
+    private long _lastBlockedMonsterScanMs;
+    private string _blockedMonsterConditions = string.Empty;
     private readonly PoE2SkillBindingConfig _skillBindings = new(gameController);
     private static readonly SkillAutomationTelemetrySnapshot DisabledSnapshot = SkillAutomationTelemetrySnapshot.Empty with
     {
@@ -62,7 +68,7 @@ internal sealed class ContingencyPlanAutomationService(ClickItSettings settings,
                 return;
             }
             debug = debug with { AutomationAllowed = true };
-            if (_lastCastAtMs != 0 && Environment.TickCount64 - _lastCastAtMs < CastRetryDelayMs)
+            if (!whispers && _lastCastAtMs != 0 && Environment.TickCount64 - _lastCastAtMs < CastRetryDelayMs)
             { debug = debug with { Status = "Waiting after cast" }; return; }
             NearbyMonsterRestrictionSettings rules = BuildMonsterRules(settings, whispers);
             if (!rules.HasEnabledRestrictions)
@@ -76,8 +82,49 @@ internal sealed class ContingencyPlanAutomationService(ClickItSettings settings,
             if (!SkillBarBindingResolver.TryResolveSkillRuntimeState(binding.Entry, out bool isUsing, out bool? allowed, out bool? usable))
             { debug = debug with { Status = "Skill state unavailable" }; return; }
             debug = debug with { SkillRuntimeState = $"using={isUsing} allowed={allowed} usable={usable}" };
-            if (isUsing || allowed == false || usable != true)
-            { debug = debug with { Status = "Skill runtime flags block the cast" }; return; }
+            if (whispers && DynamicAccess.TryGetDynamicValue(binding.Entry, static entry => entry.Skill, out object? skill)
+                && DynamicAccess.TryReadInt(skill, static value => value.SkillUseStage, out int stage))
+                debug = debug with { SkillRuntimeState = $"{debug.SkillRuntimeState} stage={stage}" };
+            if (whispers && DynamicAccess.TryGetComponent(gameController.Player, out Actor? actor)
+                && DynamicAccess.TryGetDynamicValue(actor, static value => value.Action, out object? action))
+                debug = debug with { SkillRuntimeState = $"{debug.SkillRuntimeState} playerAction={action}" };
+            double castTimeMs = 0;
+            if (whispers)
+            {
+                if (!DynamicAccess.TryGetDynamicValue(binding.Entry, static entry => entry.Skill.CastTime, out object? rawCastTime)
+                    || rawCastTime is not TimeSpan castTime || castTime.TotalMilliseconds < 0 || castTime.TotalMilliseconds > int.MaxValue)
+                { debug = debug with { Status = "Skill cast time unavailable" }; return; }
+                castTimeMs = castTime.TotalMilliseconds;
+                if (!DynamicAccess.TryGetComponent(gameController.Player, out Actor? playerActor)
+                    || !DynamicAccess.TryReadInt(playerActor, static value => value.Action, out int actionFlags))
+                { debug = debug with { Status = "Player action unavailable" }; return; }
+                bool usingAbility = (actionFlags & (int)ActionFlags.UsingAbility) != 0;
+                string? activeSkill = null;
+                if (usingAbility && DynamicAccess.TryReadString(playerActor, static value => value.CurrentAction.Skill.InternalName, out string name))
+                    activeSkill = name;
+                long elapsed = _lastCastAtMs == 0 ? long.MaxValue : Environment.TickCount64 - _lastCastAtMs;
+                if (WhispersCastPending(usingAbility, activeSkill, elapsed, _whispersCastTimeMs))
+                { debug = debug with { Status = $"Waiting for Whispers cast (current={activeSkill ?? "unavailable"}, elapsed={elapsed} ms, cast={_whispersCastTimeMs:F0} ms)" }; return; }
+            }
+            if (RuntimeFlagsBlockCast(whispers, isUsing, allowed, usable))
+            {
+                if (whispers && Environment.TickCount64 - _lastBlockedMonsterScanMs >= 1000)
+                {
+                    _lastBlockedMonsterScanMs = Environment.TickCount64;
+                    try
+                    {
+                        List<Entity>? blockedMonsters = gameController.EntityListWrapper?.OnlyValidEntities;
+                        if (blockedMonsters != null)
+                        {
+                            NearbyMonsterCounts blockedCounts = LazyModeBlockerService.CountNearbyMonsters(blockedMonsters, rules, include);
+                            _blockedMonsterConditions = $"Blocked scan: Magic={blockedCounts.Magic}/{rules.MagicThreshold} within {rules.MagicDistance}, Rare={blockedCounts.Rare}/{rules.RareThreshold} within {rules.RareDistance}, Unique={blockedCounts.Unique}/{rules.UniqueThreshold} within {rules.UniqueDistance}; {blockedMonsters.Count} entities";
+                        }
+                        else _blockedMonsterConditions = "Blocked scan: monster list unavailable";
+                    }
+                    catch (Exception ex) { _blockedMonsterConditions = $"Blocked scan failed: {ex.GetType().Name}: {ex.Message}"; }
+                }
+                debug = debug with { Status = "Skill runtime flags block the cast", MonsterConditions = whispers ? _blockedMonsterConditions : string.Empty }; return;
+            }
             if (Keyboard.IsKeyDown(binding.BoundKey & Keys.KeyCode))
             { debug = debug with { Status = $"Skill key is already held: {binding.BoundKey & Keys.KeyCode}" }; return; }
 
@@ -108,17 +155,33 @@ internal sealed class ContingencyPlanAutomationService(ClickItSettings settings,
                 }) && cast)
             {
                 _lastCastAtMs = Environment.TickCount64;
+                if (whispers) _whispersCastTimeMs = castTimeMs;
                 debug = debug with { Status = "Cast dispatched", LastAction = $"Pressed {binding.BoundKey} for {binding.InternalName}" };
             }
             else
                 debug = debug with { Status = "Dispatch blocked" };
         }
-        catch
+        catch (Exception ex)
         {
-            debug = debug with { Status = "Skill, buff or monster state unreadable" };
+            debug = debug with { Status = $"Skill, buff or monster state unreadable: {ex.GetType().Name}: {ex.Message}" };
         }
         finally
         {
+            if (whispers)
+            {
+                long now = Environment.TickCount64;
+                int scanDetails = debug.MonsterConditions.IndexOf(". Scan:", StringComparison.Ordinal);
+                string conditions = scanDetails < 0 ? debug.MonsterConditions : debug.MonsterConditions[..scanDetails];
+                string state = $"{debug.Status} | {debug.SkillRuntimeState} | {conditions} | {debug.BuffState}";
+                if (state != _lastHistoryState || now - _lastHistoryAtMs >= 1000)
+                {
+                    _history.Enqueue($"{DateTime.Now:HH:mm:ss.fff} {state}");
+                    if (_history.Count > 120) _history.Dequeue();
+                    _lastHistoryState = state;
+                    _lastHistoryAtMs = now;
+                }
+                debug = debug with { History = _history.ToArray() };
+            }
             if (debug.AutomationAllowed)
             {
                 _lastFocusedDebug = debug;
@@ -130,6 +193,13 @@ internal sealed class ContingencyPlanAutomationService(ClickItSettings settings,
 
     internal static bool ShouldRetainFocusedDiagnostic(bool gameFocused, long lastFocusedAtMs, long nowMs)
         => !gameFocused && lastFocusedAtMs > 0 && nowMs >= lastFocusedAtMs && nowMs - lastFocusedAtMs <= FocusDiagnosticHoldMs;
+
+    internal static bool RuntimeFlagsBlockCast(bool whispers, bool isUsing, bool? allowed, bool? usable)
+        => (!whispers && isUsing) || allowed == false || usable != true;
+
+    internal static bool WhispersCastPending(bool usingAbility, string? activeSkill, long elapsed, double castTimeMs)
+        => (usingAbility && (string.IsNullOrWhiteSpace(activeSkill) || string.Equals(activeSkill, WhispersSkill, StringComparison.OrdinalIgnoreCase)))
+            || elapsed < castTimeMs;
 
     internal static Func<Entity, bool>? GetMonsterFilter(ClickItSettings settings, bool whispers)
         => whispers && settings.WhispersOfTheDamned.OnlyUnaffectedMonsters.Value ? IsMonsterUnaffected : null;

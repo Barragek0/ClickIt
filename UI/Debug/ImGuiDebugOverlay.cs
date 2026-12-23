@@ -2467,6 +2467,8 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine($"  Monster Conditions: {data.MonsterConditions}");
         sb.AppendLine($"  Buff: {data.BuffState}");
         sb.AppendLine($"  Last Action: {data.LastAction}");
+        foreach (string entry in data.History)
+            sb.AppendLine($"    {entry}");
         sb.AppendLine();
     }
 

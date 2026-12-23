@@ -26,6 +26,7 @@ internal sealed record SkillAutomationTelemetrySnapshot(
     public bool IsContingencyPlan { get; init; }
     public string MonsterConditions { get; init; } = string.Empty;
     public string BuffState { get; init; } = string.Empty;
+    public string[] History { get; init; } = [];
     public CooldownSkillAutomationService.Diagnostic? CooldownSkills { get; init; }
 
     public static readonly SkillAutomationTelemetrySnapshot Empty = new(
