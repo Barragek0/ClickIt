@@ -90,7 +90,9 @@ namespace ClickIt.Features.Click.Selection
                 cursorAbsolute,
                 !resolvedSelection.IsShrine && SettlersMechanicPolicy.RequiresHoldClick(resolvedSelection.SettlersMechanicId),
                 clientClickPosition: cursorAbsolute - windowTopLeft,
-                canDispatchClick: resolvedSelection.IsCursedCurrency
+                canDispatchClick: resolvedSelection.IsShrine
+                    ? () => ShrineService.IsClickableShrineCandidate(resolvedSelection.Entity)
+                    : resolvedSelection.IsCursedCurrency
                     ? () => _dependencies.VisibleMechanics.CanClickCursedCurrency(
                         resolvedSelection.Entity,
                         ManualCursorSelectionMath.GetCursorAbsolutePosition(),

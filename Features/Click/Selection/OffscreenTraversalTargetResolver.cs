@@ -260,7 +260,7 @@ namespace ClickIt.Features.Click.Selection
             if (OffscreenPathingMath.IsEldritchAltarPath(path))
                 return !HostGame.IsPoE2 && OffscreenPathingMath.GetEldritchAltarMechanicIdForPath(settings.ClickExarchAltars.Value, settings.ClickEaterAltars.Value, path) != null;
             if (EntityEventHub.IsShrineEntity(path, target))
-                return settings.ClickShrines.Value;
+                return settings.ClickShrines.Value && ShrineService.IsClickableShrineCandidate(target);
             if (DynamicAccess.TryGetDynamicValue(target, DynamicAccessProfiles.Type, out object? type)
                 && type is EntityType entityType
                 && (entityType == EntityType.AreaTransition || path.Contains("AreaTransition", StringComparison.OrdinalIgnoreCase)))

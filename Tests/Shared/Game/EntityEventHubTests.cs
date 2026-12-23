@@ -164,6 +164,32 @@ namespace ClickIt.Tests.Shared.Game
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void ExpeditionRemnantRevisionIgnoresOtherEntitiesButTracksRemnantChanges()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+
+            Entity remnant = EntityProbeFactory.Create(path: EntityEventHub.ExpeditionRemnantPath);
+            Entity drop = EntityProbeFactory.Create(path: "Metadata/MiscellaneousObjects/WorldItem");
+            RuntimeMemberAccessor.SetRequiredMember(remnant, "_id", 101L);
+            RuntimeMemberAccessor.SetRequiredMember(drop, "_id", 102L);
+            var hub = EntityEventHub.Instance;
+            hub.EnsureSubscribed(ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities());
+            long before = hub.ExpeditionRemnantRevision;
+
+            InvokeEntityCallback("OnEntityAdded", drop);
+            InvokeEntityCallback("OnEntityRemoved", drop);
+            hub.ExpeditionRemnantRevision.Should().Be(before);
+
+            InvokeEntityCallback("OnEntityAdded", remnant);
+            InvokeEntityCallback("OnEntityAdded", remnant);
+            hub.ExpeditionRemnantRevision.Should().Be(before + 1);
+            InvokeEntityCallback("OnEntityRemoved", remnant);
+            hub.ExpeditionRemnantRevision.Should().Be(before + 2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ExpeditionIndicators_AreTrackedOnlyForPoE2AndRemovedWithTheirEntity()
         {
             Entity indicator = EntityProbeFactory.Create(path: EntityEventHub.ExpeditionPlacementIndicatorPath);

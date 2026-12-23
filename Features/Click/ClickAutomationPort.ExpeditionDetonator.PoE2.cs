@@ -104,7 +104,7 @@ public sealed partial class ClickAutomationPort
             if (!_expeditionScouting.Complete(site, frame))
             {
                 if (_expeditionScouting.NextUnchecked(site) is not { } point)
-                    return DetonationDecision("Blast checks finished without a confirmed valuable reward.");
+                    return DetonationDecision("No unchecked blast with evidence of a valuable reward at this site.");
                 if (!ShouldPreferExpeditionTarget(point, context, candidates, walking: true))
                     return DetonationDecision("Waiting for blast scouting to win walk priority.");
                 Entity? player = _gameController.Player;
@@ -117,7 +117,8 @@ public sealed partial class ClickAutomationPort
                 }
                 DetonationDecision($"Approaching unchecked blast {point}.");
                 return OffscreenPathing.TryWalkTowardGuardedPosition(point, () => Published()
-                    && ReadExpeditionPlacementMode(site.Site) == false, "expedition-blast-scouting");
+                    && ReadExpeditionPlacementMode(site.Site) == false, "expedition-blast-scouting",
+                    committedInteraction: _expeditionCommitted.HasValue);
             }
 
             bool StillTravel()
@@ -227,7 +228,7 @@ public sealed partial class ClickAutomationPort
 
     private static bool StableExpeditionFrame(ExpeditionPriceOverlay.SiteFrame frame)
         => frame.AllTrackedRead && frame.RetainedReseed > 0 && frame.RetainedReseed == EntityEventHub.Instance.RetainedReseedStamp
-            && frame.EntityRevision == EntityEventHub.Instance.EntityEventRevision;
+            && frame.RemnantRevision == EntityEventHub.Instance.ExpeditionRemnantRevision;
 
     private static Entity? FindExpeditionDetonator(Vector2 grid, bool activated = false)
     {

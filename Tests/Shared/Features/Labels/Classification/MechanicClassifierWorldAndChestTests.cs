@@ -250,6 +250,7 @@ namespace ClickIt.Tests.Features.Labels.Classification
         [DataRow("Expedition/ChestGeneric", MechanicIds.ExpeditionGenericChests)]
         [DataRow("Expedition/Maps2Logbook", MechanicIds.ExpeditionOtherChests)]
         [DataRow("LeagueExpedition/Siren_ChestDriftwood", MechanicIds.ExpeditionOtherChests)]
+        [DataRow("Kalguuran/ResourceCrate", MechanicIds.ExpeditionOtherChests)]
         [TestCategory("Regression")]
         public void ExpeditionChestRequiresAnOpenTriggerableBlockage(string name, string mechanic)
         {

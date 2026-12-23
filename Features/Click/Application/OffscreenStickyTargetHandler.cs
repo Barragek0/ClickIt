@@ -139,7 +139,8 @@ namespace ClickIt.Features.Click.Application
                 return false;
 
             bool clickedShrine = _dependencies.LabelInteraction.PerformMechanicClick(
-                shrinePos + windowTopLeft, clientClickPosition: shrinePos);
+                shrinePos + windowTopLeft, clientClickPosition: shrinePos,
+                canDispatchClick: () => ShrineService.IsClickableShrineCandidate(stickyTarget));
             if (!clickedShrine)
                 return false;
 

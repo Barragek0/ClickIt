@@ -35,6 +35,7 @@ internal sealed class EntityEventHub
     private volatile int _areaRevision;
     private long _groundItemRevision;
     private long _entityEventRevision;
+    private long _expeditionRemnantRevision;
     private long _groundLabelGeneration;
     private long _groundLabelGenerationFloor;
     private readonly Dictionary<long, long> _groundLabelGenerations = [];
@@ -42,7 +43,7 @@ internal sealed class EntityEventHub
     private long _lastSimulacrumDropAt;
     internal int AreaRevision => _areaRevision;
     internal long RetainedReseedStamp => Interlocked.Read(ref _retainedReseedStamp);
-    internal long EntityEventRevision => Interlocked.Read(ref _entityEventRevision);
+    internal long ExpeditionRemnantRevision => Interlocked.Read(ref _expeditionRemnantRevision);
     internal long GroundItemRevision => Interlocked.Read(ref _groundItemRevision);
 
     internal readonly record struct GroundLabelObservation(int AreaRevision, long EntityId, long? Generation, long EntityEventRevision);
@@ -362,7 +363,7 @@ internal sealed class EntityEventHub
                 _spectres.Remove(id);
                 _iceCaveFossils.Remove(id);
                 _delveEncounterNodes.Remove(id);
-                _expeditionRemnants.Remove(id);
+                if (_expeditionRemnants.Remove(id)) _expeditionRemnantRevision++;
                 _expeditionIndicators.Remove(id);
                 _expeditionDetonators.Remove(id);
             }
@@ -442,7 +443,11 @@ internal sealed class EntityEventHub
             if (isSpectre) _spectres[id] = entity;
             if (isIceCaveFossil) _iceCaveFossils[id] = entity;
             if (isDelveEncounterNode) _delveEncounterNodes[id] = entity;
-            if (isExpeditionRemnant) _expeditionRemnants[id] = entity;
+            if (isExpeditionRemnant && (!_expeditionRemnants.TryGetValue(id, out Entity? remnant) || !ReferenceEquals(remnant, entity)))
+            {
+                _expeditionRemnants[id] = entity;
+                _expeditionRemnantRevision++;
+            }
             if (isExpeditionIndicator) _expeditionIndicators[id] = entity;
             if (isExpeditionDetonator && !_spentExpeditionDetonators.Contains(id)) _expeditionDetonators[id] = entity;
         }

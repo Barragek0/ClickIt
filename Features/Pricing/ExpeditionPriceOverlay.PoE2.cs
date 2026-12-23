@@ -11,7 +11,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
         ExpeditionRemnantOfferPolicy.Shape Shape, ExpeditionRemnantOfferPolicy.Offer? Offer, bool HasSelection, bool MapIconVisible, string Text, Color Color, bool Loaded = true);
     internal sealed record GroundFrame(int Area, long At, PricingPreferences Preferences, PricingSnapshot Market, Remnant[] Remnants);
     // AllTrackedRead covers this snapshot only; it does not assert that the whole site has streamed in.
-    internal sealed record SiteFrame(int Area, long At, PricingPreferences Preferences, PricingSnapshot Market, bool AllTrackedRead, SiteRemnant[] Remnants, Vector2? Observer = null, long RetainedReseed = 0, long EntityRevision = 0)
+    internal sealed record SiteFrame(int Area, long At, PricingPreferences Preferences, PricingSnapshot Market, bool AllTrackedRead, SiteRemnant[] Remnants, Vector2? Observer = null, long RetainedReseed = 0, long RemnantRevision = 0)
     {
         internal bool IsCurrent(int area, long now, PricingPreferences preferences, PricingSnapshot? market)
             => Area == area && now >= At && now - At <= 500 && Preferences == preferences && ReferenceEquals(Market, market);
@@ -247,7 +247,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
             EntityEventHub.Instance.Reseed();
             int area = EntityEventHub.Instance.AreaRevision;
             long reseed = EntityEventHub.Instance.RetainedReseedStamp;
-            long entityRevision = EntityEventHub.Instance.EntityEventRevision;
+            long remnantRevision = EntityEventHub.Instance.ExpeditionRemnantRevision;
             Vector2? observer = preferences.ExpeditionPlanValuableRoute ? ReadObserver(ctx.GameController) : null;
             List<Entity> entities = EntityEventHub.Instance.ExpeditionRemnants.Snapshot();
             List<SiteRemnant> entries = [];
@@ -284,7 +284,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                 observer = null;
             if (reseed != EntityEventHub.Instance.RetainedReseedStamp)
                 reseed = 0;
-            if (entityRevision != EntityEventHub.Instance.EntityEventRevision)
+            if (remnantRevision != EntityEventHub.Instance.ExpeditionRemnantRevision)
                 complete = false;
             var beforeMerge = Volatile.Read(ref _detonated);
             SiteRemnant[]? remembered = MergeRemembered(_site.Current, area, market, entries, _remnants.RecipesForArea(area),
@@ -302,7 +302,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                 if (_detonated is { } detonated && detonated.Area == area && !ReferenceEquals(detonated, beforeMerge))
                     remembered = remembered.Where(remnant => !IsDetonatedRemnant(remnant, detonated.Sites)).ToArray();
                 _site.Replace(new(area, Environment.TickCount64, preferences, market, complete && remembered.Length <= 512,
-                    remembered, observer, reseed, entityRevision));
+                    remembered, observer, reseed, remnantRevision));
             }
         }
         catch

@@ -23,8 +23,12 @@ public class ExpeditionBlastScoutingTests
             System.Collections.Immutable.ImmutableArray.Create(detonator.Grid));
         var scouting = new ExpeditionBlastScouting();
 
+        scouting.Observe(site, frame with { Remnants = [], Observer = new(1000, 1000), At = 900 });
+        scouting.NextUnchecked(site).Should().BeNull();
+
         scouting.Observe(site, frame);
         scouting.Complete(site, frame).Should().BeFalse();
+        scouting.NextUnchecked(site).Should().Be(site.Site.Placed[0]);
         scouting.Observe(site, frame);
         scouting.Complete(site, frame).Should().BeFalse();
         frame = frame with { At = 1100 };
@@ -97,7 +101,7 @@ public class ExpeditionBlastScoutingTests
             var restarted = new ExpeditionBlastScouting();
             restarted.Observe(site, reloaded);
             restarted.Complete(site, reloaded).Should().Be(complete);
-            restarted.NextUnchecked(site).Should().Be(complete ? null : site.Site.Placed[0]);
+            restarted.NextUnchecked(site).Should().Be(change == "unselected reward" ? site.Site.Placed[0] : null);
         }
         finally
         {

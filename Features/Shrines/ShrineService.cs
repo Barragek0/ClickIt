@@ -49,7 +49,10 @@ namespace ClickIt.Features.Shrines
                 && !isOpened
                 && isTargetable
                 && !isHidden
-                && isValid;
+                && isValid
+                && DynamicAccess.TryHasComponent<TriggerableBlockage>(item, out bool hasBlockage)
+                && (!hasBlockage || (DynamicAccess.TryGetComponent<TriggerableBlockage>(item, out object? blockage)
+                    && DynamicAccess.TryReadBool(blockage, DynamicAccessProfiles.IsOpened, out bool blockageOpened) && blockageOpened));
         }
 
         /// <summary>
@@ -81,9 +84,7 @@ namespace ClickIt.Features.Shrines
         private List<Entity> GetShrineEntitiesUncached()
         {
             EntityEventHub.Instance.EnsureSubscribed(_gameController);
-            List<Entity> shrines = EntityEventHub.Instance.Shrines.Snapshot();
-            shrines.RemoveAll(static entity => !IsClickableShrineCandidate(entity));
-            return shrines;
+            return EntityEventHub.Instance.Shrines.Snapshot();
         }
 
         public Entity? GetNearestClickableShrine(
@@ -107,6 +108,9 @@ namespace ClickIt.Features.Shrines
                     continue;
 
                 if (isDistanceEligible != null && !isDistanceEligible(distance))
+                    continue;
+
+                if (!IsClickableShrineCandidate(shrine))
                     continue;
 
                 if (isInClickableArea != null)

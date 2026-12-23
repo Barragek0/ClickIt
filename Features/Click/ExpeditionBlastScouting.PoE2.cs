@@ -107,6 +107,8 @@ internal sealed class ExpeditionBlastScouting
     {
         lock (_gate)
         {
+            if (!_sawValuable || site.Remnants.Area != _area || site.Site.Grid != _detonator)
+                return null;
             foreach (Vector2 point in site.Site.Placed)
                 if (!_checked.Contains(point))
                     return point;

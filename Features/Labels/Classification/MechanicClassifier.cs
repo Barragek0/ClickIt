@@ -616,6 +616,9 @@ namespace ClickIt.Features.Labels.Classification
                && (path.Contains("Chests/LeaguesExpedition/", StringComparison.OrdinalIgnoreCase)
                    || path.Contains("Chests/LeagueExpedition/", StringComparison.OrdinalIgnoreCase)
                    || path.Contains("Chests/Expedition/", StringComparison.OrdinalIgnoreCase)
+                   || (path.Contains("Chests", StringComparison.OrdinalIgnoreCase)
+                       && path.Contains("Kalguuran", StringComparison.OrdinalIgnoreCase)
+                       && path.Contains("Crate", StringComparison.OrdinalIgnoreCase))
                    || (path.Contains("Expedition", StringComparison.OrdinalIgnoreCase)
                        && path.Contains("Chest", StringComparison.OrdinalIgnoreCase)
                        && path.Contains("LeagueFaction", StringComparison.OrdinalIgnoreCase)));

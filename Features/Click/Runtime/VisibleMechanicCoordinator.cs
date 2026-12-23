@@ -194,7 +194,8 @@ namespace ClickIt.Features.Click.Runtime
 
             return TryClickDirectMechanic(shrineClickPos + new Vector2(window.X, window.Y),
                 onSuccess: () => TryHandleSuccessfulMechanicAftermath(shrine, invalidateShrineCache: true),
-                clientPosition: shrineClickPos, canDispatchClick: () => _dependencies.Settings.ClickShrines.Value);
+                clientPosition: shrineClickPos, canDispatchClick: () => _dependencies.Settings.ClickShrines.Value
+                    && ShrineService.IsClickableShrineCandidate(shrine));
         }
 
         public bool TryClickLostShipmentInteraction(LostShipmentCandidate candidate)

@@ -2737,6 +2737,7 @@ namespace ClickIt.Tests.UI
         [DataRow("Metadata/Chests/LeagueExpedition/Maps2Logbook")]
         [DataRow("Metadata/Chests/LeagueExpedition/Siren_ChestDriftwood")]
         [DataRow("Metadata/Chests/Expedition/Maps2Logbook")]
+        [DataRow("metadata/chests/kalguuran/resourcecrate")]
         public void UnlistedExpeditionChests_UseOtherToggle(string path)
         {
             var settings = new ClickItSettings();
