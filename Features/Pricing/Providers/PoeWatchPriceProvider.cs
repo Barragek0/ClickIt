@@ -21,9 +21,34 @@ internal sealed class PoeWatchPriceProvider(PriceFeedHttpClient client, TimeProv
         JToken exchange = await client.GetJsonAsync(new Uri($"{BaseUrl}/exchange/ratios?league={league}&game={game}"), timeout.Token).ConfigureAwait(false);
         PricingSnapshot snapshot = PoeWatchExchangeParser.Parse(market, exchange, clock.GetUtcNow());
         if (market.Host == PricingHost.PoE2)
-            return snapshot;
+            return snapshot with { ExpeditionUniqueRows = await FetchExpeditionUniquesAsync(market, snapshot.Rates, timeout.Token).ConfigureAwait(false) };
         JArray compact = await client.GetWatchCompactAsync(new Uri($"{BaseUrl}/compact?league={league}"), timeout.Token).ConfigureAwait(false);
         return AddCompactPrices(snapshot, compact);
+    }
+
+    internal async Task<ImmutableArray<PricingDisplayRow>> FetchExpeditionUniquesAsync(PricingMarket market, PriceRates rates, CancellationToken token)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        try
+        {
+            const string ninja = "https://poe.ninja/poe2/api/economy";
+            JToken leagues = await client.GetJsonAsync(new Uri(ninja + "/leagues"), timeout.Token).ConfigureAwait(false);
+            JToken[] matches = leagues is JArray list ? list.Where(item => string.Equals((string?)item["id"], market.League, StringComparison.OrdinalIgnoreCase)
+                || string.Equals((string?)item["name"], market.League, StringComparison.OrdinalIgnoreCase)).ToArray() : [];
+            if (matches.Length != 1 || string.IsNullOrWhiteSpace((string?)matches[0]["id"]))
+                return [];
+            string ninjaLeague = Uri.EscapeDataString((string)matches[0]["id"]!);
+            var uniqueRows = ImmutableArray.CreateBuilder<PricingDisplayRow>();
+            foreach (string category in new[] { "UniqueAccessories", "UniqueWeapons", "UniqueArmours", "UniqueFlasks", "UniqueCharms", "UniqueJewels", "UniqueTablets" })
+            {
+                JToken data = await client.GetJsonAsync(new Uri($"{ninja}/stash/current/item/overview?league={ninjaLeague}&type={category}"), timeout.Token).ConfigureAwait(false);
+                uniqueRows.AddRange(PoeNinjaStashParser.Parse(data, PricingHost.PoE2, category, rates));
+            }
+            return uniqueRows.ToImmutable();
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { return []; }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or InvalidDataException or OverflowException) { return []; }
     }
 
     internal static async Task<JArray> ReadCompactRowsAsync(JsonTextReader reader, CancellationToken token)

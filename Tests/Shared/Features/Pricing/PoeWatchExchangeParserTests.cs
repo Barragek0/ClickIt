@@ -6,6 +6,32 @@ using global::ClickIt.Features.Pricing.Providers;
 [TestClass]
 public class PoeWatchExchangeParserTests
 {
+    private sealed class UniqueSupplementHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Uri uri = request.RequestUri!;
+            string body = uri.Host == "api.poe.watch"
+                ? """{"items":[{"name":"Divine Orb","exalted":{"value":100,"lowConfidence":false}},{"name":"Essence of the Breach","exalted":{"value":2,"lowConfidence":false}}]}"""
+                : uri.AbsolutePath.EndsWith("/leagues", StringComparison.Ordinal)
+                    ? """[{"id":"Test League","name":"Test League"}]"""
+                    : """{"core":{"primary":"divine"},"lines":[{"name":"Test Ring","baseType":"Gold Ring","primaryValue":3}]}""";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request, Content = new StringContent(body) });
+        }
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public async Task Poe2WatchSupplementKeepsNinjaUniquePricesSeparateFromWatchPrices()
+    {
+        using var client = new PriceFeedHttpClient(new UniqueSupplementHandler());
+        var provider = new PoeWatchPriceProvider(client, TimeProvider.System);
+        var snapshot = await provider.FetchAsync(new(PricingHost.PoE2, PricingProvider.PoeWatch, "Test League"), CancellationToken.None);
+        snapshot.Market.Provider.Should().Be(PricingProvider.PoeWatch);
+        snapshot.DisplayRows.Should().NotContain(row => row.Name == "Test Ring");
+        snapshot.ExpeditionUniqueRows.Should().Contain(row => row.Category == "stash:UniqueAccessories" && row.DivinePrice == 3m);
+    }
+
     [DataTestMethod]
     [DataRow("Essence of Abrasion")]
     [DataRow("Lesser Essence of the Body")]

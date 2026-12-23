@@ -93,6 +93,8 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
     private DetonatedSites? _detonated;
     private ((int Area, long Data, Vector2 Grid, int Width, int Height, int X, int Y) Key, ImmutableArray<SystemDrawingRectangle> Zones) _placementVolumes;
     private readonly ExpeditionRemnantOfferReader _remnants = new();
+    private PricingSnapshot? _uniqueMarket;
+    private Dictionary<string, (decimal Min, decimal Max)> _uniqueRanges = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<(Row Row, RectangleF Rect, int Index)> _visible = [];
 
     public string Name => "Expedition prices";
@@ -168,7 +170,13 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
             if (options == null || options.Count == 0 || options.Count > 512)
                 return;
 
+            if (!ReferenceEquals(_uniqueMarket, market))
+            {
+                _uniqueRanges = UniqueRewardRanges(market.ExpeditionUniqueRows.IsEmpty ? market.DisplayRows : market.ExpeditionUniqueRows);
+                _uniqueMarket = market;
+            }
             List<Row> rows = [];
+            List<bool> uniqueRows = [];
             Element? viewport = null;
             foreach (var option in options)
             {
@@ -177,14 +185,24 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                 viewport ??= FindViewport(option);
                 var recipe = option.Recipe;
                 var reward = recipe?.Reward;
-                decimal? price = reward == null ? null : Quote(market, reward.BaseName, reward.Metadata, SystemMath.Max(1, recipe!.RewardCount));
+                string? name = reward?.BaseName;
+                string? uniqueType = UniqueRewardType(name) ?? UniqueRewardType(recipe?.Description);
+                bool unique = uniqueType != null;
+                int quantity = SystemMath.Max(1, recipe?.RewardCount ?? 1);
+                decimal? price = reward == null ? null : Quote(market, name, reward.Metadata, quantity);
                 string text = price.HasValue ? FormatPrice(price.Value, market.Rates, preferences.PoE2Structure) : "?";
+                if (uniqueType != null && _uniqueRanges.TryGetValue(uniqueType, out var range))
+                {
+                    price = range.Max * quantity;
+                    text = $"{FormatPrice(range.Min * quantity, market.Rates, preferences.PoE2Structure)} - {FormatPrice(price.Value, market.Rates, preferences.PoE2Structure)}";
+                }
                 rows.Add(new(option, option.Address, recipe?.Id, price, text));
+                uniqueRows.Add(unique);
             }
             if (rows.Count == 0 || area != EntityEventHub.Instance.AreaRevision)
                 return;
             _frame.Replace(new(area, Environment.TickCount64, preferences, market,
-                window, window.Address, viewport ?? window, rows.ToArray(), BestIndex(rows.Select(row => row.Price)), _windowOpenRevision));
+                window, window.Address, viewport ?? window, rows.ToArray(), BestRewardIndex(rows, uniqueRows), _windowOpenRevision));
         }
         catch
         {
@@ -645,6 +663,48 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
         return result;
     }
 
+    internal static Dictionary<string, (decimal Min, decimal Max)> UniqueRewardRanges(ImmutableArray<PricingDisplayRow> rows)
+    {
+        Dictionary<string, (decimal Min, decimal Max)> ranges = new(StringComparer.OrdinalIgnoreCase);
+        string[] accessories = ["Ring", "Belt", "Amulet"];
+        string[] categories = ["Weapon", "Armour", "Flask", "Charm", "Jewel", "Tablet"];
+        foreach (PricingDisplayRow row in rows)
+        {
+            if (row.DivinePrice is not > 0m || !(row.Category.StartsWith("stash:Unique", StringComparison.OrdinalIgnoreCase)
+                || row.Category.StartsWith("Uniques:", StringComparison.OrdinalIgnoreCase)))
+                continue;
+            decimal price = row.DivinePrice.Value;
+            void Add(string key)
+            {
+                ranges[key] = ranges.TryGetValue(key, out var range)
+                    ? (SystemMath.Min(range.Min, price), SystemMath.Max(range.Max, price)) : (price, price);
+            }
+            bool accessory = row.Category.Equals("stash:UniqueAccessories", StringComparison.OrdinalIgnoreCase)
+                || row.Category.Equals("Uniques:accessory", StringComparison.OrdinalIgnoreCase);
+            foreach (string type in accessories)
+                if ((accessory && row.Variant.Contains(type, StringComparison.OrdinalIgnoreCase))
+                    || row.Category.Equals("Uniques:" + type, StringComparison.OrdinalIgnoreCase)
+                    || row.Category.Equals("Uniques:" + type + "s", StringComparison.OrdinalIgnoreCase))
+                { Add(type); Add("Jewellery"); }
+            foreach (string type in categories)
+                if (row.Category.Equals("stash:Unique" + type + "s", StringComparison.OrdinalIgnoreCase)
+                    || row.Category.Equals("Uniques:" + type, StringComparison.OrdinalIgnoreCase)
+                    || row.Category.Equals("Uniques:" + type + "s", StringComparison.OrdinalIgnoreCase))
+                    Add(type);
+        }
+        return ranges;
+    }
+
+    internal static string? UniqueRewardType(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        name = name.Trim();
+        const string markup = "[Rarity|Unique] ";
+        string? type = name.StartsWith(markup, StringComparison.OrdinalIgnoreCase) ? name[markup.Length..].Trim()
+            : name.StartsWith("Unique ", StringComparison.OrdinalIgnoreCase) ? name[7..].Trim() : null;
+        return string.IsNullOrWhiteSpace(type) ? null : type;
+    }
+
     internal static int BestIndex(IEnumerable<decimal?> prices)
     {
         decimal? best = null;
@@ -660,6 +720,12 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
             index++;
         }
         return bestIndex;
+    }
+
+    internal static int BestRewardIndex(IReadOnlyList<Row> rows, IReadOnlyList<bool> uniqueRows)
+    {
+        bool onlyUniques = uniqueRows.All(static unique => unique);
+        return BestIndex(rows.Select((row, index) => onlyUniques || !uniqueRows[index] ? row.Price : null));
     }
 
     internal static bool IsInsideViewport(RectangleF row, RectangleF viewport)

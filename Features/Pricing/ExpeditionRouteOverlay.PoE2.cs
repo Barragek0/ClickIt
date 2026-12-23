@@ -117,10 +117,7 @@ internal sealed class ExpeditionRouteOverlay(ExpeditionPriceOverlay prices) : IO
             return;
         _site = prices.CaptureRouteSite(remnants, ctx.Settings, controller!);
         if (_site == null)
-        {
-            _retryAt = Environment.TickCount64 + 1000;
             return;
-        }
         _cancel = new CancellationTokenSource();
         ExpeditionPriceOverlay.RouteSite capture = _site;
         CancellationToken token = _cancel.Token;

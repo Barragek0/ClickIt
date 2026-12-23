@@ -7,6 +7,42 @@ public class ExpeditionPriceOverlayTests
 {
     [TestMethod]
     [TestCategory("Regression")]
+    public void UniqueRewardRangesUsePricedItemsFromTheirOwnAccessoryCategory()
+    {
+        System.Collections.Immutable.ImmutableArray<PricingDisplayRow> rows =
+        [
+            new("stash:UniqueAccessories", "Ring A", "baseType: Gold Ring", 1m, "chaos", 0.01m),
+            new("stash:UniqueAccessories", "Ring B", "baseType: Iron Ring", 2m, "divine", 2m),
+            new("stash:UniqueAccessories", "Belt", "baseType: Heavy Belt", 50m, "divine", 50m),
+            new("Uniques:amulet", "Amulet", "Azure Amulet", 4m, "divine", 4m),
+            new("Uniques:accessory", "Scout Ring", "Gold Ring", 3m, "divine", 3m),
+            new("stash:Currency", "Ring", "Gold Ring", 100m, "divine", 100m),
+            new("stash:UniqueAccessories", "Unpriced", "baseType: Gold Ring", null, "chaos", null)
+        ];
+        var ranges = ExpeditionPriceOverlay.UniqueRewardRanges(rows);
+        ranges["Ring"].Should().Be((0.01m, 3m));
+        ranges["Belt"].Should().Be((50m, 50m));
+        ranges["Amulet"].Should().Be((4m, 4m));
+        ranges["Jewellery"].Should().Be((0.01m, 50m));
+        ExpeditionPriceOverlay.BestIndex([ranges["Ring"].Max, ranges["Belt"].Max, ranges["Amulet"].Max]).Should().Be(1);
+        ExpeditionPriceOverlay.Row[] options =
+        [new(null!, 1, "ring", 2m, ""), new(null!, 2, "belt", 50m, ""), new(null!, 3, "item", 0.01m, "")];
+        ExpeditionPriceOverlay.BestRewardIndex(options, [true, true, true]).Should().Be(1);
+        ExpeditionPriceOverlay.BestRewardIndex(options, [true, true, false]).Should().Be(2);
+    }
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow("[Rarity|Unique] Ring", "Ring")]
+    [DataRow("[Rarity|Unique] Belt", "Belt")]
+    [DataRow("[Rarity|Unique] Amulet", "Amulet")]
+    [DataRow("unique jewellery", "jewellery")]
+    [DataRow("Ring", null)]
+    public void UniqueRewardsUseGameRarityMarkup(string name, string? expected)
+        => ExpeditionPriceOverlay.UniqueRewardType(name).Should().Be(expected);
+
+    [TestMethod]
+    [TestCategory("Regression")]
     [DoNotParallelize]
     public void DetonatorStaysEligibleUntilActivationIsObservedInTheCurrentArea()
     {

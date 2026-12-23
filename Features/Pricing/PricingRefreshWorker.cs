@@ -87,7 +87,19 @@ internal sealed class PricingRefreshWorker : IAsyncDisposable
                             PricingSnapshot? saved = _store.Load(active);
                             request.Token.ThrowIfCancellationRequested();
                             if (saved != null)
+                            {
                                 _cache.TryPublish(generation, saved with { TableIndex = PricingTableIndex.Create(saved.DisplayRows, saved.CategoryLabels) });
+                                if (active is { Host: PricingHost.PoE2, Provider: PricingProvider.PoeWatch }
+                                    && saved.ExpeditionUniqueRows.IsEmpty && _schedule.Remaining(active) > TimeSpan.Zero
+                                    && provider is Providers.PoeWatchPriceProvider watch)
+                                {
+                                    var uniqueRows = await watch.FetchExpeditionUniquesAsync(active, saved.Rates, request.Token).ConfigureAwait(false);
+                                    if (!uniqueRows.IsEmpty && _cache.TryPublish(generation, saved with
+                                    { ExpeditionUniqueRows = uniqueRows, TableIndex = PricingTableIndex.Create(saved.DisplayRows, saved.CategoryLabels) }))
+                                        try { _store.Save(saved with { ExpeditionUniqueRows = uniqueRows }); }
+                                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                                }
+                            }
                         }
 
                         delay = _schedule.Remaining(active);

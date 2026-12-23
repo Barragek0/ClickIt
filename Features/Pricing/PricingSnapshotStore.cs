@@ -10,7 +10,7 @@ internal sealed class PricingSnapshotStore(string configDirectory, TimeProvider 
     private sealed record StoredPrice(MarketItemKind Kind, string Name, string Variant, decimal Value);
     private sealed record StoredSnapshot(int Version, PricingMarket Market, DateTimeOffset FetchedAt,
         PriceRates Rates, StoredPrice[] Prices, string[] Coverage, PricingDisplayRow[]? DisplayRows = null,
-        PricingCategoryLabel[]? CategoryLabels = null);
+        PricingCategoryLabel[]? CategoryLabels = null, PricingDisplayRow[]? ExpeditionUniqueRows = null);
 
     internal (DateTimeOffset? Attempt, DateTimeOffset? RetryUntil) LoadAttemptState(PricingMarket market)
     {
@@ -84,7 +84,7 @@ internal sealed class PricingSnapshotStore(string configDirectory, TimeProvider 
             DateTimeOffset now = clock.GetUtcNow();
             if (stored == null || stored.Version != SchemaVersion || stored.Market != market ||
                 stored.FetchedAt > now || now - stored.FetchedAt >= TimeSpan.FromHours(2) ||
-                stored.Prices == null || stored.Prices.Length > 100_000 || stored.Coverage == null || stored.DisplayRows?.Length > 100_000 ||
+                stored.Prices == null || stored.Prices.Length > 100_000 || stored.Coverage == null || stored.DisplayRows?.Length > 100_000 || stored.ExpeditionUniqueRows?.Length > 100_000 ||
                 stored.Rates.ExaltedPerDivine is <= 0 || stored.Rates.ChaosPerDivine is <= 0)
                 return null;
 
@@ -105,9 +105,14 @@ internal sealed class PricingSnapshotStore(string configDirectory, TimeProvider 
                 string.IsNullOrWhiteSpace(row.Category) || string.IsNullOrWhiteSpace(row.SourceUnit) || row.Variant == null ||
                 row.SourcePrice is <= 0 || row.DivinePrice is <= 0) == true)
                 return null;
+            if (stored.ExpeditionUniqueRows?.Any(row => row == null || string.IsNullOrWhiteSpace(row.Name)
+                || string.IsNullOrWhiteSpace(row.Category) || string.IsNullOrWhiteSpace(row.SourceUnit) || row.Variant == null
+                || row.SourcePrice is <= 0 || row.DivinePrice is <= 0) == true)
+                return null;
             return new PricingSnapshot(stored.Market, stored.FetchedAt, stored.Rates, prices.ToFrozenDictionary(), stored.Coverage.ToImmutableArray())
             {
                 DisplayRows = stored.DisplayRows?.ToImmutableArray() ?? ImmutableArray<PricingDisplayRow>.Empty,
+                ExpeditionUniqueRows = stored.ExpeditionUniqueRows?.ToImmutableArray() ?? ImmutableArray<PricingDisplayRow>.Empty,
                 CategoryLabels = stored.CategoryLabels?.ToImmutableArray() ?? ImmutableArray<PricingCategoryLabel>.Empty
             };
         }
@@ -127,7 +132,7 @@ internal sealed class PricingSnapshotStore(string configDirectory, TimeProvider 
         {
             var stored = new StoredSnapshot(SchemaVersion, snapshot.Market, snapshot.FetchedAt, snapshot.Rates,
                 snapshot.Prices.Select(pair => new StoredPrice(pair.Key.Kind, pair.Key.Name, pair.Key.Variant, pair.Value)).ToArray(),
-                snapshot.Coverage.ToArray(), snapshot.DisplayRows.ToArray(), snapshot.CategoryLabels.ToArray());
+                snapshot.Coverage.ToArray(), snapshot.DisplayRows.ToArray(), snapshot.CategoryLabels.ToArray(), snapshot.ExpeditionUniqueRows.ToArray());
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 using (var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true))

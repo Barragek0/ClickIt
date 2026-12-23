@@ -40,6 +40,7 @@ internal sealed record PricingSnapshot(
     ImmutableArray<string> Coverage)
 {
     public ImmutableArray<PricingDisplayRow> DisplayRows { get; init; } = ImmutableArray<PricingDisplayRow>.Empty;
+    public ImmutableArray<PricingDisplayRow> ExpeditionUniqueRows { get; init; } = ImmutableArray<PricingDisplayRow>.Empty;
     public ImmutableArray<PricingCategoryLabel> CategoryLabels { get; init; } = ImmutableArray<PricingCategoryLabel>.Empty;
     public PricingTableIndex? TableIndex { get; init; }
 
