@@ -3,25 +3,68 @@ namespace ClickIt.Features.Click;
 public sealed partial class ClickAutomationPort
 {
     private readonly ExpeditionBlastScouting _expeditionScouting = new();
+    private sealed record DetonationObservation(ExpeditionPriceOverlay.RouteSite Site, Entity Entity, long Id, bool Dispatched = false);
+    private DetonationObservation? _expeditionDetonationObservation;
+    private string? _lastDetonationDecision;
     private long _nextExpeditionScoutAt;
+    private long _nextExpeditionActivationCheckAt;
 
     private bool ExpeditionDetonationEnabled()
         => _settings.Enable.Value && _settings.Pricing.ExpeditionPlanValuableRoute && _settings.ClickExpeditionDetonator.Value
             && InputHandler.IsPOEActive(_gameController) && Keyboard.IsHotkeyDown(_settings.ClickLabelKey, Keyboard.IsKeyDown);
 
+    partial void ObserveExpeditionDetonation()
+    {
+        EntityEventHub hub = EntityEventHub.Instance;
+        int area = hub.AreaRevision;
+        var published = ExpeditionRoute?.PublishedSite;
+        DetonationObservation? observed = Volatile.Read(ref _expeditionDetonationObservation);
+        if (observed != null && (observed.Site.Remnants.Area != area || ExpeditionOverlay?.IsDetonatedSite(area, observed.Site.Site.Grid) == true
+            || !observed.Dispatched && published != null && published.Site.Grid != observed.Site.Site.Grid))
+        {
+            Interlocked.CompareExchange(ref _expeditionDetonationObservation, null, observed);
+            observed = null;
+        }
+        long now = Environment.TickCount64;
+        if (now < _nextExpeditionActivationCheckAt || ExpeditionOverlay is not { } overlay
+            || (observed?.Site ?? published) is not { } site || site.Remnants.Area != area
+            || overlay.IsDetonatedSite(area, site.Site.Grid))
+            return;
+        _nextExpeditionActivationCheckAt = now + 100;
+        try
+        {
+            Entity? activated = FindExpeditionDetonator(site.Site.Grid, activated: true);
+            if (activated == null && observed != null)
+            {
+                // A spent detonator can leave the active entity list before its state is read.
+                if (DetonatorMatches(observed.Entity, site.Site.Grid, observed.Entity.Address, observed.Id, activated: true))
+                    activated = observed.Entity;
+                else if (EntityQueryService.TryGetInvalidEntityById(_gameController, observed.Id, out Entity? retained) && retained != null
+                    && DetonatorMatches(retained, site.Site.Grid, retained.Address, observed.Id, activated: true))
+                    activated = retained;
+            }
+            if (activated != null && overlay.ConfirmDetonatedSite(site, activated: true))
+            {
+                hub.ForgetExpeditionDetonator(area, activated.Id);
+                Interlocked.CompareExchange(ref _expeditionDetonationObservation, null, observed);
+                ClickAutomationSupport.DebugLog(() => $"[ExpeditionDetonation] Cleared activated detonator at {site.Site.Grid}.");
+            }
+            else if (observed == null && FindExpeditionDetonator(site.Site.Grid) is { } idle)
+                Interlocked.CompareExchange(ref _expeditionDetonationObservation, new(site, idle, idle.Id), null);
+        }
+        catch { }
+    }
+
     private void ObserveExpeditionBlasts()
     {
-        if (Environment.TickCount64 < _nextExpeditionScoutAt || ExpeditionOverlay is not { } overlay
-            || ExpeditionRoute?.PublishedSite is not { } published || published.Remnants.Area != EntityEventHub.Instance.AreaRevision
-            || overlay.IsDetonatedSite(published.Remnants.Area, published.Site.Grid))
+        if (Environment.TickCount64 < _nextExpeditionScoutAt || !ExpeditionDetonationEnabled()
+            || ExpeditionRoute?.PublishedSite == null)
             return;
         _nextExpeditionScoutAt = Environment.TickCount64 + 250;
         try
         {
-            if (FindExpeditionDetonator(published.Site.Grid, activated: true) != null)
-                overlay.ForgetDetonatedSite(published);
-            else if (ExpeditionDetonationEnabled() && ExpeditionRoute?.CaptureSite(_settings, _gameController) is { } site
-                && overlay.CaptureSite(_settings) is { } frame && StableExpeditionFrame(frame))
+            if (ExpeditionRoute.CaptureSite(_settings, _gameController) is { } site
+                && ExpeditionOverlay?.CaptureSite(_settings) is { } frame && StableExpeditionFrame(frame))
                 _expeditionScouting.Observe(site, frame);
         }
         catch { }
@@ -87,7 +130,8 @@ public sealed partial class ClickAutomationPort
             {
                 DetonationDecision($"Approaching detonator grid {site.Site.Grid} until its entity is available.");
                 return ShouldPreferExpeditionTarget(site.Site.Grid, context, candidates, walking: true)
-                    && OffscreenPathing.TryWalkTowardGuardedPosition(site.Site.Grid, StillTravel, EntityEventHub.ExpeditionDetonatorPath);
+                    && OffscreenPathing.TryWalkTowardGuardedPosition(site.Site.Grid, StillTravel, EntityEventHub.ExpeditionDetonatorPath,
+                        committedInteraction: _expeditionCommitted.HasValue);
             }
             if (!ShouldPreferExpeditionTarget(site.Site.Grid, context, candidates))
                 return false;
@@ -105,19 +149,27 @@ public sealed partial class ClickAutomationPort
                     && !live.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.IsCoveredValuable(live, remnant))
                     && StableExpeditionFrame(current);
             }
-            bool Clickable(Vector2 point) => ClickAutomationSupport.IsClickableInEitherSpace(point, EntityEventHub.ExpeditionDetonatorPath);
+            RectangleF window = GameWindowRectResolver.Resolve(_gameController);
+            RectangleF virtualScreen = LabelClickPointSearch.GetVirtualScreenBounds();
+            Vector2 windowOrigin = new(window.X, window.Y);
+            bool Clickable(Vector2 point) => LabelClickPointSearch.IsSafeAutomationPoint(point + windowOrigin, window, virtualScreen)
+                && PointIsInClickableArea(point, EntityEventHub.ExpeditionDetonatorPath);
+            bool Approach()
+                => ShouldPreferExpeditionTarget(site.Site.Grid, context, candidates, walking: true)
+                    && OffscreenPathing.TryWalkTowardOffscreenTarget(detonator, targetGuard: () =>
+                        DetonatorMatches(detonator, site.Site.Grid, address, id, activated: false) && StillTravel(),
+                        committedInteraction: _expeditionCommitted.HasValue);
             if (!TryGetExpeditionDetonatorLabel(context.AllLabels, detonator,
                 out LabelOnGround? label, out Element? root, out RectangleF rect)
                 || !ClickSafetyPolicy.IsWithinSearchRadius(_settings, detonator)
-                || !LabelClickPointSearch.TryResolveVisibleClickablePoint(rect, rect.Center, [], Clickable, out Vector2 click))
+                || !LabelClickPointSearch.TryResolveViewportClickPoint(rect, window, Clickable, out Vector2 click)
+                || !GroundLabelEntityAddresses.IsVisibleLabelFresh(label!))
             {
                 DetonationDecision($"Approaching detonator grid {site.Site.Grid} until its label is clickable.");
-                return ShouldPreferExpeditionTarget(site.Site.Grid, context, candidates, walking: true)
-                    && OffscreenPathing.TryWalkTowardOffscreenTarget(detonator, targetGuard: () =>
-                        DetonatorMatches(detonator, site.Site.Grid, address, id, activated: false) && StillTravel());
+                return Approach();
             }
             _offscreenPathing?.StopKeyboardMovement();
-            RectangleF window = GameWindowRectResolver.Resolve(_gameController);
+            bool hoverBlocked = false;
             string failure = "Input was unavailable or the cursor did not settle.";
             bool Check()
             {
@@ -139,18 +191,24 @@ public sealed partial class ClickAutomationPort
                 Element? worldHover = _gameController.IngameState.UIHover;
                 if (IsInsideElement(worldHover, root) && (hovered == null || hovered.Address == 0 || IsInsideElement(root, hovered)))
                     return true;
+                hoverBlocked = true;
                 failure = $"Point {click}, detonator label 0x{root!.Address:X}, label hover 0x{hovered?.Address ?? 0:X}, world hover 0x{worldHover?.Address ?? 0:X}.";
                 return false;
             }
-            if (LockedInteractionDispatcher.PerformClick(click + new Vector2(window.X, window.Y), root, _gameController,
+            if (LockedInteractionDispatcher.PerformClick(click + windowOrigin, root, _gameController,
                 validateSettledHover: CheckHover, canDispatchClick: Check,
                 finalDispatchCheck: () => CheckHover(_gameController.IngameState.UIHoverElement)))
             {
-                overlay.ForgetDetonatedSite(site);
-                DetonationDecision("Dispatched the detonator click.");
+                _expeditionCommitted = (site.Remnants.Area, site.Site.Grid);
+                Volatile.Write(ref _expeditionDetonationObservation, new(site, detonator, id, Dispatched: true));
+                DetonationDecision("Clicked the detonator. Waiting for activation.");
             }
             else
+            {
                 DetonationDecision(failure);
+                if (hoverBlocked)
+                    return Approach();
+            }
             return true;
         }
         catch (Exception error) { return DetonationDecision($"Detonation check failed: {error.GetType().Name}.", handled: true); }
@@ -159,6 +217,11 @@ public sealed partial class ClickAutomationPort
     private bool DetonationDecision(string reason, bool handled = false)
     {
         ClickDebugPublisher.PublishClickFlowDebugStage("ExpeditionDetonation", reason, MechanicIds.ExpeditionRemnants);
+        if (_lastDetonationDecision != reason)
+        {
+            _lastDetonationDecision = reason;
+            ClickAutomationSupport.DebugLog(() => $"[ExpeditionDetonation] {reason}");
+        }
         return handled;
     }
 
@@ -188,8 +251,9 @@ public sealed partial class ClickAutomationPort
     {
         try
         {
-            if (!entity.IsValid || address == 0 || id <= 0 || entity.Address != address || entity.Id != id || entity.GridPos != grid
-                || !activated && entity.GetComponent<Targetable>()?.isTargetable != true)
+            if (address == 0 || id <= 0 || entity.Address != address || entity.Id != id
+                || (activated ? !(Vector2.DistanceSquared(entity.GridPos, grid) <= 9f) : entity.GridPos != grid)
+                || !activated && (!entity.IsValid || entity.GetComponent<Targetable>()?.isTargetable != true))
                 return false;
             var states = entity.GetComponent<StateMachine>()?.States;
             return states != null && states.Any(state => state?.Name == "activated" && state.Value == (activated ? 1 : 0));

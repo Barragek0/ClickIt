@@ -10,6 +10,41 @@ internal sealed class PoE2SkillBindingConfig(GameController gameController)
     private DateTime _lastWriteUtc;
     private readonly Dictionary<(string Section, int Slot), (bool Valid, Keys Key)> _bindings = [];
 
+    internal static (bool Success, Keys Key, string Detail) ResolveLive(GameController controller, object entry, int index, bool keyboardOnly = false)
+    {
+        try
+        {
+            if (!DynamicAccess.TryGetDynamicValue(entry, static e => e.Skill, out object? skill)
+                || !DynamicAccess.TryReadInt(skill, static s => s.SkillSlotIndex, out int slot))
+                return (false, Keys.None, "skill slot is unavailable");
+            if (slot != index || slot is < 0 or > 12)
+                return (false, Keys.None, $"skill slot {slot + 1} does not match skill bar entry {index + 1}");
+            var shortcuts = controller.IngameState?.ShortcutSettings?.Shortcuts;
+            if (shortcuts == null || shortcuts.Count > 512)
+                return (false, Keys.None, "live shortcuts unavailable");
+            var matches = shortcuts.AsValueEnumerable().Where(s => (int)s.Usage == slot + 13).Take(2).ToArray();
+            if (matches.Length != 1 || !TryResolveShortcut((int)matches[0].MainKey, (int)matches[0].Modifier, out Keys key, keyboardOnly))
+                return (false, Keys.None, $"slot {slot + 1} shortcut missing, ambiguous, or unsupported");
+            return (true, key, $"live slot {slot + 1} key {key}");
+        }
+        catch { return (false, Keys.None, "live shortcuts unreadable"); }
+    }
+
+    internal static bool TryResolveShortcut(int mainKey, int modifier, out Keys binding, bool keyboardOnly = false)
+    {
+        binding = Keys.None;
+        if ((keyboardOnly || mainKey is not (1 or 2 or 4)) && (mainKey < 8 || mainKey > 255 || !Enum.IsDefined(typeof(Keys), mainKey)))
+            return false;
+        Keys key = (Keys)mainKey;
+        if (key is Keys.ShiftKey or Keys.ControlKey or Keys.Menu or Keys.LWin or Keys.RWin)
+            return false;
+        Keys flags = modifier switch { 0 => Keys.None, 16 => Keys.Shift, 17 => Keys.Control, 18 => Keys.Alt, _ => (Keys)(-1) };
+        if (flags == (Keys)(-1))
+            return false;
+        binding = key | flags;
+        return true;
+    }
+
     internal (bool Success, Keys Key, string Detail) Resolve(object entry, int index)
     {
         try

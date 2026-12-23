@@ -13,7 +13,7 @@ public sealed class LinkAutomationPolicyTests
     [DataRow(70, 17, 131142)]
     public void PoE2Shortcut_ResolvesMouseKeyboardAndModifiers(int key, int modifier, int expected)
     {
-        LinkAutomationService.TryResolvePoE2Shortcut(key, modifier, out Keys binding).Should().BeTrue();
+        PoE2SkillBindingConfig.TryResolveShortcut(key, modifier, out Keys binding).Should().BeTrue();
         ((int)binding).Should().Be(expected);
     }
 
@@ -23,7 +23,19 @@ public sealed class LinkAutomationPolicyTests
     [DataRow(81, 99)]
     [DataRow(17, 0)]
     public void PoE2Shortcut_RejectsUnsupportedBindings(int key, int modifier)
-        => LinkAutomationService.TryResolvePoE2Shortcut(key, modifier, out _).Should().BeFalse();
+        => PoE2SkillBindingConfig.TryResolveShortcut(key, modifier, out _).Should().BeFalse();
+
+    [DataTestMethod]
+    [DataRow(1, false)]
+    [DataRow(2, false)]
+    [DataRow(4, false)]
+    [DataRow(81, true)]
+    [TestCategory("Regression")]
+    public void LiveShortcutSupportsModifiedKeyboardBindingsWithoutAllowingMouseInput(int key, bool expected)
+    {
+        PoE2SkillBindingConfig.TryResolveShortcut(key, 17, out Keys binding, keyboardOnly: true).Should().Be(expected);
+        binding.Should().Be(expected ? Keys.Control | Keys.Q : Keys.None);
+    }
 
     [TestMethod]
     [TestCategory("Regression")]

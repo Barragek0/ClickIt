@@ -26,6 +26,7 @@ namespace ClickIt.Core.Runtime
         public InputHandler? InputHandler { get; set; }
         internal LinkAutomationService? LinkAutomationService { get; set; }
         internal ContingencyPlanAutomationService? ContingencyPlanAutomationService { get; set; }
+        internal ContingencyPlanAutomationService? WhispersAutomationService { get; set; }
         internal CooldownSkillAutomationService? CooldownSkillAutomationService { get; set; }
         public WeightCalculator? WeightCalculator { get; set; }
         public BlightService? BlightService { get; set; }
@@ -52,6 +53,7 @@ namespace ClickIt.Core.Runtime
             InputHandler = null;
             LinkAutomationService = null;
             ContingencyPlanAutomationService = null;
+            WhispersAutomationService = null;
             CooldownSkillAutomationService = null;
             WeightCalculator = null;
             BlightService = null;

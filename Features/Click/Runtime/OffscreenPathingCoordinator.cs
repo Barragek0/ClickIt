@@ -111,7 +111,7 @@ namespace ClickIt.Features.Click.Runtime
         }
 
         public bool TryWalkTowardOffscreenTarget(Entity? preferredTarget = null, bool walkingToBlightTower = false, RectangleF? blightRegion = null,
-            Func<bool>? targetGuard = null)
+            Func<bool>? targetGuard = null, bool committedInteraction = false)
         {
             if (targetGuard != null && (preferredTarget == null || !GuardAllows(targetGuard)))
                 return false;
@@ -138,13 +138,13 @@ namespace ClickIt.Features.Click.Runtime
                     "OffscreenPathingBlockedByRitual",
                     "RitualBlocker active");
 
-            if (_dependencies.OnscreenMechanicPathingBlocker.ShouldAvoidOffscreenPathfindingBecauseOnscreenMechanicIsClickable())
+            if (!committedInteraction && _dependencies.OnscreenMechanicPathingBlocker.ShouldAvoidOffscreenPathfindingBecauseOnscreenMechanicIsClickable())
                 return AbortOffscreenPathingForBlocker(
                     "[TryWalkTowardOffscreenTarget] Skipping offscreen pathfinding because a clickable on-screen mechanic is available.",
                     null,
                     null);
 
-            if (!walkingToBlightTower && _dependencies.Settings.WalkTowardOffscreenLabels.Value
+            if (!committedInteraction && !walkingToBlightTower && _dependencies.Settings.WalkTowardOffscreenLabels.Value
                 && _dependencies.TraversalTargetResolver != null)
             {
                 Vector2? playerGrid = ReadPlayerGridForNoRouteBackoff();
@@ -520,7 +520,8 @@ namespace ClickIt.Features.Click.Runtime
             return null;
         }
 
-        internal bool TryWalkTowardGuardedPosition(NumericsVector2 grid, Func<bool> targetGuard, string path = "expedition-placement")
+        internal bool TryWalkTowardGuardedPosition(NumericsVector2 grid, Func<bool> targetGuard, string path = "expedition-placement",
+            bool committedInteraction = false)
         {
             bool IsEligible() => IsTraversalStillEnabled(false) && _dependencies.IsAutomaticInputActive?.Invoke() != false
                 && GuardAllows(targetGuard) && !OffscreenPathingMath.ShouldSkipOffscreenPathfindingForRitual(EntityHelpers.IsRitualActive(_dependencies.GameController));
@@ -528,7 +529,7 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
             try
             {
-                if (!IsEligible() || _dependencies.OnscreenMechanicPathingBlocker.ShouldAvoidOffscreenPathfindingBecauseOnscreenMechanicIsClickable())
+                if (!IsEligible() || !committedInteraction && _dependencies.OnscreenMechanicPathingBlocker.ShouldAvoidOffscreenPathfindingBecauseOnscreenMechanicIsClickable())
                     return false;
                 Vector2? player = ReadPlayerGridForNoRouteBackoff();
                 int retryMs = OffscreenPathingMath.ResolveNoRouteRetryIntervalMs(_dependencies.Settings.ClickFrequencyTarget?.Value ?? 80);

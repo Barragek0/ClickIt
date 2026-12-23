@@ -3,6 +3,15 @@ namespace ClickIt.Tests.Core.Runtime
     [TestClass]
     public class PluginDelveFlarePolicyTests
     {
+        [DataTestMethod]
+        [DataRow(float.NaN, 0f, false)]
+        [DataRow(75f, float.NaN, false)]
+        [DataRow(0f, 0f, false)]
+        [DataRow(75f, 0f, true)]
+        [TestCategory("Regression")]
+        public void FlareRequiresReadableStatsAndAllowsZeroEnergyShield(float health, float energyShield, bool expected)
+            => PluginDelveFlarePolicy.ShouldUseFlare(5, 5, health, 100, energyShield, 100).Should().Be(expected);
+
         [TestMethod]
         public void ShouldUseFlare_ReturnsTrue_WhenAllThresholdsAreMet()
         {

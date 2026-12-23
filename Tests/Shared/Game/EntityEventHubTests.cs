@@ -195,6 +195,34 @@ namespace ClickIt.Tests.Shared.Game
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void SpentDetonatorsStayOutOfTheCacheUntilTheAreaChanges()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+
+            Entity spent = EntityProbeFactory.Create(path: EntityEventHub.ExpeditionDetonatorPath);
+            Entity next = EntityProbeFactory.Create(path: EntityEventHub.ExpeditionDetonatorPath);
+            RuntimeMemberAccessor.SetRequiredMember(spent, "_id", 42L);
+            RuntimeMemberAccessor.SetRequiredMember(next, "_id", 43L);
+            var hub = EntityEventHub.Instance;
+            GameController controller = ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(spent, next);
+            hub.EnsureSubscribed(controller);
+            int area = hub.AreaRevision;
+            hub.ExpeditionDetonators.Snapshot().Should().HaveCount(2).And.Contain(spent).And.Contain(next);
+
+            hub.ForgetExpeditionDetonator(area - 1, spent.Id);
+            hub.ExpeditionDetonators.Snapshot().Should().Contain(spent);
+            hub.ForgetExpeditionDetonator(area, spent.Id);
+            InvokeEntityCallback("OnEntityAdded", spent);
+            hub.ExpeditionDetonators.Snapshot().Should().ContainSingle().Which.Should().BeSameAs(next);
+
+            hub.Dispose();
+            hub.EnsureSubscribed(controller);
+            hub.ExpeditionDetonators.Snapshot().Should().HaveCount(2).And.Contain(spent).And.Contain(next);
+        }
+
+        [TestMethod]
         public void Reseed_ClassifiesAltar_IntoOffscreenStructuresOnly()
         {
             Entity altar = EntityProbeFactory.Create(path: "Metadata/Terrain/CleansingFireAltar");

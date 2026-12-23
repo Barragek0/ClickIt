@@ -48,8 +48,11 @@ internal sealed class VaalMoltenShellAutomationService(ClickItSettings settings,
                 }
             }
 
-            if (inputHandler.CanPerformBackgroundAutomation(gameController))
-                inputHandler.TryDispatchBackgroundInput(gameController, () => Keyboard.KeyPressSkillBinding(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs));
+            inputHandler.TryDispatchBackgroundInput(gameController, () =>
+            {
+                if (AreaClassification.IsSafeArea(gameController) == false)
+                    Keyboard.KeyPressSkillBinding(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs);
+            });
         }
         catch
         {

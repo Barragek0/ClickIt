@@ -27,20 +27,25 @@ internal sealed class ContingencyPlanAutomationService(ClickItSettings settings,
 
     internal SkillAutomationTelemetrySnapshot GetDebugSnapshot() => Volatile.Read(ref _debugSnapshot);
 
+    private bool IsEnabled => whispers ? settings.WhispersOfTheDamned.Enabled.Value : settings.ContingencyPlanEnabled.Value;
+
     internal void Update()
     {
-        if (!(whispers ? settings.WhispersOfTheDamned.Enabled.Value : settings.ContingencyPlanEnabled.Value))
+        if (!IsEnabled)
         {
             _lastFocusedDebug = null;
             _lastFocusedDebugAtMs = 0;
             Volatile.Write(ref _debugSnapshot, DisabledSnapshot);
             return;
         }
+        Func<Entity, bool>? include = GetMonsterFilter(settings, whispers);
         SkillAutomationTelemetrySnapshot debug = SkillAutomationTelemetrySnapshot.Empty with
         {
             ServiceAvailable = true,
             IsContingencyPlan = true,
-            Status = "Checking"
+            Status = "Checking",
+            LastAction = GetDebugSnapshot().LastAction,
+            BuffState = whispers ? include == null ? "Filter off" : "Only verified unaffected monsters" : string.Empty
         };
         try
         {
@@ -65,20 +70,25 @@ internal sealed class ContingencyPlanAutomationService(ClickItSettings settings,
 
             object? skillBar = gameController.IngameState?.IngameUi?.SkillBar;
             if (!SkillBarBindingResolver.TryFindReadySkillBinding(skillBar, whispers ? WhispersSkill : ContingencySkill,
-                out SkillBinding binding, out string diagnostic, _skillBindings.Resolve))
+                out SkillBinding binding, out string diagnostic, whispers ? ResolveWhispersBinding : _skillBindings.Resolve))
             { debug = debug with { Status = "Skill binding unavailable", SkillBinding = diagnostic }; return; }
             debug = debug with { SkillBinding = diagnostic };
             if (!SkillBarBindingResolver.TryResolveSkillRuntimeState(binding.Entry, out bool isUsing, out bool? allowed, out bool? usable))
             { debug = debug with { Status = "Skill state unavailable" }; return; }
             debug = debug with { SkillRuntimeState = $"using={isUsing} allowed={allowed} usable={usable}" };
-            if (isUsing || allowed == false || usable != true || Keyboard.IsKeyDown(binding.BoundKey & Keys.KeyCode))
-            { debug = debug with { Status = "Skill is not ready or its key is held" }; return; }
+            if (isUsing || allowed == false || usable != true)
+            { debug = debug with { Status = "Skill runtime flags block the cast" }; return; }
+            if (Keyboard.IsKeyDown(binding.BoundKey & Keys.KeyCode))
+            { debug = debug with { Status = $"Skill key is already held: {binding.BoundKey & Keys.KeyCode}" }; return; }
 
-            List<Entity>? entities = gameController.EntityListWrapper?.OnlyValidEntities;
+            long start = Stopwatch.GetTimestamp();
+            var entityList = gameController.EntityListWrapper;
+            List<Entity>? entities = whispers && entityList?.ValidEntitiesByType is { } index
+                && index.TryGetValue(EntityType.Monster, out List<Entity>? monsters) && monsters is { Count: > 0 }
+                ? monsters : entityList?.OnlyValidEntities;
             if (entities == null) { debug = debug with { Status = "Monster list unavailable" }; return; }
-            NearbyMonsterCounts counts = LazyModeBlockerService.CountNearbyMonsters(entities, rules,
-                whispers && settings.WhispersOfTheDamned.OnlyUnaffectedMonsters.Value ? IsMonsterUnaffected : null);
-            debug = debug with { MonsterConditions = $"Magic={counts.Magic}/{rules.MagicThreshold} within {rules.MagicDistance}, Rare={counts.Rare}/{rules.RareThreshold} within {rules.RareDistance}, Unique={counts.Unique}/{rules.UniqueThreshold} within {rules.UniqueDistance}" };
+            NearbyMonsterCounts counts = LazyModeBlockerService.CountNearbyMonsters(entities, rules, include);
+            debug = debug with { MonsterConditions = $"Magic={counts.Magic}/{rules.MagicThreshold} within {rules.MagicDistance}, Rare={counts.Rare}/{rules.RareThreshold} within {rules.RareDistance}, Unique={counts.Unique}/{rules.UniqueThreshold} within {rules.UniqueDistance}. Scan: {entities.Count} entries in {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F2} ms." };
             if (!VaalMoltenShellPolicy.AnyMonsterConditionMet(rules, counts))
             { debug = debug with { Status = "No monster condition met" }; return; }
 
@@ -90,14 +100,15 @@ internal sealed class ContingencyPlanAutomationService(ClickItSettings settings,
             bool cast = false;
             if (inputHandler.TryDispatchBackgroundInput(gameController, () =>
                 {
-                    if (AreaClassification.IsSafeArea(gameController) != false || !whispers && !IsPlayerBuffAbsent(gameController.Player))
+                    if (!IsEnabled || AreaClassification.IsSafeArea(gameController) != false
+                        || !whispers && !IsPlayerBuffAbsent(gameController.Player))
                         return;
                     Keyboard.KeyPressSkillBinding(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs);
                     cast = true;
                 }) && cast)
             {
                 _lastCastAtMs = Environment.TickCount64;
-                debug = debug with { Status = "Cast dispatched", LastAction = whispers ? "Pressed Whispers of the Damned" : "Pressed Contingency Plan" };
+                debug = debug with { Status = "Cast dispatched", LastAction = $"Pressed {binding.BoundKey} for {binding.InternalName}" };
             }
             else
                 debug = debug with { Status = "Dispatch blocked" };
@@ -119,6 +130,12 @@ internal sealed class ContingencyPlanAutomationService(ClickItSettings settings,
 
     internal static bool ShouldRetainFocusedDiagnostic(bool gameFocused, long lastFocusedAtMs, long nowMs)
         => !gameFocused && lastFocusedAtMs > 0 && nowMs >= lastFocusedAtMs && nowMs - lastFocusedAtMs <= FocusDiagnosticHoldMs;
+
+    internal static Func<Entity, bool>? GetMonsterFilter(ClickItSettings settings, bool whispers)
+        => whispers && settings.WhispersOfTheDamned.OnlyUnaffectedMonsters.Value ? IsMonsterUnaffected : null;
+
+    private (bool Success, Keys Key, string Detail) ResolveWhispersBinding(object entry, int index)
+        => PoE2SkillBindingConfig.ResolveLive(gameController, entry, index, keyboardOnly: true);
 
     private static bool IsPlayerBuffAbsent(Entity? player)
     {

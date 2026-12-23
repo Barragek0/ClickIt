@@ -399,11 +399,13 @@ namespace ClickIt.Features.Labels.Application
 
             foreach (Entity? entity in entities)
             {
-                if (entity == null)
+                if (entity == null || !entity.IsValid || entity.Type != EntityType.Monster)
                     continue;
 
-                NearbyMonsterCandidate candidate = new(entity.IsValid, entity.Type, entity.DistancePlayer, entity.Rarity, entity.IsAlive, entity.IsHostile);
-                if (TryGetNearbyMonsterBucket(candidate, restrictionSettings, out NearbyMonsterThresholdBucket bucket)
+                float distance = entity.DistancePlayer;
+                if (IsNearbyDistance(distance, restrictionSettings)
+                    && TryGetNearbyMonsterBucket(entity.Rarity, distance, restrictionSettings, out NearbyMonsterThresholdBucket bucket)
+                    && entity.IsAlive && entity.IsHostile
                     && include?.Invoke(entity) != false)
                     CountNearbyMonster(bucket, ref counts);
             }
@@ -418,10 +420,10 @@ namespace ClickIt.Features.Labels.Application
             NearbyMonsterCounts counts = default;
 
             foreach (NearbyMonsterCandidate candidate in candidates)
-            {
-                if (TryGetNearbyMonsterBucket(candidate, restrictionSettings, out NearbyMonsterThresholdBucket bucket))
+                if (candidate.IsValid && candidate.Type == EntityType.Monster && candidate.IsAlive && candidate.IsHostile
+                    && IsNearbyDistance(candidate.DistancePlayer, restrictionSettings)
+                    && TryGetNearbyMonsterBucket(candidate.Rarity, candidate.DistancePlayer, restrictionSettings, out NearbyMonsterThresholdBucket bucket))
                     CountNearbyMonster(bucket, ref counts);
-            }
 
             return counts;
         }
@@ -449,36 +451,16 @@ namespace ClickIt.Features.Labels.Application
             }
         }
 
-        private static bool IsEligibleNearbyMonsterCandidate(
-            NearbyMonsterCandidate candidate,
-            NearbyMonsterRestrictionSettings restrictionSettings)
-        {
-            if (!candidate.IsValid || candidate.Type != EntityType.Monster)
-                return false;
-
-            float distancePlayer = candidate.DistancePlayer;
-            if (distancePlayer < 0f || float.IsNaN(distancePlayer) || float.IsInfinity(distancePlayer))
-                return false;
-
-            if (distancePlayer > restrictionSettings.MaxRelevantDistance)
-                return false;
-
-            return candidate.IsAlive && candidate.IsHostile;
-        }
+        private static bool IsNearbyDistance(float distance, NearbyMonsterRestrictionSettings rules)
+            => distance >= 0f && distance <= rules.MaxRelevantDistance;
 
         private static bool TryGetNearbyMonsterBucket(
-            NearbyMonsterCandidate candidate,
+            MonsterRarity rarity,
+            float distancePlayer,
             NearbyMonsterRestrictionSettings restrictionSettings,
             out NearbyMonsterThresholdBucket bucket)
         {
-            if (!IsEligibleNearbyMonsterCandidate(candidate, restrictionSettings))
-            {
-                bucket = NearbyMonsterThresholdBucket.None;
-                return false;
-            }
-            float distancePlayer = candidate.DistancePlayer;
-
-            switch (candidate.Rarity)
+            switch (rarity)
             {
                 case MonsterRarity.White when restrictionSettings.NormalEnabled && distancePlayer <= restrictionSettings.NormalDistance:
                     bucket = NearbyMonsterThresholdBucket.Normal;

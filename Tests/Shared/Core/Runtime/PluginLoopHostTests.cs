@@ -109,7 +109,7 @@ namespace ClickIt.Tests.Core.Runtime
         }
 
         [TestMethod]
-        public void GetPlayerHealthAndESPercent_Return100_WhenRuntimeNotPresent()
+        public void GetPlayerHealthAndESPercent_RejectUnavailableStats()
         {
             var settings = new ClickItSettings();
             var ctx = new PluginContext();
@@ -118,8 +118,8 @@ namespace ClickIt.Tests.Core.Runtime
 
             var host = new PluginLoopHost(ctx, settings, gc!, eh);
 
-            host.GetPlayerHealthPercent().Should().BeApproximately(100f, 0.001f);
-            host.GetPlayerEnergyShieldPercent().Should().BeApproximately(100f, 0.001f);
+            float.IsNaN(host.GetPlayerHealthPercent()).Should().BeTrue();
+            float.IsNaN(host.GetPlayerEnergyShieldPercent()).Should().BeTrue();
         }
 
         [TestMethod]

@@ -262,19 +262,8 @@ namespace ClickIt.Features.Click.Application
                 return false;
             }
 
-            return TryResolveAltarClickPoint(optionRect, GameWindowRectResolver.Resolve(_dependencies.GameController),
+            return LabelClickPointSearch.TryResolveViewportClickPoint(optionRect, GameWindowRectResolver.Resolve(_dependencies.GameController),
                 point => _dependencies.IsClickableInEitherSpace(point, altarPath), out _);
-        }
-
-        internal static bool TryResolveAltarClickPoint(RectangleF rect, RectangleF window, Func<Vector2, bool> isClickable, out Vector2 point)
-        {
-            point = default;
-            if (!float.IsFinite(rect.X) || !float.IsFinite(rect.Y) || !float.IsFinite(rect.Width) || !float.IsFinite(rect.Height)
-                || rect.Width <= 0 || rect.Height <= 0 || window.Width <= 0 || window.Height <= 0)
-                return false;
-            return LabelClickPointSearch.TryResolveVisibleClickablePoint(rect, rect.Center, [],
-                candidate => candidate.X >= 0 && candidate.Y >= 0 && candidate.X < window.Width && candidate.Y < window.Height
-                    && isClickable(candidate), out point);
         }
 
         private bool IsValidVisibleUnderLock(Element el)
@@ -307,7 +296,7 @@ namespace ClickIt.Features.Click.Application
                         || !_dependencies.IsClickableInEitherSpace(clientPoint, altarPath))
                         return false;
                 }
-                else if (!TryResolveAltarClickPoint(rect, window, point => _dependencies.IsClickableInEitherSpace(point, altarPath), out clientPoint))
+                else if (!LabelClickPointSearch.TryResolveViewportClickPoint(rect, window, point => _dependencies.IsClickableInEitherSpace(point, altarPath), out clientPoint))
                     return false;
                 Vector2 clickPos = clientPoint + windowTopLeft;
                 bool executed = _dependencies.ExecuteInteraction(new InteractionExecutionRequest(

@@ -91,7 +91,8 @@ namespace ClickIt
                 () => Services.LinkAutomationService,
                 () => Runtime.FlareDebug,
                 () => Services.ContingencyPlanAutomationService,
-                () => Services.CooldownSkillAutomationService));
+                () => Services.CooldownSkillAutomationService,
+                () => Services.WhispersAutomationService));
 
         internal void InitializeCompositionRoot(ClickIt owner, ClickItSettings settings)
             => PluginCompositionBootstrapper.InitializeCompositionRoot(this, owner, settings);

@@ -214,6 +214,9 @@ namespace ClickIt.Tests.Features.Skills
             f5.Should().Be(Keys.F5);
 
             SkillBarBindingResolver.TryMapKeyTextToKeys("RMB", out _).Should().BeFalse();
+            SkillBarBindingResolver.TryMapKeyTextToKeys("RButton", out _).Should().BeFalse();
+            SkillBarBindingResolver.TryMapKeyTextToKeys("Ctrl+LButton", out _).Should().BeFalse();
+            SkillBarBindingResolver.TryMapKeyTextToKeys("98, 1024", out _).Should().BeFalse();
         }
 
         [TestMethod]

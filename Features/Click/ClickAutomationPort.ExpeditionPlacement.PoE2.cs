@@ -332,9 +332,12 @@ public sealed partial class ClickAutomationPort
     {
         if (_expeditionCommitted is not { } committed)
             return;
+        bool detonated = ExpeditionOverlay?.IsDetonatedSite(committed.Area, committed.Grid) == true;
+        if (detonated)
+            CancelOffscreenPathingState();
         if (committed.Area != EntityEventHub.Instance.AreaRevision || !_settings.Pricing.ExpeditionPlanValuableRoute
             || !_settings.ClickExpeditionPlaceExplosives.Value && !_settings.ClickExpeditionRemnants.Value && !_settings.ClickExpeditionDetonator.Value
-            || ExpeditionOverlay?.IsDetonatedSite(committed.Area, committed.Grid) == true
+            || detonated
             || !_settings.ClickExpeditionDetonator.Value
                 && ExpeditionRoute?.CaptureCompletedSite(_settings, _gameController) is { } site
                 && site.Site.Grid == committed.Grid && (!_settings.ClickExpeditionRemnants.Value

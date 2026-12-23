@@ -74,6 +74,27 @@ public class ExpeditionValuableRoutePlannerTests
         plan.Placements.Should().ContainSingle().Which.Should().Be(new NumericsVector2(132, 100));
     }
 
+    [DataTestMethod]
+    [DataRow(1)]
+    [DataRow(5)]
+    [TestCategory("Regression")]
+    public void SkipsWireChecksForWorsePlacementsOnceAllRemnantsAreCovered(int remaining)
+    {
+        var origin = new NumericsVector2(100, 100);
+        var target = new NumericsVector2(150, 100);
+        List<NumericsVector2> checkedPlacements = [];
+        var plan = ExpeditionValuableRoutePlanner.Find(origin, [], [new(1, target, 2m)], 1m, 10f, 90f, remaining,
+            static _ => true, (_, to) =>
+            {
+                checkedPlacements.Add(to);
+                return true;
+            });
+
+        plan!.Placements.Should().Equal(target);
+        plan.Covered.Should().Equal(1L);
+        checkedPlacements.Should().Equal(target);
+    }
+
     [TestMethod]
     [TestCategory("Boundary")]
     public void OneBlastCanCoverRemnantsExactlyOneDiameterApart()

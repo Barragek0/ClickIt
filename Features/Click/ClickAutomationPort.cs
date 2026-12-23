@@ -172,10 +172,13 @@ namespace ClickIt.Features.Click
             ChestLootSettlement.CancelPostChestLootSettlementState(preservePendingConfirmation);
         }
 
-        internal void ObserveSimulacrumRound()
+        internal void ObserveEncounterProgress()
         {
             ChestLootSettlement.ObserveSimulacrumRound(Environment.TickCount64);
+            ObserveExpeditionDetonation();
         }
+
+        partial void ObserveExpeditionDetonation();
 
         internal bool TryClickManualUiHoverLabel(IReadOnlyList<LabelOnGround>? allLabels)
         {

@@ -344,19 +344,24 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
     internal bool IsDetonatedSite(int area, Vector2 grid)
         => Volatile.Read(ref _detonated) is { } detonated && detonated.Area == area && detonated.Sites.ContainsKey(grid);
 
-    internal void ForgetDetonatedSite(RouteSite site)
+    internal bool ConfirmDetonatedSite(RouteSite site, bool activated)
     {
+        if (!activated)
+            return false;
         lock (_siteGate)
         {
             int area = EntityEventHub.Instance.AreaRevision;
-            if (site.Remnants.Area != area || IsDetonatedSite(area, site.Site.Grid))
-                return;
+            if (site.Remnants.Area != area)
+                return false;
+            if (IsDetonatedSite(area, site.Site.Grid))
+                return true;
             var sites = _detonated is { } detonated && detonated.Area == area
                 ? detonated.Sites : ImmutableDictionary<Vector2, ImmutableArray<Vector2>>.Empty;
             sites = sites.SetItem(site.Site.Grid, site.Sites);
             Volatile.Write(ref _detonated, new(area, sites));
             if (_site.Current is { } current && current.Area == area)
                 _site.Replace(current with { Remnants = current.Remnants.Where(remnant => !IsDetonatedRemnant(remnant, sites)).ToArray() });
+            return true;
         }
     }
 
@@ -423,13 +428,12 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
             ? frame : null;
     }
 
-    internal RouteSite? CaptureRouteSite(ClickItSettings settings, GameController controller)
+    internal RouteSite? CaptureRouteSite(SiteFrame frame, ClickItSettings settings, GameController controller)
     {
         try
         {
-            SiteFrame? frame = CaptureSite(settings);
             var info = controller.IngameState.IngameUi.ExpeditionDetonatorElement?.Info;
-            if (frame == null || !frame.AllTrackedRead || frame.Remnants.Length == 0 || info == null || info.Address == 0)
+            if (info == null || info.Address == 0)
                 return null;
             var grid = info.DetonatorGridPosition;
             var last = info.LastExplosivePosition;

@@ -113,9 +113,9 @@ internal sealed class ExpeditionRouteOverlay(ExpeditionPriceOverlay prices) : IO
             if (current)
                 _retryAt = Environment.TickCount64 + 1000;
         }
-        if (!enabled || current || now < _retryAt)
+        if (!enabled || current || now < _retryAt || prices.CaptureSite(ctx.Settings) is not { AllTrackedRead: true, Remnants.Length: > 0 } remnants)
             return;
-        _site = prices.CaptureRouteSite(ctx.Settings, controller!);
+        _site = prices.CaptureRouteSite(remnants, ctx.Settings, controller!);
         if (_site == null)
         {
             _retryAt = Environment.TickCount64 + 1000;

@@ -11,8 +11,6 @@ namespace ClickIt.Features.Click
         private long _portalScrollDeadline;
         private long _portalScrollArea;
         private int _portalScrollAreaRevision;
-        private bool _portalScrollAreaKnown;
-        private bool _portalScrollBaselineReady;
         private bool _portalScrollKeyWasDown;
         private volatile bool _portalScrollClicked;
 
@@ -24,7 +22,7 @@ namespace ClickIt.Features.Click
                     return false;
                 long? currentArea = AreaUiSnapshotReader.TryReadCurrentAreaHash(_gameController, out long area) ? area : null;
                 if (!ShouldKeepPortalScrollWait(_portalScrollDeadline, Environment.TickCount64,
-                    _settings.Enable.Value && _settings.PortalScrollAutomation.Value, _portalScrollAreaKnown, _portalScrollArea, currentArea)
+                    _settings.Enable.Value && _settings.PortalScrollAutomation.Value, _portalScrollArea, currentArea)
                     || EntityEventHub.Instance.AreaRevision != _portalScrollAreaRevision)
                 {
                     _portalScrollDeadline = 0;
@@ -49,29 +47,33 @@ namespace ClickIt.Features.Click
                 EntityEventHub.Instance.EnsureSubscribed(_gameController);
                 lock (_portalScrollLock)
                 {
+                    int areaRevision = EntityEventHub.Instance.AreaRevision;
+                    if (!AreaUiSnapshotReader.TryReadCurrentAreaHash(_gameController, out _portalScrollArea)
+                        || _gameController.EntityListWrapper?.OnlyValidEntities is not { } entities)
+                        return;
                     _existingPortalAddresses.Clear();
-                    _portalScrollDeadline = Environment.TickCount64 + PortalScrollWaitMs;
-                    _portalScrollAreaKnown = AreaUiSnapshotReader.TryReadCurrentAreaHash(_gameController, out _portalScrollArea);
-                    _portalScrollAreaRevision = EntityEventHub.Instance.AreaRevision;
-                    _portalScrollBaselineReady = false;
-                    _portalVisibilityDelay.Reset();
-                    _portalScrollClicked = false;
-                }
-                CancelOffscreenPathingState();
-                List<Entity>? entities = _gameController.EntityListWrapper?.OnlyValidEntities;
-                if (entities != null)
-                {
-                    lock (_portalScrollLock)
+                    try
                     {
                         foreach (Entity entity in entities)
                             if (TryGetPortalEntity(entity, out long address))
                                 _existingPortalAddresses.Add(address);
-                        _portalScrollBaselineReady = true;
                     }
+                    catch
+                    {
+                        _existingPortalAddresses.Clear();
+                        return;
+                    }
+                    if (EntityEventHub.Instance.AreaRevision != areaRevision)
+                        return;
+                    _portalScrollDeadline = Environment.TickCount64 + PortalScrollWaitMs;
+                    _portalScrollAreaRevision = areaRevision;
+                    _portalVisibilityDelay.Reset();
+                    _portalScrollClicked = false;
                 }
+                CancelOffscreenPathingState();
             }
 
-            if (!IsPortalScrollWaiting() || !_portalScrollBaselineReady || !_portalScrollAreaKnown
+            if (!IsPortalScrollWaiting()
                 || !AreaUiSnapshotReader.TryReadCurrentAreaHash(_gameController, out long currentArea) || currentArea != _portalScrollArea
                 || _portalScrollClicked || !_inputHandler.CanClickPortal(_gameController))
             {
@@ -132,9 +134,9 @@ namespace ClickIt.Features.Click
                 && path.Contains(PortalScrollPath, StringComparison.OrdinalIgnoreCase);
         }
 
-        internal static bool ShouldKeepPortalScrollWait(long deadline, long now, bool enabled, bool areaKnown, long initialArea, long? currentArea)
+        internal static bool ShouldKeepPortalScrollWait(long deadline, long now, bool enabled, long initialArea, long? currentArea)
             => deadline != 0 && enabled && now < deadline
-                && (!areaKnown || currentArea == null || currentArea == initialArea);
+                && (currentArea == null || currentArea == initialArea);
     }
 
     internal sealed class PortalVisibilityDelay

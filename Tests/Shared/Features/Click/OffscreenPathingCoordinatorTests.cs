@@ -971,15 +971,18 @@ namespace ClickIt.Tests.Features.Click
 
         [DataTestMethod]
         [TestCategory("Regression")]
-        [DataRow(false, false)]
-        [DataRow(true, false)]
-        [DataRow(false, true)]
-        public void OffscreenWalk_SendsDesktopInputAndClientSafetyPoint(bool stickyOutsideRadius, bool guarded)
+        [DataRow(false, false, false)]
+        [DataRow(true, false, false)]
+        [DataRow(false, true, false)]
+        [DataRow(false, true, true)]
+        public void OffscreenWalk_SendsDesktopInputAndClientSafetyPoint(bool stickyOutsideRadius, bool guarded, bool committed)
         {
             ClickItSettings settings = new()
             {
                 WalkTowardOffscreenLabels = new ToggleNode(true),
                 ClickDistanceEnabled = new ToggleNode(stickyOutsideRadius),
+                PrioritizeOnscreenClickableMechanicsOverPathfinding = new ToggleNode(committed),
+                ClickShrines = new ToggleNode(committed),
                 UseMovementSkillsForOffscreenPathfinding = new ToggleNode(true),
                 DebugMode = new ToggleNode(true)
             };
@@ -1032,7 +1035,7 @@ namespace ClickIt.Tests.Features.Click
                 OnscreenMechanicPathingBlocker: new OnscreenMechanicPathingBlocker(new OnscreenMechanicPathingBlockerDependencies(
                     Settings: settings,
                     AltarAutomation: ClickTestServiceFactory.CreateAltarAutomationService(settings),
-                    VisibleMechanics: new StubVisibleMechanicSelectionSource(hasClickableShrine: false, hasLostShipment: false, hasSettlers: false),
+                    VisibleMechanics: new StubVisibleMechanicSelectionSource(hasClickableShrine: committed, hasLostShipment: false, hasSettlers: false),
                     ClickDebugPublisher: clickDebugPublisher)),
                 TraversalTargetResolver: null!,
                 StickyTargetHandler: stickyHandler,
@@ -1061,7 +1064,8 @@ namespace ClickIt.Tests.Features.Click
                     [OffscreenStickyTargetGraphShaper.CreateVisibleLabel(preferredTarget)]);
             }
             else
-                walked = coordinator.TryWalkTowardOffscreenTarget(preferredTarget, targetGuard: guarded ? () => allowMovement : null);
+                walked = coordinator.TryWalkTowardOffscreenTarget(preferredTarget, targetGuard: guarded ? () => allowMovement : null,
+                    committedInteraction: committed);
 
             walked.Should().BeTrue();
             heldTelemetry.Should().ContainSingle().Which.Should().Contain("Offscreen traversal click succeeded: Metadata/Monsters/PublicTraversalSuccess");

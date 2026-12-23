@@ -25,37 +25,7 @@ internal sealed class LinkAutomationService(
         => Volatile.Read(ref _debugSnapshot);
 
     private (bool Success, Keys Key, string Detail) ResolvePoE2Binding(object entry, int index)
-    {
-        try
-        {
-            if (!DynamicAccess.TryGetDynamicValue(entry, static e => e.Skill, out object? skill)
-                || !DynamicAccess.TryReadInt(skill, static s => s.SkillSlotIndex, out int slot) || slot != index || slot is < 0 or > 12)
-                return (false, Keys.None, "skill slot is unavailable or does not match the skill bar");
-            var shortcuts = _gameController.IngameState?.ShortcutSettings?.Shortcuts;
-            if (shortcuts == null || shortcuts.Count > 512)
-                return (false, Keys.None, "shortcuts unavailable");
-            var matches = shortcuts.Where(s => (int)s.Usage == slot + 13).ToArray();
-            if (matches.Length != 1 || !TryResolvePoE2Shortcut((int)matches[0].MainKey, (int)matches[0].Modifier, out Keys key))
-                return (false, Keys.None, "shortcut missing, ambiguous, or unsupported");
-            return (true, key, $"shortcut {slot + 13}: {key}");
-        }
-        catch { return (false, Keys.None, "shortcuts unreadable"); }
-    }
-
-    internal static bool TryResolvePoE2Shortcut(int mainKey, int modifier, out Keys binding)
-    {
-        binding = Keys.None;
-        if (mainKey is not (1 or 2 or 4) && (mainKey < 8 || mainKey > 255 || !Enum.IsDefined(typeof(Keys), mainKey)))
-            return false;
-        Keys key = (Keys)mainKey;
-        if (key is Keys.ShiftKey or Keys.ControlKey or Keys.Menu or Keys.LWin or Keys.RWin)
-            return false;
-        Keys flags = modifier switch { 0 => Keys.None, 16 => Keys.Shift, 17 => Keys.Control, 18 => Keys.Alt, _ => (Keys)(-1) };
-        if (flags == (Keys)(-1))
-            return false;
-        binding = key | flags;
-        return true;
-    }
+        => PoE2SkillBindingConfig.ResolveLive(_gameController, entry, index);
 
     internal void Update()
     {
@@ -261,27 +231,24 @@ internal sealed class LinkAutomationService(
         try
         {
             ClickPipelineTiming.Sleep(10);
-            if (!_inputHandler.CanPerformBackgroundAutomation(_gameController))
-            {
-                PublishDebugSnapshot(debug with { Status = "Skipped: background input is blocked" });
-                return;
-            }
-            if (!LinkAutomationPolicy.IsNonPlayerTarget(target))
-            {
-                PublishDebugSnapshot(debug with { Status = "Skipped: could not confirm target is a non-player companion" });
-                return;
-            }
-
-            _inputHandler.TryDispatchBackgroundInput(_gameController, () =>
+            if (!_inputHandler.TryDispatchBackgroundInput(_gameController, () =>
             {
                 if (IsConquerorsBattleWindowVisible())
                 {
                     PublishDebugSnapshot(debug with { AutomationAllowed = false, Status = battlePaused });
                     return;
                 }
+                if (!LinkAutomationPolicy.IsNonPlayerTarget(target) || SafeReadEntityId(target) != targetId
+                    || !TryRefreshLocallyOwnedCompanionAddresses() || !IsLocallyOwnedCompanion(target)
+                    || ReadTargetBuffState(target) != LinkTargetBuffState.Missing)
+                {
+                    PublishDebugSnapshot(debug with { Status = "Skipped: companion ownership, identity or buff state changed" });
+                    return;
+                }
                 Keyboard.PressSkillBinding(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs);
                 attempted = true;
-            });
+            }))
+                PublishDebugSnapshot(debug with { Status = "Skipped: background input is blocked" });
             if (!attempted)
                 return;
         }

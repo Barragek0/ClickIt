@@ -611,7 +611,7 @@ namespace ClickIt.Features.Labels.Classification
             return null;
         }
 
-        private static bool IsOtherExpeditionChestPath(string? path)
+        internal static bool IsOtherExpeditionChestPath(string? path)
             => path != null
                && (path.Contains("Chests/LeaguesExpedition/", StringComparison.OrdinalIgnoreCase)
                    || path.Contains("Chests/LeagueExpedition/", StringComparison.OrdinalIgnoreCase)

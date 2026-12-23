@@ -87,11 +87,9 @@ internal static class OffscreenCandidateDiagnostics
                             visibleLabelTexts.Add(labelText);
                         output.AppendLine($"    [{i}] label=0x{address:X} itemId={itemId} entity={(hasItem ? $"0x{item!.Address:X}" : "unavailable")} type={type} path={path} itemMetadata={itemMetadata} name={itemName} text={labelText} distance={distance} grid={grid} entityValid={valid} entityHidden={hidden} labelVisible={ReadBool(label, DynamicAccessProfiles.IsVisible)} labelVisibleLocal={localVisible} elementValid={ClickableLabelPolicy.IsLabelElementValid(label)} fullList={fullAddresses.Contains(address)} visibleList={visibleAddresses.Contains(address)} cached={cachedAddresses.Contains(address)} mechanic={mechanic}");
                         if (visibleAddresses.Contains(address))
-                        {
                             output.AppendLine($"        groundLabelSnapshot: {filter.DescribeCachedGroundLabel(label)}");
-                            if (HostGame.IsPoE2 && type == nameof(EntityType.Chest) && path.Contains("Expedition", StringComparison.OrdinalIgnoreCase))
-                                AppendExpeditionChest(output, item!, path, clickSettings ??= filter.CaptureClickSettingsForDiagnostics());
-                        }
+                        if (hasItem && HostGame.IsPoE2 && MechanicClassifier.IsOtherExpeditionChestPath(path))
+                            AppendExpeditionChest(output, item!, path, clickSettings ??= filter.CaptureClickSettingsForDiagnostics());
                     }
                     catch (Exception ex) { output.AppendLine($"    [{i}] unreadable: {ex.GetType().Name}"); }
                 }
@@ -143,7 +141,8 @@ internal static class OffscreenCandidateDiagnostics
                         candidates.Add((float.MaxValue, $"itemId={itemId} entity=0x{entity.Address:X} path=unavailable"));
                         continue;
                     }
-                    if (!path.Contains("WorldItem", StringComparison.OrdinalIgnoreCase) && !path.Contains("Chests/Abyss/", StringComparison.OrdinalIgnoreCase))
+                    if (!path.Contains("WorldItem", StringComparison.OrdinalIgnoreCase) && !path.Contains("Chests/Abyss/", StringComparison.OrdinalIgnoreCase)
+                        && !(HostGame.IsPoE2 && MechanicClassifier.IsOtherExpeditionChestPath(path)))
                         continue;
                     string itemName = string.Empty;
                     string itemMetadata = string.Empty;
@@ -159,7 +158,7 @@ internal static class OffscreenCandidateDiagnostics
                     string desc = $"itemId={itemId} entity=0x{entity.Address:X} path={path} distance={(hasDistance ? distance.ToString("F1") : "unavailable")} grid={grid} valid={ReadBool(entity, DynamicAccessProfiles.IsValid)} hidden={ReadBool(entity, DynamicAccessProfiles.IsHidden)} itemMetadata={itemMetadata} name={itemName}";
                     candidates.Add((hasDistance ? distance : float.MaxValue, desc));
                 }
-                output.AppendLine($"  Entity list: visited={visited} matches={candidates.Count} unreadablePaths={unreadablePaths} truncated={truncated}; world items, Abyss chests, and unreadable paths:");
+                output.AppendLine($"  Entity list: visited={visited} matches={candidates.Count} unreadablePaths={unreadablePaths} truncated={truncated}; world items, Abyss and Expedition chests, and unreadable paths:");
                 foreach (long address in visibleItems.Keys)
                     if (!matchedLabels.Contains(address))
                         output.AppendLine($"    Visible label entity 0x{address:X} not found in scanned retained entities");

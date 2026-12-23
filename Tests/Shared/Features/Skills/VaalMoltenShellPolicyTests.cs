@@ -110,7 +110,7 @@ public sealed class VaalMoltenShellPolicyTests
         var whispers = settings.WhispersOfTheDamned;
         whispers.Enabled.Value.Should().BeFalse();
         whispers.OnlyUnaffectedMonsters.Value.Should().BeFalse();
-        (whispers.Magic.Enabled.Value, whispers.Magic.Count.Value, whispers.Magic.Distance.Value).Should().Be((false, 5, 50));
+        (whispers.Magic.Enabled.Value, whispers.Magic.Count.Value, whispers.Magic.Distance.Value).Should().Be((false, 3, 70));
         (whispers.Rare.Enabled.Value, whispers.Rare.Count.Value, whispers.Rare.Distance.Value).Should().Be((true, 3, 70));
         (whispers.Unique.Enabled.Value, whispers.Unique.Count.Value, whispers.Unique.Distance.Value).Should().Be((true, 1, 70));
         whispers.Enabled.Value = true;
@@ -123,9 +123,42 @@ public sealed class VaalMoltenShellPolicyTests
         restored.WhispersOfTheDamned.OnlyUnaffectedMonsters.Value.Should().BeTrue();
         restored.ContingencyPlanEnabled.Value.Should().BeFalse();
         var rules = ContingencyPlanAutomationService.BuildMonsterRules(restored, whispers: true);
-        (rules.MagicThreshold, rules.MagicDistance).Should().Be((5, 50));
+        (rules.MagicThreshold, rules.MagicDistance).Should().Be((3, 70));
         (rules.RareThreshold, rules.RareDistance).Should().Be((3, 65));
         (rules.UniqueThreshold, rules.UniqueDistance).Should().Be((1, 70));
+    }
+
+    [DataTestMethod]
+    [DataRow(69f, true, true, true)]
+    [DataRow(70f, true, true, true)]
+    [DataRow(70.1f, true, true, false)]
+    [DataRow(60f, false, true, false)]
+    [DataRow(60f, true, false, false)]
+    [TestCategory("Regression")]
+    public void WhispersCountsALivingHostileUniqueAtOrInsideItsRangeInACrowd(float distance, bool alive, bool hostile, bool expected)
+    {
+        var rules = ContingencyPlanAutomationService.BuildMonsterRules(new ClickItSettings(), whispers: true);
+        var normal = new NearbyMonsterCandidate(true, EntityType.Monster, 20f, MonsterRarity.White, true, true);
+        var unique = new NearbyMonsterCandidate(true, EntityType.Monster, distance, MonsterRarity.Unique, alive, hostile);
+        var counts = LazyModeBlockerService.CountNearbyMonsters(Enumerable.Repeat(normal, 512).Append(unique), rules);
+
+        counts.Unique.Should().Be(expected ? 1 : 0);
+        VaalMoltenShellPolicy.AnyMonsterConditionMet(rules, counts).Should().Be(expected);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void OnlyWhispersWithTheLiveToggleEnabledReadsTargetBuffs()
+    {
+        var settings = new ClickItSettings();
+        ContingencyPlanAutomationService.GetMonsterFilter(settings, whispers: true).Should().BeNull();
+
+        settings.WhispersOfTheDamned.OnlyUnaffectedMonsters.Value = true;
+        ContingencyPlanAutomationService.GetMonsterFilter(settings, whispers: true).Should().NotBeNull();
+        ContingencyPlanAutomationService.GetMonsterFilter(settings, whispers: false).Should().BeNull();
+
+        settings.WhispersOfTheDamned.OnlyUnaffectedMonsters.Value = false;
+        ContingencyPlanAutomationService.GetMonsterFilter(settings, whispers: true).Should().BeNull();
     }
 
     [DataTestMethod]

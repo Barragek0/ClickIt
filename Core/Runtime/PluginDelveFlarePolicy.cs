@@ -26,8 +26,8 @@ namespace ClickIt.Core.Runtime
             int energyShieldThreshold)
         {
             return darknessDebuffCharges >= darknessDebuffThreshold
-                && healthPercent <= healthThreshold
-                && energyShieldPercent <= energyShieldThreshold;
+                && healthPercent > 0f && healthPercent <= healthThreshold
+                && energyShieldPercent >= 0f && energyShieldPercent <= energyShieldThreshold;
         }
     }
 }

@@ -20,7 +20,7 @@ namespace ClickIt.Tests.Core.Bootstrap
             };
             ClickAutomationPort port = CreateClickAutomationPort(settings, core);
 
-            port.ObserveSimulacrumRound();
+            port.ObserveEncounterProgress();
 
             labelReads.Should().Be(1);
         }

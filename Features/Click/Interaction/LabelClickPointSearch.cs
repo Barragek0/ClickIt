@@ -115,6 +115,17 @@ namespace ClickIt.Features.Click.Interaction
             return TryResolveVisiblePoint(targetRect, preferredPoint, blockedAreas, isClickableArea, out resolvedPoint);
         }
 
+        internal static bool TryResolveViewportClickPoint(RectangleF rect, RectangleF window, Func<Vector2, bool> isClickable, out Vector2 point)
+        {
+            point = default;
+            if (!float.IsFinite(rect.X) || !float.IsFinite(rect.Y) || !float.IsFinite(rect.Width) || !float.IsFinite(rect.Height)
+                || rect.Width <= 0 || rect.Height <= 0 || window.Width <= 0 || window.Height <= 0)
+                return false;
+            return TryResolveVisibleClickablePoint(rect, rect.Center, [],
+                candidate => candidate.X >= 0 && candidate.Y >= 0 && candidate.X < window.Width && candidate.Y < window.Height
+                    && isClickable(candidate), out point);
+        }
+
         internal static Vector2 ResolveVisibleClickPoint(RectangleF targetRect, Vector2 preferredPoint, IReadOnlyList<RectangleF> blockedAreas)
         {
             TryResolveVisibleClickPoint(targetRect, preferredPoint, blockedAreas, out Vector2 resolvedPoint);

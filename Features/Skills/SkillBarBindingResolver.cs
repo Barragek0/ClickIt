@@ -300,14 +300,13 @@ namespace ClickIt.Features.Skills
                 return true;
             }
 
-            if (!Enum.TryParse(normalized, ignoreCase: true, out key) || key == Keys.None)
-                return false;
-            key |= modifiers;
-            if ((key & Keys.KeyCode) == Keys.None)
+            if (!Enum.TryParse(normalized, ignoreCase: true, out key) || (int)key is < 8 or > 255 || !Enum.IsDefined(key)
+                || key is Keys.ShiftKey or Keys.ControlKey or Keys.Menu or Keys.LWin or Keys.RWin)
             {
                 key = Keys.None;
                 return false;
             }
+            key |= modifiers;
             return true;
         }
 

@@ -25,6 +25,7 @@ internal sealed class EntityEventHub
     private readonly Dictionary<long, Entity> _expeditionRemnants = [];
     private readonly Dictionary<long, Entity> _expeditionIndicators = [];
     private readonly Dictionary<long, Entity> _expeditionDetonators = [];
+    private readonly HashSet<long> _spentExpeditionDetonators = [];
     private volatile GameController? _subscribedController;
     private EntityListWrapper? _subscribedWrapper;
     private Action? _unsubscribeArea;
@@ -124,6 +125,17 @@ internal sealed class EntityEventHub
         ExpeditionRemnants = new TrackedEntityView(_lock, _expeditionRemnants);
         ExpeditionIndicators = new TrackedEntityView(_lock, _expeditionIndicators);
         ExpeditionDetonators = new TrackedEntityView(_lock, _expeditionDetonators);
+    }
+
+    internal void ForgetExpeditionDetonator(int areaRevision, long id)
+    {
+        lock (_lock)
+        {
+            if (id <= 0 || areaRevision != _areaRevision)
+                return;
+            _spentExpeditionDetonators.Add(id);
+            _expeditionDetonators.Remove(id);
+        }
     }
 
     // Returns the accumulated entity-event cost since the last poll and resets the accumulator.
@@ -257,6 +269,7 @@ internal sealed class EntityEventHub
         _expeditionRemnants.Clear();
         _expeditionIndicators.Clear();
         _expeditionDetonators.Clear();
+        _spentExpeditionDetonators.Clear();
     }
 
     // Shared reseed (one full retained-cache walk refills every category), gated at the hub level so concurrent consumer-driven reseeds (blight + offscreen both use a 2s cadence) run at most one walk per window.
@@ -431,7 +444,7 @@ internal sealed class EntityEventHub
             if (isDelveEncounterNode) _delveEncounterNodes[id] = entity;
             if (isExpeditionRemnant) _expeditionRemnants[id] = entity;
             if (isExpeditionIndicator) _expeditionIndicators[id] = entity;
-            if (isExpeditionDetonator) _expeditionDetonators[id] = entity;
+            if (isExpeditionDetonator && !_spentExpeditionDetonators.Contains(id)) _expeditionDetonators[id] = entity;
         }
         return readable;
     }

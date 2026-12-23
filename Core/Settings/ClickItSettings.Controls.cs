@@ -328,7 +328,7 @@ namespace ClickIt
     {
         public ToggleNode Enabled { get; set; } = new(false);
         public ToggleNode OnlyUnaffectedMonsters { get; set; } = new(false);
-        public MonsterSkillRule Magic { get; set; } = new(new(false), new(5, 1, 9), new(50, 1, 99));
+        public MonsterSkillRule Magic { get; set; } = new(new(false), new(3, 1, 9), new(70, 1, 99));
         public MonsterSkillRule Rare { get; set; } = new(new(true), new(3, 1, 9), new(70, 1, 99));
         public MonsterSkillRule Unique { get; set; } = new(new(true), new(1, 1, 9), new(70, 1, 99));
     }

@@ -23,6 +23,26 @@ namespace ClickIt.Tests.Core.Runtime
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void GetSnapshot_ReportsWhispersAlongsideAnotherSkill()
+        {
+            var settings = new ClickItSettings();
+            var controller = (GameController)RuntimeHelpers.GetUninitializedObject(typeof(GameController));
+            var input = new InputHandler(settings);
+            var contingency = new ContingencyPlanAutomationService(settings, controller, input);
+            var whispers = new ContingencyPlanAutomationService(settings, controller, input, whispers: true);
+            contingency.Update();
+            var service = new PluginDebugTelemetryService(new PluginDebugTelemetryProjectionSources(
+                () => null, () => null, () => null, () => null, () => null, () => null, () => null,
+                () => null, () => null, () => null, () => null, () => null, () => null, () => null,
+                GetContingencyPlanAutomationService: () => contingency, GetWhispersAutomationService: () => whispers));
+
+            var snapshot = service.GetSnapshot();
+            snapshot.SkillAutomation.Status.Should().Be("Disabled");
+            snapshot.WhispersAutomation!.Status.Should().Be("Waiting for first check");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void GetSnapshot_RefreshesFlareDecisionWhileClickSnapshotIsFrozen()
         {
             string flare = "before";

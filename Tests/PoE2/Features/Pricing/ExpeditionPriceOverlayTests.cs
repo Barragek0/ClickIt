@@ -7,6 +7,26 @@ public class ExpeditionPriceOverlayTests
 {
     [TestMethod]
     [TestCategory("Regression")]
+    [DoNotParallelize]
+    public void DetonatorStaysEligibleUntilActivationIsObservedInTheCurrentArea()
+    {
+        var prices = new ExpeditionPriceOverlay();
+        int area = EntityEventHub.Instance.AreaRevision;
+        var frame = new ExpeditionPriceOverlay.SiteFrame(area, 0, new PricingPreferences(), null!, true, []);
+        var detonator = new ExpeditionPriceOverlay.Detonator(7, new(100, 100), 4, [new(150, 100)]);
+        var site = new ExpeditionPriceOverlay.RouteSite(frame, detonator, null!, null!, 1, new(30, 90), [detonator.Grid]);
+
+        prices.ConfirmDetonatedSite(site, activated: false).Should().BeFalse();
+        prices.ConfirmDetonatedSite(site with { Remnants = frame with { Area = area + 1 } }, activated: true).Should().BeFalse();
+        prices.IsDetonatedSite(area, detonator.Grid).Should().BeFalse();
+
+        prices.ConfirmDetonatedSite(site, activated: true).Should().BeTrue();
+        prices.IsDetonatedSite(area, detonator.Grid).Should().BeTrue();
+        prices.IsDetonatedSite(area, new(200, 100)).Should().BeFalse();
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void RouteIdentityIgnoresMinimapVisibilityButTracksChangesThatAffectPlanning()
     {
         var offer = new ExpeditionRemnantOfferPolicy.Offer("reward", "Item", 1, 0.02m);

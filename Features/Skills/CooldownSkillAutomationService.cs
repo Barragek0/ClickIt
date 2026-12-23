@@ -65,17 +65,13 @@ internal sealed class CooldownSkillAutomationService(ClickItSettings settings, G
             return $"Key held ({binding.BoundKey})";
 
         bool pressed = false;
-        if (inputHandler.CanPerformBackgroundAutomation(gameController))
+        inputHandler.TryDispatchBackgroundInput(gameController, () =>
         {
-            inputHandler.TryDispatchBackgroundInput(gameController, () =>
-            {
-                if (enabled.Value)
-                {
-                    Keyboard.KeyPressSkillBinding(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs);
-                    pressed = true;
-                }
-            });
-        }
+            if (!enabled.Value || AreaClassification.IsSafeArea(gameController) != false)
+                return;
+            Keyboard.KeyPressSkillBinding(binding.BoundKey, SkillBarBindingResolver.KeyTapDelayMs);
+            pressed = true;
+        });
         return pressed ? $"Key dispatched ({binding.BoundKey})" : $"Dispatch blocked ({binding.BoundKey})";
     }
 }

@@ -1159,6 +1159,8 @@ internal sealed partial class ImGuiDebugOverlay(
             return;
 
         SkillAutomationTelemetrySnapshot data = (_lastSnapshot ?? DebugTelemetrySnapshot.Empty).SkillAutomation;
+        if (_lastSnapshot?.WhispersAutomation is { } whispers)
+            RenderMonsterSkill("Whispers of the Damned", whispers);
         if (data.CooldownSkills is { } cooldown)
         {
             DrawLiteralWrapped($"Cooldown Skills: {cooldown.Status}");
@@ -1173,16 +1175,7 @@ internal sealed partial class ImGuiDebugOverlay(
 
         if (data.IsContingencyPlan)
         {
-            DrawLiteralColored(data.AutomationAllowed ? CGreen : CMuted, $"Contingency Plan: {data.Status}");
-            DataRows(
-            [
-                ("Input Safety", data.AutomationAllowed ? "Allowed" : "Waiting", data.AutomationAllowed ? CGreen : CWarn),
-                ("Skill Binding", string.IsNullOrWhiteSpace(data.SkillBinding) ? "<unresolved>" : data.SkillBinding, CWhite),
-                ("Skill Runtime Flags", data.SkillRuntimeState, CWhite),
-                ("Monster Conditions", string.IsNullOrWhiteSpace(data.MonsterConditions) ? "<not checked>" : data.MonsterConditions, CWhite),
-                ("Buff", string.IsNullOrWhiteSpace(data.BuffState) ? "<not checked>" : data.BuffState, CWhite),
-                ("Last Action", string.IsNullOrWhiteSpace(data.LastAction) ? "<none>" : data.LastAction, CWhite),
-            ]);
+            RenderMonsterSkill("Contingency Plan", data);
             return;
         }
 
@@ -1210,6 +1203,20 @@ internal sealed partial class ImGuiDebugOverlay(
         {
             DrawLiteralWrapped($"Target Position: client=({data.TargetClientPosition.X:F1},{data.TargetClientPosition.Y:F1}) screen=({data.TargetScreenPosition.X:F1},{data.TargetScreenPosition.Y:F1})");
         }
+    }
+
+    private void RenderMonsterSkill(string name, SkillAutomationTelemetrySnapshot data)
+    {
+        DrawLiteralColored(data.AutomationAllowed ? CGreen : CMuted, $"{name}: {data.Status}");
+        DataRows(
+        [
+            ("Input Safety", data.AutomationAllowed ? "Allowed" : "Waiting", data.AutomationAllowed ? CGreen : CWarn),
+            ("Skill Binding", string.IsNullOrWhiteSpace(data.SkillBinding) ? "<unresolved>" : data.SkillBinding, CWhite),
+            ("Skill Runtime Flags", data.SkillRuntimeState, CWhite),
+            ("Monster Conditions", string.IsNullOrWhiteSpace(data.MonsterConditions) ? "<not checked>" : data.MonsterConditions, CWhite),
+            ("Buff", string.IsNullOrWhiteSpace(data.BuffState) ? "<not checked>" : data.BuffState, CWhite),
+            ("Last Action", string.IsNullOrWhiteSpace(data.LastAction) ? "<none>" : data.LastAction, CWhite),
+        ]);
     }
 
     private void RenderUltimatumSection()
@@ -2416,6 +2423,8 @@ internal sealed partial class ImGuiDebugOverlay(
     {
         sb.AppendLine("--- Skill Automation ---");
         SkillAutomationTelemetrySnapshot data = (_lastSnapshot ?? DebugTelemetrySnapshot.Empty).SkillAutomation;
+        if (_lastSnapshot?.WhispersAutomation is { } whispers)
+            AppendMonsterSkill(sb, "Whispers of the Damned", whispers);
         if (data.CooldownSkills is { } cooldown)
         {
             sb.AppendLine($"  Cooldown Skills: {cooldown.Status}");
@@ -2431,14 +2440,7 @@ internal sealed partial class ImGuiDebugOverlay(
         }
         if (data.IsContingencyPlan)
         {
-            sb.AppendLine($"  Contingency Plan: {data.Status}");
-            sb.AppendLine($"  Automation Allowed: {data.AutomationAllowed}");
-            sb.AppendLine($"  Skill Binding: {data.SkillBinding}");
-            sb.AppendLine($"  Skill Runtime Flags: {data.SkillRuntimeState}");
-            sb.AppendLine($"  Monster Conditions: {data.MonsterConditions}");
-            sb.AppendLine($"  Buff: {data.BuffState}");
-            sb.AppendLine($"  Last Action: {data.LastAction}");
-            sb.AppendLine();
+            AppendMonsterSkill(sb, "Contingency Plan", data);
             return;
         }
         sb.AppendLine($"  Settings: castOnMercenaries={data.CastOnMercenaries} castOnAnimateGuardian={data.CastOnAnimateGuardian} castOnSpectres={data.CastOnSpectres}");
@@ -2453,6 +2455,18 @@ internal sealed partial class ImGuiDebugOverlay(
         sb.AppendLine($"  Last Action: {(string.IsNullOrWhiteSpace(data.LastAction) ? "<none>" : data.LastAction)}");
         if (data.HasTargetPosition)
             sb.AppendLine($"  Position: client=({data.TargetClientPosition.X:F1},{data.TargetClientPosition.Y:F1}) screen=({data.TargetScreenPosition.X:F1},{data.TargetScreenPosition.Y:F1})");
+        sb.AppendLine();
+    }
+
+    private static void AppendMonsterSkill(StringBuilder sb, string name, SkillAutomationTelemetrySnapshot data)
+    {
+        sb.AppendLine($"  {name}: {data.Status}");
+        sb.AppendLine($"  Automation Allowed: {data.AutomationAllowed}");
+        sb.AppendLine($"  Skill Binding: {data.SkillBinding}");
+        sb.AppendLine($"  Skill Runtime Flags: {data.SkillRuntimeState}");
+        sb.AppendLine($"  Monster Conditions: {data.MonsterConditions}");
+        sb.AppendLine($"  Buff: {data.BuffState}");
+        sb.AppendLine($"  Last Action: {data.LastAction}");
         sb.AppendLine();
     }
 

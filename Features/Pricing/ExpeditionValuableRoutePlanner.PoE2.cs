@@ -95,6 +95,7 @@ internal static class ExpeditionValuableRoutePlanner
         int checks = 0;
         for (int depth = 0; depth < remaining && beam.Count != 0 && checks < ReachLimit && !cancellation.IsCancellationRequested; depth++)
         {
+            bool finalThrow = depth + 1 == remaining;
             List<State> next = [];
             foreach (State state in beam)
             {
@@ -102,8 +103,11 @@ internal static class ExpeditionValuableRoutePlanner
                 float maxTargetDistance = (remaining - depth) * reach + blast;
                 var options = candidates.Where(candidate => Vector2.DistanceSquared(from, candidate.Point) <= reachSquared
                         && Spaced(candidate.Point, placed, state.Points))
-                    .Select(candidate => (Candidate: candidate, Gain: candidate.Covers.Count(i => !state.Covered.Contains(i)),
-                        Value: candidate.Covers.Where(i => !state.Covered.Contains(i)).Aggregate(0m, (sum, i) => Add(sum, eligible[i].Price))))
+                    .Select(candidate =>
+                    {
+                        var (gain, value) = Score(candidate, state, eligible, 0m);
+                        return (Candidate: candidate, Gain: gain, Value: value);
+                    })
                     .Where(option => option.Gain > 0)
                     .OrderByDescending(option => option.Value).ThenByDescending(option => option.Gain)
                     .ThenBy(option => option.Candidate.WorstDistance)
@@ -111,7 +115,7 @@ internal static class ExpeditionValuableRoutePlanner
                     .Take(OptionsPerState).Select(option => option.Candidate).ToList();
 
                 // Bridge positions can have no immediate reward but open access to later remnants.
-                if (depth + 1 < remaining)
+                if (!finalThrow)
                     foreach (Target target in eligible.Where((_, i) => !state.Covered.Contains(i))
                         .Where(target => Vector2.DistanceSquared(from, target.Position) <= maxTargetDistance * maxTargetDistance)
                         .OrderByDescending(target => target.Price).ThenBy(target => Vector2.DistanceSquared(from, target.Position)).Take(4))
@@ -139,6 +143,14 @@ internal static class ExpeditionValuableRoutePlanner
                 {
                     if (cancellation.IsCancellationRequested || checks >= ReachLimit)
                         break;
+                    float worstDistance = SystemMath.Max(state.WorstDistance, candidate.WorstDistance);
+                    if (finalThrow || best.Covered.Count == eligible.Length)
+                    {
+                        // These branches cannot lead to a deeper search. Skip wire routing if they cannot win.
+                        var (gain, projectedValue) = Score(candidate, state, eligible, state.Value);
+                        if (!Better(projectedValue, state.Covered.Count + gain, state.Points.Length + 1, worstDistance, best))
+                            continue;
+                    }
                     if (!reachCache.TryGetValue((from, candidate.Point), out bool reachable))
                     {
                         checks++;
@@ -152,9 +164,10 @@ internal static class ExpeditionValuableRoutePlanner
                     foreach (int index in candidate.Covers)
                         if (covered.Add(index))
                             value = Add(value, eligible[index].Price);
-                    State made = new([.. state.Points, candidate.Point], covered, value, SystemMath.Max(state.WorstDistance, candidate.WorstDistance));
-                    next.Add(made);
-                    if (Better(made, best))
+                    State made = new([.. state.Points, candidate.Point], covered, value, worstDistance);
+                    if (!finalThrow)
+                        next.Add(made);
+                    if (Better(value, covered.Count, made.Points.Length, worstDistance, best))
                         best = made;
                 }
             }
@@ -171,6 +184,18 @@ internal static class ExpeditionValuableRoutePlanner
 
     private static bool Valid(Vector2 point) => float.IsFinite(point.X) && float.IsFinite(point.Y) && point.X >= 0f && point.Y >= 0f;
     private static decimal Add(decimal left, decimal right) => right > decimal.MaxValue - left ? decimal.MaxValue : left + right;
+    private static (int Gain, decimal Value) Score(Candidate candidate, State state, IReadOnlyList<Target> targets, decimal value)
+    {
+        int gain = 0;
+        foreach (int index in candidate.Covers)
+            if (!state.Covered.Contains(index))
+            {
+                gain++;
+                value = Add(value, targets[index].Price);
+            }
+        return (gain, value);
+    }
+
     private static decimal Potential(State state, IReadOnlyList<Target> targets, int throwsLeft, float reach, float blast)
     {
         float maxDistance = throwsLeft * reach + blast;
@@ -186,10 +211,9 @@ internal static class ExpeditionValuableRoutePlanner
         => explosives.All(other => Vector2.DistanceSquared(point, other) > 400f);
     private static bool Spaced(Vector2 point, IReadOnlyList<Vector2> placed, IReadOnlyList<Vector2> planned)
         => Spaced(point, placed) && Spaced(point, planned);
-    private static bool Better(State left, State right) => left.Value > right.Value
-        || left.Value == right.Value && (left.Covered.Count > right.Covered.Count
-            || left.Covered.Count == right.Covered.Count && (left.Points.Length < right.Points.Length
-                || left.Points.Length == right.Points.Length && left.WorstDistance < right.WorstDistance));
+    private static bool Better(decimal value, int coverage, int length, float worstDistance, State best)
+        => value > best.Value || value == best.Value && (coverage > best.Covered.Count
+            || coverage == best.Covered.Count && (length < best.Points.Length || length == best.Points.Length && worstDistance < best.WorstDistance));
     private static Plan MakePlan(State state, IReadOnlyList<Target> targets)
         => new(state.Points, state.Covered.OrderBy(index => index).Select(index => targets[index].Id).ToArray(), state.Value);
 }

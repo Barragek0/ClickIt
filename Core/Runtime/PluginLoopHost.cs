@@ -18,7 +18,6 @@ namespace ClickIt.Core.Runtime
         private VaalMoltenShellAutomationService? _vaalMoltenShellAutomationService;
         private CooldownSkillAutomationService? _cooldownSkillAutomationService;
         private ContingencyPlanAutomationService? _contingencyPlanAutomationService;
-        private ContingencyPlanAutomationService? _whispersOfTheDamnedAutomationService;
         private long _lastCanClickFailureLogTimestampMs;
 
         public PluginLoopHost(
@@ -528,8 +527,7 @@ namespace ClickIt.Core.Runtime
                 {
                     _flameLinkAutomationService.Update();
                     _contingencyPlanAutomationService.Update();
-                    if (_settings.WhispersOfTheDamned.Enabled.Value)
-                        (_whispersOfTheDamnedAutomationService ??= new(_settings, _gameController, inputHandler, whispers: true)).Update();
+                    (_state.Services.WhispersAutomationService ??= new(_settings, _gameController, inputHandler, whispers: true)).Update();
                 }
                 finally { monitor?.StopCoroutineTiming(TimingChannel.SkillAutomation); }
                 yield break;
@@ -611,20 +609,24 @@ namespace ClickIt.Core.Runtime
                         _settings.DelveFlareEnergyShieldThreshold.Value);
                     bool backgroundAllowed = false;
                     string? failureReason = null;
+                    Keys flareKey = _settings.DelveFlareHotkeyBinding & Keys.KeyCode;
                     if (useFlare)
                     {
                         InputHandler? inputHandler = _state.Services.InputHandler;
-                        backgroundAllowed = inputHandler?.CanPerformBackgroundAutomation(_gameController!) == true && !Mouse.DisableNativeInput;
+                        backgroundAllowed = flareKey != Keys.None && !Keyboard.IsKeyDown(flareKey)
+                            && inputHandler?.CanPerformBackgroundAutomation(_gameController!) == true && !Mouse.DisableNativeInput;
                         if (!backgroundAllowed && _settings.DebugMode.Value)
-                            failureReason = inputHandler == null ? "input handler unavailable" : Mouse.DisableNativeInput ? "native input disabled" : "background safety gate blocked";
+                            failureReason = flareKey == Keys.None ? "flare hotkey unbound" : Keyboard.IsKeyDown(flareKey) ? "flare hotkey held"
+                                : inputHandler == null ? "input handler unavailable" : Mouse.DisableNativeInput ? "native input disabled" : "background safety gate blocked";
                     }
 
                     if (_settings.DebugMode.Value)
                         _state.Runtime.FlareDebug = $"evaluatedAt={now} inputsAt={_flareCacheAtMs} stacks={_cachedFlareCharges}/{_settings.DarknessDebuffStacks.Value} health={_cachedFlareHealth:F1}/{_settings.DelveFlareHealthThreshold.Value}% es={_cachedFlareEnergyShield:F1}/{_settings.DelveFlareEnergyShieldThreshold.Value}% thresholdsMet={useFlare} backgroundAllowed={backgroundAllowed} reason={failureReason ?? "none"} flareKey={_settings.DelveFlareHotkeyBinding}";
 
-                    if (useFlare && backgroundAllowed && !_state.Runtime.IsShuttingDown)
+                    if (useFlare && backgroundAllowed && _settings.ClickDelveFlares)
                     {
-                        usedFlare = _state.Runtime.TryDispatchInput(() => Keyboard.KeyPress(_settings.DelveFlareHotkeyBinding, 50));
+                        usedFlare = _state.Services.InputHandler?.TryDispatchBackgroundInput(_gameController!,
+                            () => Keyboard.KeyPressHotkey(_settings.DelveFlareHotkey, 50)) == true;
                         if (usedFlare)
                             _errorHandler.LogMessage($"Used delve flare (buff charges: {_cachedFlareCharges}, health: {_cachedFlareHealth:F1}%, es: {_cachedFlareEnergyShield:F1}%)", 5);
                     }
@@ -653,24 +655,22 @@ namespace ClickIt.Core.Runtime
             {
                 Entity? player = _gameController?.Player;
                 if (player == null)
-                    return 100f;
+                    return float.NaN;
 
                 Life life = player.GetComponent<Life>();
                 if (life == null)
-                    return 100f;
+                    return float.NaN;
 
                 int max = maxSelector(life);
-                if (max == 0)
-                    return currentSelector(life) == 0 ? 0f : 100f;
-
-                return (float)currentSelector(life) / max * 100f;
+                int current = currentSelector(life);
+                return current < 0 || max < current ? float.NaN : max == 0 ? 0f : (float)current / max * 100f;
             }
             catch
             {
-                return 100f;
+                return float.NaN;
             }
 #else
-            return 100f;
+            return float.NaN;
 #endif
         }
     }
