@@ -54,6 +54,7 @@ internal static class OffscreenCandidateDiagnostics
             {
                 int count = SystemMath.Min(combined.Count, 250);
                 var itemPolicy = new WorldItemMetadataPolicy();
+                ClickSettings? clickSettings = null;
                 for (int i = 0; i < count; i++)
                 {
                     LabelOnGround? label = combined[i];
@@ -86,7 +87,11 @@ internal static class OffscreenCandidateDiagnostics
                             visibleLabelTexts.Add(labelText);
                         output.AppendLine($"    [{i}] label=0x{address:X} itemId={itemId} entity={(hasItem ? $"0x{item!.Address:X}" : "unavailable")} type={type} path={path} itemMetadata={itemMetadata} name={itemName} text={labelText} distance={distance} grid={grid} entityValid={valid} entityHidden={hidden} labelVisible={ReadBool(label, DynamicAccessProfiles.IsVisible)} labelVisibleLocal={localVisible} elementValid={ClickableLabelPolicy.IsLabelElementValid(label)} fullList={fullAddresses.Contains(address)} visibleList={visibleAddresses.Contains(address)} cached={cachedAddresses.Contains(address)} mechanic={mechanic}");
                         if (visibleAddresses.Contains(address))
+                        {
                             output.AppendLine($"        groundLabelSnapshot: {filter.DescribeCachedGroundLabel(label)}");
+                            if (HostGame.IsPoE2 && type == nameof(EntityType.Chest) && path.Contains("Expedition", StringComparison.OrdinalIgnoreCase))
+                                AppendExpeditionChest(output, item!, path, clickSettings ??= filter.CaptureClickSettingsForDiagnostics());
+                        }
                     }
                     catch (Exception ex) { output.AppendLine($"    [{i}] unreadable: {ex.GetType().Name}"); }
                 }
@@ -205,6 +210,17 @@ internal static class OffscreenCandidateDiagnostics
         }
         catch (Exception ex) { output.AppendLine($"  TileEntities scan unavailable: {ex.GetType().Name}"); }
         return output.ToString();
+    }
+
+    private static void AppendExpeditionChest(StringBuilder output, Entity item, string path, ClickSettings settings)
+    {
+        string? configured = MechanicClassifier.GetChestMechanicIdFromConfiguredRules(false, settings.ClickLeagueChests,
+            settings.ClickLeagueChestsOther, settings.EnabledLeagueChestSpecificIds, EntityType.Chest, path, string.Empty);
+        string blockage = DynamicAccess.TryGetComponent<TriggerableBlockage>(item, out object? component)
+            ? ReadBool(component, DynamicAccessProfiles.IsOpened)
+            : DynamicAccess.TryHasComponent<TriggerableBlockage>(item, out bool hasBlockage) && !hasBlockage ? "absent" : "unavailable";
+        DynamicAccess.TryGetComponent<Chest>(item, out object? chest);
+        output.AppendLine($"        Expedition chest: configuredMechanic={configured ?? "none"} leagueChests={settings.ClickLeagueChests} blockageOpened={blockage} chestOpened={ReadBool(chest, DynamicAccessProfiles.IsOpened)} targetable={ReadBool(item, DynamicAccessProfiles.IsTargetable)}");
     }
 
     private static HashSet<long> LabelAddresses(IEnumerable<LabelOnGround>? labels)

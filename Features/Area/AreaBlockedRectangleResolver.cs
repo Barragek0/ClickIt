@@ -8,6 +8,8 @@ namespace ClickIt.Features.Area
         Delve,
         NotificationButtons,
         ChatInvis,
+        Detonator,
+        DetonatorUndo,
     }
 
     internal static class AreaBlockedRectangleResolver
@@ -21,6 +23,8 @@ namespace ClickIt.Features.Area
             ("Delve", "SkillBar.Skills", [13, 0], false),
             ("Notifications", "NotificationButtonContainer", [4], true),
             ("ChatInvis", "ChatPanel", [1, 2, 2], false),
+            ("Detonator", "ExpeditionDetonatorElement", [1, 0], true),
+            ("Detonator Undo", "ExpeditionDetonatorElement", [1, 0, 0], true),
         ];
 
         private static readonly (string Label, string RootProperty, int[] Path, bool RequireVisible) PoE2Chat = ("Chat", "GameUI", [11], false);
@@ -52,6 +56,15 @@ namespace ClickIt.Features.Area
 
         internal static RectangleF? ResolveKnownNotificationRectangleFromRoot(object? root)
             => AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, ByKind[(int)AreaBlockedRectangleKind.NotificationButtons].Path);
+
+        internal static (RectangleF Detonator, RectangleF Undo, bool Unreadable) ResolveExpeditionControls(object? root)
+        {
+            if (!AreaUiNodeTraversal.TryReadVisibility(root, out bool valid, out bool visible) || !valid || !visible)
+                return default;
+            RectangleF? detonator = ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.Detonator, out _);
+            RectangleF? undo = ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.DetonatorUndo, out _);
+            return (detonator ?? RectangleF.Empty, undo ?? RectangleF.Empty, !detonator.HasValue || !undo.HasValue);
+        }
 
         internal static string GetLabel(AreaBlockedRectangleKind kind)
             => ByKind[(int)kind].Label;

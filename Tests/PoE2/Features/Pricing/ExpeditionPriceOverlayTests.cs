@@ -102,6 +102,17 @@ public class ExpeditionPriceOverlayTests
         settings.Pricing = settings.Pricing with { ExpeditionPlanValuableRoute = true };
         route.IsEnabled(settings).Should().BeTrue();
         prices.IsEnabled(settings).Should().BeFalse();
+        settings.ExpeditionShowExplosiveOverlay.Value = false;
+        route.IsEnabled(settings).Should().BeFalse();
+        settings.Pricing.ExpeditionPlanValuableRoute.Should().BeTrue();
+
+        settings.ExpeditionShowExplosiveOverlay.Value = true;
+        settings.ExpeditionExplosivesInWorld.Value = false;
+        route.IsEnabled(settings).Should().BeTrue("the minimap can be used on its own");
+        settings.ExpeditionExplosivesOnMinimap.Value = false;
+        route.IsEnabled(settings).Should().BeFalse();
+        settings.ExpeditionExplosivesInWorld.Value = true;
+        route.IsEnabled(settings).Should().BeTrue("the world can be used on its own");
 
         settings.ClickExpeditionMostValuableRemnantOption.Value = false;
         ExpeditionPriceOverlay.ShouldReadWindowPrices(settings).Should().BeFalse();
@@ -109,6 +120,15 @@ public class ExpeditionPriceOverlayTests
         route.IsEnabled(settings).Should().BeFalse();
         prices.IsEnabled(settings).Should().BeTrue();
         ExpeditionPriceOverlay.ShouldReadWindowPrices(settings).Should().BeTrue();
+
+        settings.ExpeditionPriceInWindow.Value = false;
+        ExpeditionPriceOverlay.ShouldReadWindowPrices(settings).Should().BeFalse();
+        settings.ExpeditionPriceOnRemnants.Value = false;
+        prices.IsEnabled(settings).Should().BeTrue("minimap prices can be shown by themselves");
+        settings.ExpeditionPriceOnMinimap.Value = false;
+        prices.IsEnabled(settings).Should().BeFalse();
+        settings.ClickExpeditionMostValuableRemnantOption.Value = true;
+        ExpeditionPriceOverlay.ShouldReadWindowPrices(settings).Should().BeTrue("reward selection still needs window prices");
     }
 
     [TestMethod]

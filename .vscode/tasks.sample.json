@@ -34,7 +34,8 @@
         "-PluginOutputPath",
         "${workspaceFolder}/artifacts/Plugins/Compiled/ClickIt",
         "-BuildTool",
-        "dotnet"
+        "dotnet",
+        "-NoIncrementalBuild"
       ],
       "options": {
         "cwd": "${workspaceFolder}",
@@ -63,7 +64,8 @@
         "-Configuration",
         "Debug",
         "-BuildTool",
-        "dotnet"
+        "dotnet",
+        "-NoIncrementalBuild"
       ],
       "options": {
         "cwd": "${workspaceFolder}",

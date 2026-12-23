@@ -16,7 +16,8 @@ namespace ClickIt.Shared.Rendering
         Image = 9,
         RightAlignedTextBox = 10,
         ScaledLabelText = 11,
-        MapPriceText = 13
+        MapPriceText = 13,
+        MapRouteStep = 14
     }
 
     internal readonly record struct DeferredDrawItem(
@@ -162,6 +163,10 @@ namespace ClickIt.Shared.Rendering
         public void EnqueueCircleOnLargeMap(NumericsVector2 center, bool filled, float radius, Color color, int thickness)
             => Add(new DeferredDrawItem(DeferredDrawKind.CircleOnLargeMap, default, default, default, new NumericsVector3(center.X, center.Y, 0f), radius, thickness, color, 0, filled, string.Empty, FontAlign.Left, 0, false));
 
+        internal void EnqueueMapRouteStep(NumericsVector2 previous, NumericsVector2 grid, float radius, Color color, string label)
+            => Add(new DeferredDrawItem(DeferredDrawKind.MapRouteStep, default, previous, grid, default, radius,
+                0, color, 20, false, label, FontAlign.Center | FontAlign.VerticalCenter, 0, false));
+
         public void EnqueueCircleInWorld(NumericsVector3 center, float radius, Color color, int thickness, int segments, bool filled)
             => Add(new DeferredDrawItem(DeferredDrawKind.CircleInWorld, default, default, default, center, radius, thickness, color, segments, filled, string.Empty, FontAlign.Left, 0, false));
 
@@ -263,6 +268,9 @@ namespace ClickIt.Shared.Rendering
                         case DeferredDrawKind.CircleOnLargeMap:
                             graphics.DrawCircleOnMap(new NumericsVector2(item.Center.X, item.Center.Y), item.Filled, item.Radius, item.Color, item.Thickness, VisibleSubMap.Large);
                             break;
+                        case DeferredDrawKind.MapRouteStep:
+                            DrawMapRouteStep(graphics, item);
+                            break;
                         case DeferredDrawKind.CircleInWorld:
                             graphics.DrawCircleInWorld(item.Center, item.Radius, item.Color, item.Thickness, item.Segments, item.Filled);
                             break;
@@ -347,8 +355,8 @@ namespace ClickIt.Shared.Rendering
         {
             using var scale = graphics.SetTextScale(item.TextScale);
             NumericsVector2 size = graphics.MeasureText(item.Text);
-            RectangleF box = item.Align == FontAlign.Center
-                ? GetCenteredTextBox(new NumericsVector2(item.Rect.X, item.Rect.Y), size)
+            RectangleF box = (item.Align & FontAlign.Center) != 0
+                ? GetCenteredTextBox(new NumericsVector2(item.Rect.X, item.Rect.Y), size, (item.Align & FontAlign.VerticalCenter) != 0)
                 : GetRightAlignedTextBox(item.Rect, size);
             graphics.DrawBox(new Vector2(box.Left, box.Top), new Vector2(box.Right, box.Bottom), Color.Black);
             if (item.Glow)
@@ -364,10 +372,11 @@ namespace ClickIt.Shared.Rendering
             return new(label.Right - width, label.Top, width, label.Height > 0f ? label.Height : textSize.Y);
         }
 
-        internal static RectangleF GetCenteredTextBox(NumericsVector2 position, NumericsVector2 textSize)
+        internal static RectangleF GetCenteredTextBox(NumericsVector2 position, NumericsVector2 textSize, bool centerVertically = false)
         {
             float width = textSize.X + 2f * TextBoxPadding;
-            return new(MathF.Round(position.X - width / 2f), MathF.Round(position.Y), width, textSize.Y + 2f * TextBoxPadding);
+            float height = textSize.Y + 2f * TextBoxPadding;
+            return new(MathF.Round(position.X - width / 2f), MathF.Round(position.Y - (centerVertically ? height / 2f : 0f)), width, height);
         }
 
         private static void DrawMapPriceText(Graphics graphics, in DeferredDrawItem item)
@@ -380,6 +389,16 @@ namespace ClickIt.Shared.Rendering
                 return;
             using var clip = graphics.MapSurfaceClip();
             DrawRightAlignedTextBox(graphics, item with { Rect = new RectangleF(position.X, position.Y + 12f, 0f, 0f) });
+        }
+
+        private static void DrawMapRouteStep(Graphics graphics, in DeferredDrawItem item)
+        {
+            using var clip = graphics.MapSurfaceClip();
+            graphics.DrawLineOnMap(item.A, item.B, 2f, item.Color);
+            graphics.DrawCircleOnMap(item.B, false, item.Radius, item.Color, 1f, item.Segments);
+            NumericsVector2 center = graphics.GridToMap(item.B, item.B);
+            if (float.IsFinite(center.X) && float.IsFinite(center.Y) && center != NumericsVector2.Zero)
+                DrawRightAlignedTextBox(graphics, item with { Rect = new RectangleF(center.X, center.Y, 0f, 0f) });
         }
 
         private void DrawFilledScreenDisc(Graphics graphics, NumericsVector2 center, float radius, Color color, int segments)
@@ -439,7 +458,8 @@ namespace ClickIt.Shared.Rendering
                 int frames = 0;
                 foreach (DeferredDrawItem item in _items)
                 {
-                    if (item.Kind is DeferredDrawKind.Text or DeferredDrawKind.ScaledLabelText or DeferredDrawKind.RightAlignedTextBox or DeferredDrawKind.MapPriceText)
+                    if (item.Kind is DeferredDrawKind.Text or DeferredDrawKind.ScaledLabelText or DeferredDrawKind.RightAlignedTextBox
+                        or DeferredDrawKind.MapPriceText or DeferredDrawKind.MapRouteStep)
                         text++;
                     else if (item.Kind == DeferredDrawKind.Frame)
                         frames++;

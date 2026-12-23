@@ -15,6 +15,7 @@ namespace ClickIt.Features.Area.Runtime
         internal bool XpWithoutRectangle { get; set; }
         internal bool MapWithoutRectangle { get; set; }
         internal bool RefreshFailed { get; set; }
+        internal (RectangleF Detonator, RectangleF Undo, bool Unreadable) ExpeditionControls { get; set; }
         public RectangleF FullScreenRectangle { get; set; }
         public RectangleF HealthAndFlaskRectangle { get; set; }
         public RectangleF ManaAndSkillsRectangle { get; set; }
@@ -59,6 +60,7 @@ namespace ClickIt.Features.Area.Runtime
                 XpWithoutRectangle = XpWithoutRectangle,
                 MapWithoutRectangle = MapWithoutRectangle,
                 RefreshFailed = RefreshFailed,
+                ExpeditionControls = ExpeditionControls,
                 LastBlockedUiRectanglesRefreshTimestampMs = LastBlockedUiRectanglesRefreshTimestampMs,
                 LastBuffsAndDebuffsRectanglesRefreshTimestampMs = LastBuffsAndDebuffsRectanglesRefreshTimestampMs,
                 FullScreenRectangle = FullScreenRectangle,
@@ -101,6 +103,7 @@ namespace ClickIt.Features.Area.Runtime
             XpWithoutRectangle = snapshot.XpWithoutRectangle;
             MapWithoutRectangle = snapshot.MapWithoutRectangle;
             RefreshFailed = snapshot.RefreshFailed;
+            ExpeditionControls = snapshot.ExpeditionControls;
             LastBlockedUiRectanglesRefreshTimestampMs = snapshot.LastBlockedUiRectanglesRefreshTimestampMs;
             LastBuffsAndDebuffsRectanglesRefreshTimestampMs = snapshot.LastBuffsAndDebuffsRectanglesRefreshTimestampMs;
             FullScreenRectangle = snapshot.FullScreenRectangle;

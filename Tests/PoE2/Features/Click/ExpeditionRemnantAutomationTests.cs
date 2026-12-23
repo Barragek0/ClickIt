@@ -5,6 +5,28 @@ using global::ClickIt.Features.Pricing;
 [TestClass]
 public class ExpeditionRemnantAutomationTests
 {
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ANewClickHoldClearsPlacementFailureAndExhaustedAimProbes()
+    {
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var port = (ClickAutomationPort)RuntimeHelpers.GetUninitializedObject(typeof(ClickAutomationPort));
+        var state = new PluginContext();
+        state.Services.ClickAutomationPort = port;
+        var block = typeof(ClickAutomationPort).GetField("_expeditionPlacementBlocked", flags)!;
+        var aimSample = typeof(ClickAutomationPort).GetField("_expeditionAimSample", flags)!;
+        block.SetValue(port, (1, 100L));
+        aimSample.SetValue(port, ExpeditionPlacementPolicy.CoverageProbeCount);
+
+        PluginInputHost.HandleHotkeyPressed(state);
+        block.GetValue(port).Should().Be((1, 100L));
+        aimSample.GetValue(port).Should().Be(ExpeditionPlacementPolicy.CoverageProbeCount);
+
+        PluginInputHost.HandleHotkeyPressed(state, freshActivation: true);
+        block.GetValue(port).Should().BeNull();
+        aimSample.GetValue(port).Should().Be(0);
+    }
+
     [DataTestMethod]
     [TestCategory("Scenario")]
     [DataRow(false, true, false, (int)ExpeditionPlacementPolicy.Step.ApproachChain)]

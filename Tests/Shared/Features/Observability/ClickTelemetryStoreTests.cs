@@ -67,6 +67,38 @@ namespace ClickIt.Tests.Features.Observability
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void ClickTrail_KeepsExpeditionConfirmationAndLatestDecisionsAfterOrdinaryTrailWraps()
+        {
+            var store = new ClickTelemetryStore(new ClickItSettings());
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with
+            {
+                Stage = "ExpeditionPlacementConfirmation",
+                Notes = "Confirmation timed out",
+                TimestampMs = 100
+            });
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with
+            {
+                Stage = "ExpeditionPlacement",
+                Notes = "Placement paused for this hold",
+                TimestampMs = 150
+            });
+            store.PublishClickSnapshot(ClickDebugSnapshot.Empty with
+            {
+                Stage = "ExpeditionDetonation",
+                Notes = "Approaching detonator grid until its entity is available",
+                TimestampMs = 175
+            });
+            for (int i = 0; i < 150; i++)
+                store.PublishClickSnapshot(ClickDebugSnapshot.Empty with { Stage = "Other", Notes = i.ToString() });
+
+            store.GetLatestClickDebugTrail().Should().ContainInOrder(
+                "  [100 ms] ExpeditionPlacementConfirmation | Confirmation timed out",
+                "Last Expedition placement decision [150 ms] Placement paused for this hold",
+                "Last Expedition detonation decision [175 ms] Approaching detonator grid until its entity is available");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ClickTrail_PreservesDistinctTimedTickAndDispatchStages()
         {
             var store = new ClickTelemetryStore(new ClickItSettings());

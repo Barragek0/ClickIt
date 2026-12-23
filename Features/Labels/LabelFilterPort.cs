@@ -43,6 +43,8 @@ namespace ClickIt.Features.Labels
         public string? GetMechanicIdForLabel(LabelOnGround? label)
             => LabelMechanicResolutionService.GetMechanicIdForLabel(label);
 
+        internal ClickSettings CaptureClickSettingsForDiagnostics() => ClickSettingsFactory.Create(null);
+
         public Func<LabelOnGround, Entity, string?> CreateMechanicScan()
             => LabelMechanicResolutionService.CreateMechanicScan();
 
@@ -300,9 +302,9 @@ namespace ClickIt.Features.Labels
                     || blacklist.Contains("special:mysterious-wombgift-label", StringComparer.OrdinalIgnoreCase)))
                 return false;
             bool allowed = WorldItemMetadataPolicy.AllowsItemByCategory(snapshot.Metadata, snapshot.BaseName, null, snapshot.LabelText,
-                whitelist, blacklist, snapshot.IsUnique == true, isPoE2: HostGame.IsPoE2);
+                whitelist, blacklist, snapshot.IsUnique == true, isPoE2: HostGame.IsPoE2, quality: snapshot.Quality);
             if (!allowed || (!snapshot.IsUnique.HasValue && !WorldItemMetadataPolicy.AllowsItemByCategory(
-                snapshot.Metadata, snapshot.BaseName, null, snapshot.LabelText, whitelist, blacklist, true, isPoE2: HostGame.IsPoE2)))
+                snapshot.Metadata, snapshot.BaseName, null, snapshot.LabelText, whitelist, blacklist, true, isPoE2: HostGame.IsPoE2, quality: snapshot.Quality)))
                 return false;
 
             // Without the live item, a full inventory's stack/fit checks cannot be confirmed.

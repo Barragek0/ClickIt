@@ -6,6 +6,36 @@ using global::ClickIt.Features.Pricing;
 public class ExpeditionValuableRoutePlannerTests
 {
     [TestMethod]
+    [TestCategory("Regression")]
+    public void SitePlanRoutesAroundAuthoredNoPlacementVolumeOnClearTerrain()
+    {
+        var preferences = new PricingPreferences();
+        var market = new PricingSnapshot(new(PricingHost.PoE2, PricingProvider.PoeNinja, "Test"), DateTimeOffset.UtcNow,
+            new PriceRates(20m, 100m), System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(new Dictionary<MarketItemKey, decimal>()), []);
+        var offer = new ExpeditionRemnantOfferPolicy.Offer("reward", "Test", 1, 3m);
+        var remnant = new ExpeditionPriceOverlay.SiteRemnant(null!, 5, 6, new(106, 100), default, offer, false, true, "", Color.Green);
+        var frame = new ExpeditionPriceOverlay.SiteFrame(1, 0, preferences, market, true, [remnant]);
+        var detonator = new ExpeditionPriceOverlay.Detonator(7, new(100, 100), 1, []);
+        var wire = ExpeditionPriceOverlay.WireGrid.Create(20, 20, 0, 0, Enumerable.Repeat(byte.MaxValue, 400).ToArray())!;
+        var terrain = ExpeditionWireRouter.Terrain.Create(Enumerable.Range(0, 200).Select(_ => Enumerable.Repeat(1, 200).ToArray()).ToArray())!;
+        var site = new ExpeditionPriceOverlay.RouteSite(frame, detonator, wire, terrain, 8, new(10, 90),
+            [detonator.Grid], [new SystemDrawingRectangle(96, 90, 15, 21)]);
+
+        site.IsOutsidePlacementVolumes(new(96, 90)).Should().BeFalse();
+        site.IsOutsidePlacementVolumes(new(110, 110)).Should().BeFalse();
+        site.IsOutsidePlacementVolumes(new(111, 110)).Should().BeTrue();
+        site.IsOutsidePlacementVolumes(new(110, 111)).Should().BeTrue();
+
+        var plan = ExpeditionPriceOverlay.PlanValuableRemnants(site, CancellationToken.None);
+        plan.Should().NotBeNull();
+        plan!.Covered.Should().ContainSingle().Which.Should().Be(6);
+        site.IsOutsidePlacementVolumes(plan.Placements.Should().ContainSingle().Which).Should().BeTrue();
+
+        var blocked = site with { PlacementVolumes = [new SystemDrawingRectangle(0, 0, 200, 200)] };
+        ExpeditionPriceOverlay.PlanValuableRemnants(blocked, CancellationToken.None)!.Placements.Should().BeEmpty();
+    }
+
+    [TestMethod]
     [TestCategory("Scenario")]
     public void UsesOnlyOneOfFiveExplosivesWhenItCoversEveryValuableRemnant()
     {
@@ -104,16 +134,16 @@ public class ExpeditionValuableRoutePlannerTests
 
     [TestMethod]
     [TestCategory("Regression")]
-    public void MoreRemnantsTakePriorityOverOneMoreExpensiveReward()
+    public void HigherTotalValueWinsOverMoreRemnants()
     {
         ExpeditionValuableRoutePlanner.Target[] targets =
-        [new(1, new(40, 25), 1m), new(2, new(45, 25), 1m), new(3, new(75, 80), 100m)];
+        [new(1, new(40, 25), 1m), new(2, new(45, 25), 2.8m), new(3, new(75, 80), 4m)];
         var plan = ExpeditionValuableRoutePlanner.Find(new(10, 10), [], targets, 1m, 10f, 120f, 1,
             static _ => true, static (_, _) => true);
 
         plan.Should().NotBeNull();
-        plan!.Covered.Should().BeEquivalentTo(new long[] { 1L, 2L });
-        plan.Value.Should().Be(2m);
+        plan!.Covered.Should().Equal(3L);
+        plan.Value.Should().Be(4m);
     }
 
     [TestMethod]
@@ -121,12 +151,31 @@ public class ExpeditionValuableRoutePlannerTests
     public void SearchCanPreferBridgingToAClusterOverACloserDeadEnd()
     {
         ExpeditionValuableRoutePlanner.Target[] targets =
-        [new(1, new(50, 10), 100m), new(2, new(165, 50), 1m), new(3, new(166, 54), 1m), new(4, new(166, 46), 1m)];
+        [new(1, new(50, 10), 2m), new(2, new(165, 50), 1m), new(3, new(166, 54), 1m), new(4, new(166, 46), 1m)];
         var plan = ExpeditionValuableRoutePlanner.Find(new(50, 50), [], targets, 1m, 8f, 40f, 3,
             static _ => true, static (from, to) => NumericsVector2.Distance(from, to) <= 40f);
 
         plan.Should().NotBeNull();
         plan!.Covered.Should().BeEquivalentTo(new long[] { 2L, 3L, 4L });
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void BridgeSearchKeepsTwoHighValueRewardsInReachDespiteNearbyCheaperTargets()
+    {
+        ExpeditionValuableRoutePlanner.Target[] targets =
+        [
+            new(1, new(50, 75), 1m), new(2, new(52, 80), 2.8m),
+            new(3, new(50, 120), 1m), new(4, new(45, 120), 1m),
+            new(5, new(214, 100), 4m), new(6, new(216, 104), 4m)
+        ];
+        var plan = ExpeditionValuableRoutePlanner.Find(new(100, 100), [], targets, 1m, 8f, 40f, 3,
+            static _ => true, static (from, to) => NumericsVector2.DistanceSquared(from, to) <= 1600f);
+
+        plan.Should().NotBeNull();
+        plan!.Covered.Should().BeEquivalentTo(new long[] { 5L, 6L });
+        plan.Value.Should().Be(8m);
+        plan.Placements.Should().HaveCount(3);
     }
 
     [TestMethod]

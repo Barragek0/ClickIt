@@ -34,45 +34,62 @@ public sealed partial class ClickAutomationPort
         try
         {
             if (ExpeditionRoute?.CaptureCompletedSite(_settings, _gameController) is not { } site
-                || site.Site.Placed.IsEmpty || !CanUseExpeditionSite(site.Site.Grid)
-                || overlay.CaptureSite(_settings) is not { } frame || !StableExpeditionFrame(frame))
-                return false;
+                || site.Site.Placed.IsEmpty || !CanUseExpeditionSite(site.Site.Grid))
+                return _expeditionCommitted.HasValue && DetonationDecision("Waiting for a completed route for the committed Expedition.");
+            if (overlay.CaptureSite(_settings) is not { } frame || !StableExpeditionFrame(frame))
+                return DetonationDecision("Waiting for a settled remnant snapshot.");
             if (_expeditionPlacement != null || _expeditionPlacementBlocked == (site.Remnants.Area, site.Site.Address))
-                return false;
+                return DetonationDecision("Waiting for explosive placement confirmation or a fresh click-key hold.");
             _expeditionScouting.Observe(site, frame);
             if (site.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.IsCoveredValuable(site, remnant)))
-                return false;
+                return DetonationDecision("Waiting for a covered valuable reward to be selected.");
 
             bool Published()
             {
                 var info = _gameController.IngameState.IngameUi.ExpeditionDetonatorElement?.Info;
                 return ExpeditionDetonationEnabled() && _gameController.IngameState.IngameUi.Expedition2Window?.IsVisible == false
                     && ExpeditionRoute?.IsPublishedSite(site, _settings) == true
-                    && site.Site.Matches(info) && info.RemainingExplosiveCount == site.Site.Remaining
-                    && info.PlacedExplosiveCount == site.Site.Placed.Length;
+                    && site.Site.MatchesPlaced(info) && info.RemainingExplosiveCount == site.Site.Remaining;
             }
             if (ReadExpeditionPlacementMode(site.Site) is not bool active)
-                return true;
+                return DetonationDecision("Waiting for the detonator's placement mode to be readable.", handled: true);
             if (active)
+            {
+                DetonationDecision("Exiting explosive placement mode before returning to the detonator.");
                 return YieldExpeditionPlacement(site.Site, active, Published);
+            }
             if (!_expeditionScouting.Complete(site, frame))
             {
-                if (_expeditionScouting.NextUnchecked(site) is not { } point || !ShouldPreferExpeditionTarget(point, context, candidates, walking: true))
-                    return false;
+                if (_expeditionScouting.NextUnchecked(site) is not { } point)
+                    return DetonationDecision("Blast checks finished without a confirmed valuable reward.");
+                if (!ShouldPreferExpeditionTarget(point, context, candidates, walking: true))
+                    return DetonationDecision("Waiting for blast scouting to win walk priority.");
                 Entity? player = _gameController.Player;
                 if (player == null || !player.IsValid)
-                    return false;
+                    return DetonationDecision("Waiting for a valid player position to scout the blasts.");
                 if (ExpeditionBlastScouting.WithinLoadedRadius(point, player.GridPos, site.Range.Blast))
                 {
                     _offscreenPathing?.StopKeyboardMovement();
-                    return false;
+                    return DetonationDecision($"Waiting for a settled reward check at blast {point}.");
                 }
+                DetonationDecision($"Approaching unchecked blast {point}.");
                 return OffscreenPathing.TryWalkTowardGuardedPosition(point, () => Published()
-                    && ReadExpeditionPlacementMode(site.Site) == false);
+                    && ReadExpeditionPlacementMode(site.Site) == false, "expedition-blast-scouting");
             }
 
+            bool StillTravel()
+                => Published() && ReadExpeditionPlacementMode(site.Site) == false
+                    && overlay.CaptureSite(_settings) is { } current && StableExpeditionFrame(current)
+                    && _expeditionScouting.Complete(site, current)
+                    && !current.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.IsCoveredValuable(site, remnant));
             Entity? detonator = FindExpeditionDetonator(site.Site.Grid);
-            if (detonator == null || !ShouldPreferExpeditionTarget(site.Site.Grid, context, candidates))
+            if (detonator == null)
+            {
+                DetonationDecision($"Approaching detonator grid {site.Site.Grid} until its entity is available.");
+                return ShouldPreferExpeditionTarget(site.Site.Grid, context, candidates, walking: true)
+                    && OffscreenPathing.TryWalkTowardGuardedPosition(site.Site.Grid, StillTravel, EntityEventHub.ExpeditionDetonatorPath);
+            }
+            if (!ShouldPreferExpeditionTarget(site.Site.Grid, context, candidates))
                 return false;
             long address = detonator.Address, id = detonator.Id;
             bool Ready()
@@ -88,19 +105,17 @@ public sealed partial class ClickAutomationPort
                     && !live.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.IsCoveredValuable(live, remnant))
                     && StableExpeditionFrame(current);
             }
-            bool StillTravel()
-                => Published() && ReadExpeditionPlacementMode(site.Site) == false
-                    && DetonatorMatches(detonator, site.Site.Grid, address, id, activated: false)
-                    && overlay.CaptureSite(_settings) is { } current && StableExpeditionFrame(current)
-                    && _expeditionScouting.Complete(site, current)
-                    && !current.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.IsCoveredValuable(site, remnant));
             bool Clickable(Vector2 point) => ClickAutomationSupport.IsClickableInEitherSpace(point, EntityEventHub.ExpeditionDetonatorPath);
             if (!TryGetExpeditionDetonatorLabel(context.AllLabels, detonator,
                 out LabelOnGround? label, out Element? root, out RectangleF rect)
                 || !ClickSafetyPolicy.IsWithinSearchRadius(_settings, detonator)
                 || !LabelClickPointSearch.TryResolveVisibleClickablePoint(rect, rect.Center, [], Clickable, out Vector2 click))
+            {
+                DetonationDecision($"Approaching detonator grid {site.Site.Grid} until its label is clickable.");
                 return ShouldPreferExpeditionTarget(site.Site.Grid, context, candidates, walking: true)
-                    && OffscreenPathing.TryWalkTowardOffscreenTarget(detonator, targetGuard: StillTravel);
+                    && OffscreenPathing.TryWalkTowardOffscreenTarget(detonator, targetGuard: () =>
+                        DetonatorMatches(detonator, site.Site.Grid, address, id, activated: false) && StillTravel());
+            }
             _offscreenPathing?.StopKeyboardMovement();
             RectangleF window = GameWindowRectResolver.Resolve(_gameController);
             string failure = "Input was unavailable or the cursor did not settle.";
@@ -130,12 +145,21 @@ public sealed partial class ClickAutomationPort
             if (LockedInteractionDispatcher.PerformClick(click + new Vector2(window.X, window.Y), root, _gameController,
                 validateSettledHover: CheckHover, canDispatchClick: Check,
                 finalDispatchCheck: () => CheckHover(_gameController.IngameState.UIHoverElement)))
+            {
                 overlay.ForgetDetonatedSite(site);
+                DetonationDecision("Dispatched the detonator click.");
+            }
             else
-                ClickDebugPublisher.PublishClickFlowDebugStage("ExpeditionDetonation", failure, MechanicIds.ExpeditionRemnants);
+                DetonationDecision(failure);
             return true;
         }
-        catch { return true; }
+        catch (Exception error) { return DetonationDecision($"Detonation check failed: {error.GetType().Name}.", handled: true); }
+    }
+
+    private bool DetonationDecision(string reason, bool handled = false)
+    {
+        ClickDebugPublisher.PublishClickFlowDebugStage("ExpeditionDetonation", reason, MechanicIds.ExpeditionRemnants);
+        return handled;
     }
 
     private static bool StableExpeditionFrame(ExpeditionPriceOverlay.SiteFrame frame)

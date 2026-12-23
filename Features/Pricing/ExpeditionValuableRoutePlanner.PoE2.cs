@@ -18,7 +18,8 @@ internal static class ExpeditionValuableRoutePlanner
             || canPlace == null || canReach == null || placed.Any(point => !Valid(point)))
             return null;
 
-        Target[] eligible = targets.Where(target => target.Id > 0 && Valid(target.Position) && target.Price > 0m && target.Price >= threshold).ToArray();
+        Target[] eligible = targets.Where(target => target.Id > 0 && Valid(target.Position) && target.Price > 0m && target.Price >= threshold)
+            .OrderByDescending(target => target.Price).ToArray();
         if (eligible.Select(target => target.Id).Distinct().Count() != eligible.Length)
             return null;
         float radiusSquared = blast * blast;
@@ -98,12 +99,13 @@ internal static class ExpeditionValuableRoutePlanner
             foreach (State state in beam)
             {
                 Vector2 from = state.Points.Length > 0 ? state.Points[^1] : placed.Count > 0 ? placed[^1] : detonator;
+                float maxTargetDistance = (remaining - depth) * reach + blast;
                 var options = candidates.Where(candidate => Vector2.DistanceSquared(from, candidate.Point) <= reachSquared
                         && Spaced(candidate.Point, placed, state.Points))
                     .Select(candidate => (Candidate: candidate, Gain: candidate.Covers.Count(i => !state.Covered.Contains(i)),
                         Value: candidate.Covers.Where(i => !state.Covered.Contains(i)).Aggregate(0m, (sum, i) => Add(sum, eligible[i].Price))))
                     .Where(option => option.Gain > 0)
-                    .OrderByDescending(option => option.Gain).ThenByDescending(option => option.Value)
+                    .OrderByDescending(option => option.Value).ThenByDescending(option => option.Gain)
                     .ThenBy(option => option.Candidate.WorstDistance)
                     .ThenBy(option => Vector2.DistanceSquared(from, option.Candidate.Point))
                     .Take(OptionsPerState).Select(option => option.Candidate).ToList();
@@ -111,11 +113,12 @@ internal static class ExpeditionValuableRoutePlanner
                 // Bridge positions can have no immediate reward but open access to later remnants.
                 if (depth + 1 < remaining)
                     foreach (Target target in eligible.Where((_, i) => !state.Covered.Contains(i))
-                        .OrderBy(target => Vector2.DistanceSquared(from, target.Position)).Take(4))
+                        .Where(target => Vector2.DistanceSquared(from, target.Position) <= maxTargetDistance * maxTargetDistance)
+                        .OrderByDescending(target => target.Price).ThenBy(target => Vector2.DistanceSquared(from, target.Position)).Take(4))
                     {
                         Vector2 delta = target.Position - from;
                         float distance = delta.Length();
-                        if (!float.IsFinite(distance) || distance < 1f || distance > (remaining - depth) * reach + blast)
+                        if (!float.IsFinite(distance) || distance < 1f)
                             continue;
                         Vector2 direction = delta / distance;
                         foreach (float fraction in new[] { 0.9f, 0.7f, 0.5f })
@@ -132,7 +135,7 @@ internal static class ExpeditionValuableRoutePlanner
                         }
                     }
 
-                foreach (Candidate candidate in options)
+                foreach (Candidate candidate in options.DistinctBy(candidate => candidate.Point))
                 {
                     if (cancellation.IsCancellationRequested || checks >= ReachLimit)
                         break;
@@ -158,31 +161,34 @@ internal static class ExpeditionValuableRoutePlanner
             if (best.Covered.Count == eligible.Length)
                 break;
             int throwsLeft = remaining - depth - 1;
-            beam = next.OrderByDescending(state => Potential(state, eligible, throwsLeft, reach, blast))
-                .ThenByDescending(state => state.Covered.Count).ThenByDescending(state => state.Value)
-                .ThenBy(state => state.WorstDistance).Take(BeamWidth).ToList();
+            beam = next.Select(state => (State: state, Potential: Potential(state, eligible, throwsLeft, reach, blast)))
+                .Where(option => option.Potential >= best.Value).OrderByDescending(option => option.Potential)
+                .ThenByDescending(option => option.State.Value).ThenByDescending(option => option.State.Covered.Count)
+                .ThenBy(option => option.State.WorstDistance).Take(BeamWidth).Select(option => option.State).ToList();
         }
         return cancellation.IsCancellationRequested ? null : MakePlan(best, eligible);
     }
 
     private static bool Valid(Vector2 point) => float.IsFinite(point.X) && float.IsFinite(point.Y) && point.X >= 0f && point.Y >= 0f;
     private static decimal Add(decimal left, decimal right) => right > decimal.MaxValue - left ? decimal.MaxValue : left + right;
-    private static int Potential(State state, IReadOnlyList<Target> targets, int throwsLeft, float reach, float blast)
+    private static decimal Potential(State state, IReadOnlyList<Target> targets, int throwsLeft, float reach, float blast)
     {
         float maxDistance = throwsLeft * reach + blast;
+        float maxDistanceSquared = maxDistance * maxDistance;
         Vector2 from = state.Points[^1];
-        int potential = state.Covered.Count;
+        decimal potential = state.Value;
         for (int i = 0; i < targets.Count; i++)
-            if (!state.Covered.Contains(i) && Vector2.Distance(from, targets[i].Position) <= maxDistance)
-                potential++;
+            if (!state.Covered.Contains(i) && Vector2.DistanceSquared(from, targets[i].Position) <= maxDistanceSquared)
+                potential = Add(potential, targets[i].Price);
         return potential;
     }
+    internal static bool Spaced(Vector2 point, IReadOnlyList<Vector2> explosives)
+        => explosives.All(other => Vector2.DistanceSquared(point, other) > 400f);
     private static bool Spaced(Vector2 point, IReadOnlyList<Vector2> placed, IReadOnlyList<Vector2> planned)
-        => placed.All(other => Vector2.DistanceSquared(point, other) > 400f)
-            && planned.All(other => Vector2.DistanceSquared(point, other) > 400f);
-    private static bool Better(State left, State right) => left.Covered.Count > right.Covered.Count
-        || left.Covered.Count == right.Covered.Count && (left.Value > right.Value
-            || left.Value == right.Value && (left.Points.Length < right.Points.Length
+        => Spaced(point, placed) && Spaced(point, planned);
+    private static bool Better(State left, State right) => left.Value > right.Value
+        || left.Value == right.Value && (left.Covered.Count > right.Covered.Count
+            || left.Covered.Count == right.Covered.Count && (left.Points.Length < right.Points.Length
                 || left.Points.Length == right.Points.Length && left.WorstDistance < right.WorstDistance));
     private static Plan MakePlan(State state, IReadOnlyList<Target> targets)
         => new(state.Points, state.Covered.OrderBy(index => index).Select(index => targets[index].Id).ToArray(), state.Value);

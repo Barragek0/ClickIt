@@ -216,6 +216,10 @@ namespace ClickIt
                 return [];
             }
 
+            // The Don't Click side disables salvage pickup without vetoing ordinary item categories.
+            if (category.Id == SalvageEquipment.CategoryId && isWhitelist == includeOppositeSubtypeSelections)
+                return [];
+
             if (!TryGetSubtypeDefinitions(categoryId, out ItemSubtypeDefinition[] subtypeDefinitions))
             {
                 if (includeOppositeSubtypeSelections)

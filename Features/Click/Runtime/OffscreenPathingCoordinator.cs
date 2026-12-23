@@ -520,7 +520,7 @@ namespace ClickIt.Features.Click.Runtime
             return null;
         }
 
-        internal bool TryWalkTowardGuardedPosition(NumericsVector2 grid, Func<bool> targetGuard)
+        internal bool TryWalkTowardGuardedPosition(NumericsVector2 grid, Func<bool> targetGuard, string path = "expedition-placement")
         {
             bool IsEligible() => IsTraversalStillEnabled(false) && _dependencies.IsAutomaticInputActive?.Invoke() != false
                 && GuardAllows(targetGuard) && !OffscreenPathingMath.ShouldSkipOffscreenPathfindingForRitual(EntityHelpers.IsRitualActive(_dependencies.GameController));
@@ -530,7 +530,6 @@ namespace ClickIt.Features.Click.Runtime
             {
                 if (!IsEligible() || _dependencies.OnscreenMechanicPathingBlocker.ShouldAvoidOffscreenPathfindingBecauseOnscreenMechanicIsClickable())
                     return false;
-                const string path = "expedition-placement";
                 Vector2? player = ReadPlayerGridForNoRouteBackoff();
                 int retryMs = OffscreenPathingMath.ResolveNoRouteRetryIntervalMs(_dependencies.Settings.ClickFrequencyTarget?.Value ?? 80);
                 if (_blockedPosition == grid && _blockedPositionPlayer == player && Environment.TickCount64 - _blockedPositionAt < retryMs)

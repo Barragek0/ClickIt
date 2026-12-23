@@ -72,6 +72,12 @@ namespace ClickIt.Tests.Core.Settings.Normalization
             var fresh = new ClickItSettings();
             fresh.Pricing.ExpeditionPlanValuableRoute.Should().Be(HostGame.IsPoE2);
             fresh.Pricing.ExpeditionShowPriceOverlay.Should().Be(HostGame.IsPoE2);
+            fresh.ExpeditionPriceInWindow.Value.Should().Be(HostGame.IsPoE2);
+            fresh.ExpeditionPriceOnMinimap.Value.Should().Be(HostGame.IsPoE2);
+            fresh.ExpeditionPriceOnRemnants.Value.Should().Be(HostGame.IsPoE2);
+            fresh.ExpeditionShowExplosiveOverlay.Value.Should().Be(HostGame.IsPoE2);
+            fresh.ExpeditionExplosivesInWorld.Value.Should().Be(HostGame.IsPoE2);
+            fresh.ExpeditionExplosivesOnMinimap.Value.Should().Be(HostGame.IsPoE2);
             fresh.ClickExpeditionRemnants.Value.Should().Be(HostGame.IsPoE2);
             fresh.ClickExpeditionMostValuableRemnantOption.Value.Should().BeTrue();
             fresh.ClickExpeditionPathfindToRemnants.Value.Should().Be(HostGame.IsPoE2);
@@ -89,6 +95,12 @@ namespace ClickIt.Tests.Core.Settings.Normalization
         public void ExplicitDisabledExpeditionAndOverlayChoicesSurviveTheNewDefaults()
         {
             var settings = new ClickItSettings();
+            settings.ExpeditionPriceInWindow.Value = false;
+            settings.ExpeditionPriceOnMinimap.Value = true;
+            settings.ExpeditionPriceOnRemnants.Value = false;
+            settings.ExpeditionShowExplosiveOverlay.Value = false;
+            settings.ExpeditionExplosivesInWorld.Value = false;
+            settings.ExpeditionExplosivesOnMinimap.Value = true;
             settings.ClickExpeditionRemnants.Value = false;
             settings.ClickExpeditionMostValuableRemnantOption.Value = false;
             settings.ClickExpeditionPathfindToRemnants.Value = false;
@@ -103,6 +115,12 @@ namespace ClickIt.Tests.Core.Settings.Normalization
             };
             var restored = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(settings))!;
             new SettingsNormalizationService().Apply(restored);
+            restored.ExpeditionPriceInWindow.Value.Should().BeFalse();
+            restored.ExpeditionPriceOnMinimap.Value.Should().BeTrue();
+            restored.ExpeditionPriceOnRemnants.Value.Should().BeFalse();
+            restored.ExpeditionShowExplosiveOverlay.Value.Should().BeFalse();
+            restored.ExpeditionExplosivesInWorld.Value.Should().BeFalse();
+            restored.ExpeditionExplosivesOnMinimap.Value.Should().BeTrue();
             restored.ClickExpeditionRemnants.Value.Should().BeFalse();
             restored.ClickExpeditionMostValuableRemnantOption.Value.Should().BeFalse();
             restored.ClickExpeditionPathfindToRemnants.Value.Should().BeFalse();

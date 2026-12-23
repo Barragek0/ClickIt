@@ -242,15 +242,17 @@ namespace ClickIt.Tests.Features.Labels.Classification
 
 #if CLICKIT_POE2
         [DataTestMethod]
-        [DataRow("ChestCurrency2", MechanicIds.ExpeditionBetterCurrencyChests)]
-        [DataRow("ChestCurrency1", MechanicIds.ExpeditionCurrencyChests)]
-        [DataRow("ChestUnique", MechanicIds.ExpeditionUniqueChests)]
-        [DataRow("ChestGeneric", MechanicIds.ExpeditionGenericChests)]
-        [DataRow("Maps2Logbook", MechanicIds.ExpeditionOtherChests)]
+        [DataRow("Expedition/ChestCurrency2", MechanicIds.ExpeditionBetterCurrencyChests)]
+        [DataRow("Expedition/ChestCurrency1", MechanicIds.ExpeditionCurrencyChests)]
+        [DataRow("LeaguesExpedition/Currency1Logbook", MechanicIds.ExpeditionCurrencyChests)]
+        [DataRow("LeagueExpedition/Currency1Logbook", MechanicIds.ExpeditionCurrencyChests)]
+        [DataRow("Expedition/ChestUnique", MechanicIds.ExpeditionUniqueChests)]
+        [DataRow("Expedition/ChestGeneric", MechanicIds.ExpeditionGenericChests)]
+        [DataRow("Expedition/Maps2Logbook", MechanicIds.ExpeditionOtherChests)]
         [TestCategory("Regression")]
         public void ExpeditionChestRequiresAnOpenTriggerableBlockage(string name, string mechanic)
         {
-            Entity item = EntityProbeFactory.Create(path: $"Metadata/Chests/Expedition/{name}", type: EntityType.Chest);
+            Entity item = EntityProbeFactory.Create(path: $"Metadata/Chests/{name}", type: EntityType.Chest);
             var label = new LabelProbe { ItemOnGround = item };
             var settings = new ClickSettings { ClickLeagueChests = true, EnabledLeagueChestSpecificIds = new HashSet<string> { mechanic } };
 
@@ -265,6 +267,30 @@ namespace ClickIt.Tests.Features.Labels.Classification
         public sealed class ExpeditionBlockageProbe : PoEMemoryComponents.TriggerableBlockage
         {
             public new bool IsOpened { get; set; }
+        }
+
+        [DataTestMethod]
+        [DataRow(true, false, true)]
+        [DataRow(false, false, false)]
+        [DataRow(true, true, false)]
+        [TestCategory("Regression")]
+        public void ExcavatedCurrencyChestWithoutBlockageMustBeTargetableAndUnopened(bool targetable, bool opened, bool eligible)
+        {
+            Entity item = EntityProbeFactory.Create(path: "Metadata/Chests/LeagueExpedition/Currency1Logbook",
+                type: EntityType.Chest, isTargetable: targetable);
+            var label = new LabelProbe { ItemOnGround = item };
+            var chest = new OffscreenTraversalTargetResolverTests.TraversalChestProbe { IsOpened = opened };
+            EntityProbeFactory.WithComponent<PoEMemoryComponents.Chest>(item, chest);
+            var settings = new ClickSettings
+            {
+                ClickLeagueChests = true,
+                EnabledLeagueChestSpecificIds = new HashSet<string> { MechanicIds.ExpeditionCurrencyChests }
+            };
+
+            MechanicClassifier.GetClickableMechanicId(label, item, settings, null, null!, null!).Should()
+                .Be(eligible ? MechanicIds.ExpeditionCurrencyChests : null);
+            EntityProbeFactory.WithComponent<PoEMemoryComponents.TriggerableBlockage>(item, new ExpeditionBlockageProbe());
+            MechanicClassifier.GetClickableMechanicId(label, item, settings, null, null!, null!).Should().BeNull();
         }
 #endif
 

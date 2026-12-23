@@ -87,6 +87,7 @@ namespace ClickIt.UI.Settings.Panels
 
             NumericsVector2 min = default;
             NumericsVector2 max = default;
+            bool captureOutline = embedded;
             if (expanded is null)
             {
                 if (string.IsNullOrEmpty(settings.UiState.ExpandedItemTypeRowKey))
@@ -115,34 +116,30 @@ namespace ClickIt.UI.Settings.Panels
             if (embedded)
             {
                 ImGui.TableNextRow();
-                if (ImGui.TableSetColumnIndex(0))
-                    max.Y = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y;
+                ImGui.TableSetColumnIndex(0);
+                max.Y = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y;
             }
             return (min, max);
 
             void DrawPair(Action left, Action right)
             {
                 ImGui.TableNextRow();
+                if (captureOutline)
+                {
+                    (min, max.X) = SettingsUiRenderHelpers.GetInsetTransferRowBounds();
+                    captureOutline = false;
+                }
                 if (ImGui.TableSetColumnIndex(0))
                 {
                     if (embedded)
-                    {
                         ImGui.Indent();
-                        if (min == default)
-                            min = ImGui.GetCursorScreenPos() - ImGui.GetStyle().CellPadding;
-                    }
                     left();
                     if (embedded)
                         ImGui.Unindent();
                 }
 
                 if (ImGui.TableSetColumnIndex(1))
-                {
-                    if (embedded)
-                        max.X = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X
-                            - ImGui.GetStyle().IndentSpacing + ImGui.GetStyle().CellPadding.X;
                     right();
-                }
             }
 
             void DrawCategories(List<CategoryRow> rows, int start, int end, bool clicks)
@@ -197,7 +194,7 @@ namespace ClickIt.UI.Settings.Panels
                         continue;
                     if (SettingsUiRenderHelpers.DrawTransferListRow(
                         $"{listId}_{row.Category.Id}", subtype.Id, subtype.DisplayName, !clicks, GetColumnColor(clicks),
-                        string.Join("\n", subtype.GetMetadataIdentifiers(HostGame.IsPoE2)), RightInset(clicks)))
+                        subtype.Tooltip ?? string.Join("\n", subtype.GetMetadataIdentifiers(HostGame.IsPoE2)), RightInset(clicks)))
                         MoveSubtype(row.Category.Id, subtype.Id, !clicks);
                 }
                 ImGui.Unindent();

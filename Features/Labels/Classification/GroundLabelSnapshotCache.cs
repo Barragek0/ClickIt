@@ -5,7 +5,7 @@ namespace ClickIt.Features.Labels.Classification
     {
         internal readonly record struct Snapshot(long ItemId, NumericsVector2 Grid, string Metadata, string BaseName, bool? IsUnique,
             long LabelAddress, long LabelElementAddress, string LabelText, long ObservedAtMs = 0, long Generation = 0,
-            string? LabelMechanicId = null, long EntityAddress = 0, bool WasChest = false, GroundItemPriceFacts? PriceFacts = null)
+            string? LabelMechanicId = null, long EntityAddress = 0, bool WasChest = false, GroundItemPriceFacts? PriceFacts = null, int Quality = 0)
         {
             internal string MechanicId => LabelMechanicId ?? MechanicIds.Items;
             internal string EntityPath => LabelMechanicId == null ? "Metadata/MiscellaneousObjects/WorldItem" : Metadata;

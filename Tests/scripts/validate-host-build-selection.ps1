@@ -171,6 +171,7 @@ try {
                 else {
                     $expected += @('Features/Pricing/ExpeditionPriceOverlay.PoE2.cs', 'Features/Pricing/ExpeditionRemnantOfferPolicy.PoE2.cs',
                         'Features/Pricing/ExpeditionRemnantOfferReader.PoE2.cs', 'Features/Pricing/ExpeditionRouteOverlay.PoE2.cs',
+                        'Features/Pricing/ExpeditionPlacementVolumes.PoE2.cs',
                         'Features/Pricing/ExpeditionValuableRoutePlanner.PoE2.cs', 'Features/Pricing/ExpeditionWireRouter.PoE2.cs',
                         'Features/Click/ClickAutomationPort.Expedition.PoE2.cs', 'Features/Click/ClickAutomationPort.ExpeditionDetonator.PoE2.cs',
                         'Features/Click/ClickAutomationPort.ExpeditionPlacement.PoE2.cs', 'Features/Click/ExpeditionBlastScouting.PoE2.cs',

@@ -15,6 +15,8 @@ namespace ClickIt.Features.Observability
         private readonly Queue<ClickDebugSnapshot[]> _recentAttempts = new();
         private readonly Queue<ClickDebugSnapshot> _recentDispatches = new();
         private List<ClickDebugSnapshot>? _activeAttempt;
+        private ClickDebugSnapshot? _lastExpeditionPlacement;
+        private ClickDebugSnapshot? _lastExpeditionDetonation;
 
         public ClickTelemetryStore(ClickItSettings settings)
         {
@@ -62,6 +64,10 @@ namespace ClickIt.Features.Observability
                     foreach (ClickDebugSnapshot entry in _recentDispatches)
                         result.Add($"  [{entry.TimestampMs} ms] {entry.Stage} | {entry.Notes}");
                 }
+                if (_lastExpeditionPlacement is { } placement)
+                    result.Add($"Last Expedition placement decision [{placement.TimestampMs} ms] {placement.Notes}");
+                if (_lastExpeditionDetonation is { } detonation)
+                    result.Add($"Last Expedition detonation decision [{detonation.TimestampMs} ms] {detonation.Notes}");
             }
             return result;
         }
@@ -112,7 +118,11 @@ namespace ClickIt.Features.Observability
                     _activeAttempt[^1] = snapshot;
                 if (snapshot.Stage == "InputSent")
                     PreserveActiveAttempt();
-                if (snapshot.Stage is "InputSent" or "PostChestReclick")
+                if (snapshot.Stage == "ExpeditionPlacement")
+                    _lastExpeditionPlacement = snapshot;
+                else if (snapshot.Stage == "ExpeditionDetonation")
+                    _lastExpeditionDetonation = snapshot;
+                if (snapshot.Stage is "InputSent" or "PostChestReclick" or "ExpeditionPlacementConfirmation")
                 {
                     if (_recentDispatches.Count == RecentClickDispatchCapacity)
                         _recentDispatches.Dequeue();

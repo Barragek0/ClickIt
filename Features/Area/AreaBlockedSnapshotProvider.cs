@@ -204,6 +204,8 @@ namespace ClickIt.Features.Area
             if (HostGame.IsPoE2)
             {
                 _blockedState.GameUiRootUnavailable = gameUi == null;
+                _blockedState.ExpeditionControls = AreaBlockedRectangleResolver.ResolveExpeditionControls(
+                    AreaUiSnapshotReader.TryGetIngameUiPropertySafely(gameController, "ExpeditionDetonatorElement"));
                 List<RectangleF> notifications = AreaBlockedRectangleCollectionResolver.ResolvePoE2NotificationChildRectangles(gameUi, out bool notificationsComplete);
                 _blockedState.NotificationChildrenWithoutRectangle = !notificationsComplete;
                 if (notificationsComplete || _blockedState.NotificationChildRectangles.Count == 0)

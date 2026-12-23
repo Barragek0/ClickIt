@@ -18,6 +18,8 @@ namespace ClickIt.Features.Area
             snapshot => snapshot.MapPanelBlockedRectangle,
             snapshot => snapshot.XpBarBlockedRectangle,
             snapshot => snapshot.DelveBlockedRectangle,
+            snapshot => HostGame.IsPoE2 ? snapshot.ExpeditionControls.Detonator : RectangleF.Empty,
+            snapshot => HostGame.IsPoE2 ? snapshot.ExpeditionControls.Undo : RectangleF.Empty,
         ];
 
         private static readonly Func<AreaBlockedSnapshot, IReadOnlyList<RectangleF>>[] s_blockedCollections =
@@ -49,6 +51,7 @@ namespace ClickIt.Features.Area
         public RectangleF XpBarBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.XpBarBlockedRectangle;
         public RectangleF DelveBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.DelveBlockedRectangle;
         public IReadOnlyList<RectangleF> QuestTrackerBlockedRectangles => _blockedSnapshotProvider.CurrentSnapshot.QuestTrackerBlockedRectangles;
+        internal (RectangleF Detonator, RectangleF Undo, bool Unreadable) ExpeditionControls => _blockedSnapshotProvider.CurrentSnapshot.ExpeditionControls;
         public IReadOnlyList<RectangleF> ButtonRectangles => _blockedSnapshotProvider.CurrentSnapshot.ButtonRectangles;
         public long? BlockedUiRefreshAgeMs => ResolveRefreshAgeMs(Environment.TickCount64, _blockedSnapshotProvider.CurrentSnapshot.LastBlockedUiRectanglesRefreshTimestampMs);
         public long? BuffsAndDebuffsRefreshAgeMs => ResolveRefreshAgeMs(Environment.TickCount64, _blockedSnapshotProvider.CurrentSnapshot.LastBuffsAndDebuffsRectanglesRefreshTimestampMs);
@@ -74,6 +77,7 @@ namespace ClickIt.Features.Area
                 if (snapshot.ChatWithoutRectangle) return "Chat rectangle unavailable";
                 if (snapshot.XpWithoutRectangle) return "XP bar rectangle unavailable";
                 if (snapshot.MapWithoutRectangle) return "Map rectangle unavailable";
+                if (snapshot.ExpeditionControls.Unreadable) return "Expedition detonator rectangle unavailable";
                 return null;
             }
         }

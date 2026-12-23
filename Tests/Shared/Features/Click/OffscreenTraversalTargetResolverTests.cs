@@ -189,7 +189,7 @@ namespace ClickIt.Tests.Features.Click
             OffscreenTraversalTargetResolver.CanApproachUnlabelledDelveTarget(target, path, null).Should().BeFalse();
             OffscreenTraversalTargetResolver.CanApproachUnlabelledDelveTarget(target, "Metadata/Terrain/Leagues/Delve/Objects/EncounterSpawners/WaterSpawnerEffect", []).Should().BeFalse();
             chest.IsOpened = true;
-            MechanicClassifier.IsUnopenedTargetableDelveChest(target).Should().BeFalse();
+            MechanicClassifier.IsUnopenedTargetableChest(target).Should().BeFalse();
             OffscreenTraversalTargetResolver.CanApproachUnlabelledDelveTarget(target, path, []).Should().BeFalse();
             chest.IsOpened = false;
             ((EntityProbe)target).IsTargetable = false;
@@ -317,6 +317,40 @@ namespace ClickIt.Tests.Features.Click
             resolver.IsCachedLabelTargetEligible(target).Should().BeFalse();
             reads.Should().Be(1);
         }
+
+#if CLICKIT_POE2
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RetainedItemVisibility_UsesCurrentLabelByItemIdAndPreservesStreamedOutItems()
+        {
+            IList<LabelOnGround>? allLabels =
+            [
+                new GroundVisibilityProbe { ItemEntityId = 2756 },
+                new GroundVisibilityProbe { ItemEntityId = 2757, IsVisibleLocal = true }
+            ];
+            var provider = new VisibleLabelSnapshotProvider(new TimeCache<List<LabelOnGround>>(() => [], 50),
+                getAllLabels: () => allLabels);
+            provider.HasHiddenLabel(2756, 1).Should().BeTrue();
+            provider.HasHiddenLabel(2757, 1).Should().BeFalse();
+            provider.HasHiddenLabel(2763, 1).Should().BeFalse();
+
+            allLabels =
+            [
+                new GroundVisibilityProbe { ItemEntityId = 2756 },
+                new GroundVisibilityProbe { ItemEntityId = 2756, IsVisible = true }
+            ];
+            provider.HasHiddenLabel(2756, 2).Should().BeFalse();
+            allLabels = null;
+            provider.HasHiddenLabel(2756, 3).Should().BeFalse();
+        }
+
+        public sealed class GroundVisibilityProbe : LabelOnGround
+        {
+            public new uint ItemEntityId { get; init; }
+            public new bool IsVisibleLocal { get; init; }
+            public new bool IsVisible { get; init; }
+        }
+#endif
 
         [TestMethod]
         [TestCategory("Regression")]

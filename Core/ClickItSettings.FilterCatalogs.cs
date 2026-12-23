@@ -9,7 +9,7 @@ namespace ClickIt
 
         internal sealed record ItemSubtypeDefinition(string Id, string DisplayName, IReadOnlyList<string> MetadataIdentifiers,
             ItemCategoryCatalog.Game Availability = ItemCategoryCatalog.Game.Both,
-            IReadOnlyList<string>? PoE2MetadataIdentifiers = null)
+            IReadOnlyList<string>? PoE2MetadataIdentifiers = null, string? Tooltip = null)
         {
             internal IReadOnlyList<string> GetMetadataIdentifiers(bool isPoE2)
                 => isPoE2 && PoE2MetadataIdentifiers != null ? PoE2MetadataIdentifiers : MetadataIdentifiers;
@@ -17,6 +17,7 @@ namespace ClickIt
 
         internal static readonly Dictionary<string, ItemSubtypeDefinition[]> ItemSubtypeCatalog = new(StringComparer.OrdinalIgnoreCase)
         {
+            [SalvageEquipment.CategoryId] = SalvageEquipment.Subtypes,
             ["jewels"] =
             [
                 new("regular-jewels", "Jewels", ["special:jewels-regular"]),

@@ -43,4 +43,65 @@ public class ExpeditionBlastScoutingTests
         scouting.NextUnchecked(site).Should().Be(new NumericsVector2(100, 100));
         scouting.Complete(site, frame with { AllTrackedRead = false }).Should().BeFalse();
     }
+
+    [DataTestMethod]
+    [DataRow("same site", true)]
+    [DataRow("different area", false)]
+    [DataRow("different chain", false)]
+    [DataRow("different prices", false)]
+    [DataRow("different threshold", false)]
+    [DataRow("unselected reward", false)]
+    [TestCategory("Regression")]
+    [DoNotParallelize]
+    public void ReloadReusesOnlyVerifiedChecksForTheSameLiveExpedition(string change, bool complete)
+    {
+        var preferences = new PricingPreferences();
+        var market = new PricingSnapshot(new(PricingHost.PoE2, PricingProvider.PoeNinja, "Test"), DateTimeOffset.UtcNow,
+            new PriceRates(20m, 100m), System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(new Dictionary<MarketItemKey, decimal>()), []);
+        var offer = new ExpeditionRemnantOfferPolicy.Offer("reward", "Test", 1, 0.02m);
+        var reward = new ExpeditionPriceOverlay.SiteRemnant(null!, 5, 6, new(120, 100), default, offer, true, true, "", Color.Green);
+        var frame = new ExpeditionPriceOverlay.SiteFrame(1, 1000, preferences, market, true, [reward], new(100, 100), 1);
+        var detonator = new ExpeditionPriceOverlay.Detonator(7, new(50, 100), 4, [new(100, 100)]);
+        var site = new ExpeditionPriceOverlay.RouteSite(frame, detonator, null!, null!, 8, new(30, 90), [detonator.Grid], AreaHash: 123);
+        object? previous = AppDomain.CurrentDomain.GetData(ExpeditionBlastScouting.CheckpointSlot);
+        AppDomain.CurrentDomain.SetData(ExpeditionBlastScouting.CheckpointSlot, null);
+        try
+        {
+            var original = new ExpeditionBlastScouting();
+            original.Observe(site, frame);
+            original.Complete(site, frame).Should().BeFalse();
+            original.Observe(site, frame with { At = 1200 });
+            original.Complete(site, frame).Should().BeTrue();
+
+            var reloaded = frame with { Area = 7, At = 1400, Observer = new(1000, 1000), Market = market with { }, Remnants = [] };
+            site = site with { Remnants = reloaded };
+            switch (change)
+            {
+                case "different area":
+                    site = site with { AreaHash = 456 };
+                    break;
+                case "different chain":
+                    site = site with { Site = detonator with { Placed = [new(101, 100)] } };
+                    break;
+                case "different prices":
+                    reloaded = reloaded with { Market = market with { FetchedAt = market.FetchedAt.AddSeconds(1) } };
+                    break;
+                case "different threshold":
+                    reloaded = reloaded with { Preferences = preferences with { ExpeditionGoodValue = new() { Unit = "chaos", ChaosAmount = 1.5m } } };
+                    break;
+                case "unselected reward":
+                    reloaded = reloaded with { Remnants = [reward with { HasSelection = false }] };
+                    break;
+            }
+            site = site with { Remnants = reloaded };
+            var restarted = new ExpeditionBlastScouting();
+            restarted.Observe(site, reloaded);
+            restarted.Complete(site, reloaded).Should().Be(complete);
+            restarted.NextUnchecked(site).Should().Be(complete ? null : site.Site.Placed[0]);
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.SetData(ExpeditionBlastScouting.CheckpointSlot, previous);
+        }
+    }
 }

@@ -15,6 +15,13 @@ public sealed partial class ClickAutomationPort
     private int _expeditionAimSample;
     private (int Area, Vector2 Grid)? _expeditionCommitted;
 
+    internal void RetryExpeditionPlacement()
+    {
+        _expeditionAimSample = 0;
+        _expeditionModeTap = null;
+        _expeditionPlacementBlocked = null;
+    }
+
     private bool ExpeditionPlacementEnabled()
         => _settings.Enable.Value && _settings.Pricing.ExpeditionPlanValuableRoute && _settings.ClickExpeditionPlaceExplosives.Value
             && InputHandler.IsPOEActive(_gameController) && Keyboard.IsHotkeyDown(_settings.ClickLabelKey, Keyboard.IsKeyDown);
@@ -36,16 +43,25 @@ public sealed partial class ClickAutomationPort
                 && info.DetonatorGridPosition.Y == pending.Grid.Y && info.PlacedExplosiveGridPositions is { } placed)
             {
                 Vector2[] live = placed.Select(point => new Vector2(point.X, point.Y)).ToArray();
-                if (info.PlacedExplosiveCount == live.Length && ExpeditionPlacementPolicy.Confirmed(pending.Before, live, pending.Target))
-                {
-                    _expeditionCommitted = (pending.Area, pending.Grid);
-                    _expeditionPlacement = null;
-                    return true;
-                }
                 if (info.PlacedExplosiveCount == live.Length && !pending.Before.SequenceEqual(live))
                 {
-                    _expeditionPlacementBlocked = (pending.Area, pending.Address);
                     _expeditionPlacement = null;
+                    if (ExpeditionPlacementPolicy.Confirmed(pending.Before, live, pending.Target))
+                    {
+                        _expeditionCommitted = (pending.Area, pending.Grid);
+                        ExpeditionPlacementStage($"Confirmed explosive {live.Length} at {live[^1]}.", "ExpeditionPlacementConfirmation");
+                    }
+                    else if (live.Length < pending.Before.Length)
+                    {
+                        RetryExpeditionPlacement();
+                        _expeditionBlastWindows = default;
+                        ExpeditionPlacementStage($"The chain shortened from {pending.Before.Length} to {live.Length}. Waiting for a route for the updated chain.", "ExpeditionPlacementConfirmation");
+                    }
+                    else
+                    {
+                        _expeditionPlacementBlocked = (pending.Area, pending.Address);
+                        ExpeditionPlacementStage($"Expected explosive {pending.Before.Length + 1} at {pending.Target}. The live chain has {live.Length}, ending at {live[^1]}. Release and press the click key to retry.", "ExpeditionPlacementConfirmation");
+                    }
                     return true;
                 }
             }
@@ -57,6 +73,7 @@ public sealed partial class ClickAutomationPort
         {
             _expeditionPlacementBlocked = (pending.Area, pending.Address);
             _expeditionPlacement = null;
+            ExpeditionPlacementStage($"The game did not confirm explosive {pending.Before.Length + 1} at {pending.Target} within 2500 ms. Release and press the click key to retry.", "ExpeditionPlacementConfirmation");
         }
         return ExpeditionPlacementEnabled();
     }
@@ -87,22 +104,35 @@ public sealed partial class ClickAutomationPort
         }
         if (ExpeditionRoute?.CaptureNext(_settings, _gameController) is not { } next)
         {
-            ExpeditionPlacementStage("Waiting for a current route and next placement.");
+            if (_expeditionCommitted == null || !_settings.ClickExpeditionDetonator.Value)
+                ExpeditionPlacementStage("Waiting for a current route and next placement.");
             return false;
         }
         if (!CanUseExpeditionSite(next.Site.Site.Grid))
+        {
+            ExpeditionPlacementStage("The current route belongs to a different detonator than the committed Expedition.");
             return false;
+        }
         if (ReadExpeditionPlacementMode(next.Site.Site) is not bool active)
+        {
+            ExpeditionPlacementStage("The current detonator's placement mode is unavailable.");
             return true;
+        }
         if (_expeditionModeTap is { } tapped && tapped.Active != active)
             _expeditionModeTap = null;
         int area = EntityEventHub.Instance.AreaRevision;
         if (_expeditionPlacementBlocked is { } blocked && blocked.Area != area)
             _expeditionPlacementBlocked = null;
         if (_expeditionPlacementBlocked == (area, next.Site.Site.Address))
+        {
+            ExpeditionPlacementStage("Placement is paused for this hold after a confirmation failure.");
             return YieldExpeditionPlacement(next.Site.Site, active, ExpeditionPlacementEnabled);
+        }
         if (next.Site.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.IsCoveredValuable(next.Site, remnant)))
+        {
+            ExpeditionPlacementStage("Waiting for a valuable reward within the placed blasts to be selected.");
             return active;
+        }
 
         bool Current()
         {
@@ -179,7 +209,8 @@ public sealed partial class ClickAutomationPort
                 return YieldExpeditionPlacement(next.Site.Site, active, Current);
             aimCell = ExpeditionPlacementPolicy.AimCell(next.Grid, _expeditionAimSample++, expected.Length > 0);
         }
-        while (!ExpeditionPlacementPolicy.MatchesLanding(next.Grid, aimCell, expected, blast)
+        while (!next.Site.IsOutsidePlacementVolumes(aimCell)
+            || !ExpeditionPlacementPolicy.MatchesLanding(next.Grid, aimCell, expected, blast)
             || !CanAimAt(screen = ProjectAim(aimCell)));
         RectangleF gameWindow = GameWindowRectResolver.Resolve(_gameController);
         string failure = "The placement cursor, UI or route changed before dispatch.";
@@ -198,8 +229,11 @@ public sealed partial class ClickAutomationPort
                 failure = $"Placement indicator at {landing} does not cover the planned targets or reach the planned bridge.";
                 return false;
             }
-            if (!IndicatorAllowsLanding(indicator))
-                failure = $"The game reports a blocked or unreadable indicator at {landing}.";
+            if (!next.Site.IsOutsidePlacementVolumes(cell) || !ExpeditionValuableRoutePlanner.Spaced(cell, next.Site.Site.Placed))
+                failure = $"Landing {cell} is in a no-placement volume or too close to an existing explosive.";
+            else if (!IndicatorAllowsLanding(indicator))
+                failure = $"The game reports a blocked or unreadable indicator at {landing}."
+                    + (next.Site.PlacementVolumes.IsDefault ? " The site's no-placement volumes could not be read." : "");
             else if (!ExpectedExpeditionRemnantsLit(expected, out Vector2 missed))
                 failure = $"Landing {cell} does not highlight the expected remnant at {missed}.";
             else
@@ -239,8 +273,8 @@ public sealed partial class ClickAutomationPort
         return true;
     }
 
-    private void ExpeditionPlacementStage(string message)
-        => ClickDebugPublisher.PublishClickFlowDebugStage("ExpeditionPlacement", message, MechanicIds.ExpeditionRemnants);
+    private void ExpeditionPlacementStage(string message, string stage = "ExpeditionPlacement")
+        => ClickDebugPublisher.PublishClickFlowDebugStage(stage, message, MechanicIds.ExpeditionRemnants);
 
     private static bool IsExpeditionRemnantDecoration(Element hovered, Vector2 screen, IReadOnlyList<LabelOnGround>? labels)
     {

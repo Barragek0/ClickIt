@@ -3183,6 +3183,65 @@ namespace ClickIt.Tests.UI
         }
 
         [DataTestMethod]
+        [DataRow("Items/Weapons/TwoHandWeapons/Staves/FourQuarterstaff1", "2-plus-whetstones", "1-whetstones")]
+        [DataRow("Items/Weapons/TwoHandWeapons/Talismans/Talisman3Endgame", "2-plus-whetstones", "1-whetstones")]
+        [DataRow("Items/Weapons/TwoHandWeapons/Traps/FourTrap1", "2-plus-whetstones", "1-whetstones")]
+        [DataRow("Items/Weapons/TwoHandWeapons/Staves/FourStaff1", "2-plus-etchers", "1-etchers")]
+        [DataRow("Items/Weapons/OneHandWeapons/Wands/FourWand1", "2-plus-etchers", "1-etchers")]
+        [DataRow("Items/Weapons/OneHandWeapons/Sceptres/FourSceptre1", "2-plus-etchers", "1-etchers")]
+        [DataRow("Items/Armours/Focii/FourFocus2", "2-plus-armourers", "1-armourers")]
+        [DataRow("Items/Armours/Shields/FourShieldDex1", "2-plus-armourers", "1-armourers")]
+        [DataRow("Items/Flasks/FourFlaskLife1", "2-plus-glassblowers", "1-glassblowers")]
+        [DataRow("Items/Flasks/FourCharm1", "2-plus-glassblowers", "1-glassblowers")]
+        [TestCategory("Regression")]
+        public void SalvageEquipment_UsesIndependentQualityTiers(string metadata, string high, string low)
+        {
+            string path = "Metadata/" + metadata;
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            var panel = new ItemTypeFiltersPanelRenderer(settings);
+            bool Allows(int quality, bool isPoE2 = true)
+            {
+                var (click, dontClick) = settings.GetItemTypeMetadataIdentifiers();
+                return WorldItemMetadataPolicy.AllowsItemByCategory(path, "", null, "", click, dontClick, isUnique: false, isPoE2, quality);
+            }
+
+            Allows(20).Should().BeFalse();
+            panel.MoveSubtype(SalvageEquipment.CategoryId, high, moveToClick: true);
+            Allows(9).Should().BeFalse();
+            Allows(10).Should().BeTrue();
+            Allows(20).Should().BeTrue();
+            Allows(20, isPoE2: false).Should().BeFalse();
+
+            panel.MoveSubtype(SalvageEquipment.CategoryId, high, moveToClick: false);
+            panel.MoveSubtype(SalvageEquipment.CategoryId, low, moveToClick: true);
+            settings = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(settings))!;
+            Allows(0).Should().BeFalse();
+            Allows(1).Should().BeTrue();
+            Allows(5).Should().BeTrue();
+            Allows(9).Should().BeTrue();
+            Allows(10).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SalvageEquipment_DefaultDoesNotBlockOrdinaryEquipment()
+        {
+            var settings = new ClickItSettings();
+            SettingsDefaultsService.EnsureItemTypeFiltersInitialized(settings);
+            settings.ItemTypeBlacklistIds.Remove("armour");
+            settings.ItemTypeWhitelistIds.Add("armour");
+
+            var (click, dontClick) = settings.GetItemTypeMetadataIdentifiers();
+            ClickItSettings.TryGetSubtypeDefinitions(SalvageEquipment.CategoryId, isPoE2: false, out _).Should().BeFalse();
+            dontClick.Should().NotContain(rule => rule.StartsWith("special:salvage-", StringComparison.OrdinalIgnoreCase));
+            WorldItemMetadataPolicy.AllowsItemByCategory("Metadata/Items/Armours/Gloves/FourGlovesStr1", "", null, "",
+                click, dontClick, isUnique: false, isPoE2: true, quality: 15).Should().BeTrue();
+            SalvageEquipment.GetRule("Metadata/Items/Gems/Test", 20).Should().BeNull();
+            SalvageEquipment.GetRule("Metadata/Items/Rings/Test", 20).Should().BeNull();
+        }
+
+        [DataTestMethod]
         [DataRow(true, true)]
         [DataRow(false, true)]
         [DataRow(true, false)]

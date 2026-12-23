@@ -55,6 +55,7 @@ namespace ClickIt.Shared.Game
         internal static readonly IDynamicMemberReaderProfile IngameUiMap = new DynamicMemberReaderProfile(static ui => ui.Map);
         internal static readonly IDynamicMemberReaderProfile IngameUiGameUi = new DynamicMemberReaderProfile(static ui => ui.GameUI);
         internal static readonly IDynamicMemberReaderProfile IngameUiNotificationButtons = new DynamicMemberReaderProfile(static ui => ui.GameUI.NotificationButtonContainer);
+        internal static readonly IDynamicMemberReaderProfile IngameUiExpeditionDetonator = new DynamicMemberReaderProfile(static ui => ui.ExpeditionDetonatorElement);
         internal static readonly IDynamicMemberReaderProfile IngameUiRoot = new DynamicMemberReaderProfile(static ui => ui.Root);
         internal static readonly IDynamicMemberReaderProfile IngameDataIsPaused = new DynamicMemberReaderProfile(static data => data.IsPaused);
         internal static readonly IDynamicMemberReaderProfile IngameUiSkillBarSkills = new DynamicMemberReaderProfile(static ui => ui.SkillBar.Skills);

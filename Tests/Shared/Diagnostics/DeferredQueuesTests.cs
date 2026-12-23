@@ -137,6 +137,25 @@ namespace ClickIt.Tests.Shared.Diagnostics
             queue.GetPendingTextAndFrameCounts().Text.Should().Be(1);
         }
 
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void MapRouteStepKeepsTheLinkBlastAndCenteredPlacementNumberTogether()
+        {
+            var queue = new DeferredDrawQueue();
+            var previous = new NumericsVector2(80, 180);
+            var grid = new NumericsVector2(100, 200);
+            queue.EnqueueMapRouteStep(previous, grid, 34.75f, Color.Lime, "3");
+            var item = queue.SnapshotPendingItems().Should().ContainSingle().Which;
+            item.Kind.Should().Be(DeferredDrawKind.MapRouteStep);
+            item.A.Should().Be(previous);
+            item.B.Should().Be(grid);
+            item.Radius.Should().Be(34.75f);
+            item.Color.Should().Be(Color.Lime);
+            item.Align.Should().Be(FontAlign.Center | FontAlign.VerticalCenter);
+            queue.GetPendingTextSnapshot().Should().Equal("3");
+            queue.GetPendingTextAndFrameCounts().Text.Should().Be(1);
+        }
+
         [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow(46f, false, 366f)]
@@ -162,13 +181,15 @@ namespace ClickIt.Tests.Shared.Diagnostics
             longPrice.Should().Be(new RectangleF(112, 40, 58, 31));
         }
 
-        [TestMethod]
+        [DataTestMethod]
         [TestCategory("Regression")]
-        public void CenteredPriceBox_UsesTextWidthAndKeepsItsAnchor()
+        [DataRow(false, 40f)]
+        [DataRow(true, 32f)]
+        public void CenteredTextBox_UsesTextWidthAndKeepsItsAnchor(bool centerVertically, float expectedTop)
         {
-            var box = DeferredDrawQueue.GetCenteredTextBox(new NumericsVector2(100, 40), new NumericsVector2(30, 12));
+            var box = DeferredDrawQueue.GetCenteredTextBox(new NumericsVector2(100, 40), new NumericsVector2(30, 12), centerVertically);
             box.Left.Should().Be(83f);
-            box.Top.Should().Be(40f);
+            box.Top.Should().Be(expectedTop);
             box.Width.Should().Be(34f);
             box.Height.Should().Be(16f);
         }

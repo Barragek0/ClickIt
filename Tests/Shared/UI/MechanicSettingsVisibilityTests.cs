@@ -1133,6 +1133,7 @@ namespace ClickIt.Tests.UI
         [DataRow("tablets", false, true)]
         [DataRow("wombgifts", true, true)]
         [DataRow("stone-of-passage", true, false)]
+        [DataRow("salvageable-equipment", false, true)]
         public void ItemCategories_UseCatalogAvailabilityForBothGames(string id, bool poe1, bool poe2)
         {
             MechanicSettingsVisibility.IsItemCategoryVisible(id, isPoE2: false).Should().Be(poe1);

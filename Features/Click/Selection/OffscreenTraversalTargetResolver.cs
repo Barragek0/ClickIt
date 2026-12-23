@@ -1079,7 +1079,9 @@ namespace ClickIt.Features.Click.Selection
             if (!EntityQueryService.TryGetInvalidEntityById(_dependencies.GameController, item.ItemId, out Entity? entity)
                 || entity == null || !MatchesCachedLabelEntity(item, entity)
                 || !DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsValid, out bool valid) || valid
-                || !_dependencies.LabelInteractionPort.IsCachedGroundLabelAllowed(item))
+                || !_dependencies.LabelInteractionPort.IsCachedGroundLabelAllowed(item)
+                || (HostGame.IsPoE2 && item.LabelMechanicId == null
+                    && _dependencies.VisibleLabelSnapshots.HasHiddenLabel(item.ItemId, EntityEventHub.Instance.AreaRevision)))
                 return false;
             return item.LabelMechanicId == null || (!UltimatumLabelMath.IsUltimatumPath(item.EntityPath)
                 && IsCachedMechanicStateEligible(item, entity));

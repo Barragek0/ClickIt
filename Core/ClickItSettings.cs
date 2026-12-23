@@ -221,6 +221,18 @@ namespace ClickIt
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickExpeditionDetonator { get; set; } = new ToggleNode(HostGame.IsPoE2);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ExpeditionPriceInWindow { get; set; } = new ToggleNode(HostGame.IsPoE2);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ExpeditionPriceOnMinimap { get; set; } = new ToggleNode(HostGame.IsPoE2);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ExpeditionPriceOnRemnants { get; set; } = new ToggleNode(HostGame.IsPoE2);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ExpeditionShowExplosiveOverlay { get; set; } = new ToggleNode(HostGame.IsPoE2);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ExpeditionExplosivesInWorld { get; set; } = new ToggleNode(HostGame.IsPoE2);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ExpeditionExplosivesOnMinimap { get; set; } = new ToggleNode(HostGame.IsPoE2);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickStoneAltar { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickPrecursorRelay { get; set; } = new ToggleNode(true);

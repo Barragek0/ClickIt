@@ -69,7 +69,10 @@ namespace ClickIt.Core.Runtime
             PluginRuntimeState runtime = state.Runtime;
             if (runtime.IsShuttingDown)
                 return;
-
+#if CLICKIT_POE2
+            if (freshActivation)
+                state.Services.ClickAutomationPort?.RetryExpeditionPlacement();
+#endif
 
             runtime.ManualUiHoverCoroutine?.Pause();
 

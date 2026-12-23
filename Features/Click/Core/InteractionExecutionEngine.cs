@@ -379,7 +379,7 @@ namespace ClickIt.Features.Click.Core
                     continue;
 
                 bool isChest = MechanicIds.IsDelveRewardChestPath(path);
-                if (isChest && !MechanicClassifier.IsUnopenedTargetableDelveChest(entity))
+                if (isChest && !MechanicClassifier.IsUnopenedTargetableChest(entity))
                     continue;
                 bool isGroundAzurite = fallbackId == MechanicIds.DelveCrawler && MechanicIds.IsDelveAzuriteShardPath(path);
                 if (isGroundAzurite)

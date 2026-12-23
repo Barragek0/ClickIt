@@ -71,6 +71,29 @@ namespace ClickIt.Tests.Features.Area
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void ExpeditionControls_ResolveOnlyTheVisibleDetonatorAndUndoChildren()
+        {
+            var root = new AreaUiNodeTraversalTests.FakeNode();
+            var detonator = EnsurePath(root, [1, 0]);
+            detonator.ClientRect = new RectangleF(50, 60, 80, 45);
+            var undo = EnsurePath(root, [1, 0, 0]);
+            undo.ClientRect = new RectangleF(130, 60, 20, 20);
+            EnsurePath(root, [1, 1]).ClientRect = new RectangleF(200, 60, 45, 45);
+
+            AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.Detonator).Should().Be("Detonator");
+            AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.DetonatorUndo).Should().Be("Detonator Undo");
+            AreaBlockedRectangleResolver.ResolveExpeditionControls(root).Should().Be((detonator.ClientRect, undo.ClientRect, false));
+            undo.IsVisible = false;
+            AreaBlockedRectangleResolver.ResolveExpeditionControls(root).Should().Be((detonator.ClientRect, RectangleF.Empty, false));
+            undo.IsVisible = true;
+            undo.ClientRect = new RectangleF(float.NaN, 60, 20, 20);
+            AreaBlockedRectangleResolver.ResolveExpeditionControls(root).Should().Be((detonator.ClientRect, RectangleF.Empty, true));
+            root.IsVisible = false;
+            AreaBlockedRectangleResolver.ResolveExpeditionControls(root).Should().Be((RectangleF.Empty, RectangleF.Empty, false));
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ButtonRectangles_CollectVisibleChildrenAcrossAllThreeContainers()
         {
             var root = new AreaUiNodeTraversalTests.FakeNode();

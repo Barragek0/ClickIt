@@ -735,8 +735,13 @@ namespace ClickIt.Features.Labels.Classification
                 areaLevel: areaLevel);
             if (HostGame.IsPoE2 && chest is MechanicIds.ExpeditionBetterCurrencyChests or MechanicIds.ExpeditionCurrencyChests
                 or MechanicIds.ExpeditionUniqueChests or MechanicIds.ExpeditionGenericChests or MechanicIds.ExpeditionOtherChests)
-                return DynamicAccess.TryGetComponent<TriggerableBlockage>(item, out object? blockage)
-                    && DynamicAccess.TryReadBool(blockage, DynamicAccessProfiles.IsOpened, out bool opened) && opened ? chest : null;
+            {
+                bool canOpen = DynamicAccess.TryGetComponent<TriggerableBlockage>(item, out object? blockage)
+                    ? DynamicAccess.TryReadBool(blockage, DynamicAccessProfiles.IsOpened, out bool opened) && opened
+                    : DynamicAccess.TryHasComponent<TriggerableBlockage>(item, out bool hasBlockage) && !hasBlockage
+                        && IsUnopenedTargetableChest(item);
+                return canOpen ? chest : null;
+            }
             if (!string.IsNullOrWhiteSpace(chest))
                 return chest;
 
@@ -1138,7 +1143,7 @@ namespace ClickIt.Features.Labels.Classification
                 && !MechanicIds.IsTangledFossilInitiatorPath(path)
                 && IsLockedChest(item);
 
-        internal static bool IsUnopenedTargetableDelveChest(Entity entity)
+        internal static bool IsUnopenedTargetableChest(Entity entity)
             => DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsTargetable, out bool targetable) && targetable
                 && DynamicAccess.TryGetComponent<Chest>(entity, out object? chest) && chest != null
                 && DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.IsOpened, out bool opened) && !opened;
@@ -1589,7 +1594,8 @@ namespace ClickIt.Features.Labels.Classification
                 if (readPrice && inner != null)
                     priceFacts = WorldItemPriceFactReader.ReadItem(inner, metadata, baseItem, HostGame.IsPoE2);
                 groundItemSnapshots.Observe(areaRevision, new(itemId, grid, metadata, itemName, isUnique,
-                    labelAddress, elementAddress, labelText, Environment.TickCount64, PriceFacts: priceFacts), observation);
+                    labelAddress, elementAddress, labelText, Environment.TickCount64, PriceFacts: priceFacts,
+                    Quality: HostGame.IsPoE2 ? SalvageEquipment.ReadQuality(metadata, inner) : 0), observation);
                 return readPrice;
             }
             catch
@@ -1615,7 +1621,7 @@ namespace ClickIt.Features.Labels.Classification
         }
 
         internal static bool AllowsItemByCategory(string metadata, string itemName, Entity? item, string labelText,
-            IReadOnlyList<string> whitelist, IReadOnlyList<string> blacklist, bool isUnique, bool isPoE2)
+            IReadOnlyList<string> whitelist, IReadOnlyList<string> blacklist, bool isUnique, bool isPoE2, int? quality = null)
         {
             ItemCategoryCatalog.TryGet("quest-items", out ItemCategoryDefinition quest);
             IReadOnlyList<string> questRules = quest.GetMetadataIdentifiers(isPoE2);
@@ -1642,6 +1648,11 @@ namespace ClickIt.Features.Labels.Classification
                 return whitelist.Any(rule => !rule.Equals("special:unique-items", StringComparison.OrdinalIgnoreCase)
                     && MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, [rule]));
             }
+
+            if (isPoE2 && whitelist.AsValueEnumerable().Any(static rule => SalvageEquipment.IsRule(rule))
+                && SalvageEquipment.GetRule(metadata, quality ?? SalvageEquipment.ReadQuality(metadata, item, onGround: true)) is { } salvageRule
+                && whitelist.Contains(salvageRule, StringComparer.OrdinalIgnoreCase))
+                return true;
 
             return (whitelist.Count == 0 || MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, whitelist))
                 && !MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(metadata, itemName, item, labelText, blacklist);

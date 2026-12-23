@@ -48,6 +48,12 @@ namespace ClickIt.UI.Debug
             DrawRect(draw, _areaService.XpBarBlockedRectangle, XpBarColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.XpBar));
             DrawRect(draw, _areaService.DelveBlockedRectangle, DelveColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.Delve));
             DrawRects(draw, _areaService.ButtonRectangles, ButtonsColor, "Button");
+            if (HostGame.IsPoE2)
+            {
+                var (detonator, undo, _) = _areaService.ExpeditionControls;
+                DrawRect(draw, detonator, ButtonsColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.Detonator));
+                DrawRect(draw, undo, ButtonsColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.DetonatorUndo));
+            }
 
             DrawRect(draw, _areaService.BuffsRectangle, BuffsColor, "Buffs");
             DrawRect(draw, _areaService.DebuffsRectangle, DebuffsColor, "Debuffs");

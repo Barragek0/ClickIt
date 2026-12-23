@@ -4,6 +4,8 @@ namespace ClickIt.Features.Click;
 internal sealed class ExpeditionBlastScouting
 {
     private const float LoadedRadius = 160f;
+    // Keep only framework values here so restoring a checkpoint cannot retain an unloaded plugin assembly.
+    internal const string CheckpointSlot = "ClickIt.PoE2.ExpeditionBlastScouting.v1";
     private readonly Lock _gate = new();
     private readonly HashSet<Vector2> _checked = [];
     private readonly Dictionary<Vector2, (long At, long Reseed)> _nearSince = [];
@@ -13,6 +15,7 @@ internal sealed class ExpeditionBlastScouting
     private PricingSnapshot? _market;
     private float _radius;
     private bool _sawValuable;
+    private string? _checkpointKey;
 
     internal void Observe(ExpeditionPriceOverlay.RouteSite site, ExpeditionPriceOverlay.SiteFrame frame)
     {
@@ -22,17 +25,6 @@ internal sealed class ExpeditionBlastScouting
 
     private void ObserveCore(ExpeditionPriceOverlay.RouteSite site, ExpeditionPriceOverlay.SiteFrame frame)
     {
-        if (_area != frame.Area || _detonator != site.Site.Grid || _preferences != frame.Preferences
-            || !ReferenceEquals(_market, frame.Market) || _radius != site.Range.Blast)
-        {
-            _checked.Clear();
-            _nearSince.Clear();
-            (_area, _detonator, _preferences, _market, _radius, _sawValuable) =
-                (frame.Area, site.Site.Grid, frame.Preferences, frame.Market, site.Range.Blast, false);
-        }
-        _checked.IntersectWith(site.Site.Placed);
-        foreach (Vector2 removed in _nearSince.Keys.Where(point => !site.Site.Placed.Contains(point)).ToArray())
-            _nearSince.Remove(removed);
         decimal? threshold = PriceCurrencyMath.GoodValueThreshold(frame.Preferences.ExpeditionGoodValue, frame.Preferences, frame.Market.Rates, true);
         if (!frame.AllTrackedRead || frame.RetainedReseed <= 0 || !threshold.HasValue || frame.Area != site.Remnants.Area
             || frame.Preferences != site.Remnants.Preferences || !ReferenceEquals(frame.Market, site.Remnants.Market))
@@ -40,6 +32,31 @@ internal sealed class ExpeditionBlastScouting
             _nearSince.Clear();
             return;
         }
+        if (_area != frame.Area || _detonator != site.Site.Grid || _preferences != frame.Preferences
+            || !ReferenceEquals(_market, frame.Market) || _radius != site.Range.Blast)
+        {
+            _checked.Clear();
+            _nearSince.Clear();
+            (_area, _detonator, _preferences, _market, _radius, _sawValuable) =
+                (frame.Area, site.Site.Grid, frame.Preferences, frame.Market, site.Range.Blast, false);
+            _checkpointKey = site.AreaHash > 0 && site.DataAddress > 0
+                ? FormattableString.Invariant($"{site.AreaHash}:{site.DataAddress}:{_detonator.X}:{_detonator.Y}:{_radius:R}:{threshold.Value}:{frame.Market.Market.Provider}:{frame.Market.FetchedAt.UtcTicks}:{frame.Market.Market.League}")
+                : null;
+            if (_checkpointKey != null
+                && AppDomain.CurrentDomain.GetData(CheckpointSlot) is ValueTuple<string, Vector2[], Vector2[], Vector2[], bool> saved
+                && saved.Item1 == _checkpointKey && saved.Item2.SequenceEqual(site.Sites)
+                && saved.Item3.SequenceEqual(site.Site.Placed.Take(saved.Item3.Length)))
+            {
+                _checked.UnionWith(saved.Item4);
+                _sawValuable = saved.Item5;
+            }
+        }
+        int previousCount = _checked.Count;
+        bool sawValuable = _sawValuable;
+        _checked.IntersectWith(site.Site.Placed);
+        bool changed = _checked.Count != previousCount;
+        foreach (Vector2 removed in _nearSince.Keys.Where(point => !site.Site.Placed.Contains(point)).ToArray())
+            _nearSince.Remove(removed);
         float radiusSquared = _radius * _radius;
         foreach (Vector2 point in site.Site.Placed)
         {
@@ -54,7 +71,7 @@ internal sealed class ExpeditionBlastScouting
                 unselected |= !remnant.HasSelection;
             }
             if (unselected)
-                _checked.Remove(point);
+                changed |= _checked.Remove(point);
             if (unselected || frame.Observer is not { } observer || !WithinLoadedRadius(point, observer, _radius))
             {
                 _nearSince.Remove(point);
@@ -63,8 +80,10 @@ internal sealed class ExpeditionBlastScouting
             if (!_nearSince.TryGetValue(point, out var since) || frame.At < since.At || frame.RetainedReseed < since.Reseed)
                 _nearSince[point] = (frame.At, frame.RetainedReseed);
             else if (frame.At > since.At)
-                _checked.Add(point);
+                changed |= _checked.Add(point);
         }
+        if (_checkpointKey != null && (changed || _sawValuable != sawValuable))
+            AppDomain.CurrentDomain.SetData(CheckpointSlot, (_checkpointKey, site.Sites.ToArray(), site.Site.Placed.ToArray(), _checked.ToArray(), _sawValuable));
     }
 
     internal static bool WithinLoadedRadius(Vector2 point, Vector2 observer, float blast)

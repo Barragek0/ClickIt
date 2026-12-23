@@ -114,7 +114,7 @@ namespace ClickIt.Features.Click.Runtime
 
             return DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsTargetable, out bool targetable) && targetable
                 && (!MechanicIds.IsDelveAzuriteShardPath(path) || MechanicClassifier.CanClickGroundAzurite(entity))
-                && (!MechanicIds.IsDelveRewardChestPath(path) || MechanicClassifier.IsUnopenedTargetableDelveChest(entity));
+                && (!MechanicIds.IsDelveRewardChestPath(path) || MechanicClassifier.IsUnopenedTargetableChest(entity));
         }
 
         // Continue pathfinding until the label is clickable in place; blight additionally requires the full label on screen.

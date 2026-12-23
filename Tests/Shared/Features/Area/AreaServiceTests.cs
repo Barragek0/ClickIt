@@ -70,6 +70,23 @@ namespace ClickIt.Tests.Features.Area
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ExpeditionControls_BlockGroundClicksAndPopupRegionsOnlyOnPoE2()
+        {
+            var service = new AreaService();
+            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot
+            {
+                FullScreenRectangle = new RectangleF(0, 0, 500, 500),
+                ExpeditionControls = (new RectangleF(50, 60, 80, 45), new RectangleF(130, 60, 20, 20), false)
+            });
+
+            service.PointIsInClickableArea(new Vector2(70, 70)).Should().Be(!HostGame.IsPoE2);
+            service.PointIsInClickableArea(new Vector2(140, 70)).Should().Be(!HostGame.IsPoE2);
+            service.IsClientRectangleClickable(null, new RectangleF(135, 65, 30, 30)).Should().Be(!HostGame.IsPoE2);
+            service.PointIsInClickableArea(new Vector2(160, 70)).Should().BeTrue();
+        }
+
+        [TestMethod]
         public void PopupRegionRejectsObstructionBetweenClickableCorners()
         {
             var service = new AreaService();

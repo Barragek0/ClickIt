@@ -87,6 +87,17 @@ namespace ClickIt.UI.Settings
             }
         }
 
+        internal static (NumericsVector2 Min, float Right) GetInsetTransferRowBounds()
+        {
+            // A clipped column still has layout coordinates after it is selected.
+            var style = ImGui.GetStyle();
+            ImGui.TableSetColumnIndex(0);
+            NumericsVector2 min = ImGui.GetCursorScreenPos() + new NumericsVector2(style.IndentSpacing, 0f) - style.CellPadding;
+            ImGui.TableSetColumnIndex(1);
+            float right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X - style.IndentSpacing + style.CellPadding.X;
+            return (min, right);
+        }
+
         internal static bool DrawTransferListRow(string listId, string key, string displayText, bool moveToPrimaryList, Vector4 textColor, string? tooltip = null, float rightInset = 0f)
         {
             const float arrowWidth = 28f;

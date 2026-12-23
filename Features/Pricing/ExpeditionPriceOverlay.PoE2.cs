@@ -55,7 +55,13 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
             return new(blast, reach);
         }
     }
-    internal sealed record RouteSite(SiteFrame Remnants, Detonator Site, WireGrid Wire, ExpeditionWireRouter.Terrain Terrain, long DataAddress, RouteRange Range, ImmutableArray<Vector2> Sites);
+    internal sealed record RouteSite(SiteFrame Remnants, Detonator Site, WireGrid Wire, ExpeditionWireRouter.Terrain Terrain,
+        long DataAddress, RouteRange Range, ImmutableArray<Vector2> Sites, ImmutableArray<SystemDrawingRectangle> PlacementVolumes = default,
+        long AreaHash = 0)
+    {
+        internal bool IsOutsidePlacementVolumes(Vector2 point)
+            => PlacementVolumes.IsDefaultOrEmpty || !PlacementVolumes.Any(zone => zone.Contains((int)point.X, (int)point.Y));
+    }
     internal sealed record WireGrid(int Width, int Height, int OriginX, int OriginY, ImmutableArray<byte> Cells)
     {
         internal static WireGrid? Create(int width, int height, int originX, int originY, byte[]? cells)
@@ -84,6 +90,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
     private readonly Lock _siteGate = new();
     private sealed record DetonatedSites(int Area, ImmutableDictionary<Vector2, ImmutableArray<Vector2>> Sites);
     private DetonatedSites? _detonated;
+    private ((int Area, long Data, Vector2 Grid, int Width, int Height, int X, int Y) Key, ImmutableArray<SystemDrawingRectangle> Zones) _placementVolumes;
     private readonly ExpeditionRemnantOfferReader _remnants = new();
     private readonly List<(Row Row, RectangleF Rect, int Index)> _visible = [];
 
@@ -93,17 +100,23 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
     public TimingChannel? RefreshTimingChannel => null;
     public ProcessingSection ProcessingSection => ProcessingSection.GroundPrices;
 
-    public bool IsEnabled(ClickItSettings settings) => settings.Pricing.ExpeditionShowPriceOverlay;
+    public bool IsEnabled(ClickItSettings settings)
+        => settings.Pricing.ExpeditionShowPriceOverlay
+            && (settings.ExpeditionPriceInWindow.Value || settings.ExpeditionPriceOnMinimap.Value || settings.ExpeditionPriceOnRemnants.Value);
 
     internal static bool ShouldReadWindowPrices(ClickItSettings settings)
-        => settings.Pricing.ExpeditionShowPriceOverlay
+        => settings.Pricing.ExpeditionShowPriceOverlay && settings.ExpeditionPriceInWindow.Value
             || settings.ClickExpeditionRemnants.Value && settings.ClickExpeditionMostValuableRemnantOption.Value;
 
     public void Refresh(OverlayRefreshContext ctx)
     {
         PricingPreferences preferences = ctx.Settings.Pricing;
-        bool readGround = preferences.ExpeditionShowPriceOverlay || ctx.Settings.ClickExpeditionRemnants.Value;
-        if (!readGround && !preferences.ExpeditionPlanValuableRoute)
+        bool readGround = preferences.ExpeditionShowPriceOverlay && ctx.Settings.ExpeditionPriceOnRemnants.Value
+            || ctx.Settings.ClickExpeditionRemnants.Value;
+        bool readSite = preferences.ExpeditionPlanValuableRoute
+            || preferences.ExpeditionShowPriceOverlay && ctx.Settings.ExpeditionPriceOnMinimap.Value;
+        bool readWindow = ShouldReadWindowPrices(ctx.Settings);
+        if (!readGround && !readSite && !readWindow)
         {
             _frame.Replace(null!);
             _ground.Replace(null!);
@@ -128,9 +141,12 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
             RefreshRemnants(ctx, preferences, market);
         else
             _ground.Replace(null!);
-        RefreshSiteRemnants(ctx, preferences, market);
+        if (readSite)
+            RefreshSiteRemnants(ctx, preferences, market);
+        else
+            _site.Replace(null!);
 
-        if (!ShouldReadWindowPrices(ctx.Settings))
+        if (!readWindow)
         {
             _frame.Replace(null!);
             return;
@@ -435,6 +451,9 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                 return null;
             long dataAddress = data.Address;
             ExpeditionWireRouter.Terrain? terrain = ExpeditionWireRouter.Terrain.Create(data.RawPathfindingData);
+            var volumeKey = (frame.Area, dataAddress, site.Grid, wire.Width, wire.Height, wire.OriginX, wire.OriginY);
+            if (_placementVolumes.Key != volumeKey || _placementVolumes.Zones.IsDefault)
+                _placementVolumes = (volumeKey, ExpeditionPlacementVolumes.Read(controller, info.Address, wire));
             var live = controller.IngameState.IngameUi.ExpeditionDetonatorElement?.Info;
             if (terrain == null || controller.IngameState.Data?.Address != dataAddress
                 || !site.MatchesPlaced(live) || live.RemainingExplosiveCount != site.Remaining
@@ -442,7 +461,8 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                 || !ReadSites(live, site).SequenceEqual(sites)
                 || ReadRouteRange(controller, site.Remaining + count) != range || !ReferenceEquals(CaptureSite(settings), frame))
                 return null;
-            return new(frame, site, wire, terrain, dataAddress, range, sites);
+            AreaUiSnapshotReader.TryReadCurrentAreaHash(controller, out long areaHash);
+            return new(frame, site, wire, terrain, dataAddress, range, sites, _placementVolumes.Zones, areaHash);
         }
         catch { return null; }
     }
@@ -459,8 +479,8 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
         var targets = capture.Remnants.Remnants.Where(remnant => remnant.Offer.HasValue && BelongsToSite(remnant.Grid, capture.Site.Grid, capture.Sites))
             .Select(remnant => new ExpeditionValuableRoutePlanner.Target(remnant.EntityId, remnant.Grid, remnant.Offer!.Value.Price)).ToArray();
         ExpeditionWireRouter router = new(capture.Wire, capture.Terrain);
-        bool CanPlace(Vector2 point) => capture.Terrain.Clear((int)point.X, (int)point.Y)
-            && capture.Wire.MaskAt((int)point.X, (int)point.Y) is > 0;
+        bool CanPlace(Vector2 point) => capture.IsOutsidePlacementVolumes(point)
+            && capture.Terrain.Clear((int)point.X, (int)point.Y) && capture.Wire.MaskAt((int)point.X, (int)point.Y) is > 0;
         return ExpeditionValuableRoutePlanner.Find(capture.Site.Grid, capture.Site.Placed, targets, threshold.Value,
             capture.Range.Blast, capture.Range.Reach, capture.Site.Remaining, CanPlace,
             (from, to) => router.CanReach(from, to, capture.Range.Reach), cancellation);
@@ -662,9 +682,11 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
     {
         if (!ctx.Settings.Pricing.ExpeditionShowPriceOverlay)
             return;
-        DrawRemnants(ctx);
-        DrawMapRemnants(ctx);
-        if (CaptureWindow(ctx.Settings) is not { } frame)
+        if (ctx.Settings.ExpeditionPriceOnRemnants.Value)
+            DrawRemnants(ctx);
+        if (ctx.Settings.ExpeditionPriceOnMinimap.Value)
+            DrawMapRemnants(ctx);
+        if (!ctx.Settings.ExpeditionPriceInWindow.Value || CaptureWindow(ctx.Settings) is not { } frame)
             return;
         try
         {

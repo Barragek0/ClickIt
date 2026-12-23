@@ -160,13 +160,7 @@ namespace ClickIt.Features.Click
         }
 
         internal void StopKeyboardMovement()
-        {
-            _offscreenPathing?.StopKeyboardMovement();
-#if CLICKIT_POE2
-            if (_expeditionAimSample != 0 && !Keyboard.IsHotkeyDown(_settings.ClickLabelKey, Keyboard.IsKeyDown))
-                _expeditionAimSample = 0;
-#endif
-        }
+            => _offscreenPathing?.StopKeyboardMovement();
 
         internal void CancelOffscreenPathingState()
         {

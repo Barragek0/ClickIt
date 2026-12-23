@@ -53,7 +53,8 @@ namespace ClickIt.Features.Click
             () => _gameController.Game?.IngameState?.IngameUi?.ItemsOnGroundLabels,
             () => _gameController.Game?.IngameState?.IngameUi?.ItemsOnGroundLabelsVisible);
 
-        private VisibleLabelSnapshotProvider VisibleLabelSnapshots => field ??= new(_cachedLabels, _getVisibleLabels);
+        private VisibleLabelSnapshotProvider VisibleLabelSnapshots => field ??= new(_cachedLabels, _getVisibleLabels,
+            () => _gameController.Game?.IngameState?.IngameUi?.ItemsOnGroundLabels);
 
         private PathfindingLabelSuppressionEvaluator PathfindingLabelSuppression => field ??= new(new PathfindingLabelSuppressionEvaluatorDependencies(
             _settings,

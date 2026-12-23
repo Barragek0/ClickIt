@@ -16,39 +16,41 @@ internal sealed class ExpeditionRouteOverlay(ExpeditionPriceOverlay prices) : IO
     public bool UsesRefreshLabels => false;
     public TimingChannel? RefreshTimingChannel => null;
     public ProcessingSection ProcessingSection => ProcessingSection.GroundPrices;
-    public bool IsEnabled(ClickItSettings settings) => settings.Pricing.ExpeditionPlanValuableRoute;
+    public bool IsEnabled(ClickItSettings settings)
+        => settings.Pricing.ExpeditionPlanValuableRoute && settings.ExpeditionShowExplosiveOverlay.Value
+            && (settings.ExpeditionExplosivesInWorld.Value || settings.ExpeditionExplosivesOnMinimap.Value);
 
     internal ExpeditionPriceOverlay.RouteSite? PublishedSite => _frame.Current?.Site;
 
     internal ExpeditionPriceOverlay.RouteSite? CaptureSite(ClickItSettings settings, GameController controller)
     {
         Frame? frame = _frame.Current;
-        return IsEnabled(settings) && frame != null && prices.IsRouteSiteCurrent(frame.Site, settings, controller) ? frame.Site : null;
+        return settings.Pricing.ExpeditionPlanValuableRoute && frame != null && prices.IsRouteSiteCurrent(frame.Site, settings, controller) ? frame.Site : null;
     }
 
     internal ExpeditionPriceOverlay.RouteSite? CaptureCompletedSite(ClickItSettings settings, GameController controller)
     {
         Frame? frame = _frame.Current;
-        return IsEnabled(settings) && frame is { Points.Length: 0 }
+        return settings.Pricing.ExpeditionPlanValuableRoute && frame is { Points.Length: 0 }
             && prices.IsRouteSiteCurrent(frame.Site, settings, controller) && ReferenceEquals(frame, _frame.Current) ? frame.Site : null;
     }
 
     internal bool IsPublishedSite(ExpeditionPriceOverlay.RouteSite site, ClickItSettings settings)
-        => Volatile.Read(ref _publishedCurrent) != 0 && IsEnabled(settings) && _frame.Current is { } frame && ReferenceEquals(frame.Site, site)
+        => Volatile.Read(ref _publishedCurrent) != 0 && settings.Pricing.ExpeditionPlanValuableRoute && _frame.Current is { } frame && ReferenceEquals(frame.Site, site)
             && site.Remnants.Area == EntityEventHub.Instance.AreaRevision && site.Remnants.Preferences == settings.Pricing
             && !prices.IsDetonatedSite(site.Remnants.Area, site.Site.Grid);
 
     internal (ExpeditionPriceOverlay.RouteSite Site, Vector2 Grid, Camera Camera)? CaptureNext(ClickItSettings settings, GameController controller)
     {
         Frame? frame = _frame.Current;
-        return IsEnabled(settings) && frame is { Points.Length: > 0 } && prices.IsRouteSiteCurrent(frame.Site, settings, controller)
+        return settings.Pricing.ExpeditionPlanValuableRoute && frame is { Points.Length: > 0 } && prices.IsRouteSiteCurrent(frame.Site, settings, controller)
             && ReferenceEquals(frame, _frame.Current) ? (frame.Site, frame.Points[0], frame.Camera) : null;
     }
 
     internal bool IsPublishedNext(ExpeditionPriceOverlay.RouteSite site, Vector2 grid, ClickItSettings settings)
     {
         Frame? frame = _frame.Current;
-        return Volatile.Read(ref _publishedCurrent) != 0 && IsEnabled(settings) && frame is { Points.Length: > 0 } && ReferenceEquals(frame.Site, site)
+        return Volatile.Read(ref _publishedCurrent) != 0 && settings.Pricing.ExpeditionPlanValuableRoute && frame is { Points.Length: > 0 } && ReferenceEquals(frame.Site, site)
             && frame.Points[0] == grid && site.Remnants.Area == EntityEventHub.Instance.AreaRevision
             && site.Remnants.Preferences == settings.Pricing && !prices.IsDetonatedSite(site.Remnants.Area, site.Site.Grid);
     }
@@ -56,7 +58,8 @@ internal sealed class ExpeditionRouteOverlay(ExpeditionPriceOverlay prices) : IO
     public void Refresh(OverlayRefreshContext ctx)
     {
         GameController? controller = ctx.GameController;
-        bool enabled = IsEnabled(ctx.Settings) && controller != null;
+        bool planRoute = ctx.Settings.Pricing.ExpeditionPlanValuableRoute;
+        bool enabled = planRoute && controller != null;
         bool current = enabled && _site != null && prices.IsRouteSiteCurrent(_site, ctx.Settings, controller!);
         Frame? publishedFrame = _frame.Current;
         if (!current && enabled && _pending == null && publishedFrame != null
@@ -71,7 +74,7 @@ internal sealed class ExpeditionRouteOverlay(ExpeditionPriceOverlay prices) : IO
         if (!current)
         {
             Frame? frame = _frame.Current;
-            bool discard = !IsEnabled(ctx.Settings) || frame != null && prices.IsDetonatedSite(frame.Site.Remnants.Area, frame.Site.Site.Grid)
+            bool discard = !planRoute || frame != null && prices.IsDetonatedSite(frame.Site.Remnants.Area, frame.Site.Site.Grid)
                 || _site != null && (_site.Remnants.Area != EntityEventHub.Instance.AreaRevision
                 || _site.Remnants.Preferences != ctx.Settings.Pricing) || frame != null && (frame.Site.Remnants.Area != EntityEventHub.Instance.AreaRevision
                 || frame.Site.Remnants.Preferences != ctx.Settings.Pricing);
@@ -127,21 +130,29 @@ internal sealed class ExpeditionRouteOverlay(ExpeditionPriceOverlay prices) : IO
     public void Draw(OverlayRenderContext ctx)
     {
         Frame? frame = _frame.Current;
-        if (frame == null || ctx.GameController == null || frame.Site.Remnants.Area != EntityEventHub.Instance.AreaRevision
+        if (frame == null || !IsEnabled(ctx.Settings) || ctx.GameController == null || frame.Site.Remnants.Area != EntityEventHub.Instance.AreaRevision
             || frame.Site.Remnants.Preferences != ctx.Settings.Pricing || prices.IsDetonatedSite(frame.Site.Remnants.Area, frame.Site.Site.Grid))
             return;
-        float scale = 1f / PoeMapExtension.WorldToGridConversion;
+        bool drawWorld = ctx.Settings.ExpeditionExplosivesInWorld.Value;
+        bool drawMinimap = ctx.Settings.ExpeditionExplosivesOnMinimap.Value;
+        float radius = frame.Site.Range.DrawnBlast;
+        float worldRadius = radius / PoeMapExtension.WorldToGridConversion;
         Vector2 previous = frame.Site.Site.Placed.Length > 0 ? frame.Site.Site.Placed[^1] : frame.Site.Site.Grid;
         for (int i = 0; i < frame.Points.Length; i++)
         {
             Vector2 point = frame.Points[i];
-            NumericsVector3 world = frame.World[i];
             Color color = i == 0 ? Color.Lime : Color.Yellow;
-            ctx.DrawQueue.EnqueueLineInWorld(previous, point, 2, color);
-            ctx.DrawQueue.EnqueueCircleInWorld(world, frame.Site.Range.DrawnBlast * scale, color, 1, 32, false);
-            Vector2 screen = frame.Camera.WorldToScreen(world);
-            ctx.DrawQueue.EnqueueText(frame.Labels[i], screen + new Vector2(1, 1), Color.Black, 0, FontAlign.Center);
-            ctx.DrawQueue.EnqueueText(frame.Labels[i], screen, color, 0, FontAlign.Center);
+            if (drawMinimap)
+                ctx.DrawQueue.EnqueueMapRouteStep(previous, point, radius, color, frame.Labels[i]);
+            if (drawWorld)
+            {
+                NumericsVector3 world = frame.World[i];
+                ctx.DrawQueue.EnqueueLineInWorld(previous, point, 2, color);
+                ctx.DrawQueue.EnqueueCircleInWorld(world, worldRadius, color, 1, 32, false);
+                Vector2 screen = frame.Camera.WorldToScreen(world);
+                ctx.DrawQueue.EnqueueText(frame.Labels[i], screen + new Vector2(1, 1), Color.Black, 0, FontAlign.Center);
+                ctx.DrawQueue.EnqueueText(frame.Labels[i], screen, color, 0, FontAlign.Center);
+            }
             previous = point;
         }
     }
@@ -176,7 +187,8 @@ internal sealed class ExpeditionRouteOverlay(ExpeditionPriceOverlay prices) : IO
             if (skipped > 0 && skipped < frame.Points.Length && !ExpeditionPlacementPolicy.SameCell(placed[^1], frame.Points[skipped - 1]))
             {
                 ExpeditionWireRouter router = new(frame.Site.Wire, frame.Site.Terrain);
-                if (!router.CanReach(placed[^1], frame.Points[skipped], frame.Site.Range.Reach))
+                if (!router.CanReach(placed[^1], frame.Points[skipped], frame.Site.Range.Reach)
+                    || frame.Points.Skip(skipped).Any(point => !ExpeditionValuableRoutePlanner.Spaced(point, placed)))
                     skipped = -1;
             }
             if (skipped < 0)

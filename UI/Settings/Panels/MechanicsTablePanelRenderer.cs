@@ -101,6 +101,9 @@ namespace ClickIt.UI.Settings.Panels
             else if (GetSharedFilterRowId() == null)
                 _sharedLayoutAnchorRowId = null;
 
+            _basicChestOutlineMin = default;
+            _basicChestOutlineMax = default;
+            _basicChestSeparators.Clear();
             SettingsUiRenderHelpers.DrawDualTransferTable(
                 tableId: "MechanicsFilterLists",
                 leftHeader: "Click",
@@ -497,9 +500,6 @@ namespace ClickIt.UI.Settings.Panels
                 return;
             }
 
-            _basicChestOutlineMin = default;
-            _basicChestOutlineMax = default;
-            _basicChestSeparators.Clear();
             HashSet<MechanicsLayoutRow> row = [new MechanicsLayoutRow(rowId, false)];
             ImGui.TableNextRow();
             if (ImGui.TableSetColumnIndex(0))
@@ -538,14 +538,15 @@ namespace ClickIt.UI.Settings.Panels
             foreach (string section in _embeddedSettingsPanelRenderer.GetStrongboxSections())
             {
                 ImGui.TableNextRow();
-                if (ImGui.TableSetColumnIndex(0))
-                {
-                    if (!firstSection)
-                        _basicChestSeparators.Add(ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y);
-                    DrawBasicChestSectionHeader(section, false, firstSection);
-                }
+                if (firstSection)
+                    (_basicChestOutlineMin, _basicChestOutlineMax.X) = SettingsUiRenderHelpers.GetInsetTransferRowBounds();
+                bool drawLeftHeader = ImGui.TableSetColumnIndex(0);
+                if (!firstSection)
+                    _basicChestSeparators.Add(ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y);
+                if (drawLeftHeader)
+                    DrawBasicChestSectionHeader(section, false);
                 if (ImGui.TableSetColumnIndex(1))
-                    DrawBasicChestSectionHeader(section, true, firstSection);
+                    DrawBasicChestSectionHeader(section, true);
                 firstSection = false;
                 ImGui.TableNextRow();
                 if (ImGui.TableSetColumnIndex(0))
@@ -558,15 +559,12 @@ namespace ClickIt.UI.Settings.Panels
                     _embeddedSettingsPanelRenderer.DrawStrongboxSection(section, true);
             }
             ImGui.TableNextRow();
-            if (ImGui.TableSetColumnIndex(0))
-                _basicChestOutlineMax.Y = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y;
+            ImGui.TableSetColumnIndex(0);
+            _basicChestOutlineMax.Y = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y;
         }
 
         private void DrawMechanicActionTable(string groupId)
         {
-            _basicChestOutlineMin = default;
-            _basicChestOutlineMax = default;
-            _basicChestSeparators.Clear();
             IReadOnlyList<MechanicToggleTableEntry> entries = GetVisibleEntries();
             var group = MechanicToggleGroups.AsValueEnumerable().First(entry => entry.Id == groupId);
             List<MechanicToggleTableEntry> groupEntries = CollectMechanicGroupEntries(entries, groupId);
@@ -606,25 +604,24 @@ namespace ClickIt.UI.Settings.Panels
                 (MechanicToggleTableEntry[] click, MechanicToggleTableEntry[] dontClick) = SplitChestSectionEntries(section.Entries);
                 var child = GetDependentAction(_settings, groupId, section.Entries);
                 bool childEnabled = child?.Node.Value == true;
+                ImGui.TableNextRow();
+                if (firstSection)
+                    (_basicChestOutlineMin, _basicChestOutlineMax.X) = SettingsUiRenderHelpers.GetInsetTransferRowBounds();
                 if (section.Name.Length > 0)
                 {
-                    ImGui.TableNextRow();
-                    if (ImGui.TableSetColumnIndex(0))
-                    {
-                        if (!firstSection)
-                            _basicChestSeparators.Add(ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y);
-                        DrawBasicChestSectionHeader(section.Name, false, firstSection);
-                    }
+                    bool drawLeftHeader = ImGui.TableSetColumnIndex(0);
+                    if (!firstSection)
+                        _basicChestSeparators.Add(ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y);
+                    if (drawLeftHeader)
+                        DrawBasicChestSectionHeader(section.Name, false);
                     if (ImGui.TableSetColumnIndex(1))
-                        DrawBasicChestSectionHeader(section.Name, true, firstSection);
+                        DrawBasicChestSectionHeader(section.Name, true);
+                    ImGui.TableNextRow();
                 }
 
-                ImGui.TableNextRow();
                 if (ImGui.TableSetColumnIndex(0))
                 {
                     ImGui.Indent();
-                    if (firstSection && section.Name.Length == 0)
-                        _basicChestOutlineMin = ImGui.GetCursorScreenPos() - ImGui.GetStyle().CellPadding;
                     DrawActionTransferColumn(groupId, click, false);
                     DrawDependentAction(groupId, child, childEnabled, false);
                     if (groupId == "heist")
@@ -635,9 +632,6 @@ namespace ClickIt.UI.Settings.Panels
                 }
                 if (ImGui.TableSetColumnIndex(1))
                 {
-                    if (firstSection && section.Name.Length == 0)
-                        _basicChestOutlineMax.X = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X
-                            - ImGui.GetStyle().IndentSpacing + ImGui.GetStyle().CellPadding.X;
                     DrawActionTransferColumn(groupId, dontClick, true);
                     DrawDependentAction(groupId, child, childEnabled, true);
                 }
@@ -655,9 +649,9 @@ namespace ClickIt.UI.Settings.Panels
                 int selected = _settings.SimulacrumEscalationChoice.Value;
                 ImGui.TableNextRow();
                 if (ImGui.TableSetColumnIndex(0))
-                    DrawBasicChestSectionHeader("Escalation Choice", false, false);
+                    DrawBasicChestSectionHeader("Escalation Choice", false);
                 if (ImGui.TableSetColumnIndex(1))
-                    DrawBasicChestSectionHeader("Escalation Choice", true, false);
+                    DrawBasicChestSectionHeader("Escalation Choice", true);
                 for (int i = 0; i < choices.Length; i++)
                 {
                     int choice = i + 1;
@@ -679,9 +673,10 @@ namespace ClickIt.UI.Settings.Panels
             }
 
             ImGui.TableNextRow();
-            if (ImGui.TableSetColumnIndex(0))
+            bool drawSettings = ImGui.TableSetColumnIndex(0);
+            _basicChestOutlineMax.Y = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y;
+            if (drawSettings)
             {
-                _basicChestOutlineMax.Y = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().CellPadding.Y;
                 ImGui.Indent();
                 _embeddedSettingsPanelRenderer.DrawMechanicGroupExtraSettings(groupId);
                 if (HostGame.IsPoE2 && groupId == "expedition")
@@ -689,6 +684,17 @@ namespace ClickIt.UI.Settings.Panels
                     bool showPrices = _settings.Pricing.ExpeditionShowPriceOverlay;
                     if (ImGui.Checkbox("Show Price Overlay##Expedition", ref showPrices))
                         _settings.Pricing = _settings.Pricing with { ExpeditionShowPriceOverlay = showPrices };
+                    if (showPrices)
+                    {
+                        ImGui.Indent();
+                        SettingsUiRenderHelpers.DrawToggleNodeControl("Expedition UI##ExpeditionPrice", _settings.ExpeditionPriceInWindow,
+                            "Show prices beside reward rows and outline the highest-priced row in the Expedition window.");
+                        SettingsUiRenderHelpers.DrawToggleNodeControl("Minimap##ExpeditionPrice", _settings.ExpeditionPriceOnMinimap,
+                            "Show the best reward's price below each remnant icon on the minimap and full map.");
+                        SettingsUiRenderHelpers.DrawToggleNodeControl("Remnants##ExpeditionPrice", _settings.ExpeditionPriceOnRemnants,
+                            "Show the best reward and its price beneath each remnant in the world.");
+                        ImGui.Unindent();
+                    }
                     bool planRoute = _settings.Pricing.ExpeditionPlanValuableRoute;
                     if (showPrices || planRoute)
                     {
@@ -702,10 +708,21 @@ namespace ClickIt.UI.Settings.Panels
                     }
                     if (ImGui.Checkbox("Plan Route through Valuable Remnants##Expedition", ref planRoute))
                         _settings.Pricing = _settings.Pricing with { ExpeditionPlanValuableRoute = planRoute };
-                    SettingsUiRenderHelpers.DrawInlineTooltip("Show a proposed route through discovered remnants meeting Good Remnant Value. Explore the site to reveal more remnants before placing explosives.");
+                    SettingsUiRenderHelpers.DrawInlineTooltip("Show a proposed route through discovered remnants meeting Good Remnant Value.\n\nThis route prioritises a path through the most valuable remnants, aiming for the highest total value while minimizing travel distance.");
                     if (planRoute)
                     {
                         ImGui.Indent();
+                        SettingsUiRenderHelpers.DrawToggleNodeControl("Show Explosive Overlay##Expedition", _settings.ExpeditionShowExplosiveOverlay,
+                            "Show planned explosive placements on the selected surfaces.");
+                        if (_settings.ExpeditionShowExplosiveOverlay.Value)
+                        {
+                            ImGui.Indent();
+                            SettingsUiRenderHelpers.DrawToggleNodeControl("World##ExpeditionExplosives", _settings.ExpeditionExplosivesInWorld,
+                                "Show the planned explosive circles, connecting lines, and placement numbers in the world.");
+                            SettingsUiRenderHelpers.DrawToggleNodeControl("Minimap##ExpeditionExplosives", _settings.ExpeditionExplosivesOnMinimap,
+                                "Show the planned explosive circles, connecting lines, and placement numbers on the minimap and full map.");
+                            ImGui.Unindent();
+                        }
                         SettingsUiRenderHelpers.DrawToggleNodeControl("Pathfind to Remnants##Expedition", _settings.ClickExpeditionPathfindToRemnants,
                             "While holding the click key, walk to valuable remnants covered by placed explosives when they cannot be reached directly.");
                         SettingsUiRenderHelpers.DrawToggleNodeControl("Place Explosives##Expedition", _settings.ClickExpeditionPlaceExplosives,
@@ -792,7 +809,7 @@ namespace ClickIt.UI.Settings.Panels
             ImGui.Spacing();
         }
 
-        private void DrawBasicChestSectionHeader(string name, bool rightColumn, bool firstSection)
+        private static void DrawBasicChestSectionHeader(string name, bool rightColumn)
         {
             float inset = ImGui.GetStyle().IndentSpacing;
             if (!rightColumn)
@@ -804,13 +821,6 @@ namespace ClickIt.UI.Settings.Panels
             NumericsVector2 end = new(position.X + ImGui.GetContentRegionAvail().X - (rightColumn ? inset : 0f) + padding.X,
                 position.Y + ImGui.GetTextLineHeight() + padding.Y);
             ImGui.GetWindowDrawList().AddRectFilled(start, end, ImGui.GetColorU32(new Vector4(0.17f, 0.17f, 0.17f, 1f)));
-            if (firstSection)
-            {
-                if (rightColumn)
-                    _basicChestOutlineMax.X = end.X;
-                else
-                    _basicChestOutlineMin = start;
-            }
             if (!rightColumn)
             {
                 ImGui.TextUnformatted(name);

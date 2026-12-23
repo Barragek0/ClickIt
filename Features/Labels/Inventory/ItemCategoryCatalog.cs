@@ -75,6 +75,7 @@ namespace ClickIt.Features.Labels.Inventory
             new("jewels", "Jewels", ["Items/Jewels/"], ItemListKind.Blacklist, ["Crimson Jewel", "Murderous Eye Jewel", "Large Cluster Jewel"], PoE2ExampleItems: ["Ruby", "Time-Lost Sapphire"]),
 
             new("flasks", "Flasks", ["Items/Flasks/"], ItemListKind.Blacklist, ["Divine Life Flask", "Granite Flask"], PoE2MetadataIdentifiers: ["Items/Flasks/FourFlaskLife", "Items/Flasks/FourFlaskMana"], PoE2ExampleItems: ["Lesser Life Flask", "Lesser Mana Flask"]),
+            new(SalvageEquipment.CategoryId, "Salvageable Equipment", SalvageEquipment.Rules, ItemListKind.Blacklist, [], Game.PoE2),
             new("tinctures", "Tinctures", ["Items/Tinctures/"], ItemListKind.Blacklist, ["Prismatic Tincture", "Ironwood Tincture"], Game.PoE1),
 
             new("maps", "Maps", ["Items/Maps/"], ItemListKind.Whitelist, ["Map (Tier 1)", "Map (Tier 16)"], Game.PoE1),
