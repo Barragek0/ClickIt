@@ -104,7 +104,7 @@ namespace ClickIt.UI.Settings.Panels
             }
             else
             {
-                DrawContingencyPlanSettings();
+                DrawMonsterSkillSettings(whispers: false);
                 DrawHolyflameLinkSettings();
             }
 
@@ -123,6 +123,8 @@ namespace ClickIt.UI.Settings.Panels
 
             if (!HostGame.IsPoE2)
                 DrawVaalMoltenShellSettings();
+            else
+                DrawMonsterSkillSettings(whispers: true);
 
             ImGui.TreePop();
         }
@@ -225,22 +227,30 @@ namespace ClickIt.UI.Settings.Panels
             }
         }
 
-        private void DrawContingencyPlanSettings()
+        private void DrawMonsterSkillSettings(bool whispers)
         {
-            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.3f, 1.0f, 0.3f, 1.0f));
-            bool open = ImGui.TreeNodeEx("Contingency Plan##ControlsContingencyPlan", ImGuiTreeNodeFlags.DefaultOpen);
+            string name = whispers ? "Whispers of the Damned" : "Contingency Plan";
+            string id = whispers ? "Whispers" : "Contingency";
+            ImGui.PushStyleColor(ImGuiCol.Text, whispers ? new Vector4(0.82f, 0.67f, 1f, 1f) : new Vector4(0.3f, 1f, 0.3f, 1f));
+            bool open = ImGui.TreeNodeEx(whispers ? "Whispers of the Damned##ControlsWhispers" : "Contingency Plan##ControlsContingencyPlan",
+                ImGuiTreeNodeFlags.DefaultOpen);
             ImGui.PopStyleColor();
-            SettingsUiRenderHelpers.DrawInlineTooltip("Automatically uses Contingency Plan when any enabled monster condition is met. The skill must be assigned to a supported keyboard binding and ready to use.");
+            SettingsUiRenderHelpers.DrawInlineTooltip($"Automatically uses {name} when any enabled monster condition is met. The skill must be assigned to a supported keyboard binding and ready to use.");
             if (!open)
                 return;
 
-            SettingsUiRenderHelpers.DrawToggleNodeControl("Enable##ContingencyPlanEnabled", _settings.ContingencyPlanEnabled, "If no monster conditions are enabled, Contingency Plan will not be used.");
+            SettingsUiRenderHelpers.DrawToggleNodeControl(whispers ? "Enable##WhispersEnabled" : "Enable##ContingencyPlanEnabled",
+                whispers ? _settings.WhispersOfTheDamned.Enabled : _settings.ContingencyPlanEnabled, $"If no monster conditions are enabled, {name} will not be used.");
+            if (whispers)
+                SettingsUiRenderHelpers.DrawToggleNodeControl("Only include monsters not already affected by Whispers of the Damned##WhispersUnaffected",
+                    _settings.WhispersOfTheDamned.OnlyUnaffectedMonsters, "Count only monsters that can be confirmed to be free of the Whispers of the Damned debuff.");
             float indent = ImGui.CalcTextSize("OR").X + 24f;
             ImGui.Indent(indent);
             NumericsVector2 start = ImGui.GetCursorScreenPos();
-            DrawMonsterRule("Contingency", "Magic", _settings.ContingencyPlanMagicEnabled, _settings.ContingencyPlanMagicCount, _settings.ContingencyPlanMagicDistance);
-            DrawMonsterRule("Contingency", "Rare", _settings.ContingencyPlanRareEnabled, _settings.ContingencyPlanRareCount, _settings.ContingencyPlanRareDistance);
-            DrawMonsterRule("Contingency", "Unique", _settings.ContingencyPlanUniqueEnabled, _settings.ContingencyPlanUniqueCount, _settings.ContingencyPlanUniqueDistance);
+            var (magic, rare, unique) = _settings.GetMonsterSkillRules(whispers);
+            DrawMonsterRule(id, "Magic", magic.Enabled, magic.Count, magic.Distance);
+            DrawMonsterRule(id, "Rare", rare.Enabled, rare.Count, rare.Distance);
+            DrawMonsterRule(id, "Unique", unique.Enabled, unique.Count, unique.Distance);
             SettingsUiRenderHelpers.DrawConditionBracket(start.X - 12f, start.Y, ImGui.GetItemRectMax().Y, "OR");
             ImGui.Unindent(indent);
             ImGui.TreePop();

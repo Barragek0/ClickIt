@@ -9,6 +9,36 @@ internal static class ExpeditionPlacementVolumes
     private const long CurrentVolumeDescriptorRva = 0x3A8025C, OriginalVolumeDescriptorRva = 0x3A711D0;
     private const ushort NoPlacementTag = 0x970C;
 
+    internal static int? ReadDetonatorQuarterTurns(Vector2 grid)
+    {
+        foreach (Entity entity in EntityEventHub.Instance.ExpeditionDetonators.Snapshot())
+        {
+            try
+            {
+                if (entity.IsValid && entity.GridPos == grid && entity.GetComponent<Positioned>() is { } positioned
+                    && float.IsFinite(positioned.Rotation))
+                    return (int)MathF.Round(positioned.Rotation % MathF.Tau / (MathF.PI / 2f)) & 3;
+            }
+            catch { }
+        }
+        return null;
+    }
+
+    internal static bool InsideDetonatorFootprint(Vector2 offset, int? quarterTurns)
+    {
+        // ExpeditionIcons measures the footprint in grid units relative to the detonator anchor.
+        static bool Inside(float x, float y) => x is >= -11.5f and <= 10.5f && y is >= -8.5f and <= 23.5f;
+        float x = offset.X, y = offset.Y;
+        return quarterTurns switch
+        {
+            0 => Inside(x, y),
+            1 => Inside(y, -x),
+            2 => Inside(-x, -y),
+            3 => Inside(-y, x),
+            _ => Inside(x, y) || Inside(y, -x) || Inside(-x, -y) || Inside(-y, x)
+        };
+    }
+
     internal static ImmutableArray<SystemDrawingRectangle> Read(GameController controller, long info, ExpeditionPriceOverlay.WireGrid wire)
     {
         try

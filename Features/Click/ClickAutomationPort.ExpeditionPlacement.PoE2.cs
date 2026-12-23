@@ -209,7 +209,7 @@ public sealed partial class ClickAutomationPort
                 return YieldExpeditionPlacement(next.Site.Site, active, Current);
             aimCell = ExpeditionPlacementPolicy.AimCell(next.Grid, _expeditionAimSample++, expected.Length > 0);
         }
-        while (!next.Site.IsOutsidePlacementVolumes(aimCell)
+        while (!next.Site.IsOutsidePlacementExclusions(aimCell)
             || !ExpeditionPlacementPolicy.MatchesLanding(next.Grid, aimCell, expected, blast)
             || !CanAimAt(screen = ProjectAim(aimCell)));
         RectangleF gameWindow = GameWindowRectResolver.Resolve(_gameController);
@@ -229,8 +229,8 @@ public sealed partial class ClickAutomationPort
                 failure = $"Placement indicator at {landing} does not cover the planned targets or reach the planned bridge.";
                 return false;
             }
-            if (!next.Site.IsOutsidePlacementVolumes(cell) || !ExpeditionValuableRoutePlanner.Spaced(cell, next.Site.Site.Placed))
-                failure = $"Landing {cell} is in a no-placement volume or too close to an existing explosive.";
+            if (!next.Site.IsOutsidePlacementExclusions(cell) || !ExpeditionValuableRoutePlanner.Spaced(cell, next.Site.Site.Placed))
+                failure = $"Landing {cell} is inside a placement exclusion or too close to an existing explosive.";
             else if (!IndicatorAllowsLanding(indicator))
                 failure = $"The game reports a blocked or unreadable indicator at {landing}."
                     + (next.Site.PlacementVolumes.IsDefault ? " The site's no-placement volumes could not be read." : "");

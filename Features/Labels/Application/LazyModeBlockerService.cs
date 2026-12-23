@@ -392,7 +392,8 @@ namespace ClickIt.Features.Labels.Application
 
         internal static NearbyMonsterCounts CountNearbyMonsters(
             IEnumerable<Entity?> entities,
-            NearbyMonsterRestrictionSettings restrictionSettings)
+            NearbyMonsterRestrictionSettings restrictionSettings,
+            Func<Entity, bool>? include = null)
         {
             NearbyMonsterCounts counts = default;
 
@@ -401,16 +402,10 @@ namespace ClickIt.Features.Labels.Application
                 if (entity == null)
                     continue;
 
-                CountNearbyMonster(
-                    new NearbyMonsterCandidate(
-                        entity.IsValid,
-                        entity.Type,
-                        entity.DistancePlayer,
-                        entity.Rarity,
-                        entity.IsAlive,
-                        entity.IsHostile),
-                    restrictionSettings,
-                    ref counts);
+                NearbyMonsterCandidate candidate = new(entity.IsValid, entity.Type, entity.DistancePlayer, entity.Rarity, entity.IsAlive, entity.IsHostile);
+                if (TryGetNearbyMonsterBucket(candidate, restrictionSettings, out NearbyMonsterThresholdBucket bucket)
+                    && include?.Invoke(entity) != false)
+                    CountNearbyMonster(bucket, ref counts);
             }
 
             return counts;
@@ -424,23 +419,15 @@ namespace ClickIt.Features.Labels.Application
 
             foreach (NearbyMonsterCandidate candidate in candidates)
             {
-                CountNearbyMonster(candidate, restrictionSettings, ref counts);
+                if (TryGetNearbyMonsterBucket(candidate, restrictionSettings, out NearbyMonsterThresholdBucket bucket))
+                    CountNearbyMonster(bucket, ref counts);
             }
 
             return counts;
         }
 
-        private static void CountNearbyMonster(
-            NearbyMonsterCandidate candidate,
-            NearbyMonsterRestrictionSettings restrictionSettings,
-            ref NearbyMonsterCounts counts)
+        private static void CountNearbyMonster(NearbyMonsterThresholdBucket bucket, ref NearbyMonsterCounts counts)
         {
-            if (!IsEligibleNearbyMonsterCandidate(candidate, restrictionSettings))
-                return;
-
-            if (!TryGetNearbyMonsterBucket(candidate, restrictionSettings, out NearbyMonsterThresholdBucket bucket))
-                return;
-
             switch (bucket)
             {
                 case NearbyMonsterThresholdBucket.Normal:
@@ -484,6 +471,11 @@ namespace ClickIt.Features.Labels.Application
             NearbyMonsterRestrictionSettings restrictionSettings,
             out NearbyMonsterThresholdBucket bucket)
         {
+            if (!IsEligibleNearbyMonsterCandidate(candidate, restrictionSettings))
+            {
+                bucket = NearbyMonsterThresholdBucket.None;
+                return false;
+            }
             float distancePlayer = candidate.DistancePlayer;
 
             switch (candidate.Rarity)

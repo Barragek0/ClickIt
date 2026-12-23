@@ -26,6 +26,10 @@ public sealed class MonsterDistancePreviewOverlayTests
         MonsterDistancePreviewOverlay.ResolveDistance(settings, "ContingencyMagic").Should().Be(21);
         MonsterDistancePreviewOverlay.ResolveDistance(settings, "ContingencyRare").Should().Be(32);
         MonsterDistancePreviewOverlay.ResolveDistance(settings, "ContingencyUnique").Should().Be(43);
+        MonsterDistancePreviewOverlay.ResolveDistance(settings, "WhispersMagic").Should().Be(50);
+        MonsterDistancePreviewOverlay.ResolveDistance(settings, "WhispersRare").Should().Be(70);
+        settings.WhispersOfTheDamned.Unique.Distance.Value = 61;
+        MonsterDistancePreviewOverlay.ResolveDistance(settings, "WhispersUnique").Should().Be(61);
         MonsterDistancePreviewOverlay.ResolveDistance(settings, "LazyNormal").Should().Be(55);
         MonsterDistancePreviewOverlay.ResolveDistance(settings, "LazyMagic").Should().Be(66);
         MonsterDistancePreviewOverlay.ResolveDistance(settings, "LazyRare").Should().Be(77);

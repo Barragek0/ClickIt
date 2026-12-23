@@ -15,24 +15,50 @@ public class ExpeditionValuableRoutePlannerTests
         var offer = new ExpeditionRemnantOfferPolicy.Offer("reward", "Test", 1, 3m);
         var remnant = new ExpeditionPriceOverlay.SiteRemnant(null!, 5, 6, new(106, 100), default, offer, false, true, "", Color.Green);
         var frame = new ExpeditionPriceOverlay.SiteFrame(1, 0, preferences, market, true, [remnant]);
-        var detonator = new ExpeditionPriceOverlay.Detonator(7, new(100, 100), 1, []);
+        var detonator = new ExpeditionPriceOverlay.Detonator(7, new(75, 100), 1, []);
         var wire = ExpeditionPriceOverlay.WireGrid.Create(20, 20, 0, 0, Enumerable.Repeat(byte.MaxValue, 400).ToArray())!;
         var terrain = ExpeditionWireRouter.Terrain.Create(Enumerable.Range(0, 200).Select(_ => Enumerable.Repeat(1, 200).ToArray()).ToArray())!;
         var site = new ExpeditionPriceOverlay.RouteSite(frame, detonator, wire, terrain, 8, new(10, 90),
-            [detonator.Grid], [new SystemDrawingRectangle(96, 90, 15, 21)]);
+            [detonator.Grid], [new SystemDrawingRectangle(96, 90, 15, 21)], DetonatorQuarterTurns: 0);
 
-        site.IsOutsidePlacementVolumes(new(96, 90)).Should().BeFalse();
-        site.IsOutsidePlacementVolumes(new(110, 110)).Should().BeFalse();
-        site.IsOutsidePlacementVolumes(new(111, 110)).Should().BeTrue();
-        site.IsOutsidePlacementVolumes(new(110, 111)).Should().BeTrue();
+        site.IsOutsidePlacementExclusions(new(96, 90)).Should().BeFalse();
+        site.IsOutsidePlacementExclusions(new(110, 110)).Should().BeFalse();
+        site.IsOutsidePlacementExclusions(new(111, 110)).Should().BeTrue();
+        site.IsOutsidePlacementExclusions(new(110, 111)).Should().BeTrue();
 
         var plan = ExpeditionPriceOverlay.PlanValuableRemnants(site, CancellationToken.None);
         plan.Should().NotBeNull();
         plan!.Covered.Should().ContainSingle().Which.Should().Be(6);
-        site.IsOutsidePlacementVolumes(plan.Placements.Should().ContainSingle().Which).Should().BeTrue();
+        site.IsOutsidePlacementExclusions(plan.Placements.Should().ContainSingle().Which).Should().BeTrue();
 
         var blocked = site with { PlacementVolumes = [new SystemDrawingRectangle(0, 0, 200, 200)] };
         ExpeditionPriceOverlay.PlanValuableRemnants(blocked, CancellationToken.None)!.Placements.Should().BeEmpty();
+
+        var nearby = site with
+        {
+            Site = detonator with { Grid = new(100, 100) },
+            Sites = [new(100, 100)],
+            PlacementVolumes = default
+        };
+        var nearPlan = ExpeditionPriceOverlay.PlanValuableRemnants(nearby, CancellationToken.None)!;
+        nearPlan.Covered.Should().Equal(6L);
+        nearby.IsOutsidePlacementExclusions(nearPlan.Placements.Should().ContainSingle().Which).Should().BeTrue();
+        nearby.IsOutsidePlacementExclusions(remnant.Grid).Should().BeFalse();
+    }
+
+    [DataTestMethod]
+    [DataRow(0, 0, 23)]
+    [DataRow(1, -23, 0)]
+    [DataRow(2, 0, -23)]
+    [DataRow(3, 23, 0)]
+    [TestCategory("Regression")]
+    public void DetonatorFootprintFollowsItsFacing(int quarterTurns, int x, int y)
+    {
+        var edge = new NumericsVector2(x, y);
+        ExpeditionPlacementVolumes.InsideDetonatorFootprint(edge, quarterTurns).Should().BeTrue();
+        ExpeditionPlacementVolumes.InsideDetonatorFootprint(edge * (24f / 23f), quarterTurns).Should().BeFalse();
+        ExpeditionPlacementVolumes.InsideDetonatorFootprint(new(8, 3), quarterTurns).Should().BeTrue();
+        ExpeditionPlacementVolumes.InsideDetonatorFootprint(edge, null).Should().BeTrue();
     }
 
     [TestMethod]

@@ -18,6 +18,7 @@ namespace ClickIt.Core.Runtime
         private VaalMoltenShellAutomationService? _vaalMoltenShellAutomationService;
         private CooldownSkillAutomationService? _cooldownSkillAutomationService;
         private ContingencyPlanAutomationService? _contingencyPlanAutomationService;
+        private ContingencyPlanAutomationService? _whispersOfTheDamnedAutomationService;
         private long _lastCanClickFailureLogTimestampMs;
 
         public PluginLoopHost(
@@ -523,7 +524,13 @@ namespace ClickIt.Core.Runtime
                 _state.Services.ContingencyPlanAutomationService = _contingencyPlanAutomationService;
                 PerformanceMonitor? monitor = _state.Services.PerformanceMonitor;
                 monitor?.StartCoroutineTiming(TimingChannel.SkillAutomation);
-                try { _flameLinkAutomationService.Update(); _contingencyPlanAutomationService.Update(); }
+                try
+                {
+                    _flameLinkAutomationService.Update();
+                    _contingencyPlanAutomationService.Update();
+                    if (_settings.WhispersOfTheDamned.Enabled.Value)
+                        (_whispersOfTheDamnedAutomationService ??= new(_settings, _gameController, inputHandler, whispers: true)).Update();
+                }
                 finally { monitor?.StopCoroutineTiming(TimingChannel.SkillAutomation); }
                 yield break;
             }

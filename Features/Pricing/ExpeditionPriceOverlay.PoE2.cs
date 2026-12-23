@@ -57,10 +57,11 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
     }
     internal sealed record RouteSite(SiteFrame Remnants, Detonator Site, WireGrid Wire, ExpeditionWireRouter.Terrain Terrain,
         long DataAddress, RouteRange Range, ImmutableArray<Vector2> Sites, ImmutableArray<SystemDrawingRectangle> PlacementVolumes = default,
-        long AreaHash = 0)
+        long AreaHash = 0, int? DetonatorQuarterTurns = null)
     {
-        internal bool IsOutsidePlacementVolumes(Vector2 point)
-            => PlacementVolumes.IsDefaultOrEmpty || !PlacementVolumes.Any(zone => zone.Contains((int)point.X, (int)point.Y));
+        internal bool IsOutsidePlacementExclusions(Vector2 point)
+            => !ExpeditionPlacementVolumes.InsideDetonatorFootprint(point - Site.Grid, DetonatorQuarterTurns)
+                && (PlacementVolumes.IsDefaultOrEmpty || !PlacementVolumes.Any(zone => zone.Contains((int)point.X, (int)point.Y)));
     }
     internal sealed record WireGrid(int Width, int Height, int OriginX, int OriginY, ImmutableArray<byte> Cells)
     {
@@ -462,7 +463,8 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                 || ReadRouteRange(controller, site.Remaining + count) != range || !ReferenceEquals(CaptureSite(settings), frame))
                 return null;
             AreaUiSnapshotReader.TryReadCurrentAreaHash(controller, out long areaHash);
-            return new(frame, site, wire, terrain, dataAddress, range, sites, _placementVolumes.Zones, areaHash);
+            return new(frame, site, wire, terrain, dataAddress, range, sites, _placementVolumes.Zones, areaHash,
+                ExpeditionPlacementVolumes.ReadDetonatorQuarterTurns(site.Grid));
         }
         catch { return null; }
     }
@@ -479,7 +481,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
         var targets = capture.Remnants.Remnants.Where(remnant => remnant.Offer.HasValue && BelongsToSite(remnant.Grid, capture.Site.Grid, capture.Sites))
             .Select(remnant => new ExpeditionValuableRoutePlanner.Target(remnant.EntityId, remnant.Grid, remnant.Offer!.Value.Price)).ToArray();
         ExpeditionWireRouter router = new(capture.Wire, capture.Terrain);
-        bool CanPlace(Vector2 point) => capture.IsOutsidePlacementVolumes(point)
+        bool CanPlace(Vector2 point) => capture.IsOutsidePlacementExclusions(point)
             && capture.Terrain.Clear((int)point.X, (int)point.Y) && capture.Wire.MaskAt((int)point.X, (int)point.Y) is > 0;
         return ExpeditionValuableRoutePlanner.Find(capture.Site.Grid, capture.Site.Placed, targets, threshold.Value,
             capture.Range.Blast, capture.Range.Reach, capture.Site.Remaining, CanPlace,

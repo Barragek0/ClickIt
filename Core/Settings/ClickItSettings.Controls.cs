@@ -186,6 +186,17 @@ namespace ClickIt
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public RangeNode<int> ContingencyPlanUniqueDistance { get; set; } = new RangeNode<int>(90, 1, 99);
 
+        [SettingsBackendOnly]
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public WhispersOfTheDamnedSettings WhispersOfTheDamned { get; set; } = new();
+
+        internal (MonsterSkillRule Magic, MonsterSkillRule Rare, MonsterSkillRule Unique) GetMonsterSkillRules(bool whispers)
+            => whispers
+                ? (WhispersOfTheDamned.Magic, WhispersOfTheDamned.Rare, WhispersOfTheDamned.Unique)
+                : (new(ContingencyPlanMagicEnabled, ContingencyPlanMagicCount, ContingencyPlanMagicDistance),
+                    new(ContingencyPlanRareEnabled, ContingencyPlanRareCount, ContingencyPlanRareDistance),
+                    new(ContingencyPlanUniqueEnabled, ContingencyPlanUniqueCount, ContingencyPlanUniqueDistance));
+
         [IgnoreMenu]
         public ToggleNode VaalMoltenShellAlways { get; set; } = new ToggleNode(false);
 
@@ -309,5 +320,16 @@ namespace ClickIt
         [IgnoreMenu]
         [JsonIgnore]
         public CustomNode LazyModeSliderWidthEnd { get; internal set; } = new();
+    }
+
+    public readonly record struct MonsterSkillRule(ToggleNode Enabled, RangeNode<int> Count, RangeNode<int> Distance);
+
+    public sealed class WhispersOfTheDamnedSettings
+    {
+        public ToggleNode Enabled { get; set; } = new(false);
+        public ToggleNode OnlyUnaffectedMonsters { get; set; } = new(false);
+        public MonsterSkillRule Magic { get; set; } = new(new(false), new(5, 1, 9), new(50, 1, 99));
+        public MonsterSkillRule Rare { get; set; } = new(new(true), new(3, 1, 9), new(70, 1, 99));
+        public MonsterSkillRule Unique { get; set; } = new(new(true), new(1, 1, 9), new(70, 1, 99));
     }
 }

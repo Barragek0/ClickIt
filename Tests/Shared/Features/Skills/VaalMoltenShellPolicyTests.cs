@@ -103,6 +103,41 @@ public sealed class VaalMoltenShellPolicyTests
     }
 
     [TestMethod]
+    [TestCategory("Settings")]
+    public void WhispersHasIndependentDefaultsAndPersistsItsMonsterConditions()
+    {
+        var settings = new ClickItSettings();
+        var whispers = settings.WhispersOfTheDamned;
+        whispers.Enabled.Value.Should().BeFalse();
+        whispers.OnlyUnaffectedMonsters.Value.Should().BeFalse();
+        (whispers.Magic.Enabled.Value, whispers.Magic.Count.Value, whispers.Magic.Distance.Value).Should().Be((false, 5, 50));
+        (whispers.Rare.Enabled.Value, whispers.Rare.Count.Value, whispers.Rare.Distance.Value).Should().Be((true, 3, 70));
+        (whispers.Unique.Enabled.Value, whispers.Unique.Count.Value, whispers.Unique.Distance.Value).Should().Be((true, 1, 70));
+        whispers.Enabled.Value = true;
+        whispers.OnlyUnaffectedMonsters.Value = true;
+        whispers.Magic.Enabled.Value = true;
+        whispers.Rare.Distance.Value = 65;
+
+        var restored = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(settings))!;
+        restored.WhispersOfTheDamned.Enabled.Value.Should().BeTrue();
+        restored.WhispersOfTheDamned.OnlyUnaffectedMonsters.Value.Should().BeTrue();
+        restored.ContingencyPlanEnabled.Value.Should().BeFalse();
+        var rules = ContingencyPlanAutomationService.BuildMonsterRules(restored, whispers: true);
+        (rules.MagicThreshold, rules.MagicDistance).Should().Be((5, 50));
+        (rules.RareThreshold, rules.RareDistance).Should().Be((3, 65));
+        (rules.UniqueThreshold, rules.UniqueDistance).Should().Be((1, 70));
+    }
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow("shadow_dark_whispers", false)]
+    [DataRow("SHADOW_DARK_WHISPERS", false)]
+    [DataRow("contingency_plan", true)]
+    [DataRow(null, false)]
+    public void WhispersFilterRequiresReadableBuffNamesAndRejectsAffectedMonsters(string? name, bool unaffected)
+        => ContingencyPlanAutomationService.IsBuffAbsent([name], whispers: true).Should().Be(unaffected);
+
+    [TestMethod]
     [TestCategory("Regression")]
     public void ContingencyPlan_BuffNamesUseEnumerableContractForCustomReadOnlyLists()
     {
