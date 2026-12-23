@@ -1642,7 +1642,7 @@ namespace ClickIt.Tests.Features.Click
             out Vector2 targetScreen,
             out Vector2 walkClick)
         {
-            object?[] args = [context, builtPath, default(RectangleF), null, null, null];
+            object?[] args = [context, builtPath, default(RectangleF), null, null, null, false];
             MethodInfo method = typeof(OffscreenPathingCoordinator).GetMethod("TryResolveTraversalClick", BindingFlags.Instance | BindingFlags.NonPublic)
                 ?? throw new InvalidOperationException("TryResolveTraversalClick method was not found.");
 

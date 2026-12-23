@@ -5,6 +5,43 @@
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void FirstLootApproachLoadsTerrainWithoutAnExistingRouteAndReusesIt()
+        {
+            var cache = new PathfindingTerrainCache();
+            var data = ExileCoreOpaqueFactory.CreateOpaque<IngameData>();
+            int[][] terrain = [[1, 1, 0, 1, 1], [1, 1, 1, 1, 1]];
+            int reads = 0;
+            int[][] Read(IngameData _) { reads++; return terrain; }
+
+            PathTerrainSnapshotProvider.TryGetApproachTerrain(cache, data, 10, 1_000, Read, out var grid, out bool warmed).Should().BeTrue();
+            warmed.Should().BeTrue();
+            PathGridSearch.IsDirectApproachBlocked(grid, new(0, 0), new(4, 0)).Should().BeTrue();
+
+            PathTerrainSnapshotProvider.TryGetApproachTerrain(cache, data, 10, 2_000, Read, out var next, out warmed).Should().BeTrue();
+            warmed.Should().BeFalse();
+            next.Should().BeSameAs(grid);
+            reads.Should().Be(1);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void UnavailableLootTerrainIsOnlyRetriedAfterTheReadBackoff()
+        {
+            var cache = new PathfindingTerrainCache();
+            var data = ExileCoreOpaqueFactory.CreateOpaque<IngameData>();
+            int reads = 0;
+            int[][]? Read(IngameData _) => ++reads == 1 ? null : [[1, 1]];
+
+            PathTerrainSnapshotProvider.TryGetApproachTerrain(cache, data, 10, 1_000, Read, out _, out _).Should().BeFalse();
+            PathTerrainSnapshotProvider.TryGetApproachTerrain(cache, data, 10, 1_249, Read, out _, out _).Should().BeFalse();
+            reads.Should().Be(1);
+            PathTerrainSnapshotProvider.TryGetApproachTerrain(cache, data, 10, 1_250, Read, out _, out bool warmed).Should().BeTrue();
+            warmed.Should().BeTrue();
+            reads.Should().Be(2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void AreaChange_ReleasesRetainedTerrainAndPath()
         {
             var service = new PathfindingService();

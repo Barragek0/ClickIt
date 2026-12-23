@@ -116,6 +116,27 @@ namespace ClickIt.Tests.Features.Click
             state.PendingOpenConfirmationActive.Should().BeTrue();
         }
 
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void PendingExpeditionChestLetsNormalRankingRunWhileStillWaitingForOpenConfirmation()
+        {
+            if (!HostGame.IsPoE2)
+                return;
+
+            var settings = new ClickItSettings();
+            settings.PauseAfterOpeningBasicChests.Value = true;
+            var state = new ChestLootSettlementState();
+            const string id = MechanicIds.ExpeditionCurrencyChests;
+            Entity item = OffscreenStickyTargetGraphShaper.CreateActiveStickyEntity(address: 0x100,
+                path: "Metadata/Chests/LeaguesExpedition/Currency1Logbook");
+            LabelOnGround label = OffscreenStickyTargetGraphShaper.CreateVisibleLabel(item);
+            var tracker = CreateTracker(settings, state, labelInteractionPort: new ChestMechanicPort(id));
+            tracker.MarkPendingChestOpenConfirmation(id, label);
+
+            tracker.TryHandlePendingChestOpenConfirmation(default, [label]).Should().BeFalse();
+            state.PendingOpenConfirmationActive.Should().BeTrue();
+        }
+
         [DataTestMethod]
         [DataRow(MechanicIds.BasicChests, "Metadata/Chests/MuddyChest2")]
         [DataRow(MechanicIds.BreachGraspingCoffers, "Metadata/Chests/Breach/BreachBoxChest02")]

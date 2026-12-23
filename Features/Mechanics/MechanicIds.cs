@@ -161,6 +161,10 @@ namespace ClickIt.Features.Mechanics
         public const string ExpeditionUniqueChests = "expedition-unique-chests";
         public const string ExpeditionGenericChests = "expedition-generic-chests";
         public const string ExpeditionOtherChests = "expedition-other-chests";
+
+        internal static bool IsExpeditionChest(string? id)
+            => id is ExpeditionChests or ExpeditionBetterCurrencyChests or ExpeditionCurrencyChests
+                or ExpeditionUniqueChests or ExpeditionGenericChests or ExpeditionOtherChests;
         public const string SekhemasCaches = "sekhemas-caches";
         public const string ConquerorsChests = "conquerors-chests";
         public const string ConquerorsSmallChests = "conquerors-small-chests";

@@ -113,6 +113,9 @@ namespace ClickIt
         [IgnoreMenu]
         public ToggleNode PrioritizeOnscreenClickableMechanicsOverPathfinding { get; set; } = new ToggleNode(true);
 
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode PathAroundTerrainBlockedLabels { get; set; } = new(true);
+
         [IgnoreMenu]
         [JsonIgnore]
         public CustomNode PathfindingSliderWidthStart { get; internal set; } = new();

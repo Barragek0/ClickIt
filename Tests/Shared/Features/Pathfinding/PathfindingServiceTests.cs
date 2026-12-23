@@ -7,6 +7,23 @@ namespace ClickIt.Tests.Features.Pathfinding
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void DirectApproachCheckFindsWallAndAllowsDetourOrOccupiedDestination()
+        {
+            bool[][] grid = CreateGrid(16, 16, defaultValue: true);
+            PathfindingService.GridPoint start = new(2, 4), goal = new(10, 4);
+            grid[4][10] = false; // A chest can occupy the final tile.
+            PathGridSearch.IsDirectApproachBlocked(grid, start, goal).Should().BeFalse();
+
+            for (int y = 0; y <= 7; y++)
+                grid[y][6] = false;
+            PathGridSearch.IsDirectApproachBlocked(grid, start, goal).Should().BeTrue();
+            PathGridSearch.IsDirectApproachBlocked(grid, new(2, 8), new(10, 8)).Should().BeFalse();
+            PathGridSearch.IsDirectApproachBlocked(grid, start, new(17, 4)).Should().BeFalse();
+            new ClickItSettings().PathAroundTerrainBlockedLabels.Value.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         [DataRow(100)]
         [DataRow(1_000)]
         [DataRow(6_000)]

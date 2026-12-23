@@ -14,6 +14,7 @@ namespace ClickIt.Features.Pathfinding.Terrain
         internal long DataOwnerAddress;
         internal TerrainOwnerChangeConfirmation OwnerChange;
         internal int NextValidationRow;
+        internal long NextApproachTerrainReadAt;
         internal bool UsingUnconfirmedOwner;
         // Rebuilds caused purely by wrapper recreation (same address, different reference).
         internal long ChurnRebuildCount;
@@ -46,6 +47,24 @@ namespace ClickIt.Features.Pathfinding.Terrain
 
     internal static class PathTerrainSnapshotProvider
     {
+        internal static bool TryGetApproachTerrain(PathfindingTerrainCache cache, IngameData data, long address, long now,
+            Func<IngameData, int[][]?> readTerrain, out bool[][] walkable, out bool warmed)
+        {
+            warmed = false;
+            if (address != 0 && address == cache.DataOwnerAddress && !cache.UsingUnconfirmedOwner && cache.Walkable is { } cached)
+            {
+                walkable = cached;
+                return true;
+            }
+
+            walkable = [];
+            if (address == 0 || now < cache.NextApproachTerrainReadAt)
+                return false;
+            cache.NextApproachTerrainReadAt = now + 250;
+            warmed = TryRefreshTerrainData(cache, data, readTerrain(data), address, now, out walkable, out _, out _);
+            return warmed;
+        }
+
         internal static bool TryRefreshTerrainData(GameController gameController, PathfindingTerrainCache cache, out bool[][] walkable, out PathfindingService.GridPoint dims, out bool fromCache, bool forceRefresh = false, PathfindingService.GridPoint? start = null, PathfindingService.GridPoint? goal = null)
         {
             IngameData? data = gameController.IngameState?.Data ?? gameController.Game?.IngameState?.Data;

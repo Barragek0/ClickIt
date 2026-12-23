@@ -733,8 +733,7 @@ namespace ClickIt.Features.Labels.Classification
                 clickOtherNormalBasicChests: settings.ClickOtherNormalBasicChests,
                 clickIsleOfKinFossil: settings.ClickIsleOfKinFossil,
                 areaLevel: areaLevel);
-            if (HostGame.IsPoE2 && chest is MechanicIds.ExpeditionBetterCurrencyChests or MechanicIds.ExpeditionCurrencyChests
-                or MechanicIds.ExpeditionUniqueChests or MechanicIds.ExpeditionGenericChests or MechanicIds.ExpeditionOtherChests)
+            if (HostGame.IsPoE2 && MechanicIds.IsExpeditionChest(chest))
             {
                 bool canOpen = DynamicAccess.TryGetComponent<TriggerableBlockage>(item, out object? blockage)
                     ? DynamicAccess.TryReadBool(blockage, DynamicAccessProfiles.IsOpened, out bool opened) && opened

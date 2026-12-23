@@ -77,6 +77,7 @@ namespace ClickIt.Features.Pathfinding
             _terrainCache.GridWidth = 0;
             _terrainCache.GridHeight = 0;
             _terrainCache.NextValidationRow = 0;
+            _terrainCache.NextApproachTerrainReadAt = 0;
             _terrainCache.UsingUnconfirmedOwner = false;
             _terrainCache.OwnerChange = default;
             _gridSearch.ReleaseStorage();
@@ -123,6 +124,31 @@ namespace ClickIt.Features.Pathfinding
 
         public bool TryBuildPathToTarget(GameController? gameController, Entity? target, int maxExpandedNodes)
             => TryBuildPath(gameController, target, null, string.Empty, maxExpandedNodes);
+
+        internal bool IsDirectApproachBlocked(GameController controller, Entity target)
+        {
+            if (!_gridSearchLock.TryEnter())
+                return false;
+            try
+            {
+                if (_areaRevision != EntityEventHub.Instance.AreaRevision
+                    || (controller.IngameState?.Data ?? controller.Game?.IngameState?.Data) is not { } data
+                    || !PathGridSearch.TryGetGridPos(controller.Player, out GridPoint start)
+                    || !PathGridSearch.TryGetGridPos(target, out GridPoint goal)
+                    || !PathTerrainSnapshotProvider.TryGetApproachTerrain(_terrainCache, data, data.Address, Environment.TickCount64,
+                        static owner => owner.RawPathfindingData, out bool[][] walkable, out bool warmed))
+                    return false;
+
+                if (warmed)
+                {
+                    RuntimeState.SetTerrainSnapshot(new GridPoint(_terrainCache.GridWidth, _terrainCache.GridHeight));
+                    AddDebugStage("Pathfind: loaded terrain for loot approach");
+                }
+                return PathGridSearch.IsDirectApproachBlocked(walkable, start, goal);
+            }
+            catch { return false; }
+            finally { _gridSearchLock.Exit(); }
+        }
 
         internal bool TryBuildPathToPosition(GameController? gameController, GridPoint goal, string targetPath, int maxExpandedNodes,
             long groundItemId = 0)

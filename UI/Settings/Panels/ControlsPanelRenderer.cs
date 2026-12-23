@@ -77,6 +77,8 @@ namespace ClickIt.UI.Settings.Panels
 
             SettingsUiRenderHelpers.DrawToggleNodeControl("Walk toward Offscreen Labels##ControlsPathfindingWalkTowardOffscreen", _settings.WalkTowardOffscreenLabels, "When enabled and no clickable labels are on screen, attempt to walk toward the nearest priority offscreen interactable target using terrain pathfinding data.\n\nI would be careful enabling this feature as its somewhat likely GGG could flag you as a bot.\n\nI've been using this feature myself since it was released and have not been flagged, but I can't guarantee it won't happen.");
             SettingsUiRenderHelpers.DrawToggleNodeControl("Prioritize On-Screen Clickable Mechanics##ControlsPathfindingPrioritizeOnscreen", _settings.PrioritizeOnscreenClickableMechanicsOverPathfinding, "When enabled, offscreen pathfinding is skipped whenever there is at least one clickable on-screen mechanic candidate (for example: altars, shrines, settlers ore, or lost shipment).");
+            SettingsUiRenderHelpers.DrawToggleNodeControl("Path Around Terrain Blocking Loot##ControlsPathAroundTerrain",
+                _settings.PathAroundTerrainBlockedLabels, "Loads the area's terrain on demand and reuses it to guide the player around walls when approaching a selected item or chest.");
 
             DrawSliderWidthSection(_settings.PathfindingSliderWidthStart, _settings.PathfindingSliderWidthEnd, () =>
             {

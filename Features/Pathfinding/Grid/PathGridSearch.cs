@@ -325,6 +325,28 @@ namespace ClickIt.Features.Pathfinding.Grid
             return true;
         }
 
+        internal static bool IsDirectApproachBlocked(bool[][] walkable, PathfindingService.GridPoint start, PathfindingService.GridPoint goal)
+        {
+            if (!TryGetGridDimensions(walkable, out int width, out int height)
+                || (uint)start.X >= (uint)width || (uint)start.Y >= (uint)height
+                || (uint)goal.X >= (uint)width || (uint)goal.Y >= (uint)height
+                || !walkable[start.Y][start.X])
+                return false;
+            int dx = goal.X - start.X, dy = goal.Y - start.Y;
+            int steps = SystemMath.Max(SystemMath.Abs(dx), SystemMath.Abs(dy));
+            if (steps > 384)
+                return false;
+            // A chest can occupy its own blocked tile. Only the approach matters.
+            for (int step = 1; step < steps; step++)
+            {
+                float fraction = (float)step / steps;
+                int x = (int)MathF.Round(start.X + dx * fraction), y = (int)MathF.Round(start.Y + dy * fraction);
+                if (!walkable[y][x])
+                    return true;
+            }
+            return false;
+        }
+
         private static PathfindingService.GridPoint ClampToGrid(PathfindingService.GridPoint point, int width, int height)
             => new(SystemMath.Clamp(point.X, 0, width - 1), SystemMath.Clamp(point.Y, 0, height - 1));
 

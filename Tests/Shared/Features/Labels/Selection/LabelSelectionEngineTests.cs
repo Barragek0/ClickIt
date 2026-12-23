@@ -4,6 +4,28 @@ namespace ClickIt.Tests.Features.Labels.Selection
     public class LabelSelectionEngineTests
     {
         [TestMethod]
+        [TestCategory("Regression")]
+        public void WithZeroDistancePenaltyNearbyLootWinsAgainstExpeditionChest()
+        {
+            LabelOnGround chest = CreateLabel();
+            LabelOnGround item = CreateLabel();
+            ClickSettings settings = CreateClickSettings() with
+            {
+                MechanicPriorityDistancePenalty = 0,
+                MechanicPriorityIndexMap = new Dictionary<string, int>
+                {
+                    [MechanicIds.ExpeditionCurrencyChests] = 0,
+                    [MechanicIds.Items] = 1
+                }
+            };
+            LabelSelectionEngine.SelectNextLabelByPriority([chest, item], 0, 2, settings, label =>
+                ReferenceEquals(label, chest)
+                    ? new(CreateSuccessfulCandidate(MechanicIds.ExpeditionCurrencyChests), new(52.5f, 0f))
+                    : new(CreateSuccessfulCandidate(MechanicIds.Items), new(7.3f, 0f)))
+                .SelectedCandidate.Should().BeSameAs(item);
+        }
+
+        [TestMethod]
         public void SelectNextLabelByPriority_ReturnsDefault_WhenRangeIsOutsideAvailableLabels()
         {
             IReadOnlyList<LabelOnGround> labels = [CreateLabel(), CreateLabel()];

@@ -617,6 +617,10 @@ namespace ClickIt.Features.Click.Core
             if (!resolved)
                 return HandleVisibleLabelResolveFailure(context, candidates, nextLabelItem);
 
+            if (_dependencies.Policy.Settings.PathAroundTerrainBlockedLabels.Value
+                && nextLabelItem != null && (candidates.NextLabelMechanicId == MechanicIds.Items || nextLabelItem.Type == EntityType.Chest)
+                && _dependencies.Pathing.OffscreenPathing.TryHandleTerrainBlockedLabel(nextLabelItem))
+                return StopExecution();
 
             ClickDebugSnapshot? clickDebug = null;
             if (_dependencies.Telemetry.ClickDebugPublisher.ShouldCaptureClickDebug())

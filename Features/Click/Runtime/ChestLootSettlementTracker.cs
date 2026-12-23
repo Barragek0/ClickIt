@@ -399,6 +399,10 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
             }
 
+            // Automatic Expedition retries compete with live loot and other labels in the normal ranker.
+            if (manualRetry == null && HostGame.IsPoE2 && MechanicIds.IsExpeditionChest(state.PendingOpenOriginalMechanicId))
+                return false;
+
             if (manualRetry != null)
             {
                 if (manualRetry(pendingChestLabel, state.PendingOpenOriginalMechanicId))

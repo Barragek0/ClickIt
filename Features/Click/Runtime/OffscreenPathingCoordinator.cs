@@ -110,8 +110,19 @@ namespace ClickIt.Features.Click.Runtime
                 _unreachableCurrency.Remove(address);
         }
 
+        internal bool TryHandleTerrainBlockedLabel(Entity target)
+        {
+            if (!_dependencies.PathfindingService.IsDirectApproachBlocked(_dependencies.GameController, target))
+                return false;
+
+            _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("WalkAroundTerrain", "Cached terrain blocks the direct approach.");
+            TryWalkTowardOffscreenTarget(target, requirePath: true, targetGuard: () =>
+                _dependencies.Settings.PathAroundTerrainBlockedLabels.Value);
+            return true;
+        }
+
         public bool TryWalkTowardOffscreenTarget(Entity? preferredTarget = null, bool walkingToBlightTower = false, RectangleF? blightRegion = null,
-            Func<bool>? targetGuard = null, bool committedInteraction = false)
+            Func<bool>? targetGuard = null, bool committedInteraction = false, bool requirePath = false)
         {
             if (targetGuard != null && (preferredTarget == null || !GuardAllows(targetGuard)))
                 return false;
@@ -170,7 +181,7 @@ namespace ClickIt.Features.Click.Runtime
                     return false;
             }
 
-            if (!TryStartTraversal(preferredTarget, out OffscreenTraversalTargetContext context, out var cachedGroundTarget, targetGuard == null))
+            if (!TryStartTraversal(preferredTarget, out OffscreenTraversalTargetContext context, out var cachedGroundTarget, targetGuard == null && !requirePath))
             {
                 if (cachedGroundTarget is { } cachedItem)
                     return TryWalkTowardCachedLabel(cachedItem);
@@ -194,7 +205,7 @@ namespace ClickIt.Features.Click.Runtime
                 return false;
             }
 
-            if (!ReadTraversalTarget(context.Target).IsValid && !builtPath)
+            if (!builtPath && (requirePath || !ReadTraversalTarget(context.Target).IsValid))
                 return false;
 
             PathMovementMode movementMode = _runtimeSeam.ReadMovementBindings(_dependencies.GameController, out MovementBindings movementBindings);
@@ -226,7 +237,7 @@ namespace ClickIt.Features.Click.Runtime
             if (isCursedCurrency && _dependencies.TraversalTargetResolver?.IsEligibleCursedCurrencyWalkTarget(context.Target) != true)
                 return false;
 
-            if (!TryResolveTraversalClick(context, builtPath, crawlerRect, out bool resolvedFromPath, out Vector2 targetScreen, out Vector2 walkClick))
+            if (!TryResolveTraversalClick(context, builtPath, crawlerRect, out bool resolvedFromPath, out Vector2 targetScreen, out Vector2 walkClick, requirePath))
             {
                 if (movementMode != PathMovementMode.Keyboard)
                     return false;
@@ -235,7 +246,7 @@ namespace ClickIt.Features.Click.Runtime
 
             string movementSkillDebug = string.Empty;
             Vector2 movementSkillCastPoint = default;
-            bool movementSkillUsed = !isSimulacrum && _dependencies.MovementSkills.TryUseMovementSkillForOffscreenPathing(
+            bool movementSkillUsed = !requirePath && !isSimulacrum && _dependencies.MovementSkills.TryUseMovementSkillForOffscreenPathing(
                 context.TargetPath, targetScreen, builtPath, out movementSkillCastPoint, out movementSkillDebug,
                 () => IsTraversalStillEnabled(requiresGeneralWalkSetting) && IsTraversalTargetValid(context.Target) && GuardAllows(targetGuard));
             if (movementSkillUsed)
@@ -1411,12 +1422,28 @@ namespace ClickIt.Features.Click.Runtime
             RectangleF crawlerRect,
             out bool resolvedFromPath,
             out Vector2 targetScreen,
-            out Vector2 walkClick)
+            out Vector2 walkClick,
+            bool requirePath)
         {
             walkClick = default;
 
             resolvedFromPath = false;
             targetScreen = default;
+            if (requirePath)
+            {
+                var screenPath = _dependencies.PathfindingService.GetLatestScreenPath();
+                for (int index = SystemMath.Min(4, screenPath.Count - 1); index > 0; index--)
+                {
+                    Vector2 point = screenPath[index];
+                    if (!OffscreenPathingMath.IsFinite(point) || LabelClickPointSearch.IsPointInsideRect(point, crawlerRect)
+                        || !_dependencies.PointIsInClickableArea(point, context.TargetPath))
+                        continue;
+                    targetScreen = walkClick = point;
+                    resolvedFromPath = true;
+                    return true;
+                }
+                return false;
+            }
             if (builtPath)
                 resolvedFromPath = TryResolveOffscreenTargetScreenPointFromPath(out targetScreen);
 
