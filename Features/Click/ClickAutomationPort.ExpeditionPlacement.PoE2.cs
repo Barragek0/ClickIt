@@ -105,7 +105,7 @@ public sealed partial class ClickAutomationPort
         if (ExpeditionRoute?.CaptureNext(_settings, _gameController) is not { } next)
         {
             if (_expeditionCommitted == null || !_settings.ClickExpeditionDetonator.Value)
-                ExpeditionPlacementStage("Waiting for a current route and next placement.");
+                ExpeditionPlacementStage(ExpeditionRoute?.PlacementStatus ?? "Expedition route planning is unavailable.");
             return false;
         }
         if (!CanUseExpeditionSite(next.Site.Site.Grid))

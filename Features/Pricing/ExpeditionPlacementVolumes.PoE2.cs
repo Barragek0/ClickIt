@@ -5,8 +5,8 @@ internal static class ExpeditionPlacementVolumes
     // AutoExpedition's 1.0 Volumes.cs and Offsets.cs document this tile and component layout.
     private const int TileSize = 23, TileBytes = 0x38, EntryBytes = 16;
     private const long LowestPointer = 0x10000;
-    // The December 22 AutoExpedition site capture resolves the first key and finds a tagged volume.
-    private const long CurrentVolumeDescriptorRva = 0x3A8025C, OriginalVolumeDescriptorRva = 0x3A711D0;
+    // AutoExpedition bce84ad verified the volume descriptor after the 2026-12-23 patch.
+    private const long VolumeDescriptorRva = 0x3A9D1AC;
     private const ushort NoPlacementTag = 0x970C;
 
     internal static int? ReadDetonatorQuarterTurns(Vector2 grid)
@@ -107,7 +107,7 @@ internal static class ExpeditionPlacementVolumes
                             {
                                 byte[] entries = Vector(registry + 0x28, 32);
                                 for (int i = 0; i < entries.Length; i += EntryBytes)
-                                    if (BitConverter.ToInt64(entries, i) - module is CurrentVolumeDescriptorRva or OriginalVolumeDescriptorRva)
+                                    if (BitConverter.ToInt64(entries, i) - module == VolumeDescriptorRva)
                                     {
                                         slot = BitConverter.ToInt32(entries, i + 8);
                                         break;

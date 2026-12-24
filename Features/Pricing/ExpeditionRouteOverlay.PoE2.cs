@@ -9,6 +9,7 @@ internal sealed class ExpeditionRouteOverlay(ExpeditionPriceOverlay prices) : IO
     private ExpeditionPriceOverlay.RouteSite? _site;
     private long _retryAt;
     private int _publishedCurrent;
+    internal string PlacementStatus { get; private set; } = "Waiting for Expedition route data.";
 
     public string Name => "Expedition route";
     public RenderSection Section => RenderSection.PathfindingOverlay;
@@ -108,14 +109,26 @@ internal sealed class ExpeditionRouteOverlay(ExpeditionPriceOverlay prices) : IO
             _cancel?.Dispose();
             _cancel = null;
             if (published)
+            {
+                PlacementStatus = "The published Expedition route has no current next placement.";
                 return;
+            }
             _site = null;
             if (current)
+            {
+                PlacementStatus = "No Expedition route was published from the current site.";
                 _retryAt = Environment.TickCount64 + 1000;
+            }
         }
-        if (!enabled || current || now < _retryAt || prices.CaptureSite(ctx.Settings) is not { AllTrackedRead: true, Remnants.Length: > 0 } remnants)
+        if (!enabled || current || now < _retryAt)
             return;
-        _site = prices.CaptureRouteSite(remnants, ctx.Settings, controller!);
+        if (prices.CaptureSite(ctx.Settings) is not { AllTrackedRead: true, Remnants.Length: > 0 } remnants)
+        {
+            PlacementStatus = "Waiting for a complete Expedition remnant and pricing snapshot.";
+            return;
+        }
+        _site = prices.CaptureRouteSite(remnants, ctx.Settings, controller!, out string status);
+        PlacementStatus = status;
         if (_site == null)
             return;
         _cancel = new CancellationTokenSource();

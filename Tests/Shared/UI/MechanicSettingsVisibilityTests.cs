@@ -199,7 +199,7 @@ namespace ClickIt.Tests.UI
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.ExpeditionShatterRemnants);
             var remnant = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.ExpeditionRemnants);
             var group = new MechanicToggleGroupEntry("expedition", "Expedition");
-            entry.DisplayName.Should().Be("Shatter Remnants");
+            entry.DisplayName.Should().Be("Shatter Remnants / Combine Runes");
             entry.GroupId.Should().Be("expedition");
             entry.Node.Value.Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();

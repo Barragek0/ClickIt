@@ -205,7 +205,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.VaalBeacon, "Vaal Beacon", settings.ClickVaalBeacon, null, true),
                 new(MechanicIds.SummoningCircles, "Rocks", settings.ClickSummoningCircles, MechanicIds.SummoningCircles, true, Tooltip: "Click Summoning Circle rocks."),
                 new(MechanicIds.ConquerorsCorpse, "Search Corpse", settings.ClickConquerorsCorpse, "conquerors", true),
-                new(MechanicIds.ExpeditionShatterRemnants, "Shatter Remnants", settings.ClickExpeditionShatterRemnants, "expedition", true),
+                new(MechanicIds.ExpeditionShatterRemnants, "Shatter Remnants / Combine Runes", settings.ClickExpeditionShatterRemnants, "expedition", true),
                 new(MechanicIds.ExpeditionRemnants, "Remnants", settings.ClickExpeditionRemnants, "expedition", false,
                     Tooltip: "Open remnant rewards while holding the click key, after planned explosives are placed and other Expedition clicks take priority."),
                 new(MechanicIds.StoneAltar, "Stone Altar", settings.ClickStoneAltar, "miscellaneous", true),

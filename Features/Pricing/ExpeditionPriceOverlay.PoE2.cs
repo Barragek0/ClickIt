@@ -473,8 +473,9 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
             ? frame : null;
     }
 
-    internal RouteSite? CaptureRouteSite(SiteFrame frame, ClickItSettings settings, GameController controller)
+    internal RouteSite? CaptureRouteSite(SiteFrame frame, ClickItSettings settings, GameController controller, out string status)
     {
+        status = "Waiting for the live Expedition detonator and explosive chain.";
         try
         {
             var info = controller.IngameState.IngameUi.ExpeditionDetonatorElement?.Info;
@@ -491,27 +492,35 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                 info.TotalExplosiveCount, info.RemainingExplosiveCount, new Vector2(last.X, last.Y), placed);
             if (site == null || count != placed.Length || IsDetonatedSite(frame.Area, site.Grid))
                 return null;
+            status = "Waiting for the Expedition encounter list to match the detonator.";
             ImmutableArray<Vector2> sites = ReadSites(info, site);
             if (sites.IsDefault)
                 return null;
+            status = "Unable to read the Expedition wire grid at the detonator. The custom offsets may be stale.";
             WireGrid? wire = ReadWireGrid(controller, info.Address);
+            if (wire == null || !wire.TryCell(grid.X, grid.Y, out _))
+                return null;
+            status = "Waiting for the Expedition terrain and map stats.";
             var data = controller.IngameState.Data;
-            if (wire == null || !wire.TryCell(grid.X, grid.Y, out _) || data == null || data.Address == 0
-                || ReadRouteRange(controller, site.Remaining + count) is not { } range)
+            if (data == null || data.Address == 0 || ReadRouteRange(controller, site.Remaining + count) is not { } range
+                || ExpeditionWireRouter.Terrain.Create(data.RawPathfindingData) is not { } terrain)
                 return null;
             long dataAddress = data.Address;
-            ExpeditionWireRouter.Terrain? terrain = ExpeditionWireRouter.Terrain.Create(data.RawPathfindingData);
             var volumeKey = (frame.Area, dataAddress, site.Grid, wire.Width, wire.Height, wire.OriginX, wire.OriginY);
             if (_placementVolumes.Key != volumeKey || _placementVolumes.Zones.IsDefault)
                 _placementVolumes = (volumeKey, ExpeditionPlacementVolumes.Read(controller, info.Address, wire));
             var live = controller.IngameState.IngameUi.ExpeditionDetonatorElement?.Info;
-            if (terrain == null || controller.IngameState.Data?.Address != dataAddress
+            status = "The Expedition inputs changed during route capture.";
+            if (controller.IngameState.Data?.Address != dataAddress
                 || !site.MatchesPlaced(live) || live.RemainingExplosiveCount != site.Remaining
                 || live.TotalExplosiveCount != site.Remaining + count || !live.LastExplosivePosition.Equals(last)
                 || !ReadSites(live, site).SequenceEqual(sites)
                 || ReadRouteRange(controller, site.Remaining + count) != range || !ReferenceEquals(CaptureSite(settings), frame))
                 return null;
             AreaUiSnapshotReader.TryReadCurrentAreaHash(controller, out long areaHash);
+            status = _placementVolumes.Zones.IsDefault
+                ? "Planning the Expedition route. The optional no-placement volumes could not be read."
+                : "Planning the Expedition route.";
             return new(frame, site, wire, terrain, dataAddress, range, sites, _placementVolumes.Zones, areaHash,
                 ExpeditionPlacementVolumes.ReadDetonatorQuarterTurns(site.Grid));
         }
@@ -632,11 +641,13 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
 
     private static WireGrid? ReadWireGrid(GameController controller, long infoAddress)
     {
-        // AutoExpedition's client 1.0 layout is corroborated by the current site dump.
-        byte[] first = controller.Memory.ReadBytes(infoAddress + 0x1A8, sizeof(long));
+        // AutoExpedition bce84ad verified the routing holder after the 2026-12-23 patch.
+        const int routingHolder = 0x228, gridPointer = 0x38;
+        byte[] first = controller.Memory.ReadBytes(infoAddress + routingHolder, sizeof(long));
         if (first == null || first.Length != sizeof(long) || BitConverter.ToInt64(first) <= 0x10000)
             return null;
-        byte[] second = controller.Memory.ReadBytes(BitConverter.ToInt64(first) + 0x38, sizeof(long));
+        long holderAddress = BitConverter.ToInt64(first);
+        byte[] second = controller.Memory.ReadBytes(holderAddress + gridPointer, sizeof(long));
         if (second == null || second.Length != sizeof(long) || BitConverter.ToInt64(second) <= 0x10000)
             return null;
         long address = BitConverter.ToInt64(second);
@@ -649,8 +660,8 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
         if (width == 0 || height == 0 || length > 1 << 22 || body <= 0x10000)
             return null;
         byte[] cells = controller.Memory.ReadBytes(body, (int)length);
-        if (!first.SequenceEqual(controller.Memory.ReadBytes(infoAddress + 0x1A8, sizeof(long)))
-            || !second.SequenceEqual(controller.Memory.ReadBytes(BitConverter.ToInt64(first) + 0x38, sizeof(long)))
+        if (!first.SequenceEqual(controller.Memory.ReadBytes(infoAddress + routingHolder, sizeof(long)))
+            || !second.SequenceEqual(controller.Memory.ReadBytes(holderAddress + gridPointer, sizeof(long)))
             || !header.SequenceEqual(controller.Memory.ReadBytes(address, 16)))
             return null;
         return WireGrid.Create(width, height, originX, originY, cells);
