@@ -5,7 +5,7 @@ public sealed partial class ClickAutomationPort
     internal ExpeditionPriceOverlay? ExpeditionOverlay { get; set; }
     internal ExpeditionRouteOverlay? ExpeditionRoute { get; set; }
 
-    private sealed class ExpeditionPending(int area, long started, Entity? entity = null, string recipeId = "", decimal price = 0m)
+    private sealed class ExpeditionPending(int area, long started, Entity? entity = null, string recipeId = "", decimal price = 0m, bool standalone = false)
     {
         internal Entity? Entity { get; } = entity;
         internal long Address { get; } = entity?.Address ?? 0;
@@ -13,6 +13,7 @@ public sealed partial class ClickAutomationPort
         internal int Area { get; } = area;
         internal string RecipeId { get; } = recipeId;
         internal decimal Price { get; } = price;
+        internal bool Standalone { get; } = standalone;
         internal long Started { get; } = started;
         internal long WindowAddress;
         internal long LastScrollAt;
@@ -82,13 +83,15 @@ public sealed partial class ClickAutomationPort
             }
             if (IsAwaitingExpeditionWindow(area, now))
                 return true;
-            if (!allowNew || !context.GroundItemsVisible)
+            if (!allowNew || !context.GroundItemsVisible || _expeditionPlacement != null
+                || ExpeditionRemnantAutomationPolicy.YieldsToExpeditionLabel(candidates.NextLabelMechanicId))
                 return false;
             ExpeditionPriceOverlay.GroundFrame? ground = overlay.CaptureGround(_settings);
             bool routeMode = _settings.Pricing.ExpeditionPlanValuableRoute;
-            ExpeditionPriceOverlay.RouteSite? routeSite = routeMode ? ExpeditionRoute?.CaptureSite(_settings, _gameController) : null;
-            if (routeMode && (routeSite == null || !CanUseExpeditionSite(routeSite.Site.Grid)))
-                return false;
+            bool autoChoose = _settings.ClickExpeditionMostValuableRemnantOption.Value;
+            ExpeditionPriceOverlay.RouteSite? routeSite = routeMode ? ExpeditionRoute?.CaptureCompletedSite(_settings, _gameController) : null;
+            if (routeSite != null && !CanUseExpeditionSite(routeSite.Site.Grid))
+                routeSite = null;
             if (routeSite != null && ReadExpeditionPlacementMode(routeSite.Site) != false)
             {
                 if (routeSite.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.IsCoveredValuable(routeSite, remnant)))
@@ -100,24 +103,31 @@ public sealed partial class ClickAutomationPort
                 }
                 return false;
             }
+            if (_gameController.IngameState.IngameUi.ExpeditionDetonatorElement?.Info?.IsExplosivePlacementActive == true)
+                return false;
             if (ground == null)
-                return routeSite != null && TryWalkToUnlabelledExpeditionRemnant(overlay, routeSite, null, context, candidates, now);
+                return TryWalkToUnlabelledExpeditionRemnant(overlay, routeSite, null, context, candidates, now);
             var routeRemnants = routeSite?.Remnants.Remnants.ToDictionary(entry => (entry.Address, entry.EntityId));
+            ExpeditionRemnantAutomationPolicy.SiteEvidence? sites = null;
             List<ExpeditionRemnantAutomationPolicy.RankedRemnant> ranked = [];
             for (int i = 0; i < ground.Remnants.Length; i++)
             {
                 var remnant = ground.Remnants[i];
                 if (_expeditionRetryAfter.TryGetValue((remnant.EntityAddress, remnant.EntityId), out long retryAt) && now < retryAt
-                    || remnant.HasSelection || remnant.Offer is not { } candidateOffer || string.IsNullOrWhiteSpace(candidateOffer.RecipeId)
-                    || routeMode && (routeRemnants == null || !routeRemnants.TryGetValue((remnant.EntityAddress, remnant.EntityId), out var routeRemnant)
-                        || routeRemnant.Offer != candidateOffer || !ExpeditionRemnantAutomationPolicy.IsCoveredValuable(routeSite!, routeRemnant)))
+                    || !ExpeditionRemnantAutomationPolicy.CanOpenReward(remnant.HasSelection, autoChoose, remnant.Offer))
                     continue;
                 try
                 {
+                    bool standalone = routeMode && !(routeRemnants != null
+                        && routeRemnants.TryGetValue((remnant.EntityAddress, remnant.EntityId), out var routeRemnant)
+                        && routeRemnant.Offer == remnant.Offer && ExpeditionRemnantAutomationPolicy.IsCoveredValuable(routeSite!, routeRemnant));
+                    if (standalone && (_expeditionCommitted.HasValue
+                        || (sites ??= ReadExpeditionSiteEvidence())?.IsStandalone(remnant.Entity.GridPos) != true))
+                        continue;
                     float distance = remnant.Entity.DistancePlayer;
                     if (float.IsFinite(distance) && distance >= 0f)
                         ranked.Add(new(i, distance, CandidateRankingEngine.BuildRank(distance,
-                            MechanicIds.ExpeditionShatterRemnants, context.MechanicPriorityContext)));
+                            MechanicIds.ExpeditionShatterRemnants, context.MechanicPriorityContext), standalone));
                 }
                 catch
                 {
@@ -130,46 +140,46 @@ public sealed partial class ClickAutomationPort
                 try
                 {
                     var remnant = ground.Remnants[candidate.Index];
-                    var offer = remnant.Offer!.Value;
-                    ClickCandidates competitors = candidates;
-                    if (DynamicAccess.TryGetLabelItemOnGround(candidates.NextLabel, out Entity? selected)
-                        && selected?.Address == remnant.EntityAddress)
-                        competitors = candidates with { NextLabel = null, NextLabelMechanicId = null };
-                    if (!ShouldPreferExpeditionTarget(candidate.Distance, context, competitors))
+                    var offer = remnant.Offer;
+                    if (!ShouldPreferExpeditionTarget(candidate.Distance, context, candidates))
                         continue;
                     bool IsCurrent(bool checkSite = true)
                     {
                         if (!ExpeditionEnabled() || _settings.Pricing.ExpeditionPlanValuableRoute != routeMode
+                            || _settings.ClickExpeditionMostValuableRemnantOption.Value != autoChoose
+                            || _expeditionPlacement != null
                             || EntityEventHub.Instance.AreaRevision != ground.Area
                             || !GroundLabelEntityAddresses.IsVisibleLabelFresh(remnant.Label)
+                            || _gameController.IngameState.IngameUi.ExpeditionDetonatorElement?.Info?.IsExplosivePlacementActive == true
                             || _gameController.IngameState.IngameUi.Expedition2Window.IsVisible)
                             return false;
                         var fresh = overlay.CaptureGround(_settings);
                         if (fresh == null || !fresh.Remnants.Any(entry => entry.EntityAddress == remnant.EntityAddress
                             && entry.EntityId == remnant.EntityId && entry.Shape == remnant.Shape && !entry.HasSelection
-                            && entry.Offer is { } current && current.RecipeId == offer.RecipeId && current.Price == offer.Price)
+                            && entry.Offer == offer)
                             || !ExpeditionRemnantOfferReader.MatchesUnselectedShape(_gameController, remnant.Entity, remnant.Shape))
                             return false;
-                        if (routeMode && (!IsInPlacedBlast(routeSite!, remnant.Entity) || checkSite && (ExpeditionRoute?.CaptureSite(_settings, _gameController) is not { } currentSite
+                        if (candidate.Standalone)
+                            return !_expeditionCommitted.HasValue && ReadExpeditionSiteEvidence()?.IsStandalone(remnant.Entity.GridPos) == true;
+                        if (routeMode && (!IsInPlacedBlast(routeSite!, remnant.Entity) || checkSite && (ExpeditionRoute?.CaptureCompletedSite(_settings, _gameController) is not { } currentSite
                             || !ExpeditionRemnantAutomationPolicy.IsCoveredValuable(currentSite, remnant.EntityAddress,
-                                remnant.EntityId, offer.RecipeId, offer.Price))))
+                                remnant.EntityId, offer?.RecipeId ?? string.Empty, offer?.Price ?? 0m))))
                             return false;
                         return true;
                     }
-                    if (!TryGetRemnantButton(remnant, out Element? button, out RectangleF rect)
-                        || !ClickSafetyPolicy.IsWithinSearchRadius(_settings, remnant.Entity))
+                    bool hasButton = TryGetRemnantButton(remnant, out Element? button, out RectangleF rect);
+                    Vector2 point = rect.Center;
+                    if (!hasButton || !ClickSafetyPolicy.IsWithinSearchRadius(_settings, remnant.Entity)
+                        || !ClickAutomationSupport.IsClickableInEitherSpace(point, EntityEventHub.ExpeditionRemnantPath))
                     {
-                        if ((!routeMode || _settings.ClickExpeditionPathfindToRemnants.Value)
-                            && ShouldPreferExpeditionTarget(candidate.Distance, context, competitors, walking: true)
+                        if (_settings.ClickExpeditionPathfindToRemnants.Value
+                            && ShouldPreferExpeditionTarget(candidate.Distance, context, candidates, walking: true)
                             && OffscreenPathing.TryWalkTowardOffscreenTarget(remnant.Entity,
-                                targetGuard: () => IsCurrent(false) && (!routeMode || _settings.ClickExpeditionPathfindToRemnants.Value)))
+                                targetGuard: () => IsCurrent(false) && _settings.ClickExpeditionPathfindToRemnants.Value))
                             return true;
                         continue;
                     }
                     _offscreenPathing?.StopKeyboardMovement();
-                    Vector2 point = rect.Center;
-                    if (!ClickAutomationSupport.IsClickableInEitherSpace(point, EntityEventHub.ExpeditionRemnantPath))
-                        continue;
                     RectangleF windowRect = GameWindowRectResolver.Resolve(_gameController);
                     Vector2 absolute = point + new Vector2(windowRect.X, windowRect.Y);
                     bool Check()
@@ -184,8 +194,8 @@ public sealed partial class ClickAutomationPort
                         validateSettledHover: hovered => IsInsideElement(hovered, button), canDispatchClick: Check,
                         finalDispatchCheck: () => IsInsideElement(_gameController.IngameState.UIHoverElement, button)))
                     {
-                        _expeditionPending = new(ground.Area, now, remnant.Entity, offer.RecipeId, offer.Price);
-                        if (routeSite != null)
+                        _expeditionPending = new(ground.Area, now, remnant.Entity, offer?.RecipeId ?? string.Empty, offer?.Price ?? 0m, candidate.Standalone);
+                        if (routeSite != null && !candidate.Standalone)
                             _expeditionCommitted = (ground.Area, routeSite.Site.Grid);
                         return true;
                     }
@@ -195,7 +205,7 @@ public sealed partial class ClickAutomationPort
                     // A disappearing remnant is skipped without blocking the rest of the list.
                 }
             }
-            return routeSite != null && TryWalkToUnlabelledExpeditionRemnant(overlay, routeSite, ground, context, candidates, now);
+            return TryWalkToUnlabelledExpeditionRemnant(overlay, routeSite, ground, context, candidates, now);
         }
         catch
         {
@@ -208,64 +218,59 @@ public sealed partial class ClickAutomationPort
         }
     }
 
-    private bool TryWalkToUnlabelledExpeditionRemnant(ExpeditionPriceOverlay overlay, ExpeditionPriceOverlay.RouteSite site,
+    private bool TryWalkToUnlabelledExpeditionRemnant(ExpeditionPriceOverlay overlay, ExpeditionPriceOverlay.RouteSite? site,
         ExpeditionPriceOverlay.GroundFrame? ground, ClickTickContext context, ClickCandidates candidates, long now)
     {
-        if (!_settings.ClickExpeditionPathfindToRemnants.Value)
+        if (!_settings.ClickExpeditionPathfindToRemnants.Value || overlay.CaptureSite(_settings) is not { } frame)
             return false;
+        bool autoChoose = _settings.ClickExpeditionMostValuableRemnantOption.Value;
+        var player = _gameController.Player;
+        if (player?.IsValid != true) return false;
+        Vector2 playerGrid = player.GridPos;
         var labelled = ground?.Remnants.Select(entry => (entry.EntityAddress, entry.EntityId)).ToHashSet();
-        foreach (var remnant in site.Remnants.Remnants.OrderBy(entry => entry.Loaded ? ExpeditionDistance(entry.Entity) : float.PositiveInfinity))
+        ExpeditionRemnantAutomationPolicy.SiteEvidence? evidence = null;
+        foreach (var remnant in frame.Remnants.OrderBy(entry => Vector2.DistanceSquared(playerGrid, entry.Grid)))
         {
             try
             {
-                if (!remnant.Loaded && ExpeditionRemnantAutomationPolicy.IsCoveredValuable(site, remnant))
-                {
-                    Entity? player = _gameController.Player;
-                    float rememberedDistance = player?.IsValid == true ? Vector2.Distance(player.GridPos, remnant.Grid) : float.NaN;
-                    if (!ShouldPreferExpeditionTarget(rememberedDistance, context, candidates, walking: true))
-                        continue;
-                    if (ApproachRememberedExpeditionRemnant(site, remnant, () => ExpeditionEnabled()
-                        && _settings.ClickExpeditionPathfindToRemnants.Value))
-                        return true;
-                    continue;
-                }
-                float distance = ExpeditionDistance(remnant.Entity);
-                if (labelled?.Contains((remnant.Address, remnant.EntityId)) == true
+                if (remnant.Loaded && labelled?.Contains((remnant.Address, remnant.EntityId)) == true
                     || _expeditionRetryAfter.TryGetValue((remnant.Address, remnant.EntityId), out long retryAt) && now < retryAt
-                    || remnant.Offer is not { } offer || string.IsNullOrWhiteSpace(offer.RecipeId)
-                    || !ExpeditionRemnantAutomationPolicy.IsCoveredValuable(site, remnant)
-                    || !float.IsFinite(distance) || distance < 0f
-                    || !ShouldPreferExpeditionTarget(distance, context, candidates, walking: true))
+                    || !ExpeditionRemnantAutomationPolicy.CanOpenReward(remnant.HasSelection, autoChoose, remnant.Offer)
+                    || !ShouldPreferExpeditionTarget(Vector2.Distance(playerGrid, remnant.Grid), context, candidates, walking: true))
+                    continue;
+                bool covered = site != null && ExpeditionRemnantAutomationPolicy.IsCoveredValuable(site, remnant);
+                if (!covered && (_expeditionCommitted.HasValue
+                    || (evidence ??= ReadExpeditionSiteEvidence())?.IsStandalone(remnant.Grid) != true))
                     continue;
 
                 bool Check()
                 {
-                    if (!ExpeditionEnabled() || !_settings.Pricing.ExpeditionPlanValuableRoute || !_settings.ClickExpeditionPathfindToRemnants.Value
-                        || EntityEventHub.Instance.AreaRevision != site.Remnants.Area || !remnant.Entity.IsValid
-                        || remnant.Entity.Address != remnant.Address || remnant.Entity.Id != remnant.EntityId
-                        || !IsInPlacedBlast(site, remnant.Entity) || _gameController.IngameState.IngameUi.Expedition2Window.IsVisible
-                        || _gameController.IngameState.IngameUi.ExpeditionDetonatorElement?.Info is not { } info
-                        || info.Address != site.Site.Address || info.DetonatorGridPosition.X != site.Site.Grid.X
-                        || info.DetonatorGridPosition.Y != site.Site.Grid.Y)
+                    if (!ExpeditionEnabled() || !_settings.ClickExpeditionPathfindToRemnants.Value
+                        || _settings.ClickExpeditionMostValuableRemnantOption.Value != autoChoose || _expeditionPlacement != null
+                        || _gameController.IngameState.IngameUi.Expedition2Window.IsVisible
+                        || overlay.CaptureSite(_settings) is not { } current || current.Area != frame.Area
+                        || !ReferenceEquals(current.Market, frame.Market)
+                        || !current.Remnants.Any(entry => ExpeditionRemnantAutomationPolicy.SameWalkTarget(remnant, entry, autoChoose)))
                         return false;
-                    var current = overlay.CaptureSite(_settings);
-                    return current != null && current.AllTrackedRead && current.Preferences == site.Remnants.Preferences
-                        && ReferenceEquals(current.Market, site.Remnants.Market)
-                        && current.Remnants.Any(entry => entry.Address == remnant.Address && entry.EntityId == remnant.EntityId
-                            && entry.Grid == remnant.Grid && entry.Shape == remnant.Shape && entry.Offer == remnant.Offer && !entry.HasSelection);
+                    if (remnant.Loaded && (!remnant.Entity.IsValid || remnant.Entity.Address != remnant.Address
+                        || remnant.Entity.Id != remnant.EntityId
+                        || !ExpeditionRemnantOfferReader.MatchesUnselectedShape(_gameController, remnant.Entity, remnant.Shape)))
+                        return false;
+                    if (!covered)
+                        return !_expeditionCommitted.HasValue && ReadExpeditionSiteEvidence()?.IsStandalone(remnant.Grid) == true;
+                    return current.AllTrackedRead && ExpeditionRoute?.CaptureCompletedSite(_settings, _gameController) is { } live
+                        && live.Site.Grid == site!.Site.Grid && ExpeditionRemnantAutomationPolicy.IsCoveredValuable(live, remnant)
+                        && (!remnant.Loaded || IsInPlacedBlast(live, remnant.Entity));
                 }
-                if (OffscreenPathing.TryWalkTowardOffscreenTarget(remnant.Entity, targetGuard: Check))
+                bool walking = remnant.Loaded
+                    ? OffscreenPathing.TryWalkTowardOffscreenTarget(remnant.Entity, targetGuard: Check)
+                    : OffscreenPathing.TryWalkTowardGuardedPosition(remnant.Grid, Check, EntityEventHub.ExpeditionRemnantPath);
+                if (walking)
                     return true;
             }
             catch { }
         }
         return false;
-    }
-
-    private static float ExpeditionDistance(Entity entity)
-    {
-        try { return entity.DistancePlayer; }
-        catch { return float.PositiveInfinity; }
     }
 
     private bool TryChooseExpeditionOption(ExpeditionPriceOverlay overlay, ExpeditionPending pending, long now)
@@ -337,9 +342,39 @@ public sealed partial class ClickAutomationPort
     private bool CanChooseExpeditionOption(ExpeditionPending pending)
         => ExpeditionEnabled() && _settings.ClickExpeditionMostValuableRemnantOption.Value
             && (pending.Entity == null || !_settings.Pricing.ExpeditionPlanValuableRoute
+            || pending.Standalone && ReadExpeditionSiteEvidence()?.IsStandalone(pending.Entity.GridPos) == true
             || ExpeditionRoute?.CaptureSite(_settings, _gameController) is { } site
                 && IsInPlacedBlast(site, pending.Entity)
                 && ExpeditionRemnantAutomationPolicy.IsCoveredValuable(site, pending.Address, pending.EntityId, pending.RecipeId, pending.Price));
+
+    private ExpeditionRemnantAutomationPolicy.SiteEvidence? ReadExpeditionSiteEvidence()
+    {
+        try
+        {
+            EntityEventHub hub = EntityEventHub.Instance;
+            int area = hub.AreaRevision;
+            var info = _gameController.IngameState.IngameUi.ExpeditionDetonatorElement?.Info;
+            if (info?.IsExplosivePlacementActive == true) return null;
+            var detonators = hub.ExpeditionDetonators.Snapshot().Select(entity => entity.GridPos).ToList();
+            if (ExpeditionOverlay is { } overlay) detonators.AddRange(overlay.DetonatedSitePositions(area));
+            bool grand = info?.TotalExplosiveCount >= 15;
+            if (info is { Address: not 0 })
+            {
+                var nearest = info.DetonatorGridPosition;
+                detonators.Add(new(nearest.X, nearest.Y));
+                if (info.Encounters is { } encounters)
+                    foreach (var encounter in encounters)
+                    {
+                        var position = encounter.DetonatorGridPosition;
+                        detonators.Add(new(position.X, position.Y));
+                        grand |= encounter.TotalExplosiveCount >= 15;
+                    }
+            }
+            Vector2[] markers = hub.ExpeditionMarkers.Snapshot().Select(entity => entity.GridPos).ToArray();
+            return area == hub.AreaRevision ? new(grand, detonators, markers) : null;
+        }
+        catch { return null; }
+    }
 
     private bool IsInPlacedBlast(ExpeditionPriceOverlay.RouteSite site, Entity entity)
     {
@@ -447,6 +482,26 @@ public sealed partial class ClickAutomationPort
 
 internal static class ExpeditionRemnantAutomationPolicy
 {
+    internal sealed record SiteEvidence(bool Grand, IReadOnlyList<Vector2> Detonators, IReadOnlyList<Vector2> Markers)
+    {
+        // Match AutoExpedition's conservative bounds for a regular site and its nearby dig markers.
+        internal bool IsStandalone(Vector2 point)
+            => !Grand && point != Vector2.Zero && float.IsFinite(point.X) && float.IsFinite(point.Y)
+                && Detonators.All(site => site == Vector2.Zero || Vector2.DistanceSquared(point, site) > ExpeditionPriceOverlay.RegularSiteReachSquared)
+                && Markers.All(marker => marker == Vector2.Zero || Vector2.DistanceSquared(point, marker) > 150f * 150f);
+    }
+
+    internal static bool YieldsToExpeditionLabel(string? mechanicId)
+        => mechanicId == MechanicIds.ExpeditionShatterRemnants || MechanicIds.IsExpeditionChest(mechanicId);
+
+    internal static bool CanOpenReward(bool hasSelection, bool autoChoose, ExpeditionRemnantOfferPolicy.Offer? offer)
+        => !hasSelection && (!autoChoose || offer is { Price: > 0m } priced && !string.IsNullOrWhiteSpace(priced.RecipeId));
+
+    internal static bool SameWalkTarget(ExpeditionPriceOverlay.SiteRemnant expected, ExpeditionPriceOverlay.SiteRemnant current, bool autoChoose)
+        => current.Address == expected.Address && current.EntityId == expected.EntityId && current.Grid == expected.Grid
+            && current.Shape == expected.Shape && current.Offer == expected.Offer && current.Loaded == expected.Loaded
+            && CanOpenReward(current.HasSelection, autoChoose, current.Offer);
+
     internal static bool SameWindow(ExpeditionPriceOverlay.Frame first, ExpeditionPriceOverlay.Frame second)
     {
         if (first.OpenRevision != second.OpenRevision || first.WindowAddress != second.WindowAddress || first.Rows.Length != second.Rows.Length)
@@ -477,7 +532,7 @@ internal static class ExpeditionRemnantAutomationPolicy
     // remnant twice in one area after sending a choice; an unchosen opening may be retried.
     internal static long RetryAt(bool chosen, long now) => chosen ? long.MaxValue : now + 2000;
 
-    internal readonly record struct RankedRemnant(int Index, float Distance, MechanicRank Rank);
+    internal readonly record struct RankedRemnant(int Index, float Distance, MechanicRank Rank, bool Standalone = false);
 
     internal static void SortCandidates(List<RankedRemnant> candidates)
         => candidates.Sort(static (left, right) =>

@@ -7,6 +7,7 @@ internal sealed class EntityEventHub
     internal const string ExpeditionRemnantPath = "Metadata/MiscellaneousObjects/Expedition2/Expedition2Encounter";
     internal const string ExpeditionPlacementIndicatorPath = "Metadata/MiscellaneousObjects/Expedition/ExpeditionPlacementIndicator";
     internal const string ExpeditionDetonatorPath = "Metadata/MiscellaneousObjects/Expedition/ExpeditionDetonator";
+    private const string ExpeditionMarkerPath = "Metadata/MiscellaneousObjects/Expedition/ExpeditionMarker";
 
     private readonly Lock _lock = new();
     private readonly Lock _subscriptionLock = new();
@@ -25,6 +26,7 @@ internal sealed class EntityEventHub
     private readonly Dictionary<long, Entity> _expeditionRemnants = [];
     private readonly Dictionary<long, Entity> _expeditionIndicators = [];
     private readonly Dictionary<long, Entity> _expeditionDetonators = [];
+    private readonly Dictionary<long, Entity> _expeditionMarkers = [];
     private readonly HashSet<long> _spentExpeditionDetonators = [];
     private volatile GameController? _subscribedController;
     private EntityListWrapper? _subscribedWrapper;
@@ -108,6 +110,7 @@ internal sealed class EntityEventHub
     internal TrackedEntityView ExpeditionRemnants { get; }
     internal TrackedEntityView ExpeditionIndicators { get; }
     internal TrackedEntityView ExpeditionDetonators { get; }
+    internal TrackedEntityView ExpeditionMarkers { get; }
 
     internal EntityEventHub()
     {
@@ -126,6 +129,7 @@ internal sealed class EntityEventHub
         ExpeditionRemnants = new TrackedEntityView(_lock, _expeditionRemnants);
         ExpeditionIndicators = new TrackedEntityView(_lock, _expeditionIndicators);
         ExpeditionDetonators = new TrackedEntityView(_lock, _expeditionDetonators);
+        ExpeditionMarkers = new TrackedEntityView(_lock, _expeditionMarkers);
     }
 
     internal void ForgetExpeditionDetonator(int areaRevision, long id)
@@ -270,6 +274,7 @@ internal sealed class EntityEventHub
         _expeditionRemnants.Clear();
         _expeditionIndicators.Clear();
         _expeditionDetonators.Clear();
+        _expeditionMarkers.Clear();
         _spentExpeditionDetonators.Clear();
     }
 
@@ -366,6 +371,7 @@ internal sealed class EntityEventHub
                 if (_expeditionRemnants.Remove(id)) _expeditionRemnantRevision++;
                 _expeditionIndicators.Remove(id);
                 _expeditionDetonators.Remove(id);
+                _expeditionMarkers.Remove(id);
             }
         }
         finally
@@ -411,6 +417,7 @@ internal sealed class EntityEventHub
         bool isExpeditionRemnant = !isPoE1 && path.StartsWith(ExpeditionRemnantPath, StringComparison.OrdinalIgnoreCase);
         bool isExpeditionIndicator = !isPoE1 && path.Equals(ExpeditionPlacementIndicatorPath, StringComparison.OrdinalIgnoreCase);
         bool isExpeditionDetonator = !isPoE1 && path.Contains("Expedition/ExpeditionDetonator", StringComparison.OrdinalIgnoreCase);
+        bool isExpeditionMarker = !isPoE1 && path.StartsWith(ExpeditionMarkerPath, StringComparison.OrdinalIgnoreCase);
         bool isOffscreen = IsOffscreenStructurePath(path) || isShrine;
         if (!isOffscreen)
         {
@@ -450,6 +457,7 @@ internal sealed class EntityEventHub
             }
             if (isExpeditionIndicator) _expeditionIndicators[id] = entity;
             if (isExpeditionDetonator && !_spentExpeditionDetonators.Contains(id)) _expeditionDetonators[id] = entity;
+            if (isExpeditionMarker) _expeditionMarkers[id] = entity;
         }
         return readable;
     }

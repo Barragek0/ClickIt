@@ -213,6 +213,9 @@ namespace ClickIt.Features.Click
         }
 
         internal static Vector2? TryResolvePlayerFeetWarningPosition(GameController? gameController)
+            => TryProjectPlayerPosition(gameController) is { } position ? position + new Vector2(0, PlayerFeetWarningOffsetY) : null;
+
+        internal static Vector2? TryProjectPlayerPosition(GameController? gameController)
         {
             if (gameController?.Game?.IngameState?.Camera == null)
                 return null;
@@ -224,7 +227,7 @@ namespace ClickIt.Features.Click
             // WorldToScreen projects from WORLD coordinates (PosNum) — the same space the world renderers and the original plugin feed it. Player.GridPosNum is grid space and would draw the warning at the wrong screen spot.
             NumericsVector2 screenRaw = gameController.Game.IngameState.Camera.WorldToScreen(player.GetClickItWorldPosition());
             float x = screenRaw.X;
-            float y = screenRaw.Y + PlayerFeetWarningOffsetY;
+            float y = screenRaw.Y;
             if (float.IsNaN(x) || float.IsNaN(y) || float.IsInfinity(x) || float.IsInfinity(y))
                 return null;
 

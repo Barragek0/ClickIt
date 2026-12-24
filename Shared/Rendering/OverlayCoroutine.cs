@@ -13,7 +13,6 @@ namespace ClickIt.Shared.Rendering
         private readonly Func<bool> _shouldContinue;
         private readonly PerformanceMonitor? _performanceMonitor;
         private readonly Action<string>? _logError;
-        private readonly OverlayRefreshPolicy _policy;
 
         public OverlayCoroutine(
             BaseSettingsPlugin<ClickItSettings> plugin,
@@ -28,7 +27,6 @@ namespace ClickIt.Shared.Rendering
             _shouldContinue = shouldContinue;
             _performanceMonitor = performanceMonitor;
             _logError = logError;
-            _policy = overlay.RefreshPolicy;
 
             _coroutine = new Coroutine(Run(), plugin, PluginCoroutineNames.OverlayRefresh(overlay.Name), true);
             _ = CoroutineRuntime.ParallelRunner.Run(_coroutine);
@@ -98,7 +96,7 @@ namespace ClickIt.Shared.Rendering
                     failed = true;
                 }
 
-                yield return new WaitTime(failed ? 500 : _policy.IntervalMs);
+                yield return new WaitTime(failed ? 500 : _overlay.RefreshPolicy.IntervalMs);
             }
         }
 

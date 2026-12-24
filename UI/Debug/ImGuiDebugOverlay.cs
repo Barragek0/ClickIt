@@ -52,10 +52,12 @@ internal sealed partial class ImGuiDebugOverlay(
         HoveredItem,
         Inventory,
         Blight,
-        Delve
+        Delve,
+        Expedition,
+        Ritual
     }
 
-    private readonly DebugSection[] _sectionOrder = new DebugSection[14];
+    private readonly DebugSection[] _sectionOrder = new DebugSection[16];
 
     private int CollectEnabledSections()
     {
@@ -75,6 +77,8 @@ internal sealed partial class ImGuiDebugOverlay(
         if (_settings.DebugShowInventoryPickup.Value) _sectionOrder[count++] = DebugSection.Inventory;
         if (_settings.DebugShowBlight.Value) _sectionOrder[count++] = DebugSection.Blight;
         if (_settings.DebugShowDelve.Value) _sectionOrder[count++] = DebugSection.Delve;
+        if (_settings.DebugShowExpedition.Value) _sectionOrder[count++] = DebugSection.Expedition;
+        if (_settings.DebugShowRitual.Value) _sectionOrder[count++] = DebugSection.Ritual;
         return count;
     }
 
@@ -96,6 +100,8 @@ internal sealed partial class ImGuiDebugOverlay(
             case DebugSection.Inventory: RenderInventorySection(); break;
             case DebugSection.Blight: RenderBlightSection(); break;
             case DebugSection.Delve: RenderDelveSection(); break;
+            case DebugSection.Expedition: RenderMechanicSection("Expedition", _lastSnapshot?.Click.ExpeditionTrail); break;
+            case DebugSection.Ritual: RenderMechanicSection("Ritual", _lastSnapshot?.Click.RitualTrail, _lastSnapshot?.Click.RitualPricing); break;
         }
     }
 
@@ -142,14 +148,26 @@ internal sealed partial class ImGuiDebugOverlay(
             ImGui.End();
             return;
         }
+        float sidebarWidth = MathF.Max(140f, ImGui.CalcTextSize("Performance").X + ImGui.GetFrameHeight() + ImGui.GetStyle().ScrollbarSize + 20f);
+        ImGui.BeginChild("DebugSidebar", new NumericsVector2(sidebarWidth, 0));
         DrawToolbar();
-        ImGui.Separator();
+        ImGui.EndChild();
+        ImGui.SameLine();
+        ImGui.BeginChild("DebugColumns", new NumericsVector2(0, 0));
 
         int sectionCount = CollectEnabledSections();
-        if (sectionCount == 0) { ImGui.End(); return; }
+        if (sectionCount == 0) { ImGui.EndChild(); ImGui.End(); return; }
 
         int split = Math.Min(4, sectionCount);
         bool hasRight = split < sectionCount;
+        void DrawSections(int start, int end)
+        {
+            for (int i = start; i < end; i++)
+            {
+                if (i > start) SectionAccent();
+                RenderDebugSection(_sectionOrder[i]);
+            }
+        }
 
         float availW = ImGui.GetContentRegionAvail().X;
         float spacing = ImGui.GetStyle().ItemSpacing.X;
@@ -159,11 +177,8 @@ internal sealed partial class ImGuiDebugOverlay(
         if (!hasRight)
         {
             ImGui.BeginChild("LeftCol", new NumericsVector2(availW, 0));
-            for (int i = 0; i < sectionCount; i++)
-            {
-                SectionAccent();
-                RenderDebugSection(_sectionOrder[i]);
-            }
+            DrawSections(0, sectionCount);
+            ImGui.EndChild();
             ImGui.EndChild();
             ImGui.End();
             return;
@@ -178,11 +193,7 @@ internal sealed partial class ImGuiDebugOverlay(
         float leftW = Math.Clamp(_leftColWidth, minColW, availW - minColW - spacing * 2);
 
         ImGui.BeginChild("LeftCol", new NumericsVector2(leftW, 0));
-        for (int i = 0; i < split; i++)
-        {
-            SectionAccent();
-            RenderDebugSection(_sectionOrder[i]);
-        }
+        DrawSections(0, split);
         ImGui.EndChild();
 
         ImGui.SetCursorPos(new NumericsVector2(leftW + spacing, colStartY));
@@ -211,13 +222,10 @@ internal sealed partial class ImGuiDebugOverlay(
         float rightW = availW - rightX;
         ImGui.SetCursorPos(new NumericsVector2(rightX, colStartY));
         ImGui.BeginChild("RightCol", new NumericsVector2(rightW, 0));
-        for (int i = split; i < sectionCount; i++)
-        {
-            SectionAccent();
-            RenderDebugSection(_sectionOrder[i]);
-        }
+        DrawSections(split, sectionCount);
         ImGui.EndChild();
 
+        ImGui.EndChild();
         ImGui.End();
     }
 
@@ -225,9 +233,6 @@ internal sealed partial class ImGuiDebugOverlay(
     {
         if (ImGui.Button("Copy All"))
             CopyAllToClipboard();
-        ImGui.SameLine();
-        ImGui.TextDisabled("|");
-
         ToolbarToggle("Status", _settings.DebugShowStatus);
         ToolbarToggle("Performance", _settings.DebugShowPerformance);
         ToolbarToggle("Errors", _settings.DebugShowRecentErrors);
@@ -235,14 +240,13 @@ internal sealed partial class ImGuiDebugOverlay(
         ToolbarToggle("Crafting", _settings.DebugShowCrafting);
         ToolbarToggle("Labels", _settings.DebugShowLabels);
         ToolbarToggle("Pathfinding", _settings.DebugShowPathfinding);
-        ToolbarToggle("Skill Automation", _settings.DebugShowSkillAutomation);
+        ToolbarToggle("Automation", _settings.DebugShowSkillAutomation);
         ToolbarToggle("Ultimatum", _settings.DebugShowUltimatum);
         ToolbarToggle("Hovered", _settings.DebugShowHoveredItemMetadata);
         ToolbarToggle("Inventory", _settings.DebugShowInventoryPickup);
         ToolbarToggle("Blight", _settings.DebugShowBlight);
         ToolbarToggle("Delve", _settings.DebugShowDelve);
 
-        ImGui.SameLine();
         bool v = _settings.DebugShowAltarDetection.Value || _settings.DebugShowAltarService.Value;
         if (ImGui.Checkbox("Altar", ref v))
         {
@@ -250,17 +254,30 @@ internal sealed partial class ImGuiDebugOverlay(
             _settings.DebugShowAltarService.Value = v;
             _settings.TransientState.UiPersistence.MarkOverlayChange();
         }
+        ToolbarToggle("Expedition", _settings.DebugShowExpedition);
+        ToolbarToggle("Ritual", _settings.DebugShowRitual);
     }
 
     private void ToolbarToggle(string label, ToggleNode node)
     {
-        ImGui.SameLine();
         bool v = node.Value;
         if (ImGui.Checkbox(label, ref v))
         {
             node.Value = v;
             _settings.TransientState.UiPersistence.MarkOverlayChange();
         }
+    }
+
+    private static void RenderMechanicSection(string title, IReadOnlyList<string>? trail, IReadOnlyList<string>? pricing = null)
+    {
+        if (!ImGui.CollapsingHeader(title, ImGuiTreeNodeFlags.DefaultOpen)) return;
+        if (pricing is { Count: > 0 })
+        {
+            DrawLiteralColored(CHeader, "Pricing:");
+            foreach (string line in pricing) DrawLiteralWrapped(line);
+        }
+        if (trail is not { Count: > 0 }) DrawLiteralColored(CMuted, "No diagnostic events yet");
+        else RenderTrail("Recent events", trail);
     }
 
     private static void DataRows(ReadOnlySpan<(string Label, string Value, Vector4 Color)> items)
@@ -1912,8 +1929,19 @@ internal sealed partial class ImGuiDebugOverlay(
         AppendReportSection(sb, "Inventory", AppendInventory);
         AppendReportSection(sb, "Blight", AppendBlight);
         AppendReportSection(sb, "Delve", AppendDelve);
+        AppendReportSection(sb, "Expedition", output => AppendMechanic(output, "Expedition", _lastSnapshot?.Click.ExpeditionTrail));
+        AppendReportSection(sb, "Ritual", output => AppendMechanic(output, "Ritual", _lastSnapshot?.Click.RitualTrail, _lastSnapshot?.Click.RitualPricing));
 
         return sb.ToString();
+    }
+
+    private static void AppendMechanic(StringBuilder sb, string title, IReadOnlyList<string>? trail, IReadOnlyList<string>? pricing = null)
+    {
+        sb.AppendLine($"--- {title} ---");
+        if (pricing is { Count: > 0 }) foreach (string line in pricing) sb.AppendLine($"  {line}");
+        if (trail is not { Count: > 0 }) sb.AppendLine("  No diagnostic events yet");
+        else foreach (string line in trail) sb.AppendLine($"  {line}");
+        sb.AppendLine();
     }
 
     internal static void AppendReportSection(StringBuilder sb, string name, Action<StringBuilder> append)

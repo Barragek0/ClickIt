@@ -184,10 +184,10 @@ internal sealed class GroundPriceOverlay : IOverlay
     {
         PricingThresholdSettings threshold = essence ? preferences.Essence : preferences.Pickup;
         PriceCurrency unit = PriceCurrencyMath.ThresholdCurrency(threshold, preferences, HostGame.IsPoE2);
-        string text = essence ? PriceCurrencyMath.FormatEssenceAmount(value, rates, total)
+        PricingThresholdSettings colorThreshold = essence ? preferences.EssenceGoodValue : preferences.ItemGoodValue;
+        string text = essence ? PriceCurrencyMath.FormatEssenceAmount(value, rates, total, preferences, HostGame.IsPoE2)
             : value is decimal divines && PriceCurrencyMath.FromDivines(divines, unit, rates) is decimal priced
                 ? PriceCurrencyMath.FormatAmount(priced) : "?";
-        PricingThresholdSettings colorThreshold = essence ? preferences.EssenceGoodValue : preferences.ItemGoodValue;
         Color color = text != "?" && value is decimal amount
             ? PriceCurrencyMath.GoodValueColor(amount, colorThreshold, preferences, rates, HostGame.IsPoE2) : Color.White;
         return new(text, color);

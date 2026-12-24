@@ -129,7 +129,8 @@ namespace ClickIt.Features.Click
                 (controller, allowPaused) => controller != null && (allowPaused
                     ? inputHandler.CanClickForUltimatum(controller, restricted: false, EntityHelpers.IsRitualActive(controller), allowWhenPaused: true)
                     : inputHandler.CanClick(controller, isRitualActive: EntityHelpers.IsRitualActive(controller))),
-                CanDispatchManualInput);
+                CanDispatchManualInput,
+                controller => controller != null && inputHandler.CanClickForRitualWindow(controller, restricted: false, EntityHelpers.IsRitualActive(controller)));
             _mechanicPriorityContextProvider = new MechanicPriorityContextProvider(settings, new MechanicPrioritySnapshotService());
             _autoAuguryFatesClickService = HostGame.IsPoE2 ? null : new AutoAuguryFatesClickService(settings, dependencies.PluginManager,
                 _gameController, ClickAutomationSupport.IsClickableInEitherSpace,
@@ -237,8 +238,9 @@ namespace ClickIt.Features.Click
 #if CLICKIT_POE2
             ObserveExpeditionBlasts();
             UpdateExpeditionCommitment();
-            return TryConfirmExpeditionPlacement() || TryHandleExpeditionRemnant(allowNew: true, context, candidates)
-                || TryPlaceExpeditionExplosive(context, candidates) || TryDetonateExpedition(context, candidates) || _expeditionCommitted.HasValue;
+            return TryConfirmExpeditionPlacement() || TryPlaceExpeditionExplosive(context, candidates)
+                || TryDetonateExpedition(context, candidates) || TryHandleExpeditionRemnant(allowNew: true, context, candidates)
+                || _expeditionCommitted.HasValue && !ExpeditionRemnantAutomationPolicy.YieldsToExpeditionLabel(candidates.NextLabelMechanicId);
 #else
             return false;
 #endif

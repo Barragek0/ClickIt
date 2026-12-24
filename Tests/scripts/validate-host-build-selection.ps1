@@ -169,7 +169,7 @@ try {
                         'Features/Delve/DelveRevealOverlay.Host.PoE1.cs')
                 }
                 else {
-                    $expected += @('Features/Pricing/ExpeditionPriceOverlay.PoE2.cs', 'Features/Pricing/ExpeditionRemnantOfferPolicy.PoE2.cs',
+                    $expected += @('Features/Click/ClickAutomationPort.Ritual.PoE2.cs', 'Features/Ritual/RitualPriceOverlay.PoE2.cs', 'Features/Ritual/RitualSpendingPolicy.PoE2.cs', 'Features/Pricing/ExpeditionPriceOverlay.PoE2.cs', 'Features/Pricing/ExpeditionRemnantOfferPolicy.PoE2.cs',
                         'Features/Pricing/ExpeditionRemnantOfferReader.PoE2.cs', 'Features/Pricing/ExpeditionRouteOverlay.PoE2.cs',
                         'Features/Pricing/ExpeditionPlacementVolumes.PoE2.cs',
                         'Features/Pricing/ExpeditionValuableRoutePlanner.PoE2.cs', 'Features/Pricing/ExpeditionWireRouter.PoE2.cs',

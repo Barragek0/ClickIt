@@ -2,6 +2,7 @@ namespace ClickIt.Features.Pricing;
 
 internal sealed class ExpeditionPriceOverlay : IOverlay
 {
+    internal const float RegularSiteReachSquared = 300f * 300f;
     internal readonly record struct Row(Expedition2WindowOption Element, long Address, string? RecipeId, decimal? Price, string Text);
     internal sealed record Frame(int Area, long At, PricingPreferences Preferences, PricingSnapshot Market,
         Element Window, long WindowAddress, Element Viewport, Row[] Rows, int BestIndex, long OpenRevision = 0);
@@ -9,7 +10,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
         long EntityId, ExpeditionRemnantOfferPolicy.Shape Shape, ExpeditionRemnantOfferPolicy.Offer? Offer, bool HasSelection, string Text, Color Color);
     internal readonly record struct SiteRemnant(Entity Entity, long Address, long EntityId, Vector2 Grid,
         ExpeditionRemnantOfferPolicy.Shape Shape, ExpeditionRemnantOfferPolicy.Offer? Offer, bool HasSelection, bool MapIconVisible, string Text, Color Color, bool Loaded = true);
-    internal sealed record GroundFrame(int Area, long At, PricingPreferences Preferences, PricingSnapshot Market, Remnant[] Remnants);
+    internal sealed record GroundFrame(int Area, long At, PricingPreferences Preferences, PricingSnapshot? Market, Remnant[] Remnants);
     // AllTrackedRead covers this snapshot only; it does not assert that the whole site has streamed in.
     internal sealed record SiteFrame(int Area, long At, PricingPreferences Preferences, PricingSnapshot Market, bool AllTrackedRead, SiteRemnant[] Remnants, Vector2? Observer = null, long RetainedReseed = 0, long RemnantRevision = 0)
     {
@@ -89,7 +90,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
     private readonly OverlaySnapshot<GroundFrame> _ground = new();
     private readonly OverlaySnapshot<SiteFrame> _site = new();
     private readonly Lock _siteGate = new();
-    private sealed record DetonatedSites(int Area, ImmutableDictionary<Vector2, ImmutableArray<Vector2>> Sites);
+    private sealed record DetonatedSites(int Area, ImmutableDictionary<Vector2, ImmutableArray<Vector2>> Sites, bool Grand);
     private DetonatedSites? _detonated;
     private ((int Area, long Data, Vector2 Grid, int Width, int Height, int X, int Y) Key, ImmutableArray<SystemDrawingRectangle> Zones) _placementVolumes;
     private readonly ExpeditionRemnantOfferReader _remnants = new();
@@ -116,7 +117,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
         PricingPreferences preferences = ctx.Settings.Pricing;
         bool readGround = preferences.ExpeditionShowPriceOverlay && ctx.Settings.ExpeditionPriceOnRemnants.Value
             || ctx.Settings.ClickExpeditionRemnants.Value;
-        bool readSite = preferences.ExpeditionPlanValuableRoute
+        bool readSite = preferences.ExpeditionPlanValuableRoute || CanTrackRemnantsForWalking(ctx.Settings)
             || preferences.ExpeditionShowPriceOverlay && ctx.Settings.ExpeditionPriceOnMinimap.Value;
         bool readWindow = ShouldReadWindowPrices(ctx.Settings);
         if (!readGround && !readSite && !readWindow)
@@ -132,7 +133,10 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
         if (market == null || ctx.GameController == null)
         {
             _frame.Replace(null!);
-            _ground.Replace(null!);
+            if (ctx.GameController != null && ctx.Settings.ClickExpeditionRemnants.Value && !ctx.Settings.ClickExpeditionMostValuableRemnantOption.Value)
+                RefreshRemnants(ctx, preferences, null);
+            else
+                _ground.Replace(null!);
             if (ctx.GameController == null)
                 _site.Replace(null!);
             else if (_site.Current is { } previous)
@@ -190,11 +194,11 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                 bool unique = uniqueType != null;
                 int quantity = SystemMath.Max(1, recipe?.RewardCount ?? 1);
                 decimal? price = reward == null ? null : Quote(market, name, reward.Metadata, quantity);
-                string text = price.HasValue ? FormatPrice(price.Value, market.Rates, preferences.PoE2Structure) : "?";
+                string text = price.HasValue ? FormatPrice(price.Value, market.Rates, preferences) : "?";
                 if (uniqueType != null && _uniqueRanges.TryGetValue(uniqueType, out var range))
                 {
                     price = range.Max * quantity;
-                    text = $"{FormatPrice(range.Min * quantity, market.Rates, preferences.PoE2Structure)} - {FormatPrice(price.Value, market.Rates, preferences.PoE2Structure)}";
+                    text = $"{FormatPrice(range.Min * quantity, market.Rates, preferences)} - {FormatPrice(price.Value, market.Rates, preferences)}";
                 }
                 rows.Add(new(option, option.Address, recipe?.Id, price, text));
                 uniqueRows.Add(unique);
@@ -210,7 +214,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
         }
     }
 
-    private void RefreshRemnants(OverlayRefreshContext ctx, PricingPreferences preferences, PricingSnapshot market)
+    private void RefreshRemnants(OverlayRefreshContext ctx, PricingPreferences preferences, PricingSnapshot? market)
     {
         if (ctx.Labels == null || ctx.GameController == null)
         {
@@ -228,14 +232,24 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                     LabelOnGround label = ctx.Labels[i];
                     if (!DynamicAccess.TryGetLabelItemOnGround(label, out Entity? entity) || entity == null
                         || entity.Path?.StartsWith(EntityEventHub.ExpeditionRemnantPath, StringComparison.OrdinalIgnoreCase) != true
-                        || GetVisibleLabelElement(label) is not { } element
-                        || !_remnants.TryRead(ctx.GameController, entity, market, out var best, out bool hasSelection, out var shape))
+                        || GetVisibleLabelElement(label) is not { } element)
                         continue;
+                    ExpeditionRemnantOfferPolicy.Offer? best = null;
+                    bool hasSelection = false;
+                    ExpeditionRemnantOfferPolicy.Shape shape = default;
+                    if (market == null || !_remnants.TryRead(ctx.GameController, entity, market, out best, out hasSelection, out shape))
+                    {
+                        if (ctx.Settings.ClickExpeditionMostValuableRemnantOption.Value
+                            || !ExpeditionRemnantOfferReader.TryReadUnselectedShape(ctx.GameController, entity, out shape))
+                            continue;
+                        best = null;
+                        hasSelection = false;
+                    }
                     string text = best is { } offer
-                        ? $"{(offer.Quantity > 1 ? $"{offer.Quantity}x " : string.Empty)}{offer.Name}  {FormatPrice(offer.Price, market.Rates, preferences.PoE2Structure)}"
+                        ? $"{(offer.Quantity > 1 ? $"{offer.Quantity}x " : string.Empty)}{offer.Name}  {FormatPrice(offer.Price, market!.Rates, preferences)}"
                         : "Skill Reward";
                     Color color = best is { } priced
-                        ? PriceCurrencyMath.GoodValueColor(priced.Price, preferences.ExpeditionGoodValue, preferences, market.Rates, true) : Color.Red;
+                        ? PriceCurrencyMath.GoodValueColor(priced.Price, preferences.ExpeditionGoodValue, preferences, market!.Rates, true) : Color.Red;
                     entries.Add(new(label, element.Address, entity, entity.Address, entity.Id, shape, best, hasSelection, text, color));
                 }
                 catch
@@ -254,7 +268,8 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
 
     private void RefreshSiteRemnants(OverlayRefreshContext ctx, PricingPreferences preferences, PricingSnapshot market)
     {
-        if (ctx.GameController == null || !preferences.ExpeditionPlanValuableRoute && !IsMapVisible(ctx.GameController))
+        if (ctx.GameController == null || !preferences.ExpeditionPlanValuableRoute && !CanTrackRemnantsForWalking(ctx.Settings)
+            && !IsMapVisible(ctx.GameController))
         {
             _site.Replace(null!);
             return;
@@ -286,7 +301,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                         complete = false;
                         continue;
                     }
-                    string text = best is { } offer ? FormatPrice(offer.Price, market.Rates, preferences.PoE2Structure) : string.Empty;
+                    string text = best is { } offer ? FormatPrice(offer.Price, market.Rates, preferences) : string.Empty;
                     Color color = best is { } priced
                         ? PriceCurrencyMath.GoodValueColor(priced.Price, preferences.ExpeditionGoodValue, preferences, market.Rates, true) : Color.Red;
                     entries.Add(new(entity, entity.Address, entity.Id, grid, shape, best, selected, HasVisibleMapIcon(entity), text, color));
@@ -306,7 +321,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                 complete = false;
             var beforeMerge = Volatile.Read(ref _detonated);
             SiteRemnant[]? remembered = MergeRemembered(_site.Current, area, market, entries, _remnants.RecipesForArea(area),
-                beforeMerge?.Area == area ? beforeMerge.Sites : null);
+                beforeMerge?.Area == area ? beforeMerge.Sites : null, beforeMerge?.Area == area && beforeMerge.Grand);
             lock (_siteGate)
             {
                 if (area != EntityEventHub.Instance.AreaRevision)
@@ -318,7 +333,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                     return;
                 }
                 if (_detonated is { } detonated && detonated.Area == area && !ReferenceEquals(detonated, beforeMerge))
-                    remembered = remembered.Where(remnant => !IsDetonatedRemnant(remnant, detonated.Sites)).ToArray();
+                    remembered = remembered.Where(remnant => !IsDetonatedRemnant(remnant, detonated.Sites, detonated.Grand)).ToArray();
                 _site.Replace(new(area, Environment.TickCount64, preferences, market, complete && remembered.Length <= 512,
                     remembered, observer, reseed, remnantRevision));
             }
@@ -332,11 +347,15 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
         }
     }
 
+    private static bool CanTrackRemnantsForWalking(ClickItSettings settings)
+        => settings.ClickExpeditionRemnants.Value && settings.ClickExpeditionPathfindToRemnants.Value;
+
     internal static SiteRemnant[]? MergeRemembered(SiteFrame? previous, int area, PricingSnapshot market, List<SiteRemnant> loaded,
-        IReadOnlyList<ExpeditionRemnantOfferPolicy.Recipe>? recipes, ImmutableDictionary<Vector2, ImmutableArray<Vector2>>? detonated = null)
+        IReadOnlyList<ExpeditionRemnantOfferPolicy.Recipe>? recipes, ImmutableDictionary<Vector2, ImmutableArray<Vector2>>? detonated = null,
+        bool grand = false)
     {
         if (detonated != null)
-            loaded.RemoveAll(remnant => IsDetonatedRemnant(remnant, detonated));
+            loaded.RemoveAll(remnant => IsDetonatedRemnant(remnant, detonated, grand));
         if (previous == null || previous.Area != area)
             return loaded.ToArray();
         var positions = loaded.Select(entry => entry.Grid).ToHashSet();
@@ -344,7 +363,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
         {
             if (loaded.Count > 512)
                 break;
-            if ((detonated == null || !IsDetonatedRemnant(entry, detonated)) && positions.Add(entry.Grid))
+            if ((detonated == null || !IsDetonatedRemnant(entry, detonated, grand)) && positions.Add(entry.Grid))
             {
                 var offer = entry.Offer;
                 if (!ReferenceEquals(previous.Market, market) && !ExpeditionRemnantOfferPolicy.TryBest(entry.Shape, recipes,
@@ -356,11 +375,15 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
         return loaded.ToArray();
     }
 
-    private static bool IsDetonatedRemnant(SiteRemnant remnant, ImmutableDictionary<Vector2, ImmutableArray<Vector2>> sites)
-        => sites.Any(site => BelongsToSite(remnant.Grid, site.Key, site.Value));
+    private static bool IsDetonatedRemnant(SiteRemnant remnant, ImmutableDictionary<Vector2, ImmutableArray<Vector2>> sites, bool grand)
+        => grand || sites.Any(site => Vector2.DistanceSquared(remnant.Grid, site.Key) <= RegularSiteReachSquared
+            && BelongsToSite(remnant.Grid, site.Key, site.Value));
 
     internal bool IsDetonatedSite(int area, Vector2 grid)
         => Volatile.Read(ref _detonated) is { } detonated && detonated.Area == area && detonated.Sites.ContainsKey(grid);
+
+    internal IEnumerable<Vector2> DetonatedSitePositions(int area)
+        => Volatile.Read(ref _detonated) is { } detonated && detonated.Area == area ? detonated.Sites.Keys : [];
 
     internal bool ConfirmDetonatedSite(RouteSite site, bool activated)
     {
@@ -376,9 +399,10 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
             var sites = _detonated is { } detonated && detonated.Area == area
                 ? detonated.Sites : ImmutableDictionary<Vector2, ImmutableArray<Vector2>>.Empty;
             sites = sites.SetItem(site.Site.Grid, site.Sites);
-            Volatile.Write(ref _detonated, new(area, sites));
+            bool grand = site.Site.Remaining + site.Site.Placed.Length >= 15 || _detonated is { Grand: true } previous && previous.Area == area;
+            Volatile.Write(ref _detonated, new(area, sites, grand));
             if (_site.Current is { } current && current.Area == area)
-                _site.Replace(current with { Remnants = current.Remnants.Where(remnant => !IsDetonatedRemnant(remnant, sites)).ToArray() });
+                _site.Replace(current with { Remnants = current.Remnants.Where(remnant => !IsDetonatedRemnant(remnant, sites, grand)).ToArray() });
             return true;
         }
     }
@@ -428,6 +452,9 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
 
     internal static string FormatPrice(decimal price, PriceRates rates, string structure)
         => price >= 1m ? PriceCurrencyMath.FormatAmount(price, "div") : PriceCurrencyMath.FormatPrice(price, rates, structure, true);
+
+    internal static string FormatPrice(decimal price, PriceRates rates, PricingPreferences preferences)
+        => FormatPrice(price, rates, PriceCurrencyMath.OverlayStructure(preferences.ExpeditionGoodValue, preferences.PoE2Structure));
 
     internal GroundFrame? CaptureGround(ClickItSettings settings)
     {
@@ -799,7 +826,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
 
     private void DrawRemnants(OverlayRenderContext ctx)
     {
-        if (CaptureGround(ctx.Settings) is not { } frame)
+        if (CaptureGround(ctx.Settings) is not { Market: not null } frame)
             return;
         foreach (Remnant entry in frame.Remnants)
         {

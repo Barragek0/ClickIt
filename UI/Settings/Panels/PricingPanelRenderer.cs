@@ -34,6 +34,7 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
 
         if (isPoE2)
         {
+            SettingsUiRenderHelpers.DrawInlineTooltip("Ritual prefers this price source and checks other sources for missing prices in the same league.\nFor example, unique prices may come from poe.ninja or poe2scout when poe.watch has no quote.");
             string structure = preferences.PoE2Structure == "chaos-divine" ? "Chaos / Divine" : "Exalted / Divine";
             if (BeginCompactCombo("Currency Structure", structure, "Exalted / Divine"))
             {

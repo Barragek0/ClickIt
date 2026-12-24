@@ -3,6 +3,8 @@ namespace ClickIt.Core.Settings.Runtime
     internal sealed class ClickItSettingsRuntimeCacheState
     {
         internal bool AutoAuguryPluginAvailable { get; set; }
+        internal int? RitualFavoursClosedArea { get; set; }
+        internal long RitualFavoursReopenUntil { get; set; }
         internal string[] UltimatumPrioritySnapshot { get; set; } = [];
         internal string[] MechanicPrioritySnapshot { get; set; } = [];
         internal string[] MechanicIgnoreDistanceSnapshot { get; set; } = [];

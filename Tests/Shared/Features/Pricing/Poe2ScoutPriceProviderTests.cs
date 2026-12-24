@@ -7,7 +7,7 @@ using global::ClickIt.Features.Labels.Inventory;
 [TestClass]
 public class Poe2ScoutPriceProviderTests
 {
-    private sealed class Handler(bool repeatPage = false) : HttpMessageHandler
+    private sealed class Handler(bool repeatPage = false, bool unpricedDuplicate = false) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -15,7 +15,7 @@ public class Poe2ScoutPriceProviderTests
             string query = request.RequestUri.Query;
             string body = path.EndsWith("/Leagues", StringComparison.Ordinal) ? "[{\"Value\":\"Test League\",\"ShortName\":\"test\"}]"
                 : path.EndsWith("/Categories", StringComparison.Ordinal) ? "{\"CurrencyCategories\":[{\"ApiId\":\"currency\"},{\"ApiId\":\"essences\",\"Label\":\"Essences\"}],\"UniqueCategories\":[{\"ApiId\":\"weapon\"}]}"
-                : path.Contains("/Uniques/", StringComparison.Ordinal) ? "{\"CurrentPage\":1,\"Pages\":1,\"Items\":[{\"Name\":\"Test Unique\",\"ItemMetadata\":\"Metadata/Items/Test\",\"CurrentPrice\":50},{\"Name\":\"Ambiguous Unique\",\"ItemMetadata\":{\"base_type\":\"Runic Fork\"},\"CurrentPrice\":5}]}"
+                : path.Contains("/Uniques/", StringComparison.Ordinal) ? "{\"CurrentPage\":1,\"Pages\":1,\"Items\":[{\"Name\":\"Test Unique\",\"Type\":\"War Staff\",\"ItemMetadata\":\"Metadata/Items/Test\",\"CurrentPrice\":50},{\"Name\":\"Ambiguous Unique\",\"ItemMetadata\":{\"base_type\":\"Runic Fork\"},\"CurrentPrice\":5}]}"
                 : query.Contains("category=currency", StringComparison.OrdinalIgnoreCase)
                     ? """
                       {"CurrentPage":1,"Pages":1,"Items":[
@@ -23,11 +23,13 @@ public class Poe2ScoutPriceProviderTests
                         {"Text":"Divine Orb","CurrentPrice":100},
                         {"Text":"Chaos Orb","CurrentPrice":5},
                         {"Text":"Example Orb","BaseItemTypeId":"Metadata/Items/Currency/First","ItemMetadata":{"base_type":"Example Orb"},"CurrentPrice":50},
-                        {"Text":"Example Orb","BaseItemTypeId":"Metadata/Items/Currency/Second","ItemMetadata":{"base_type":"Example Orb"},"CurrentPrice":10}
+                        {"Text":"Example Orb","BaseItemTypeId":"Metadata/Items/Currency/Second","ItemMetadata":{"base_type":"Example Orb"},"CurrentPrice":10},
+                        {"Text":"Other Orb","BaseItemTypeId":"Metadata/Items/Currency/Second","CurrentPrice":12}
                       ]}
                       """
                     : repeatPage ? $"{{\"CurrentPage\":{(query.Contains("page=2") ? 2 : 1)},\"Pages\":2,\"Items\":[{{\"Text\":\"Essence of Test\",\"CurrentPrice\":10}}]}}"
                     : "{\"CurrentPage\":1,\"Pages\":1,\"Items\":[{\"Text\":\"Essence of Test\",\"CurrentPrice\":10}]}";
+            if (unpricedDuplicate) body = body.Replace(",\"CurrentPrice\":12", string.Empty, StringComparison.Ordinal);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request, Content = new StringContent(body) });
         }
     }
@@ -46,17 +48,20 @@ public class Poe2ScoutPriceProviderTests
         var essence = WorldItemPriceFactReader.Create("Metadata/Items/Currency/CurrencyEssenceTest", "Essence of Test", 2, true);
         GroundItemPricePolicy.Quote(snapshot, essence!.Value).Should().Be(0.2m);
         snapshot.Quote(MarketItemKey.Create(MarketItemKind.Item, "Test Unique", "Metadata/Items/Test"), 1).Should().Be(0.5m);
+        snapshot.DisplayRows.Should().Contain(row => row.Name == "Test Unique" && row.Variant == "War Staff");
         snapshot.Quote(MarketItemKey.Create(MarketItemKind.Item, "Ambiguous Unique"), 1).Should().BeNull();
         snapshot.DisplayRows.Should().Contain(row => row.Name == "Ambiguous Unique" && row.Variant == "Runic Fork"
             && row.SourcePrice == 5m && row.DivinePrice == 0.05m);
         snapshot.CategoryLabels.Should().ContainSingle().Which.Should().Be(new PricingCategoryLabel("Currencies:essences", "Essences"));
     }
 
-    [TestMethod]
+    [DataTestMethod]
     [TestCategory("Regression")]
-    public async Task PickupUsesExactScoutMetadataForSameNameVariants()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task PickupUsesExactScoutMetadataForSameNameVariants(bool unpricedDuplicate)
     {
-        using var client = new PriceFeedHttpClient(new Handler());
+        using var client = new PriceFeedHttpClient(new Handler(unpricedDuplicate: unpricedDuplicate));
         var provider = new Poe2ScoutPriceProvider(client, TimeProvider.System);
         var market = new PricingMarket(PricingHost.PoE2, PricingProvider.Poe2Scout, "Test League");
         PricingSnapshot snapshot = await provider.FetchAsync(market, CancellationToken.None);
@@ -72,6 +77,8 @@ public class Poe2ScoutPriceProviderTests
         GroundItemPricePolicy.Evaluate(preferences, true, snapshot, first).Should().Be(PricingDecision.Allowed);
         GroundItemPricePolicy.Evaluate(preferences, true, snapshot, second).Should().Be(PricingDecision.Rejected);
         GroundItemPricePolicy.Evaluate(preferences, true, snapshot, unknown).Should().Be(PricingDecision.Unavailable);
+        GroundItemPricePolicy.Quote(snapshot, first!.Value with { Key = MarketItemKey.Create(MarketItemKind.Currency, "Renamed Orb") }).Should().Be(0.5m);
+        GroundItemPricePolicy.Quote(snapshot, second!.Value with { Key = MarketItemKey.Create(MarketItemKind.Currency, "Renamed Orb") }).Should().BeNull();
     }
 
     [TestMethod]

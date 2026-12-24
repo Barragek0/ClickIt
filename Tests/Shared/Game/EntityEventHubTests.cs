@@ -204,20 +204,23 @@ namespace ClickIt.Tests.Shared.Game
             hub.ExpeditionIndicators.Count.Should().Be(0);
         }
 
-        [TestMethod]
+        [DataTestMethod]
         [TestCategory("Regression")]
-        public void ExpeditionDetonators_AreTrackedOnlyForPoE2AndRemovedWithTheirEntity()
+        [DataRow(EntityEventHub.ExpeditionDetonatorPath, false)]
+        [DataRow("Metadata/MiscellaneousObjects/Expedition/ExpeditionMarker", true)]
+        public void ExpeditionSiteEvidenceIsTrackedOnlyForPoE2AndRemovedWithItsEntity(string path, bool isMarker)
         {
-            Entity detonator = EntityProbeFactory.Create(path: EntityEventHub.ExpeditionDetonatorPath);
+            Entity entity = EntityProbeFactory.Create(path: path);
             var hub = EntityEventHub.Instance;
-            hub.EnsureSubscribed(ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(detonator));
-            hub.ExpeditionDetonators.Count.Should().Be(HostGame.IsPoE2 ? 1 : 0);
-            InvokeEntityCallback("OnEntityRemoved", detonator);
-            hub.ExpeditionDetonators.Count.Should().Be(0);
-            InvokeEntityCallback("OnEntityAdded", detonator);
-            hub.ExpeditionDetonators.Count.Should().Be(HostGame.IsPoE2 ? 1 : 0);
+            var tracked = isMarker ? hub.ExpeditionMarkers : hub.ExpeditionDetonators;
+            hub.EnsureSubscribed(ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(entity));
+            tracked.Count.Should().Be(HostGame.IsPoE2 ? 1 : 0);
+            InvokeEntityCallback("OnEntityRemoved", entity);
+            tracked.Count.Should().Be(0);
+            InvokeEntityCallback("OnEntityAdded", entity);
+            tracked.Count.Should().Be(HostGame.IsPoE2 ? 1 : 0);
             hub.Dispose();
-            hub.ExpeditionDetonators.Count.Should().Be(0);
+            tracked.Count.Should().Be(0);
         }
 
         [TestMethod]

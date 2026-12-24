@@ -26,6 +26,7 @@ public sealed record PricingPreferences
     private static PricingThresholdSettings CreateDefaultPickup() => new() { Unit = "exalted" };
     private static PricingThresholdSettings CreateDefaultEssence() => new() { Enabled = !HostGame.IsPoE2, Unit = "chaos", ShowPriceOverlay = HostGame.IsPoE2 };
     private static PricingThresholdSettings CreateDefaultItemGoodValue() => new() { Unit = HostGame.IsPoE2 ? "chaos" : "exalted" };
+    private static PricingThresholdSettings CreateDefaultRitualValue(bool enabled = false) => new() { Enabled = enabled, Unit = "exalted", ExaltedAmount = 10m };
 
     public string PoE1Source { get; init; } = "poe.ninja";
     public string PoE2Source { get; init; } = "poe.ninja";
@@ -37,6 +38,19 @@ public sealed record PricingPreferences
     public bool ExpeditionShowPriceOverlay { get; init; } = HostGame.IsPoE2;
     public bool ExpeditionPlanValuableRoute { get; init; } = HostGame.IsPoE2;
     public PricingThresholdSettings ExpeditionGoodValue { get; init; } = new() { Unit = "chaos" };
+    public bool RitualShowPriceOverlay { get; init; } = HostGame.IsPoE2;
+    public bool RitualDeferAllTributeToKing { get; init; }
+    public bool RitualIgnoreItemsWithoutPriceData { get; init; } = HostGame.IsPoE2;
+    public bool RitualRerollAfterProcessing { get; init; } = HostGame.IsPoE2;
+    public bool RitualOfferLeftoverTribute { get; init; } = HostGame.IsPoE2;
+    public bool RitualCloseFavoursAfterProcessing { get; init; } = HostGame.IsPoE2;
+    public bool RitualShowCurrencyMade { get; init; } = HostGame.IsPoE2;
+    public bool RitualSkipCompletedAltarsAfterClosing { get; init; } = HostGame.IsPoE2;
+    public PricingThresholdSettings RitualGoodValue { get; init; } = CreateDefaultRitualValue();
+    public PricingThresholdSettings RitualDeferAndBuy { get; init; } = CreateDefaultRitualValue(HostGame.IsPoE2);
+
+    internal bool RitualAutomationEnabled => RitualDeferAllTributeToKing || RitualDeferAndBuy.Enabled;
+    internal bool ShowRitualCurrencyMade => RitualCloseFavoursAfterProcessing && RitualShowCurrencyMade;
 
     internal PricingProvider GetProvider(PricingHost host)
         => (host == PricingHost.PoE2 ? PoE2Source : PoE1Source) switch
@@ -58,13 +72,20 @@ public sealed record PricingPreferences
         Essence = (Essence ?? CreateDefaultEssence()).Normalize(),
         ItemGoodValue = (ItemGoodValue ?? CreateDefaultItemGoodValue()).Normalize(),
         EssenceGoodValue = (EssenceGoodValue ?? new PricingThresholdSettings { Unit = "chaos" }).Normalize(),
-        ExpeditionGoodValue = (ExpeditionGoodValue ?? new PricingThresholdSettings { Unit = "chaos" }).Normalize()
+        ExpeditionGoodValue = (ExpeditionGoodValue ?? new PricingThresholdSettings { Unit = "chaos" }).Normalize(),
+        RitualGoodValue = (RitualGoodValue ?? CreateDefaultRitualValue()).Normalize(),
+        RitualDeferAndBuy = (RitualDeferAndBuy ?? CreateDefaultRitualValue(HostGame.IsPoE2)).Normalize()
     };
 
 }
 
 public partial class ClickItSettings
 {
+    internal bool CanClickCompletedRitualAltars(int areaRevision)
+        => ClickRitualCompleted.Value && (!HostGame.IsPoE2 || !Pricing.RitualCloseFavoursAfterProcessing
+            || TransientState.RuntimeCache.RitualFavoursClosedArea != areaRevision
+            || !Pricing.RitualSkipCompletedAltarsAfterClosing && Environment.TickCount64 >= TransientState.RuntimeCache.RitualFavoursReopenUntil);
+
     [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     [SettingsBackendOnly]
     public PricingPreferences Pricing { get; set; } = new();

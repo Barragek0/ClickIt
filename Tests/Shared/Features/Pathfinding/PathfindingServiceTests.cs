@@ -14,12 +14,89 @@ namespace ClickIt.Tests.Features.Pathfinding
             grid[4][10] = false; // A chest can occupy the final tile.
             PathGridSearch.IsDirectApproachBlocked(grid, start, goal).Should().BeFalse();
 
+            grid[4][6] = false;
+            PathGridSearch.IsDirectApproachBlocked(grid, start, goal).Should().BeFalse("a single blocked cell has a small clear detour");
+
             for (int y = 0; y <= 7; y++)
                 grid[y][6] = false;
             PathGridSearch.IsDirectApproachBlocked(grid, start, goal).Should().BeTrue();
             PathGridSearch.IsDirectApproachBlocked(grid, new(2, 8), new(10, 8)).Should().BeFalse();
             PathGridSearch.IsDirectApproachBlocked(grid, start, new(17, 4)).Should().BeFalse();
             new ClickItSettings().PathAroundTerrainBlockedLabels.Value.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void DirectApproachDetectsBarriersInDiagonalRoutes()
+        {
+            bool[][] grid = CreateGrid(20, 20, defaultValue: true);
+            PathfindingService.GridPoint start = new(2, 2), goal = new(16, 16);
+            grid[9][9] = false;
+            PathGridSearch.IsDirectApproachBlocked(grid, start, goal).Should().BeFalse();
+            for (int y = 0; y < grid.Length; y++) grid[y][9] = false;
+            PathGridSearch.IsDirectApproachBlocked(grid, start, goal).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CloseChestWithBlockedFootprintCanHandOffToTheNormalClick()
+        {
+            bool[][] grid = CreateGrid(24, 24, defaultValue: true);
+            PathfindingService.GridPoint start = new(10, 18), chest = new(10, 10);
+            for (int y = 8; y <= 12; y++)
+                for (int x = 7; x <= 13; x++)
+                    grid[y][x] = false;
+            grid[12][9] = true;
+
+            PathGridSearch.IsDirectApproachBlocked(grid, start, chest).Should().BeTrue();
+            PathGridSearch.HasClearChestApproach(grid, start, chest).Should().BeTrue();
+            PathGridSearch.HasClearChestApproach(grid, new(10, 23), chest).Should().BeFalse();
+
+            for (int x = 0; x < grid[15].Length; x++)
+                grid[15][x] = false;
+            PathGridSearch.HasClearChestApproach(grid, start, chest).Should().BeFalse("a nearby chest can still be separated by a wall");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ChestApproachChecksTheFartherEdgeOnThePlayersSide()
+        {
+            bool[][] grid = CreateGrid(40, 40, defaultValue: true);
+            // Relative positions from the dump: player (-8, 5), resolved approach (-3, 5).
+            PathfindingService.GridPoint start = new(12, 25), chest = new(20, 20), approach = new(17, 25);
+            for (int y = 17; y <= 25; y++)
+                for (int x = 17; x <= 23; x++)
+                    grid[y][x] = false;
+            grid[approach.Y][approach.X] = true;
+
+            PathGridSearch.TryResolveWalkableGoal(grid, chest, 3, out _).Should().BeFalse();
+            PathGridSearch.IsDirectApproachBlocked(grid, start, chest).Should().BeTrue();
+            PathGridSearch.HasClearChestApproach(grid, start, chest).Should().BeTrue();
+
+            for (int y = 0; y < grid.Length; y++)
+                grid[y][15] = false;
+            PathGridSearch.HasClearChestApproach(grid, start, chest).Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void MinorApproachDetourAllowsNormalClickButLongWallRequiresPathfinding(bool occupiedTarget)
+        {
+            bool[][] grid = CreateGrid(48, 42, defaultValue: true);
+            PathfindingService.GridPoint start = new(4, 20), goal = new(38, 20);
+            grid[goal.Y][goal.X] = !occupiedTarget;
+
+            for (int y = 16; y <= 24; y++)
+                grid[y][20] = false;
+            PathGridSearch.IsDirectApproachBlocked(grid, start, goal).Should().BeTrue();
+            _gridSearch.HasMinorApproachDetour(grid, start, goal).Should().BeTrue();
+
+            for (int y = 8; y <= 32; y++)
+                grid[y][20] = false;
+            _gridSearch.FindPathAStar(grid, start, goal with { X = 37 }, 2_000, out _).Should().NotBeNull();
+            _gridSearch.HasMinorApproachDetour(grid, start, goal).Should().BeFalse();
         }
 
         [TestMethod]

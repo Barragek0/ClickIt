@@ -8,6 +8,7 @@ namespace ClickIt.Core.Settings.Runtime
         internal bool ChangelogOpenRequested;
         internal Func<PricingReadContext>? PricingSnapshot;
         internal Func<PricingReadContext>? PricingStatus;
+        internal Func<PricingMarket, bool, (PricingSnapshot? First, PricingSnapshot? Second)>? RitualFallbackPrices;
         internal ClickItSettingsRuntimeCacheState RuntimeCache { get; } = new();
     }
 }

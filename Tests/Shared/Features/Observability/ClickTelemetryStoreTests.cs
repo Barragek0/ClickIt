@@ -5,6 +5,22 @@ namespace ClickIt.Tests.Features.Observability
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void MechanicTrailsRemainSeparateAndSurviveGeneralLogEviction()
+        {
+            var store = new ClickTelemetryStore(new ClickItSettings());
+            store.PublishRuntimeLog("[Ritual] Waiting for the offer");
+            store.PublishRuntimeLog("[ExpeditionPlacement] No safe aim");
+            store.PublishRuntimeLog("[ExpeditionDetonation] Approaching");
+            for (int i = 0; i < 100; i++) store.PublishRuntimeLog($"Unrelated {i}");
+
+            store.GetRitualTrail().Should().ContainSingle().Which.Should().Contain("Waiting for the offer");
+            store.GetExpeditionTrail().Should().HaveCount(2).And.Contain(line => line.Contains("No safe aim"))
+                .And.Contain(line => line.Contains("Approaching"));
+            store.GetLatestRuntimeDebugLogTrail().Should().NotContain(line => line.Contains("Waiting for the offer"));
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ClickTrail_FullActivationStillPreservesDispatchAndStart()
         {
             var store = new ClickTelemetryStore(new ClickItSettings());

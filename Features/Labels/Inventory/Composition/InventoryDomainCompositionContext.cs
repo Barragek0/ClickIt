@@ -65,7 +65,7 @@ namespace ClickIt.Features.Labels.Inventory.Composition
                 _dependencies.GetWorldItemBaseName,
                 InventoryStackMatchService.IsGroundItemStackable,
                 stackMatchService.HasMatchingPartialStackInInventory,
-                HasInventorySpaceForGroundItem,
+                _snapshotProvider.GetItemFit,
                 InventoryCoreLogic.ShouldAllowPickupWhenPrimaryInventoryMissing,
                 InventoryCoreLogic.ShouldAllowPickupWhenGroundItemEntityMissing,
                 InventoryCoreLogic.ShouldAllowPickupWhenGroundItemIdentityMissing,
@@ -77,7 +77,9 @@ namespace ClickIt.Features.Labels.Inventory.Composition
                 _probeService,
                 _itemEntityService,
                 pickupPolicy,
-                _dependencies.StoneOfPassageMetadataIdentifier);
+                _dependencies.StoneOfPassageMetadataIdentifier,
+                _snapshotProvider,
+                _layoutCache);
 
             return new InventoryDomainServices(
                 _probeService,
@@ -147,37 +149,6 @@ namespace ClickIt.Features.Labels.Inventory.Composition
         {
             bool success = _itemEntityService!.TryEnumerateInventoryItemEntities(gameController, out IReadOnlyList<Entity> items);
             return (success, items);
-        }
-
-        private InventoryFitResult HasInventorySpaceForGroundItem(Entity? groundItemEntity, GameController? gameController)
-        {
-            if (groundItemEntity == null)
-                return new(InventoryFitStatus.ItemMissing);
-
-            if (!InventoryCoreLogic.TryResolveInventoryItemSize(groundItemEntity, out int requiredWidth, out int requiredHeight)
-                && !InventoryCoreLogic.TryResolveFallbackInventoryItemSizeFromPath(groundItemEntity.Path, out requiredWidth, out requiredHeight))
-            {
-                return new(InventoryFitStatus.ItemSizeUnavailable);
-            }
-
-            if (requiredWidth <= 0 || requiredHeight <= 0)
-                return new(InventoryFitStatus.ItemSizeUnavailable);
-
-            if (!_snapshotProvider!.TryBuild(gameController, out InventorySnapshot snapshot, includeInventoryItems: false))
-                return new(InventoryFitStatus.InventoryUnavailable, requiredWidth, requiredHeight);
-
-            if (!snapshot.HasPrimaryInventory)
-                return new(InventoryFitStatus.InventoryUnavailable, requiredWidth, requiredHeight, snapshot.Width, snapshot.Height);
-            if (!snapshot.Layout.IsReliable || snapshot.Width <= 0 || snapshot.Height <= 0)
-                return new(InventoryFitStatus.LayoutUnreliable, requiredWidth, requiredHeight, snapshot.Width, snapshot.Height);
-
-            bool fits = InventoryFitEvaluator.HasSpaceForItemFootprint(
-                snapshot.Width,
-                snapshot.Height,
-                snapshot.Layout.Entries,
-                requiredWidth,
-                requiredHeight);
-            return new(fits ? InventoryFitStatus.Fits : InventoryFitStatus.NoFit, requiredWidth, requiredHeight, snapshot.Width, snapshot.Height);
         }
 
         public void Dispose()

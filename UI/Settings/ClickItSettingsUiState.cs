@@ -20,6 +20,8 @@ namespace ClickIt.UI.Settings
         internal readonly PricingThresholdEditor.EditState ItemGoodValueEdit = new();
         internal readonly PricingThresholdEditor.EditState EssenceGoodValueEdit = new();
         internal readonly PricingThresholdEditor.EditState ExpeditionGoodValueEdit = new();
+        internal readonly PricingThresholdEditor.EditState RitualGoodValueEdit = new();
+        internal readonly PricingThresholdEditor.EditState RitualDeferAndBuyEdit = new();
         internal string MechanicsSearchFilter = string.Empty;
         internal string BasicChestSearchFilter = string.Empty;
         internal string LeagueChestSearchFilter = string.Empty;

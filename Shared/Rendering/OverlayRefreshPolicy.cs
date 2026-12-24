@@ -9,7 +9,7 @@ namespace ClickIt.Shared.Rendering
 
     /// <summary>
     /// Declares how often an overlay's Refresh (coroutine) work runs.
-    /// None = pure per-frame overlay (no coroutine). Throttled = fixed-interval snapshot.
+    /// None = pure per-frame overlay (no coroutine). Throttled = interval snapshot.
     /// DirtyTracked = interval snapshot that overlays pair with fingerprint-based invalidation.
     /// </summary>
     public readonly record struct OverlayRefreshPolicy(OverlayRefreshMode Mode, int IntervalMs)

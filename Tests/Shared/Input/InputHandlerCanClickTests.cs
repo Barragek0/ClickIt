@@ -3,6 +3,44 @@ namespace ClickIt.Tests.Shared.Input
     [TestClass]
     public class InputHandlerCanClickTests
     {
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(0L, 1L, true, false)]
+        [DataRow(1L, 1L, true, true)]
+        [DataRow(1L, 0L, true, true)]
+        [DataRow(0L, 1L, false, true)]
+        [DataRow(0L, 0L, false, false)]
+        public void RitualInputMayIgnoreOnlyTheRightPanel(long left, long right, bool allowRitual, bool expected)
+            => InputHandler.HasOpenSidePanels(left, right, allowRitual).Should().Be(expected);
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RitualWindowReasonReachesItsDedicatedGateWhenPanelIsAlsoOpen()
+        {
+            InputHandler.ResolveCanClickFailureReason(true, true, false, false, false, "Ritual window is open.", true)
+                .Should().Be("Ritual window is open.");
+            InputHandler.ResolveCanClickFailureReason(true, true, false, false, false, null, true)
+                .Should().Be("Panel is open.");
+            InputHandler.ResolveCanClickFailureReason(false, true, false, false, false, "Ritual window is open.", true)
+                .Should().Be("PoE not in focus.");
+            InputHandler.ResolveCanClickFailureReason(true, true, false, false, false, "Ritual window is open.", true, true)
+                .Should().Be("Game is paused.");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RitualAllowanceOnlyIgnoresTheRitualWindow()
+        {
+            var ritual = default(UiBlockingState) with { RitualWindowOpen = true };
+            InputHandler.ResolveUiBlockingReason(ritual, false).Should().Be("Ritual window is open.");
+            InputHandler.ResolveUiBlockingReason(ritual, false, allowRitual: true).Should().BeNull();
+            InputHandler.ResolveUiBlockingReason(ritual with { ChatOpen = true }, false, true).Should().Be("Chat is open.");
+            InputHandler.ResolveUiBlockingReason(ritual with { UltimatumPanelOpen = true }, false, true).Should().Be("Ultimatum panel is open.");
+            InputHandler.ResolveUiBlockingReason(ritual with { NpcDialogOpen = true }, false, true).Should().Be("NPC dialog is open.");
+            InputHandler.ResolveUiBlockingReason(ritual with { Unreadable = true }, false, true).Should().Be("UI state is unreadable.");
+            InputHandler.ResolveUiBlockingReason(default, false, true).Should().Be("Ritual window is not open.");
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void BackgroundDispatch_RechecksMasterEnableInsideDispatchBoundary()
@@ -166,10 +204,13 @@ namespace ClickIt.Tests.Shared.Input
         public void UnavailableSidePanels_AreTreatedAsOpenWhenPanelBlockingIsEnabled()
         {
             MethodInfo method = typeof(InputHandler).GetMethod("IsPanelOpen", BindingFlags.Static | BindingFlags.NonPublic)!;
-            bool panelOpen = (bool)method.Invoke(null, [null])!;
-            panelOpen.Should().BeTrue();
-            InputHandler.ShouldAllowClickWithoutInputState(true, panelOpen, false, false, false, null, true)
-                .Should().BeFalse();
+            foreach (bool allowRitual in new[] { false, true })
+            {
+                bool panelOpen = (bool)method.Invoke(null, [null, allowRitual])!;
+                panelOpen.Should().BeTrue();
+                InputHandler.ShouldAllowClickWithoutInputState(true, panelOpen, false, false, false, null, true)
+                    .Should().BeFalse();
+            }
         }
 
         [TestMethod]

@@ -5,6 +5,21 @@ public class ImGuiDebugOverlayHelperTests
 {
     [TestMethod]
     [TestCategory("Regression")]
+    public void AllDebugSectionsIncludingNewMechanicsFitTheSectionList()
+    {
+        var settings = new ClickItSettings();
+        settings.DebugShowStatus.Value = settings.DebugShowPerformance.Value = settings.DebugShowRecentErrors.Value = true;
+        settings.DebugShowClicking.Value = settings.DebugShowCrafting.Value = settings.DebugShowLabels.Value = true;
+        settings.DebugShowPathfinding.Value = settings.DebugShowSkillAutomation.Value = settings.DebugShowUltimatum.Value = true;
+        settings.DebugShowAltarDetection.Value = settings.DebugShowHoveredItemMetadata.Value = settings.DebugShowInventoryPickup.Value = true;
+        settings.DebugShowBlight.Value = settings.DebugShowDelve.Value = settings.DebugShowExpedition.Value = settings.DebugShowRitual.Value = true;
+        var overlay = new ImGuiDebugOverlay(settings);
+        int count = (int)typeof(ImGuiDebugOverlay).GetMethod("CollectEnabledSections", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(overlay, null)!;
+        count.Should().Be(16);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void BenchmarkLine_ContainsAllCopySectionsOnOneLine()
     {
         var overlay = new ImGuiDebugOverlay(new ClickItSettings());
@@ -14,7 +29,22 @@ public class ImGuiDebugOverlayHelperTests
             .And.Contain("--- Click ---").And.Contain("--- Labels ---")
             .And.Contain("--- Pathfinding ---").And.Contain("--- Skill Automation ---")
             .And.Contain("--- Inventory ---").And.Contain("--- Blight ---")
-            .And.Contain("--- Delve ---");
+            .And.Contain("--- Delve ---").And.Contain("--- Expedition ---").And.Contain("--- Ritual ---");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void CopyAllIncludesMechanicEventsRegardlessOfVisibleToggles()
+    {
+        var settings = new ClickItSettings();
+        var overlay = new ImGuiDebugOverlay(settings);
+        var click = ClickTelemetrySnapshot.Empty with { ExpeditionTrail = ["placement event"], RitualTrail = ["ritual event"], RitualPricing = ["Birthright Buckle: missing quote reason"] };
+        RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", DebugTelemetrySnapshot.Empty with { Click = click });
+        string report = (string)typeof(ImGuiDebugOverlay).GetMethod("BuildReport", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(overlay, [false])!;
+        settings.DebugShowExpedition.Value.Should().BeFalse();
+        settings.DebugShowRitual.Value.Should().BeFalse();
+        report.Should().Contain("--- Expedition ---").And.Contain("placement event")
+            .And.Contain("--- Ritual ---").And.Contain("ritual event").And.Contain("Birthright Buckle: missing quote reason");
     }
 
     [TestMethod]

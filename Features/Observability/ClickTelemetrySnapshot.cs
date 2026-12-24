@@ -18,6 +18,9 @@ namespace ClickIt.Features.Observability
         ClickFrequencyTargetTelemetrySnapshot FrequencyTarget,
         ClickSettingsTelemetrySnapshot Settings)
     {
+        public IReadOnlyList<string> ExpeditionTrail { get; init; } = [];
+        public IReadOnlyList<string> RitualTrail { get; init; } = [];
+        public IReadOnlyList<string> RitualPricing { get; init; } = [];
         private static readonly IReadOnlyList<string> EmptyTrail = [];
         private static readonly IReadOnlyList<UltimatumOptionPreviewSnapshot> EmptyPreview = [];
 

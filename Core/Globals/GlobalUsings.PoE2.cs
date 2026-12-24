@@ -3,6 +3,7 @@
 // Native host types and aliases shared by the product and tests.
 global using ExileCore2.Shared.Attributes;
 global using ClickIt.Core.Runtime.Scheduling;
+global using ClickIt.Features.Ritual;
 global using ExileCore2.Shared.Nodes;
 global using Color = System.Drawing.Color;
 global using RectangleF = ExileCore2.Shared.RectangleF;

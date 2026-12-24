@@ -98,6 +98,42 @@ public sealed class LinkAutomationPolicyTests
         LinkAutomationPolicy.IsConquerorsBattleWindowVisible(ui).Should().Be(expected);
     }
 
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow("Caer Tarth", false, false, "Paused in Caer Tarth")]
+    [DataRow("caer tarth", false, false, "Paused in Caer Tarth")]
+    [DataRow("Caer Tarth", false, true, null)]
+    [DataRow("Caer Tarth", true, true, "Paused while the Conquerors Battle window is visible")]
+    [DataRow("Another Area", true, false, "Paused while the Conquerors Battle window is visible")]
+    [DataRow("Another Area", false, false, null)]
+    public void PoE2LinkRespectsAreaAndBattleRestrictions(string area, bool visible, bool hasBoss, string? expected)
+        => LinkAutomationPolicy.GetPoE2LinkBlockReason(area, new ConquerorsUiProbe(new BattleWindowProbe(visible)), hasBoss).Should().Be(expected);
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow("RitualWendigoBoss", true)]
+    [DataRow("Metadata/Monsters/Ritual/RitualWendigoBoss", true)]
+    [DataRow("Metadata/Monsters/Ritual/RitualWendigoBossEffect", false)]
+    [DataRow(null, false)]
+    public void WendigoExceptionRequiresTheBossMetadata(string? path, bool expected)
+        => LinkAutomationPolicy.IsRitualWendigoBoss(path).Should().Be(expected);
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(1, 0, true)]
+    [DataRow(0, 0, false)]
+    [DataRow(1, 1, false)]
+    [DataRow(null, 0, false)]
+    [DataRow(1, null, false)]
+    [DataRow(null, null, false)]
+    public void WendigoExceptionRequiresBothVisibleBossStates(int? bossLifeBar, int? hidden, bool expected)
+    {
+        List<StateMachineState> states = [];
+        if (bossLifeBar.HasValue) states.Add(new("boss_life_bar", bossLifeBar.Value));
+        if (hidden.HasValue) states.Add(new("hidden", hidden.Value));
+        LinkAutomationPolicy.HasVisibleBossLifeBar(states).Should().Be(expected);
+    }
+
     [TestMethod]
     [TestCategory("Boundary")]
     public void ConquerorsBattleWindow_AllowsHostsWithoutTheMember()

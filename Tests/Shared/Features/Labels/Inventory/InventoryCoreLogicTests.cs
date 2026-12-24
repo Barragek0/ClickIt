@@ -152,6 +152,11 @@ namespace ClickIt.Tests.Features.Labels.Inventory
             currencyWidth.Should().Be(1);
             currencyHeight.Should().Be(1);
 
+            InventoryCoreLogic.TryResolveFallbackInventoryItemSizeFromPath("Metadata/Items/Currency/OmenOnDeathPreventExpLoss", out int omenWidth, out int omenHeight)
+                .Should().BeTrue();
+            omenWidth.Should().Be(1);
+            omenHeight.Should().Be(1);
+
             InventoryCoreLogic.TryResolveFallbackInventoryItemSizeFromPath("Metadata/Items/DivinationCards/CardTest", out int cardWidth, out int cardHeight)
                 .Should().BeTrue();
             cardWidth.Should().Be(1);

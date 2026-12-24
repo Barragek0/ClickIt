@@ -73,13 +73,17 @@ namespace ClickIt.Shared.Input
         internal bool CanClickForUltimatum(GameController gameController, bool restricted, bool ritualActive, bool allowWhenPaused)
             => CanClick(gameController, restricted, ritualActive, allowWhenPaused, allowUltimatum: true);
 
-        private bool CanClick(GameController gameController, bool hasLazyModeRestrictedItemsOnScreen, bool isRitualActive, bool allowWhenPaused, bool allowUltimatum)
+        internal bool CanClickForRitualWindow(GameController gameController, bool restricted, bool ritualActive)
+            => HostGame.IsPoE2 && !ritualActive
+                && CanClick(gameController, restricted, false, allowWhenPaused: false, allowUltimatum: false, allowRitual: true);
+
+        private bool CanClick(GameController gameController, bool hasLazyModeRestrictedItemsOnScreen, bool isRitualActive, bool allowWhenPaused, bool allowUltimatum, bool allowRitual = false)
         {
             if (!IsInputAvailable || gameController == null)
                 return false;
             if (!IsClickKeyStateActive(hasLazyModeRestrictedItemsOnScreen))
                 return false;
-            return TryGetClickFailureReason(gameController, hasLazyModeRestrictedItemsOnScreen, isRitualActive, out _, allowWhenPaused, allowUltimatum);
+            return TryGetClickFailureReason(gameController, hasLazyModeRestrictedItemsOnScreen, isRitualActive, out _, allowWhenPaused, allowUltimatum, allowRitual);
         }
 
         internal bool CanPerformBackgroundAutomation(GameController gameController)
@@ -122,7 +126,7 @@ namespace ClickIt.Shared.Input
             bool hasLazyModeRestrictedItemsOnScreen,
             bool isRitualActive,
             out string? failureReason,
-            bool allowWhenPaused, bool allowUltimatum)
+            bool allowWhenPaused, bool allowUltimatum, bool allowRitual = false)
         {
             failureReason = null;
             if (!IsInputAvailable)
@@ -139,13 +143,13 @@ namespace ClickIt.Shared.Input
             Func<Keys, bool> keyStateProvider = GetKeyStateProvider(isPoeActive);
             bool keyState = EvaluateClickKeyState(hasLazyModeRestrictedItemsOnScreen, keyStateProvider, out bool clickHotkeyHeld);
             bool blockOnOpenPanels = _settings?.BlockOnOpenLeftRightPanel?.Value == true;
-            bool isPanelOpen = IsPanelOpen(gameController);
+            bool isPanelOpen = IsPanelOpen(gameController, allowRitual);
             bool? isSafeArea = AreaClassification.IsSafeArea(gameController);
             bool isInTownOrHideout = isSafeArea != false;
             bool isInToggleItemsPostClickBlockWindow = IsInToggleItemsPostClickBlockWindow();
             bool isEscapeState = IsEscapeState(gameController);
             bool isPausedInputBlocked = GameInputSafety.ShouldBlockInput(gameController, _settings, allowWhenPaused);
-            string? uiBlockingReason = GetUiBlockingReason(gameController, allowUltimatum);
+            string? uiBlockingReason = GetUiBlockingReason(gameController, allowUltimatum, allowRitual);
 
             bool allowed = keyState
                 && ShouldAllowClickWithoutInputState(
@@ -157,7 +161,8 @@ namespace ClickIt.Shared.Input
                     uiBlockingReason,
                     blockOnOpenPanels,
                     isPausedInputBlocked)
-                && (!isRitualActive || clickHotkeyHeld);
+                && (!isRitualActive || clickHotkeyHeld)
+                && (!allowRitual || clickHotkeyHeld);
 
             if (!allowed)
             {
@@ -211,13 +216,13 @@ namespace ClickIt.Shared.Input
         private Func<Keys, bool> GetKeyStateProvider(bool? isForeground = null)
             => (isForeground ?? IsPOEActive(gameController)) ? Keyboard.IsKeyDown : NoKeyPressed;
 
-        private string? GetUiBlockingReason(GameController? gameController, bool allowUltimatum = false)
+        private string? GetUiBlockingReason(GameController? gameController, bool allowUltimatum = false, bool allowRitual = false)
         {
             try
             {
                 return ResolveUiBlockingReason(
                     CaptureUiBlockingState(gameController?.IngameState?.IngameUi),
-                    allowUltimatum);
+                    allowUltimatum, allowRitual);
             }
             catch
             {
@@ -279,7 +284,7 @@ namespace ClickIt.Shared.Input
                 );
         }
 
-        internal static string? ResolveUiBlockingReason(UiBlockingState state, bool otherUltimatumClickEnabled)
+        internal static string? ResolveUiBlockingReason(UiBlockingState state, bool otherUltimatumClickEnabled, bool allowRitual = false)
         {
             if (state.Unreadable)
                 return "UI state is unreadable.";
@@ -299,7 +304,7 @@ namespace ClickIt.Shared.Input
                 return "Syndicate panel is open.";
             if (state.IncursionWindowOpen)
                 return "Incursion window is open.";
-            if (state.RitualWindowOpen)
+            if (state.RitualWindowOpen && !allowRitual)
                 return "Ritual window is open.";
             if (state.SanctumFloorWindowOpen)
                 return "Sanctum floor window is open.";
@@ -311,6 +316,9 @@ namespace ClickIt.Shared.Input
                 return "Resurrect panel is open.";
             if (state.NpcDialogOpen)
                 return "NPC dialog is open.";
+
+            if (allowRitual && !state.RitualWindowOpen)
+                return "Ritual window is not open.";
 
             return null;
         }
@@ -412,6 +420,8 @@ namespace ClickIt.Shared.Input
                 return "Game is paused.";
             if (!isPoeActive)
                 return "PoE not in focus.";
+            if (uiBlockingReason == "Ritual window is open.")
+                return uiBlockingReason;
             if (blockOnOpenPanels && isPanelOpen)
                 return "Panel is open.";
             if (isInTownOrHideout)
@@ -479,12 +489,12 @@ namespace ClickIt.Shared.Input
                 && isEscapeState;
         }
 
-        private static bool IsPanelOpen(GameController gameController)
+        private static bool IsPanelOpen(GameController gameController, bool ignoreRightPanel = false)
         {
             try
             {
                 IngameUIElements? ui = gameController?.IngameState?.IngameUi;
-                return ui == null || HasOpenSidePanels(ui.OpenLeftPanel?.Address ?? 0, ui.OpenRightPanel?.Address ?? 0);
+                return ui == null || HasOpenSidePanels(ui.OpenLeftPanel?.Address ?? 0, ui.OpenRightPanel?.Address ?? 0, ignoreRightPanel);
             }
             catch
             {
@@ -495,8 +505,8 @@ namespace ClickIt.Shared.Input
         private static bool IsInTownOrHideout(GameController gameController)
             => AreaClassification.IsSafeArea(gameController) != false;
 
-        internal static bool HasOpenSidePanels(long leftPanelAddress, long rightPanelAddress)
-            => leftPanelAddress != 0 || rightPanelAddress != 0;
+        internal static bool HasOpenSidePanels(long leftPanelAddress, long rightPanelAddress, bool ignoreRightPanel = false)
+            => leftPanelAddress != 0 || !ignoreRightPanel && rightPanelAddress != 0;
 
         private bool IsInToggleItemsPostClickBlockWindow()
             => _toggleItemsController.IsInPostClickBlockWindow();

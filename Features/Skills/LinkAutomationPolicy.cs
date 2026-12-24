@@ -15,6 +15,22 @@ internal static class LinkAutomationPolicy
     internal static bool ShouldRunInArea(bool? isHideout)
         => isHideout == false;
 
+    internal static bool IsCaerTarth(string? areaName)
+        => string.Equals(areaName, "Caer Tarth", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsRitualWendigoBoss(string? path)
+        => string.Equals(path, "RitualWendigoBoss", StringComparison.OrdinalIgnoreCase)
+            || path?.EndsWith("/RitualWendigoBoss", StringComparison.OrdinalIgnoreCase) == true;
+
+    internal static bool HasVisibleBossLifeBar(IList<StateMachineState>? states)
+        => states != null
+            && states.AsValueEnumerable().Any(static state => state is { Name: "boss_life_bar", Value: 1 })
+            && states.AsValueEnumerable().Any(static state => state is { Name: "hidden", Value: 0 });
+
+    internal static string? GetPoE2LinkBlockReason(string? areaName, object? ingameUi, bool hasVisibleRitualWendigoBoss)
+        => IsCaerTarth(areaName) && !hasVisibleRitualWendigoBoss ? "Paused in Caer Tarth"
+            : IsConquerorsBattleWindowVisible(ingameUi) ? "Paused while the Conquerors Battle window is visible" : null;
+
     // The window member is missing from older PoE2 host references.
     internal static bool IsConquerorsBattleWindowVisible(object? ingameUi)
         => DynamicAccess.TryReadBool(ingameUi, static ui => ui.ConquerorsBattleWindow?.IsVisible, out bool visible) && visible;

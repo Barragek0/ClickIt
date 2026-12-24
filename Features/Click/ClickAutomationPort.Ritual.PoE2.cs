@@ -1,0 +1,675 @@
+namespace ClickIt.Features.Click;
+
+public sealed partial class ClickAutomationPort
+{
+    private const int RitualPurchaseTimeoutMs = 3000;
+    private const int RitualCloseVerificationMs = 2000;
+    private const int RitualCloseRetryMs = 50;
+    internal RitualPriceOverlay? RitualOverlay { get; set; }
+    private RitualSpendingPolicy.DeferralSession? _ritualSession;
+    private RitualSpendingPolicy.PendingAction? _ritualPurchase;
+    private RitualSpendingPolicy.PendingAction? _ritualReroll;
+    private RitualSpendingPolicy.PendingAction? _ritualTributeOffer;
+    private RitualSpendingPolicy.JoinedOffer[]? _ritualRerollOffers;
+    private long _ritualRerollSentAt, _ritualRerollOffersAt;
+    private int _ritualRerollPage;
+    private long _ritualPurchasedAddress, _ritualPurchaseSentAt;
+    private decimal? _ritualPendingPurchaseValue;
+    private (int Area, decimal Value, PriceRates Rates)? _ritualEarnings;
+    private bool _ritualPurchaseRetried;
+    private RitualSpendingPolicy.ServerOffer? _ritualPendingPurchaseOffer;
+    private (int Area, long Window, int Page, int Balance)? _ritualSettledBalance;
+    private Dictionary<int, RitualSpendingPolicy.ServerOffer>? _ritualPurchasedOffers;
+    private (int Area, long Window, int Page) _ritualPurchasePage;
+    private HashSet<long>? _ritualInventoryBefore;
+    private (string Path, string? Unique, int Quantity, int Before)? _ritualPurchasedQuantity;
+    private (int Area, long Window, int Page)? _ritualVerifiedEmptyPage;
+    private long _ritualSessionWindow;
+    private int _ritualSessionArea, _ritualSessionPage;
+    private string? _ritualStatus;
+    private (int Area, long Window, int Page, int Cost)? _ritualRerollCost;
+    private RitualSpendingPolicy.CloseVerification? _ritualClosing;
+
+    private void ReportRitualStatus(string status)
+    {
+        if (_settings.DebugMode?.Value != true || _ritualStatus == status) return;
+        _ritualStatus = status;
+        ClickAutomationSupport.DebugLog($"[Ritual] {status}");
+    }
+
+    private void ReportRitualPlan(string action, RitualSpendingPolicy.Observation observation, RitualSpendingPolicy.JoinedOffer[] offers, decimal? threshold)
+    {
+        if (!_settings.DebugMode.Value) return;
+        var candidates = offers.AsValueEnumerable().Where(offer => offer.Server.State != RitualServerDataItemState.Deferred)
+            .OrderByDescending(offer => offer.Item.Value).Select(offer => $"#{offer.Item.Version} {offer.Item.Value?.ToString("G29") ?? "?"} div/{offer.Server.Price}t");
+        ReportRitualStatus($"{action} | Page {observation.Page} | Tribute {observation.Balance} | Threshold {threshold:G29} div | Available: {string.Join(", ", candidates.ToArray())}");
+    }
+
+    private void ResetRitualState()
+    {
+        _ritualSession = null;
+        _ritualPurchase = null;
+        _ritualPendingPurchaseOffer = null;
+        _ritualPendingPurchaseValue = null;
+        _ritualReroll = null;
+        _ritualTributeOffer = null;
+        _ritualRerollOffers = null;
+        _ritualRerollOffersAt = 0;
+        _ritualInventoryBefore = null;
+        _ritualPurchasedQuantity = null;
+        _ritualStatus = null;
+    }
+
+    internal bool IsVerifyingRitualClose => _ritualClosing.HasValue;
+    internal bool HasPendingRitualStockAction => _ritualPurchase != null || _ritualReroll != null || _ritualSession?.HasPendingAction == true;
+
+    private RitualSpendingPolicy.Observation RememberRitualBalance(RitualPriceOverlay.Frame frame, RitualSpendingPolicy.Observation observation)
+    {
+        if ((observation.ServerBalance ?? observation.Balance) is not int balance) return observation;
+        _ritualSettledBalance = (frame.Area, observation.Window, observation.Page, balance);
+        return observation with { Balance = balance };
+    }
+
+    internal void UpdateRitualWindowState()
+    {
+        if (_ritualSession == null && _ritualPurchase == null && _ritualReroll == null && _ritualTributeOffer == null && _ritualClosing == null
+            && _ritualVerifiedEmptyPage == null && _ritualRerollCost == null && _ritualSettledBalance == null && _ritualEarnings == null) return;
+        try
+        {
+            int area = EntityEventHub.Instance.AreaRevision;
+            bool closed = _gameController.IngameState?.IngameUi is { IsValid: true } ui && ui.RitualWindow?.IsVisible != true;
+            bool automatedClose = false;
+            if (_ritualClosing is { } closing)
+            {
+                long now = Environment.TickCount64;
+                if (!_settings.Pricing.RitualCloseFavoursAfterProcessing || !_settings.Pricing.RitualAutomationEnabled)
+                    _ritualClosing = null;
+                else if (closing.Area == area && closed && !closing.Closed)
+                {
+                    _settings.TransientState.RuntimeCache.RitualFavoursClosedArea = area;
+                    _settings.TransientState.RuntimeCache.RitualFavoursReopenUntil = now + RitualCloseVerificationMs;
+                    _ritualClosing = closing with { Closed = true, Until = now + RitualCloseVerificationMs };
+                    automatedClose = true;
+                }
+                else if (closing.ShouldExpire(area, now, closing.Closed && now >= closing.Until && _inputHandler.IsClickHotkeyActiveForCurrentInputState()))
+                    _ritualClosing = null;
+            }
+            if (closed || _ritualSessionArea != area)
+            {
+                if (closed && _settings.Pricing.ShowRitualCurrencyMade && _ritualEarnings is { } earnings && earnings.Area == area)
+                    RitualOverlay?.ShowEarnings(area, earnings.Value, earnings.Rates);
+                _ritualEarnings = null;
+                ResetRitualState();
+                _ritualSettledBalance = null;
+                if (_ritualPurchasePage.Area != area) _ritualPurchasedOffers = null;
+                _ritualRerollCost = null;
+                _ritualVerifiedEmptyPage = null;
+                if (automatedClose) ReportRitualStatus("Favours closed | Verifying it stays closed");
+            }
+        }
+        catch { }
+    }
+
+    internal void TryHandleRitualWindow(bool inputAllowed)
+    {
+        try
+        {
+            if (_ritualClosing is { } closing)
+            {
+                bool allowed = inputAllowed && _inputHandler.IsClickHotkeyActiveForCurrentInputState();
+                if (allowed && (closing.Closed || Environment.TickCount64 >= closing.RetryAt))
+                    TryCloseReopenedRitual(closing);
+                else if (!allowed && closing.Closed)
+                    ReportRitualStatus("Reopened Favours: waiting for safe input with the click key held");
+                return;
+            }
+            if (!inputAllowed && _ritualSession == null && _ritualReroll == null && _ritualPurchase == null && _ritualTributeOffer == null) return;
+            if (!_settings.Pricing.RitualAutomationEnabled) return;
+            if (_settings.Pricing.RitualDeferAllTributeToKing && !HasPendingRitualStockAction)
+            {
+                RitualWindow? window = _gameController.IngameState?.IngameUi?.RitualWindow;
+                if (ReadTributeOnlyObservation(window) is { } tribute && AcknowledgeRitualOffering(tribute) && inputAllowed && tribute.HasSettledTributeDisplay)
+                    FinishRitualPage(null, tribute, [], null, window);
+                return;
+            }
+            RitualPriceOverlay.Frame? frame = RitualOverlay?.Current(_settings);
+            if (frame == null) { ReportRitualStatus("Pricing snapshot unavailable"); return; }
+            if (ReadRitualObservation(frame, out var offers, out string reason) is not { } observation)
+            {
+                ReportRitualStatus(reason);
+                return;
+            }
+            if (_ritualTributeOffer != null)
+            {
+                if (!AcknowledgeRitualOffering(observation)) return;
+                observation = RememberRitualBalance(frame, observation);
+            }
+            if (_ritualReroll != null)
+            {
+                if (observation.Page > _ritualRerollPage)
+                {
+                    bool settled = offers.Length > 0 && RitualSpendingPolicy.SettledRerollOffers(_ritualRerollSentAt, _ritualRerollOffersAt,
+                        _ritualRerollOffers, frame.At, offers);
+                    if (frame.At > _ritualRerollOffersAt) { _ritualRerollOffers = offers; _ritualRerollOffersAt = frame.At; }
+                    if (!settled) { ReportRitualStatus($"Reroll: waiting for stable offers on page {observation.Page}"); return; }
+                }
+                var result = _ritualReroll.Update(observation, Environment.TickCount64);
+                if (result != RitualSpendingPolicy.Acknowledgement.Confirmed)
+                {
+                    if (_settings.DebugMode.Value) ReportRitualStatus($"Reroll: {result} | Page {observation.Page} | Server Tribute {observation.ServerBalance}");
+                    return;
+                }
+                ResetRitualState();
+                _ritualPurchasedOffers = null;
+                observation = RememberRitualBalance(frame, observation);
+                if (_settings.DebugMode.Value) ReportRitualStatus($"Reroll: Confirmed | Page {observation.Page} | Tribute {observation.Balance}");
+            }
+            if (_ritualSession != null && (_ritualSessionWindow != observation.Window || _ritualSessionPage != observation.Page || _ritualSessionArea != frame.Area))
+            {
+                if (!_ritualSession.IsComplete || _ritualSessionWindow != observation.Window || _ritualSessionArea != frame.Area || observation.Page <= _ritualSessionPage)
+                {
+                    ReportRitualStatus($"Shop changed outside the active transaction. Expected page {_ritualSessionPage}, read page {observation.Page}.");
+                    return;
+                }
+                ResetRitualState();
+                _ritualPurchasedOffers = null;
+            }
+            decimal? threshold = PriceCurrencyMath.GoodValueThreshold(_settings.Pricing.RitualDeferAndBuy, _settings.Pricing, frame.Prices.Rates, true);
+            if (_ritualPurchase != null)
+            {
+                bool delivered = false;
+                bool inventoryReadable = false;
+                if (_inventory != null && _ritualInventoryBefore != null
+                    && _inventory.TryReadCurrentInventoryItems(_gameController, out IReadOnlyList<Entity> inventory))
+                {
+                    inventoryReadable = true;
+                    delivered = RitualSpendingPolicy.WasDelivered(_ritualPurchasedAddress, _ritualInventoryBefore, inventory.Select(item => item.Address));
+                    if (!delivered && _ritualPurchasedQuantity is { } quantity)
+                        delivered = RitualSpendingPolicy.StackWasDelivered(quantity.Quantity, quantity.Before, CountRitualItems(inventory, quantity.Path, quantity.Unique));
+                }
+                var delivery = observation with { DeliveryVerified = delivered };
+                var result = _ritualPurchase.Update(delivery, Environment.TickCount64);
+                if (result != RitualSpendingPolicy.Acknowledgement.Confirmed)
+                {
+                    if (inputAllowed && !_settings.Pricing.RitualDeferAllTributeToKing && inventoryReadable
+                        && !_ritualPurchaseRetried && _ritualPurchase.CanRetryPurchase(delivery)
+                        && _ritualPendingPurchaseOffer is { } previous
+                        && offers.Any(offer => offer.Server == previous && offer.Item.Address == _ritualPurchasedAddress)
+                        && TryBuyRitualOffer(frame, observation, offers, threshold, new(RitualSpendingPolicy.Action.Buy, previous.Version), retry: true) == true)
+                        return;
+                    if (_settings.DebugMode.Value)
+                        ReportRitualStatus(result == RitualSpendingPolicy.Acknowledgement.Pending && observation.Balance != observation.ServerBalance
+                            ? "Purchase: waiting for the Tribute display to settle."
+                            : $"Purchase: {result} | Tribute {observation.Balance} | Server Tribute {observation.ServerBalance} | Delivered {delivered}");
+                    return;
+                }
+                if (_ritualPendingPurchaseOffer is { } purchased) (_ritualPurchasedOffers ??= [])[purchased.Version] = purchased;
+                if (_settings.Pricing.ShowRitualCurrencyMade && _ritualPendingPurchaseValue is > 0m and var value)
+                {
+                    decimal previous = _ritualEarnings is { } earnings && earnings.Area == frame.Area ? earnings.Value : 0m;
+                    _ritualEarnings = (frame.Area, previous + value, frame.Prices.Rates);
+                }
+                ResetRitualState();
+                observation = RememberRitualBalance(frame, observation);
+                if (offers.Length == 0) _ritualVerifiedEmptyPage = (frame.Area, observation.Window, observation.Page);
+                if (_settings.DebugMode.Value)
+                    ReportRitualStatus($"Purchase confirmed by {(delivered ? "inventory delivery" : "matching Tribute debit and offer removal")} | {Environment.TickCount64 - _ritualPurchaseSentAt} ms");
+            }
+            if (_settings.Pricing.RitualDeferAllTributeToKing) inputAllowed = false;
+            if (_ritualSession == null)
+            {
+                if (!inputAllowed) return;
+                if (!observation.Deferring && (offers.Length == 0 || RitualSpendingPolicy.PlanDeferrals(offers, threshold) is { Length: 0 }))
+                {
+                    FinishRitualPage(frame, observation, offers, threshold);
+                    return;
+                }
+                var purchase = RitualSpendingPolicy.ChoosePurchase(offers, threshold, observation.Balance, observation.Deferring);
+                _ritualSessionArea = frame.Area;
+                if (purchase.Kind == RitualSpendingPolicy.Action.Buy
+                    && TryBuyRitualOffer(frame, observation, offers, threshold, purchase) != false) return;
+                if (!observation.Deferring && !observation.HasSettledTributeDisplay)
+                {
+                    ReportRitualStatus("Deferral: waiting for the Tribute display to settle before entering Defer mode.");
+                    return;
+                }
+                var initial = RitualSpendingPolicy.DeferralSession.Create(observation, offers, threshold,
+                    previewPurchases: purchase.Kind != RitualSpendingPolicy.Action.Buy);
+                if (initial == null)
+                {
+                    if (_settings.DebugMode.Value)
+                        ReportRitualStatus($"Deferral unavailable | Defer mode: {observation.Deferring} | Selected: {string.Join(", ", observation.Selection)} | Displayed Tribute: {observation.DisplayedBalance ?? observation.PendingBaseBalance} | Server Tribute: {observation.ServerBalance}");
+                    return;
+                }
+                _ritualSessionWindow = observation.Window;
+                _ritualSessionPage = observation.Page;
+                _ritualSession = initial;
+                ReportRitualPlan(observation.Deferring ? "Deferral plan from empty Defer mode" : "Deferral plan",
+                    observation with { Balance = observation.Balance ?? observation.PendingBaseBalance }, offers, threshold);
+            }
+            RitualSpendingPolicy.DeferralSession session = _ritualSession;
+            long now = Environment.TickCount64;
+            bool confirmingDeferral = session.AwaitingConfirmation;
+            RitualSpendingPolicy.DeferralCommand command = session.Next(observation, offers, inputAllowed, now);
+            if (command.Step == RitualSpendingPolicy.DeferralStep.Complete)
+            {
+                if (confirmingDeferral)
+                {
+                    observation = RememberRitualBalance(frame, observation);
+                    if (offers.Length == 0) _ritualVerifiedEmptyPage = (frame.Area, observation.Window, observation.Page);
+                }
+                bool unresolved = RitualSpendingPolicy.PlanDeferrals(offers, threshold) is { Length: > 0 };
+                if (session.LastSkippedVersion.HasValue && (session.Cancelled || unresolved))
+                {
+                    if (inputAllowed) FinishRitualPage(frame, observation, offers, threshold, closeOnly: true);
+                    return;
+                }
+                if (unresolved) ResetRitualState();
+                else if (inputAllowed) FinishRitualPage(frame, observation, offers, threshold);
+                return;
+            }
+            if (_settings.DebugMode.Value)
+            {
+                string fee = session.LastMeasuredFee is { } measured ? $" | Offer {measured.Version} fee: {measured.Cost} Tribute" : string.Empty;
+                string skipped = session.LastSkippedVersion is int skippedVersion ? $" | Last skipped offer: {skippedVersion}" : string.Empty;
+                string pending = command.Step is RitualSpendingPolicy.DeferralStep.Wait or RitualSpendingPolicy.DeferralStep.Blocked
+                    ? $" | Defer mode: {observation.Deferring} | Selected: {string.Join(", ", observation.Selection)} | Pending fee: {observation.PendingCost}" : string.Empty;
+                ReportRitualStatus($"Deferral: {command.Step}{fee}{skipped}{pending}");
+            }
+            bool itemClick = command.Step is RitualSpendingPolicy.DeferralStep.Select or RitualSpendingPolicy.DeferralStep.Deselect;
+            Element? target = command.Step is RitualSpendingPolicy.DeferralStep.Enter or RitualSpendingPolicy.DeferralStep.Cancel ? frame.Window.DeferToggle
+                : itemClick
+                    ? frame.Offers.FirstOrDefault(offer => offer.Version == command.Version).Element
+                    : command.Step == RitualSpendingPolicy.DeferralStep.Confirm ? frame.Window.PrimaryActionButton : null;
+            bool IsDeferConfirmation() => command.Step != RitualSpendingPolicy.DeferralStep.Confirm
+                || RitualSpendingPolicy.IsDeferralConfirmation(frame.Window.IsDeferring, frame.Window.PrimaryActionButton.GetChildAtIndex(0)?.TextNoTags);
+            if (target is not { IsValid: true, IsVisible: true, Address: not 0 } || !LabelGeometry.TryGetElementRect(target, out RectangleF rect)
+                || rect.Width <= 0 || rect.Height <= 0 || !IsDeferConfirmation() || !ClickAutomationSupport.IsClickableInEitherSpace(rect.Center, "Ritual")) return;
+            long targetAddress = target.Address;
+            bool Check()
+            {
+                var current = RitualOverlay?.Current(_settings);
+                return _settings.Pricing == frame.Preferences && _settings.Pricing.RitualDeferAndBuy.Enabled && !_settings.Pricing.RitualDeferAllTributeToKing
+                    && current != null && current.WindowAddress == frame.WindowAddress && current.Area == frame.Area
+                    && current.Prices == frame.Prices && ReadRitualObservation(current, out var currentOffers, out _) is { } fresh
+                    && fresh.PendingCost == observation.PendingCost
+                    && (command.Step != RitualSpendingPolicy.DeferralStep.Enter || fresh.HasSettledTributeDisplay)
+                    && (!itemClick
+                        || target is NormalInventoryItem liveItem && liveItem.ItemVersion == command.Version
+                            && current.Offers.Any(item => item.Version == command.Version && item.Address == targetAddress
+                                && liveItem.Item?.Address == item.ItemAddress))
+                    && session.Next(fresh, currentOffers, true, Environment.TickCount64) == command
+                    && target.IsValid && target.IsVisible && target.Address == targetAddress
+                    && LabelGeometry.TryGetElementRect(target, out RectangleF live) && live == rect
+                    && IsDeferConfirmation() && ClickAutomationSupport.IsClickableInEitherSpace(live.Center, "Ritual");
+            }
+            if (ClickRitualControl(target, rect, Check))
+            {
+                session.Sent(command, observation, offers, Environment.TickCount64);
+                if (_settings.DebugMode.Value)
+                    ReportRitualStatus(command.Step == RitualSpendingPolicy.DeferralStep.Confirm
+                        ? $"Deferral: clicked confirm | Fee {observation.PendingCost} Tribute | Selected: {string.Join(", ", observation.Selection)} | Tribute reserved for purchases: {session.ReservedPurchaseCost}"
+                        : $"Deferral: clicked {command.Step}{(itemClick ? $" offer {command.Version}" : string.Empty)}");
+            }
+        }
+        catch (Exception error) { ReportRitualStatus($"Read or input error: {error.GetType().Name}"); }
+    }
+
+    private bool AcknowledgeRitualOffering(RitualSpendingPolicy.Observation observation)
+    {
+        if (_ritualTributeOffer is not { } offer) return true;
+        var result = offer.Update(observation, Environment.TickCount64);
+        if (_settings.DebugMode.Value)
+            ReportRitualStatus(result == RitualSpendingPolicy.Acknowledgement.Pending && observation.Balance != observation.ServerBalance
+                ? "Offer Tribute: waiting for the Tribute display to settle."
+                : $"Offer Tribute: {result} | Tribute {observation.Balance} | Server Tribute {observation.ServerBalance}");
+        if (result != RitualSpendingPolicy.Acknowledgement.Confirmed) return false;
+        _ritualTributeOffer = null;
+        return true;
+    }
+
+    private RitualSpendingPolicy.Observation? ReadTributeOnlyObservation(RitualWindow? window)
+    {
+        var server = _gameController.IngameState?.ServerData;
+        if (window is not { IsValid: true, IsVisible: true, IsDeferring: false, Address: not 0 }
+            || server is not { RitualsTotal: > 0, RitualState: { Items: { Count: <= 512 } items } state }
+            || server.RitualsCompleted != server.RitualsTotal || items.Any(offer => offer.IsSelected)) return null;
+        var observation = RitualSpendingPolicy.CaptureObservation(window.Address, state.RerollsPerformed, false,
+            window.GetChildAtIndex(7)?.GetChildAtIndex(1)?.TextNoTags, []);
+        return observation is { } read && state.RerollsPerformed == read.Page && !window.IsDeferring
+            ? read with { ServerBalance = state.Tribute } : null;
+    }
+
+    private void FinishRitualPage(RitualPriceOverlay.Frame? frame, RitualSpendingPolicy.Observation observation,
+        RitualSpendingPolicy.JoinedOffer[] offers, decimal? threshold, RitualWindow? tributeWindow = null, bool closeOnly = false)
+    {
+        PricingPreferences preferences = _settings.Pricing;
+        bool offerAll = preferences.RitualDeferAllTributeToKing;
+        RitualWindow? window = offerAll ? tributeWindow : frame?.Window;
+        if (window == null || frame == null && !offerAll) return;
+        int area = frame?.Area ?? EntityEventHub.Instance.AreaRevision;
+        bool rerollEnabled = !closeOnly && !offerAll && preferences.RitualRerollAfterProcessing;
+        bool offerEnabled = !closeOnly && (offerAll || preferences.RitualOfferLeftoverTribute);
+        if (!rerollEnabled && !offerEnabled && !preferences.RitualCloseFavoursAfterProcessing) return;
+        if (!closeOnly && !offerAll && RitualSpendingPolicy.HasUnpricedAvailableOffers(offers))
+        {
+            ReportRitualStatus("Favours remain open because some offers are unpriced. See Pricing for the affected items.");
+            return;
+        }
+        if (observation.Deferring || observation.Balance is not int balance || observation.ServerBalance != balance || observation.Selection.Length != 0) return;
+        bool CanFinish(RitualSpendingPolicy.JoinedOffer[] stock) => closeOnly || offerAll || RitualSpendingPolicy.CanReroll(stock, threshold, balance, true, 0,
+            verifiedEmpty: _ritualVerifiedEmptyPage == (area, observation.Window, observation.Page));
+        if (!CanFinish(offers))
+        {
+            ReportRitualStatus("Favours remain open because the page still has unresolved offers or incomplete data.");
+            return;
+        }
+
+        _ritualSessionArea = area;
+        Element? reroll = rerollEnabled ? window.RerollButton : null;
+        int? RemainingRerolls() => int.TryParse(reroll?.GetChildAtIndex(0)?.TextNoTags, out int count) ? count : null;
+        int? ReadCost()
+        {
+            int? live = RitualSpendingPolicy.RerollCost(reroll?.Tooltip?.TextNoTags);
+            if (live is int readPrice) _ritualRerollCost = (area, observation.Window, observation.Page, readPrice);
+            return live;
+        }
+        int? KnownCost() => _ritualRerollCost is { } known && known.Area == area
+            && known.Window == observation.Window && known.Page == observation.Page ? known.Cost : null;
+        if (KnownCost() == null && RemainingRerolls() is > 0 && reroll?.Tooltip is { IsVisible: true }) ReadCost();
+        bool RerollUnavailable() => reroll is { IsValid: true, IsActive: false } && KnownCost() == null
+            || RitualSpendingPolicy.RerollUnavailable(rerollEnabled, RemainingRerolls(), KnownCost(), balance);
+        bool finished = RerollUnavailable();
+        bool IsOfferingStateReadable(RitualWindow current)
+            => !offerEnabled || balance == 0 || current.PrimaryActionButton is { IsValid: true, Address: not 0 };
+        if (finished && !IsOfferingStateReadable(window))
+        {
+            ReportRitualStatus("Favours remain open while the Tribute offering control is unreadable.");
+            return;
+        }
+        Element? AvailableTributeButton(RitualWindow window)
+            => offerEnabled && balance > 0
+                && window.PrimaryActionButton is { IsValid: true, IsVisible: true, IsActive: true, Address: not 0 } primary ? primary : null;
+        Element? offerButton = finished ? AvailableTributeButton(window) : null;
+        bool offerTribute = offerButton != null;
+        if (finished && !offerTribute && !preferences.RitualCloseFavoursAfterProcessing)
+        {
+            ReportRitualStatus("Favours remain open because automatic closing is disabled.");
+            return;
+        }
+        if (!finished && RemainingRerolls() is not > 0)
+        {
+            ReportRitualStatus("Favours remain open because the remaining reroll count is unreadable.");
+            return;
+        }
+        // The visible close control is child 12. Child 2 is the hidden outer frame control.
+        Element? button = finished ? offerButton ?? window.GetChildAtIndex(12) : reroll;
+        string action = offerTribute ? "Offer Tribute" : finished ? "Close Favours" : "Reroll";
+        if (offerTribute && !RitualSpendingPolicy.IsTributeOffering(observation.Deferring, offerButton?.GetChildAtIndex(0)?.TextNoTags))
+        {
+            ReportRitualStatus("Favours remain open because the primary action could not be verified as Offer Tribute to the King.");
+            return;
+        }
+        if (button is not { IsValid: true, IsVisible: true, Address: not 0 } || finished && !button.IsActive
+            || !LabelGeometry.TryGetElementRect(button, out RectangleF rect) || rect.Width <= 0 || rect.Height <= 0
+            || !ClickAutomationSupport.IsClickableInEitherSpace(rect.Center, "Ritual"))
+        {
+            if (_settings.DebugMode.Value) ReportRitualStatus($"{action} control is unavailable or obstructed.");
+            return;
+        }
+
+        long address = button.Address;
+        RitualSpendingPolicy.Observation? ReadCurrent(RitualWindow current)
+        {
+            if (offerAll)
+                return ReadTributeOnlyObservation(current) is { HasSettledTributeDisplay: true } tribute ? tribute : null;
+            return RitualOverlay?.Current(_settings) is { } priced && priced.WindowAddress == observation.Window && priced.Area == area
+                && priced.Prices == frame?.Prices
+                && ReadRitualObservation(priced, out var freshOffers, out _) is { } fresh && CanFinish(freshOffers) ? fresh : null;
+        }
+        bool Check()
+            => _settings.Pricing == preferences && EntityEventHub.Instance.AreaRevision == area
+                && _gameController.IngameState?.IngameUi?.RitualWindow is { IsValid: true, IsVisible: true } current
+                && current.Address == observation.Window && ReadCurrent(current) is { } state && state.Page == observation.Page
+                && !state.Deferring && state.Balance == balance && state.ServerBalance == balance && state.Selection.Length == 0
+                && button is { IsValid: true, IsVisible: true } && button.Address == address
+                && LabelGeometry.TryGetElementRect(button, out RectangleF live) && live == rect
+                && ClickAutomationSupport.IsClickableInEitherSpace(live.Center, "Ritual")
+                && (finished ? button.IsActive && RerollUnavailable() && IsOfferingStateReadable(current) && (offerTribute
+                    ? AvailableTributeButton(current)?.Address == address
+                        && RitualSpendingPolicy.IsTributeOffering(state.Deferring, current.PrimaryActionButton.GetChildAtIndex(0)?.TextNoTags)
+                    : AvailableTributeButton(current) == null && current.GetChildAtIndex(12)?.Address == address)
+                    : current.RerollButton.Address == address && RemainingRerolls() is > 0 && !RerollUnavailable());
+
+        int? cost = null;
+        if (!ClickRitualControl(button, rect, Check, finished ? null : () => (cost = ReadCost()) is >= 0 && cost <= balance && button.IsActive))
+        {
+            if (_settings.DebugMode.Value) ReportRitualStatus($"{action} input was guarded | Tribute {balance} | Reroll cost {KnownCost()} | Remaining {RemainingRerolls()}");
+            return;
+        }
+        if (offerTribute)
+        {
+            _ritualTributeOffer = new();
+            _ritualTributeOffer.Begin(new(RitualSpendingPolicy.TransactionKind.OfferTribute, observation.Window, observation.Page,
+                balance, balance, 0, [], Environment.TickCount64 + 2000));
+            if (_settings.DebugMode.Value) ReportRitualStatus($"Offering {balance} {(offerAll ? "Tribute" : "leftover Tribute")} to the King");
+            return;
+        }
+        if (finished)
+        {
+            long shop = _gameController.IngameState?.ServerData?.RitualState?.Address ?? 0;
+            long now = Environment.TickCount64;
+            _ritualClosing = new(area, shop, observation.Page, balance, now + RitualCloseVerificationMs, now + RitualCloseRetryMs, false);
+            if (_settings.DebugMode.Value)
+                ReportRitualStatus($"Closing completed Favours | Tribute {balance} | Reroll cost {KnownCost()} | Remaining rerolls {RemainingRerolls()}");
+            return;
+        }
+        _ritualRerollPage = observation.Page;
+        _ritualRerollSentAt = Environment.TickCount64;
+        _ritualReroll = new();
+        _ritualReroll.Begin(new(RitualSpendingPolicy.TransactionKind.Reroll, observation.Window, observation.Page, balance,
+            cost!.Value, 0, [], _ritualRerollSentAt + 2000));
+        ReportRitualPlan($"Reroll: clicked | Expected page {observation.Page + 1} | Listed cost {cost.Value} Tribute", observation, offers, threshold);
+    }
+
+    private void TryCloseReopenedRitual(RitualSpendingPolicy.CloseVerification closing)
+    {
+        if (_gameController.IngameState?.ServerData?.RitualState is not { Address: not 0 } shop)
+        {
+            ReportRitualStatus("Close verification: Ritual shop state is unreadable");
+            return;
+        }
+        if (!closing.CanReclose(EntityEventHub.Instance.AreaRevision, shop.Address, shop.RerollsPerformed, shop.Tribute, Environment.TickCount64))
+        {
+            ReportRitualStatus("Close verification: the Ritual shop no longer matches the completed page and Tribute");
+            if (Environment.TickCount64 >= closing.Until) _ritualClosing = null;
+            return;
+        }
+        RitualWindow? window = _gameController.IngameState?.IngameUi?.RitualWindow;
+        Element? button = window?.GetChildAtIndex(12);
+        if (button is not { IsValid: true, IsVisible: true, IsActive: true, Address: not 0 }
+            || !LabelGeometry.TryGetElementRect(button, out RectangleF rect) || rect.Width <= 0 || rect.Height <= 0
+            || !ClickAutomationSupport.IsClickableInEitherSpace(rect.Center, "Ritual"))
+        {
+            ReportRitualStatus("Close verification: the Favours close button is unavailable or obstructed");
+            return;
+        }
+
+        long address = button.Address;
+        bool Check() => _settings.Pricing.RitualAutomationEnabled && _settings.Pricing.RitualCloseFavoursAfterProcessing && _ritualClosing == closing
+            && _inputHandler.IsClickHotkeyActiveForCurrentInputState()
+            && _gameController.IngameState?.ServerData?.RitualState is { } state
+            && closing.CanReclose(EntityEventHub.Instance.AreaRevision, state.Address, state.RerollsPerformed, state.Tribute, Environment.TickCount64)
+            && _gameController.IngameState?.IngameUi?.RitualWindow is { IsValid: true, IsVisible: true, IsDeferring: false } current
+            && current.GetChildAtIndex(12)?.Address == address && button.Address == address
+            && button is { IsValid: true, IsVisible: true, IsActive: true }
+            && LabelGeometry.TryGetElementRect(button, out RectangleF live) && live == rect
+            && ClickAutomationSupport.IsClickableInEitherSpace(live.Center, "Ritual");
+        if (ClickRitualControl(button, rect, Check))
+        {
+            long now = Environment.TickCount64;
+            _ritualClosing = closing with { Closed = false, Until = closing.Closed ? now + RitualCloseVerificationMs : closing.Until, RetryAt = now + RitualCloseRetryMs };
+            ReportRitualStatus(closing.Closed ? "Closed the reopened Favours window" : "Retried closing the still-visible Favours window");
+        }
+        else ReportRitualStatus("Close verification: Favours close input was guarded");
+    }
+
+    // A failed dispatch is retried. Only a verified lack of inventory space permits deferral instead.
+    private bool? TryBuyRitualOffer(RitualPriceOverlay.Frame frame,
+        RitualSpendingPolicy.Observation observation, RitualSpendingPolicy.JoinedOffer[] offers, decimal? threshold, RitualSpendingPolicy.Decision decision, bool retry = false)
+    {
+        var offer = frame.Offers.FirstOrDefault(item => item.Version == decision.Id);
+        NormalInventoryItem? target = offer.Element;
+        if (_inventory == null || target is not { IsValid: true, IsVisible: true, Address: not 0, Item: { IsValid: true, Address: not 0 } ritualItem }
+            || ritualItem.Address != offer.ItemAddress
+            || observation.Balance is not int balance) return null;
+        var priced = offers.First(item => item.Item.Version == decision.Id);
+        InventoryFitResult fit = _inventory.GetFreshItemFit(ritualItem, _gameController);
+        if (!fit.HasSpace)
+        {
+            if (_settings.DebugMode.Value)
+                ReportRitualStatus($"Purchase offer {offer.Version}: {fit.Status} | Item {fit.ItemWidth}x{fit.ItemHeight} | Inventory {fit.InventoryWidth}x{fit.InventoryHeight} | Cost {priced.Server.Price} | Tribute {balance}");
+            return fit.Status == InventoryFitStatus.NoFit ? false : null;
+        }
+        if (!LabelGeometry.TryGetElementRect(target, out RectangleF rect)
+            || !ClickAutomationSupport.IsClickableInEitherSpace(rect.Center, "Ritual")) return null;
+        if (!_inventory.TryReadCurrentInventoryItems(_gameController, out IReadOnlyList<Entity> inventory))
+        {
+            ReportRitualStatus("Purchase waiting for readable backpack item identities.");
+            return null;
+        }
+        HashSet<long> before = inventory.Select(item => item.Address).ToHashSet();
+        if (before.Contains(offer.ItemAddress)) return null;
+        string? unique = ReadRitualUniqueName(ritualItem);
+        (string Path, string? Unique, int Quantity, int Before)? delivery = null;
+        if (ritualItem.Path is { Length: > 0 } path)
+        {
+            int quantity = unique != null ? 1 : InventoryStackMatchService.TryReadStackSize(ritualItem.GetComponent<StackComponent>(), out int size) ? size : 0;
+            if (quantity > 0 && CountRitualItems(inventory, path, unique) is int total)
+                delivery = (path, unique, quantity, total);
+        }
+        long targetAddress = target.Address;
+        bool Check()
+        {
+            var current = RitualOverlay?.Current(_settings);
+            return _settings.Pricing == frame.Preferences && !_settings.Pricing.RitualDeferAllTributeToKing
+                && current != null && current.WindowAddress == frame.WindowAddress
+                && current.Area == frame.Area && current.Prices == frame.Prices
+                && ReadRitualObservation(current, out var currentOffers, out _) is { } fresh
+                && current.Offers.Any(item => item.Version == offer.Version && item.Address == targetAddress && item.ItemAddress == offer.ItemAddress)
+                && !fresh.Deferring && fresh.Balance == balance && fresh.Page == observation.Page && fresh.Selection.Length == 0
+                && fresh.ServerBalance == balance
+                && RitualSpendingPolicy.ChoosePurchase(currentOffers, threshold, balance) == decision
+                && currentOffers.Any(item => item.Item == priced.Item && item.Server == priced.Server)
+                && target.IsValid && target.IsVisible && target.Address == targetAddress && target.ItemVersion == offer.Version && target.Item?.Address == offer.ItemAddress
+                && LabelGeometry.TryGetElementRect(target, out RectangleF live) && live == rect
+                && _inventory.GetFreshItemFit(ritualItem, _gameController).HasSpace
+                && _inventory.TryReadCurrentInventoryItems(_gameController, out IReadOnlyList<Entity> currentInventory)
+                && !currentInventory.Any(item => item.Address == offer.ItemAddress)
+                && (delivery == null || CountRitualItems(currentInventory, delivery.Value.Path, delivery.Value.Unique) == delivery.Value.Before)
+                && ClickAutomationSupport.IsClickableInEitherSpace(live.Center, "Ritual");
+        }
+        if (!ClickRitualControl(target, rect, Check, controlLeftClick: true))
+        {
+            ReportRitualStatus("Purchase input was guarded. Retrying while the current offer remains eligible.");
+            return null;
+        }
+        _ritualPurchase = new();
+        _ritualPurchaseRetried = retry;
+        var page = (frame.Area, observation.Window, observation.Page);
+        if (_ritualPurchasePage != page) _ritualPurchasedOffers = null;
+        _ritualPurchasePage = page;
+        _ritualPendingPurchaseOffer = priced.Server;
+        _ritualPendingPurchaseValue = priced.Item.Value;
+        _ritualPurchasedAddress = offer.ItemAddress;
+        _ritualPurchaseSentAt = Environment.TickCount64;
+        _ritualInventoryBefore = before;
+        _ritualPurchasedQuantity = delivery;
+        _ritualPurchase.Begin(new(RitualSpendingPolicy.TransactionKind.Buy, observation.Window, observation.Page, balance,
+            priced.Server.Price, offer.Version, [], _ritualPurchaseSentAt + RitualPurchaseTimeoutMs));
+        if (_settings.DebugMode.Value)
+            ReportRitualPlan($"Purchase{(retry ? " retry" : string.Empty)}: Ctrl-clicked offer {offer.Version} ({offer.Diagnostic?.Unique ?? offer.Diagnostic?.Base}) | Cost {priced.Server.Price} Tribute",
+                observation, offers, threshold);
+        return true;
+    }
+
+    private static string? ReadRitualUniqueName(Entity item)
+        => item.GetComponent<Mods>() is { ItemRarity: ItemRarity.Unique, Identified: true, UniqueName.Length: > 0 } mods ? mods.UniqueName : null;
+
+    private static int? CountRitualItems(IReadOnlyList<Entity> inventory, string path, string? unique)
+    {
+        int total = 0;
+        foreach (Entity item in inventory)
+        {
+            if (item.Path != path) continue;
+            if (unique != null)
+            {
+                if (ReadRitualUniqueName(item) == unique) total++;
+                continue;
+            }
+            if (!InventoryStackMatchService.TryReadStackSize(item.GetComponent<StackComponent>(), out int count) || count <= 0)
+                return null;
+            total += count;
+        }
+        return total;
+    }
+
+    private bool ClickRitualControl(Element target, RectangleF rect, Func<bool> check, Func<bool>? checkAfterHover = null, bool controlLeftClick = false)
+    {
+        RectangleF gameWindow = GameWindowRectResolver.Resolve(_gameController);
+        return LockedInteractionDispatcher.PerformClick(rect.Center + new Vector2(gameWindow.X, gameWindow.Y), target, _gameController,
+            validateSettledHover: hovered => IsInsideElement(hovered, target) && checkAfterHover?.Invoke() != false, canDispatchClick: check,
+            finalDispatchCheck: () => IsInsideElement(_gameController.IngameState?.UIHoverElement, target) && checkAfterHover?.Invoke() != false,
+            ritualWindowClick: true, controlLeftClick: controlLeftClick);
+    }
+
+    private RitualSpendingPolicy.Observation? ReadRitualObservation(RitualPriceOverlay.Frame frame,
+        out RitualSpendingPolicy.JoinedOffer[] offers, out string reason)
+    {
+        offers = [];
+        var server = _gameController.IngameState?.ServerData;
+        reason = server == null ? "Server data unavailable" : "Not all altars are complete";
+        if (server is not { RitualsTotal: > 0 } || server.RitualsCompleted != server.RitualsTotal) return null;
+
+        reason = "Ritual window or offer sources incomplete";
+        if (server.RitualState is not { Items: { Count: <= 512 } items } state
+            || frame.Page != state.RerollsPerformed || !frame.Complete || !frame.Window.IsValid || !frame.Window.IsVisible
+            || frame.Window.Address != frame.WindowAddress)
+            return null;
+
+        var serverOffers = items.Select(offer => new RitualSpendingPolicy.ServerOffer(offer.Version, offer.Price, offer.IsSelected, offer.State)).ToArray();
+        int page = state.RerollsPerformed;
+        bool purchasePage = _ritualPurchasePage == (frame.Area, frame.WindowAddress, page);
+        var joined = RitualSpendingPolicy.JoinOffers(
+            frame.Offers.Select(offer => new RitualSpendingPolicy.ItemQuote(offer.Version, offer.Price, offer.ItemAddress, offer.Position, offer.IgnoreMissingPrice)).ToArray(),
+            serverOffers, purchasePage ? _ritualPurchasedOffers : null, purchasePage ? _ritualPendingPurchaseOffer : null);
+        if (joined == null)
+        {
+            if (_settings.DebugMode.Value)
+                reason = $"Ritual offers could not be matched on page {page} | UI versions: {string.Join(", ", frame.Offers.Select(offer => offer.Version).Take(24))} | Server: {string.Join(", ", serverOffers.Take(24).Select(offer => $"{offer.Version}:{offer.State}/{offer.Price}"))}";
+            return null;
+        }
+        offers = joined;
+        string? text = frame.Window.GetChildAtIndex(7)?.GetChildAtIndex(1)?.TextNoTags;
+        int serverBalance = state.Tribute;
+        bool awaitingDebit = _ritualPurchase != null || _ritualReroll != null || _ritualTributeOffer != null || _ritualSession?.AwaitingConfirmation == true;
+        bool trustSettledBalance = !awaitingDebit && _ritualSettledBalance == (frame.Area, frame.WindowAddress, page, serverBalance);
+        bool deferring = frame.Window.IsDeferring;
+        var observation = RitualSpendingPolicy.CaptureObservation(frame.WindowAddress, page, deferring, text, offers,
+            serverOffers.Where(offer => offer.State == RitualServerDataItemState.Deferred).Select(offer => offer.Version).ToArray(),
+            allowUnreadableBalance: awaitingDebit || trustSettledBalance);
+        reason = "Ritual price snapshot changed during read";
+        if (observation == null && _settings.DebugMode.Value)
+        {
+            string detail = deferring && offers.Any(offer => offer.Server.Selected)
+                ? "Deferral: waiting for the pending fee after selection" : "Ritual Tribute or mode unreadable";
+            reason = $"{detail} on page {page} | Label: '{text}'";
+        }
+        if (observation == null || state.RerollsPerformed != page || !ReferenceEquals(RitualOverlay?.Current(_settings)?.Offers, frame.Offers)) return null;
+        return observation.Value with
+        {
+            Balance = trustSettledBalance && !observation.Value.Deferring ? serverBalance : observation.Value.Balance,
+            ServerBalance = serverBalance
+        };
+    }
+}

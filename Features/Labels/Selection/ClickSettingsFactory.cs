@@ -172,7 +172,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickFates = poe1MechanicsAvailable && _settings.ClickFates.Value,
                 ClickMemories = poe1MechanicsAvailable && _settings.ClickMemories.Value,
                 ClickRitualInitiate = _settings.ClickRitualInitiate.Value,
-                ClickRitualCompleted = _settings.ClickRitualCompleted.Value,
+                ClickRitualCompleted = _settings.CanClickCompletedRitualAltars(EntityEventHub.Instance.AreaRevision),
                 ClickInitialUltimatum = _settings.IsInitialUltimatumClickEnabled(),
                 ClickOtherUltimatum = poe1MechanicsAvailable && _settings.IsOtherUltimatumClickEnabled(),
                 ClickUltimatumCursedCurrency = poe1MechanicsAvailable && _settings.ClickUltimatumCursedCurrency.Value,

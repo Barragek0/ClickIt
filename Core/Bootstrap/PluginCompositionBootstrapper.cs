@@ -21,10 +21,13 @@ namespace ClickIt.Core.Bootstrap
             context.Services.PricingRuntime = new PluginPricingRuntime(owner.ConfigDirectory);
             settings.TransientState.PricingSnapshot = context.Services.PricingRuntime.Cache.Capture;
             settings.TransientState.PricingStatus = context.Services.PricingRuntime.CaptureStatus;
+            if (HostGame.IsPoE2)
+                settings.TransientState.RitualFallbackPrices = context.Services.PricingRuntime.CaptureRitualFallbacks;
             context.ServiceRegistry.Register(() =>
             {
                 settings.TransientState.PricingSnapshot = null;
                 settings.TransientState.PricingStatus = null;
+                settings.TransientState.RitualFallbackPrices = null;
             });
             RegisterCompositionShutdownActions(context);
 
@@ -83,6 +86,9 @@ namespace ClickIt.Core.Bootstrap
             RenderingDomainServices rendering = RenderingDomainAssembler.Assemble(owner, settings, core);
             ClickAutomationPort clickAutomationPort = ClickDomainAssembler.Assemble(owner, settings, gameController, core, rendering.AltarChoiceEvaluator);
 #if CLICKIT_POE2
+            RitualPriceOverlay ritual = new() { HasPendingStockAction = () => clickAutomationPort.HasPendingRitualStockAction };
+            clickAutomationPort.RitualOverlay = ritual;
+            rendering.OverlayRenderHost.Register(ritual);
             ExpeditionPriceOverlay expedition = new();
             clickAutomationPort.ExpeditionOverlay = expedition;
             rendering.OverlayRenderHost.Register(expedition);

@@ -57,11 +57,15 @@ internal static class GroundItemPricePolicy
         if (snapshot.Market.Provider == PricingProvider.Poe2Scout)
         {
             if (MarketItemKey.IsItemMetadata(facts.Metadata)
-                && snapshot.Quote(MarketItemKey.Create(key.Kind, key.Name, facts.Metadata), facts.Quantity) is { } exact)
+                && (snapshot.Quote(MarketItemKey.Create(key.Kind, key.Name, facts.Metadata), facts.Quantity)
+                    ?? snapshot.Quote(MarketItemKey.Create(key.Kind, facts.Metadata!), facts.Quantity)) is { } exact)
                 return exact;
             if (key.Kind != MarketItemKind.Essence)
                 return null;
         }
-        return snapshot.Quote(key, facts.Quantity);
+        return snapshot.Quote(key, facts.Quantity)
+            ?? (snapshot.Market is { Host: PricingHost.PoE2, Provider: PricingProvider.PoeWatch }
+                && facts.Metadata is { } metadata && MarketItemKey.IsItemMetadata(metadata)
+                ? snapshot.Quote(MarketItemKey.Create(MarketItemKind.Currency, metadata), facts.Quantity) : null);
     }
 }

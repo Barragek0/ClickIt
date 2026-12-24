@@ -121,14 +121,20 @@ internal sealed class ExpeditionRemnantOfferReader
     }
 
     internal static bool MatchesUnselectedShape(GameController controller, Entity entity, ExpeditionRemnantOfferPolicy.Shape shape)
+        => TryReadUnselectedShape(controller, entity, out var current) && current == shape;
+
+    internal static bool TryReadUnselectedShape(GameController controller, Entity entity, out ExpeditionRemnantOfferPolicy.Shape shape)
     {
+        shape = default;
         try
         {
-            if (shape.LockedRecipeId != null || ReadEncounterData(entity) is not { } data || data.SelectedRecipe is { Address: not 0 })
+            if (ReadEncounterData(entity) is not { } data || data.SelectedRecipe is { Address: not 0 }
+                || data.RuneCount is < 1 or > 12 || entity.GetComponent<StateMachine>()?.States is not { } states
+                || states.AsValueEnumerable().Any(state => state is { Name: "is_rerolled", Value: > 0 }))
                 return false;
-            return data.RuneCount == shape.Sockets && data.FixedRunePosition == shape.FixedSlot && FixedRuneId(data) == shape.FixedRune
-                && controller.IngameState.Data.CurrentAreaLevel == shape.AreaLevel
-                && string.Equals(controller.IngameState.ServerData.League ?? string.Empty, shape.League, StringComparison.Ordinal);
+            shape = new(data.RuneCount, data.FixedRunePosition, FixedRuneId(data), controller.IngameState.Data.CurrentAreaLevel,
+                controller.IngameState.ServerData.League ?? string.Empty, null);
+            return true;
         }
         catch { return false; }
     }

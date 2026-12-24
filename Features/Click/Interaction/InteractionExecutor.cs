@@ -33,7 +33,9 @@ namespace ClickIt.Features.Click.Interaction
             Func<Element?, bool>? validateSettledHover = null,
             bool allowWhenPaused = false,
             Func<bool>? canDispatchClick = null,
-            Func<bool>? finalDispatchCheck = null)
+            Func<bool>? finalDispatchCheck = null,
+            bool ritualWindowClick = false,
+            bool controlLeftClick = false)
         {
             bool captureTiming = reportDispatchTiming != null && captureDispatchTiming?.Invoke() != false;
             long initialStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
@@ -54,7 +56,7 @@ namespace ClickIt.Features.Click.Interaction
                 "InteractionExecutor: UIHover verification failed for current mode. Skipping click.",
                 logExpectedElementMissing: true,
                 out Stopwatch swTotal,
-                out SystemDrawingPoint before, validateSettledHover, allowWhenPaused))
+                out SystemDrawingPoint before, validateSettledHover, allowWhenPaused, ritualWindowClick))
                 return false;
             double prepareMs = captureTiming ? Stopwatch.GetElapsedTime(prepareStart).TotalMilliseconds : 0;
 
@@ -96,8 +98,13 @@ namespace ClickIt.Features.Click.Interaction
                 : finalDispatchCheck == null ? canDispatchClick : () => canDispatchClick?.Invoke() != false && finalDispatchCheck();
             dispatchCheck = GuardPreparedCursor(dispatchCheck, position, before, avoidCursorMove, allowWhenHotkeyInactive, gameController, allowWhenPaused,
                 requireCursorCheck: finalDispatchCheck != null);
-            bool rightButton = _settings?.LeftHanded?.Value == true;
+            bool rightButton = !ritualWindowClick && !controlLeftClick && _settings?.LeftHanded?.Value == true;
             Action click = rightButton ? Mouse.RightClick : Mouse.LeftClick;
+            if (controlLeftClick)
+                click = () =>
+                {
+                    if (!Mouse.DisableNativeInput) Keyboard.PressSkillBinding(Keys.Control | Keys.LButton, 1);
+                };
             long expectedElementAddress = captureTiming ? expectedElement?.Address ?? 0 : 0;
             double finalCheckMs = captureTiming ? Stopwatch.GetElapsedTime(finalCheckStart).TotalMilliseconds : 0;
             long dispatchStart = Stopwatch.GetTimestamp();
@@ -119,12 +126,12 @@ namespace ClickIt.Features.Click.Interaction
 
             if (captureTiming)
             {
-                reportDispatchTiming!($"{interval} {(rightButton ? "right" : "left")} click at ({position.X:0.0},{position.Y:0.0}) element=0x{expectedElementAddress:X} initial={initialMs:0.000}ms prepare={prepareMs:0.000}ms finalCheck={finalCheckMs:0.000}ms dispatch={dispatchMs:0.000}ms (prepare includes hover settle)", inputSentAt);
+                reportDispatchTiming!($"{interval} {(controlLeftClick ? "Ctrl+left" : rightButton ? "right" : "left")} click at ({position.X:0.0},{position.Y:0.0}) element=0x{expectedElementAddress:X} initial={initialMs:0.000}ms prepare={prepareMs:0.000}ms finalCheck={finalCheckMs:0.000}ms dispatch={dispatchMs:0.000}ms (prepare includes hover settle)", inputSentAt);
             }
 
             _performanceMonitor.MarkInterval(interval);
             _performanceMonitor.RecordClickDispatch();
-            ClickPipelineTiming.Sleep(10);
+            if (!ritualWindowClick || _settings?.LazyMode?.Value == true) ClickPipelineTiming.Sleep(10);
             RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
             MarkLazyModeClickCompleted();
             Interlocked.Increment(ref _successfulClickSequence);
@@ -310,7 +317,8 @@ namespace ClickIt.Features.Click.Interaction
             out Stopwatch swTotal,
             out SystemDrawingPoint before,
             Func<Element?, bool>? validateSettledHover = null,
-            bool allowWhenPaused = false)
+            bool allowWhenPaused = false,
+            bool ritualWindowClick = false)
         {
             swTotal = Stopwatch.StartNew();
             if (IsPausedInputBlocked(gameController, allowWhenPaused))
@@ -321,7 +329,7 @@ namespace ClickIt.Features.Click.Interaction
             }
             before = Mouse.GetCursorPosition();
 
-            if (!TryConsumeLazyModeLimiter())
+            if (!ritualWindowClick && !TryConsumeLazyModeLimiter())
             {
                 swTotal.Stop();
                 return false;
@@ -357,9 +365,12 @@ namespace ClickIt.Features.Click.Interaction
                     return false;
             }
 
+            int randomDelayMs = GetExtraClickDelayMs(_settings, Random.Shared);
             int settleMs = _settings?.LazyMode?.Value == true ? _settings.LazyModeUIHoverSleep.Value : 10;
             int hoverDelayMs = validateSettledHover == null ? settleMs : SystemMath.Max(settleMs, 60);
-            ClickPipelineTiming.Sleep(hoverDelayMs + GetExtraClickDelayMs(_settings, Random.Shared));
+            int delay = (ritualWindowClick ? 0 : hoverDelayMs) + randomDelayMs;
+            if (delay > 0) ClickPipelineTiming.Sleep(delay);
+            long hoverDeadline = Environment.TickCount64 + hoverDelayMs;
 
             if (IsPausedInputBlocked(gameController, allowWhenPaused))
             {
@@ -372,8 +383,12 @@ namespace ClickIt.Features.Click.Interaction
             {
                 try
                 {
-                    var state = gameController?.IngameState;
-                    if (state == null || !validateSettledHover(state.UIHoverElement)
+                    bool verified;
+                    while (!(verified = gameController?.IngameState is { } state && validateSettledHover(state.UIHoverElement))
+                        && ritualWindowClick && Environment.TickCount64 < hoverDeadline
+                        && !IsPausedInputBlocked(gameController, allowWhenPaused) && _isClickHotkeyActive())
+                        ClickPipelineTiming.Sleep(5);
+                    if (!verified
                         || ShouldSkipClickWhenNotLazyAndHotkeyInactive(_settings?.LazyMode?.Value == true, _isClickHotkeyActive(), allowWhenHotkeyInactive))
                     {
                         RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);

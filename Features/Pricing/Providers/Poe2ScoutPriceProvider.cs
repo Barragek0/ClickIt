@@ -55,7 +55,7 @@ internal sealed class Poe2ScoutPriceProvider(PriceFeedHttpClient client, TimePro
         decimal divine = FindCurrency(rows, "Divine Orb");
         decimal exalted = FindCurrency(rows, "Exalted Orb");
         decimal chaos = FindCurrency(rows, "Chaos Orb");
-        if (divine <= 0 || exalted != 1m || !rows.Any(row => row.Kind == MarketItemKind.Essence))
+        if (divine <= 0 || exalted != 1m || !rows.Any(row => row.Kind == MarketItemKind.Essence && row.Price > 0))
             throw new InvalidDataException("The required poe2scout currency or essence data is unavailable.");
 
         var prices = new Dictionary<MarketItemKey, decimal>();
@@ -66,6 +66,14 @@ internal sealed class Poe2ScoutPriceProvider(PriceFeedHttpClient client, TimePro
             decimal normalized = value / divine;
             if (normalized > 0 && group.All(row => row.Price == value))
                 prices.Add(group.Key, normalized);
+        }
+        // A single exchange identity can be matched by metadata after an in-game rename.
+        foreach (var group in rows.Where(row => row.Kind != MarketItemKind.Item && MarketItemKey.IsItemMetadata(row.Variant))
+            .GroupBy(row => MarketItemKey.Create(row.Kind, row.Variant)))
+        {
+            var keys = group.Select(row => MarketItemKey.Create(row.Kind, row.Name, row.Variant)).Distinct().ToArray();
+            if (keys.Length == 1 && prices.TryGetValue(keys[0], out decimal price))
+                prices.TryAdd(group.Key, price);
         }
         // Encounter labels only expose essence names. Retain a name quote only when their observed prices agree.
         foreach (var group in rows.Where(row => row.Kind == MarketItemKind.Essence)
@@ -108,16 +116,15 @@ internal sealed class Poe2ScoutPriceProvider(PriceFeedHttpClient client, TimePro
                 JToken? metadata = item["ItemMetadata"];
                 string? legacyPath = metadata?.Type == JTokenType.String ? (string?)metadata : null;
                 string? path = (string?)item["BaseItemTypeId"] ?? legacyPath;
-                string? variant = kind == MarketItemKind.Item && metadata is JObject details
-                    ? (string?)details["base_type"] ?? (string?)item["Type"]
-                    : path;
+                string? variant = kind == MarketItemKind.Item
+                    ? (string?)(metadata as JObject)?["base_type"] ?? (string?)item["Type"] : path;
                 decimal? value = (decimal?)item["CurrentPrice"];
                 string? displayName = name ?? (string?)item["Text"];
                 if (!string.IsNullOrWhiteSpace(displayName))
                     displayRows.Add(new PricingDisplayRow(type + ":" + category, displayName, variant ?? string.Empty,
                         value is > 0 ? value : null, "exalted", null));
-                if (!string.IsNullOrWhiteSpace(name) && value is > 0)
-                    rows.Add((kind, name, path ?? string.Empty, value.Value));
+                if (!string.IsNullOrWhiteSpace(name))
+                    rows.Add((kind, name, path ?? string.Empty, value is > 0 ? value.Value : 0m));
                 if (displayRows.Count > 100_000)
                     throw new InvalidDataException("Too many poe2scout prices.");
             }

@@ -5,6 +5,25 @@ namespace ClickIt.Tests.Features.Observability
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void BuildIncludesMechanicLogsWithoutEnablingClickDebug()
+        {
+            var settings = new ClickItSettings();
+            settings.DebugMode.Value = true;
+            settings.DebugShowClicking.Value = false;
+            var support = CreateSupport(settings);
+            support.DebugLog("[ExpeditionPlacement] No safe aim");
+            support.DebugLog("[Ritual] Waiting for tribute");
+            DebugTelemetrySnapshot snapshot = DebugTelemetryProjection.Build(
+                clickAutomationPort: null, clickAutomationSupport: support, labelDebugService: null,
+                lazyModeBlockerService: null, inventoryProbeService: null, pathfindingService: null,
+                altarService: null, weightCalculator: null, renderingState: null, gameController: null,
+                inputHandler: null, settings: settings, cachedLabels: null, errorHandler: null);
+            snapshot.Click.ExpeditionTrail.Should().ContainSingle().Which.Should().Contain("No safe aim");
+            snapshot.Click.RitualTrail.Should().ContainSingle().Which.Should().Contain("Waiting for tribute");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void Build_AppendsProjectionFailuresAfterExistingErrors()
         {
             var settings = new ClickItSettings();

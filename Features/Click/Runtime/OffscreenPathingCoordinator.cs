@@ -113,8 +113,12 @@ namespace ClickIt.Features.Click.Runtime
         internal bool TryHandleTerrainBlockedLabel(Entity target)
         {
             if (!_dependencies.PathfindingService.IsDirectApproachBlocked(_dependencies.GameController, target))
+            {
+                StopKeyboardMovement();
                 return false;
+            }
 
+            AddPathfindingStage("Walk: terrain-blocked on-screen label requires a route");
             _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("WalkAroundTerrain", "Cached terrain blocks the direct approach.");
             TryWalkTowardOffscreenTarget(target, requirePath: true, targetGuard: () =>
                 _dependencies.Settings.PathAroundTerrainBlockedLabels.Value);

@@ -96,13 +96,25 @@ public class PriceCurrencyMathTests
     {
         var rates = new PriceRates(100m, 20m);
 
-        PriceCurrencyMath.FormatEssenceAmount(0.025m, rates, total: false).Should().Be("0.5 c");
-        PriceCurrencyMath.FormatEssenceAmount(1.2m, rates, total: false).Should().Be("24 c");
-        PriceCurrencyMath.FormatEssenceAmount(0.05m, rates, total: true).Should().Be("1 c");
-        PriceCurrencyMath.FormatEssenceAmount(1m, rates, total: true).Should().Be("20 c");
-        PriceCurrencyMath.FormatEssenceAmount(1.01m, rates, total: true).Should().Be("1.01 div");
-        PriceCurrencyMath.FormatEssenceAmount(null, rates, total: true).Should().Be("?");
-        PriceCurrencyMath.FormatEssenceAmount(0.025m, new PriceRates(100m, null), total: false).Should().Be("?");
+        PriceCurrencyMath.FormatEssenceAmount(0.025m, rates, total: false, new PricingPreferences(), isPoE2: true).Should().Be("0.5 c");
+        PriceCurrencyMath.FormatEssenceAmount(1.2m, rates, total: false, new PricingPreferences(), isPoE2: true).Should().Be("24 c");
+        PriceCurrencyMath.FormatEssenceAmount(0.05m, rates, total: true, new PricingPreferences(), isPoE2: true).Should().Be("1 c");
+        PriceCurrencyMath.FormatEssenceAmount(1m, rates, total: true, new PricingPreferences(), isPoE2: true).Should().Be("20 c");
+        PriceCurrencyMath.FormatEssenceAmount(1.01m, rates, total: true, new PricingPreferences(), isPoE2: true).Should().Be("1.01 div");
+        PriceCurrencyMath.FormatEssenceAmount(null, rates, total: true, new PricingPreferences(), isPoE2: true).Should().Be("?");
+        PriceCurrencyMath.FormatEssenceAmount(0.025m, new PriceRates(100m, null), total: false, new PricingPreferences(), isPoE2: true).Should().Be("?");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void PoE2EssenceRowsAndTotalsUseTheSelectedGoodValueCurrency()
+    {
+        var rates = new PriceRates(200m, 20m);
+        var preferences = new PricingPreferences { EssenceGoodValue = new() { Unit = "exalted", ExaltedAmount = 5m } };
+        PriceCurrencyMath.FormatEssenceAmount(0.025m, rates, false, preferences, true).Should().Be("5 ex");
+        PriceCurrencyMath.FormatEssenceAmount(0.05m, rates, true, preferences, true).Should().Be("10 ex");
+        PriceCurrencyMath.FormatEssenceAmount(1.2m, rates, true, preferences, true).Should().Be("1.2 div");
+        PriceCurrencyMath.FormatEssenceAmount(0.025m, rates, false, preferences, false).Should().Be("0.5 c");
     }
 
     [TestMethod]

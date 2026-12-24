@@ -7,6 +7,64 @@ public class ExpeditionRemnantAutomationTests
 {
     [TestMethod]
     [TestCategory("Regression")]
+    public void OffscreenWalkRequiresTheSameUnchosenRemnantAndCurrentOffer()
+    {
+        var offer = new ExpeditionRemnantOfferPolicy.Offer("reward", "Reward", 1, 1m);
+        var remembered = new ExpeditionPriceOverlay.SiteRemnant(null!, 1, 2, new(667, 1058),
+            new(1, -1, "", 81, "Test", null), offer, false, false, "", Color.Green, Loaded: false);
+        ExpeditionRemnantAutomationPolicy.SameWalkTarget(remembered, remembered, autoChoose: true).Should().BeTrue();
+        ExpeditionRemnantAutomationPolicy.SameWalkTarget(remembered, remembered with { HasSelection = true }, autoChoose: true).Should().BeFalse();
+        ExpeditionRemnantAutomationPolicy.SameWalkTarget(remembered, remembered with { Offer = offer with { Price = 2m } }, autoChoose: true).Should().BeFalse();
+        ExpeditionRemnantAutomationPolicy.SameWalkTarget(remembered, remembered with { Loaded = true }, autoChoose: true).Should().BeFalse();
+        var unpriced = remembered with { Offer = null };
+        ExpeditionRemnantAutomationPolicy.SameWalkTarget(unpriced, unpriced, autoChoose: false).Should().BeTrue();
+        ExpeditionRemnantAutomationPolicy.SameWalkTarget(unpriced, unpriced, autoChoose: true).Should().BeFalse();
+    }
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(false, 0, 0, true)]
+    [DataRow(false, 301, 151, true)]
+    [DataRow(false, 300, 0, false)]
+    [DataRow(false, 0, 150, false)]
+    [DataRow(true, 301, 151, false)]
+    public void StandaloneRemnantDoesNotRequireAnExplosiveRoute(bool grand, int detonatorDistance, int markerDistance, bool standalone)
+    {
+        NumericsVector2 remnant = new(667, 1058);
+        var evidence = new ExpeditionRemnantAutomationPolicy.SiteEvidence(grand,
+            detonatorDistance == 0 ? [] : [remnant + new NumericsVector2(detonatorDistance, 0)],
+            markerDistance == 0 ? [] : [remnant + new NumericsVector2(0, markerDistance)]);
+        evidence.IsStandalone(remnant).Should().Be(standalone);
+    }
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(MechanicIds.ExpeditionShatterRemnants, true)]
+    [DataRow(MechanicIds.ExpeditionBetterCurrencyChests, true)]
+    [DataRow(MechanicIds.ExpeditionCurrencyChests, true)]
+    [DataRow(MechanicIds.ExpeditionUniqueChests, true)]
+    [DataRow(MechanicIds.ExpeditionGenericChests, true)]
+    [DataRow(MechanicIds.ExpeditionOtherChests, true)]
+    [DataRow(MechanicIds.Items, false)]
+    [DataRow(null, false)]
+    public void OpeningARemnantYieldsToOtherExpeditionLabels(string? mechanicId, bool yields)
+        => ExpeditionRemnantAutomationPolicy.YieldsToExpeditionLabel(mechanicId).Should().Be(yields);
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(false, false, false, true)]
+    [DataRow(false, true, false, false)]
+    [DataRow(false, true, true, true)]
+    [DataRow(true, false, false, false)]
+    [DataRow(true, true, true, false)]
+    public void RemnantOpeningRequiresAnUnselectedReward(bool chosen, bool autoChoose, bool priced, bool opens)
+    {
+        ExpeditionRemnantOfferPolicy.Offer? offer = priced ? new("reward", "Reward", 1, 1m) : null;
+        ExpeditionRemnantAutomationPolicy.CanOpenReward(chosen, autoChoose, offer).Should().Be(opens);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void ANewClickHoldClearsPlacementFailureAndExhaustedAimProbes()
     {
         const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;

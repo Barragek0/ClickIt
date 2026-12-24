@@ -218,7 +218,9 @@ public sealed partial class ClickAutomationPort
     private bool DetonationDecision(string reason, bool handled = false)
     {
         ClickDebugPublisher.PublishClickFlowDebugStage("ExpeditionDetonation", reason, MechanicIds.ExpeditionRemnants);
-        if (_lastDetonationDecision != reason)
+        if (!_settings.DebugMode.Value)
+            _lastDetonationDecision = null;
+        else if (_lastDetonationDecision != reason)
         {
             _lastDetonationDecision = reason;
             ClickAutomationSupport.DebugLog(() => $"[ExpeditionDetonation] {reason}");

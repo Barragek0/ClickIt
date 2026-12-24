@@ -39,7 +39,14 @@ namespace ClickIt.Features.Observability.TelemetryProjection
                 UltimatumTrail: clickAutomationSupport?.GetLatestUltimatumDebugTrail() ?? [],
                 UltimatumOptionPreview: ultimatumPreview,
                 FrequencyTarget: BuildClickFrequencyTargetTelemetry(settings, inputHandler, lazyModeBlockerService, gameController, cachedLabels),
-                Settings: ClickSettingsTelemetrySnapshot.FromSettings(settings));
+                Settings: ClickSettingsTelemetrySnapshot.FromSettings(settings))
+            {
+                ExpeditionTrail = clickAutomationSupport?.GetExpeditionTrail() ?? [],
+                RitualTrail = clickAutomationSupport?.GetRitualTrail() ?? [],
+#if CLICKIT_POE2
+                RitualPricing = settings != null ? clickAutomationPort?.RitualOverlay?.GetPricingDiagnostics(settings) ?? [] : []
+#endif
+            };
         }
 
         private static ClickFrequencyTargetTelemetrySnapshot BuildClickFrequencyTargetTelemetry(

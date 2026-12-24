@@ -279,6 +279,7 @@ namespace ClickIt.Features.Labels
                     or MechanicIds.DelveAzuriteVeins or MechanicIds.DelveAzuriteOnGround or MechanicIds.DelveEncounterInitiators
                     or MechanicIds.DelveCrawler or MechanicIds.IceCavesFossil => false,
                 MechanicIds.FatesBoss => !HostGame.IsPoE2 && _settings.ClickFates.Value,
+                MechanicIds.RitualCompleted => _settings.CanClickCompletedRitualAltars(EntityEventHub.Instance.AreaRevision),
                 MechanicIds.Harvest => path == null ? _settings.ClickHarvest.Value || _settings.HarvestBossSeeds.Value
                     : MechanicClassifier.IsHarvestBossSeedPath(path) ? _settings.HarvestBossSeeds.Value : _settings.ClickHarvest.Value,
                 MechanicIds.Conquerors => HostGame.IsPoE2

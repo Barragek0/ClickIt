@@ -25,6 +25,9 @@ namespace ClickIt.Features.Click
         internal IReadOnlyList<string> GetLatestRuntimeDebugLogTrail()
             => _dependencies.TelemetryStore.GetLatestRuntimeDebugLogTrail();
 
+        internal IReadOnlyList<string> GetExpeditionTrail() => _dependencies.TelemetryStore.GetExpeditionTrail();
+        internal IReadOnlyList<string> GetRitualTrail() => _dependencies.TelemetryStore.GetRitualTrail();
+
         internal IReadOnlyList<string> GetCraftingTrail()
             => _dependencies.TelemetryStore.GetCraftingTrail();
 

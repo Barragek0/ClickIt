@@ -679,6 +679,67 @@ namespace ClickIt.UI.Settings.Panels
             {
                 ImGui.Indent();
                 _embeddedSettingsPanelRenderer.DrawMechanicGroupExtraSettings(groupId);
+                if (HostGame.IsPoE2 && groupId == "ritual-altars")
+                {
+                    PricingPreferences preferences = _settings.Pricing;
+                    bool showPrices = preferences.RitualShowPriceOverlay;
+                    if (ImGui.Checkbox("Show Price Overlay##Ritual", ref showPrices))
+                        preferences = preferences with { RitualShowPriceOverlay = showPrices };
+                    if (showPrices)
+                    {
+                        ImGui.Indent();
+                        preferences = preferences with
+                        {
+                            RitualGoodValue = PricingThresholdEditor.DrawGoodValue("Good Item Value",
+                            preferences.RitualGoodValue, preferences, _settings.UiState.RitualGoodValueEdit,
+                            "Items below this value remain red to orange. More valuable items progress towards green.\nSelecting Chaos or Exalted also sets the display currency for prices below 1 Divine.")
+                        };
+                        ImGui.Unindent();
+                    }
+                    bool deferAllTribute = preferences.RitualDeferAllTributeToKing;
+                    if (ImGui.Checkbox("Defer All Tribute to the King##Ritual", ref deferAllTribute))
+                        preferences = preferences with { RitualDeferAllTributeToKing = deferAllTribute };
+                    SettingsUiRenderHelpers.DrawInlineTooltip("Offer all Tribute once the altars are complete. This skips buying, deferring, and rerolling Favours.");
+                    if (!deferAllTribute)
+                    {
+                        ImGui.Indent();
+                        preferences = preferences with
+                        {
+                            RitualDeferAndBuy = PricingThresholdEditor.DrawRitualThreshold(
+                                preferences.RitualDeferAndBuy, preferences, _settings.UiState.RitualDeferAndBuyEdit)
+                        };
+                        ImGui.BeginDisabled(!preferences.RitualDeferAndBuy.Enabled);
+                        bool ignoreUnpricedItems = preferences.RitualIgnoreItemsWithoutPriceData;
+                        if (ImGui.Checkbox("Ignore Items that have no Pricing Data##Ritual", ref ignoreUnpricedItems))
+                            preferences = preferences with { RitualIgnoreItemsWithoutPriceData = ignoreUnpricedItems };
+                        SettingsUiRenderHelpers.DrawInlineTooltip("Some items, especially those added in a new patch, may have no price on any source.\nSkipping them is recommended to keep Ritual automation running.\nTurn this off to pause and check the price yourself before rerolling.");
+                        bool reroll = preferences.RitualRerollAfterProcessing;
+                        if (ImGui.Checkbox("Reroll after Deferring and Buying##Ritual", ref reroll))
+                            preferences = preferences with { RitualRerollAfterProcessing = reroll };
+                        bool offerTribute = preferences.RitualOfferLeftoverTribute;
+                        if (ImGui.Checkbox("Offer Leftover Tribute to the King##Ritual", ref offerTribute))
+                            preferences = preferences with { RitualOfferLeftoverTribute = offerTribute };
+                        SettingsUiRenderHelpers.DrawInlineTooltip("Offer remaining Tribute when all qualifying offers are resolved and no enabled reroll is affordable.");
+                        ImGui.EndDisabled();
+                        ImGui.Unindent();
+                    }
+                    ImGui.BeginDisabled(!preferences.RitualAutomationEnabled);
+                    bool closeFavours = preferences.RitualCloseFavoursAfterProcessing;
+                    if (ImGui.Checkbox("Close Favours Window after Completing Automation##Ritual", ref closeFavours))
+                        preferences = preferences with { RitualCloseFavoursAfterProcessing = closeFavours };
+                    SettingsUiRenderHelpers.DrawInlineTooltip("Close Favours once the automation has resolved the offers and has no reroll left that it can afford.");
+                    if (closeFavours)
+                    {
+                        ImGui.Indent();
+                        bool showCurrency = preferences.RitualShowCurrencyMade;
+                        if (ImGui.Checkbox("Show Currency Made from Ritual after Closing the Window##Ritual", ref showCurrency))
+                            preferences = preferences with { RitualShowCurrencyMade = showCurrency };
+                        ImGui.Unindent();
+                    }
+                    ImGui.EndDisabled();
+                    if (preferences != _settings.Pricing)
+                        _settings.Pricing = preferences;
+                }
                 if (HostGame.IsPoE2 && groupId == "expedition")
                 {
                     bool showPrices = _settings.Pricing.ExpeditionShowPriceOverlay;
@@ -709,6 +770,9 @@ namespace ClickIt.UI.Settings.Panels
                     if (ImGui.Checkbox("Plan Route through Valuable Remnants##Expedition", ref planRoute))
                         _settings.Pricing = _settings.Pricing with { ExpeditionPlanValuableRoute = planRoute };
                     SettingsUiRenderHelpers.DrawInlineTooltip("Show a proposed route through discovered remnants meeting Good Remnant Value.\n\nThis route prioritises a path through the most valuable remnants, aiming for the highest total value while minimizing travel distance.");
+                    if (_settings.ClickExpeditionRemnants.Value)
+                        SettingsUiRenderHelpers.DrawToggleNodeControl("Pathfind to Remnants##Expedition", _settings.ClickExpeditionPathfindToRemnants,
+                            "While holding the click key, walk to standalone remnants and valuable remnants covered by placed explosives when they cannot be reached directly.");
                     if (planRoute)
                     {
                         ImGui.Indent();
@@ -723,8 +787,6 @@ namespace ClickIt.UI.Settings.Panels
                                 "Show the planned explosive circles, connecting lines, and placement numbers on the minimap and full map.");
                             ImGui.Unindent();
                         }
-                        SettingsUiRenderHelpers.DrawToggleNodeControl("Pathfind to Remnants##Expedition", _settings.ClickExpeditionPathfindToRemnants,
-                            "While holding the click key, walk to valuable remnants covered by placed explosives when they cannot be reached directly.");
                         SettingsUiRenderHelpers.DrawToggleNodeControl("Place Explosives##Expedition", _settings.ClickExpeditionPlaceExplosives,
                             "While holding the click key, place the planned explosives after the game confirms each landing is valid.");
 #if CLICKIT_POE2
@@ -837,6 +899,16 @@ namespace ClickIt.UI.Settings.Panels
                     moveToClick ? SettingsUiPalette.BlacklistTextColor : SettingsUiPalette.WhitelistTextColor, entry.Tooltip,
                     moveToClick ? ImGui.GetStyle().IndentSpacing : 0f))
                     entry.Node.Value = moveToClick;
+                if (!moveToClick && HostGame.IsPoE2 && entry.Id == MechanicIds.RitualCompleted && entry.Node.Value
+                    && _settings.Pricing.RitualCloseFavoursAfterProcessing)
+                {
+                    ImGui.Indent();
+                    bool skip = _settings.Pricing.RitualSkipCompletedAltarsAfterClosing;
+                    if (ImGui.Checkbox("Don't Click Completed Altars after Closing the Favours Window##Ritual", ref skip))
+                        _settings.Pricing = _settings.Pricing with { RitualSkipCompletedAltarsAfterClosing = skip };
+                    SettingsUiRenderHelpers.DrawInlineTooltip("After automation closes Favours, skip completed altars in this area until you leave.");
+                    ImGui.Unindent();
+                }
                 if (!moveToClick && HostGame.IsPoE2 && entry.Id == MechanicIds.UltimatumInitialOverlay && entry.Node.Value)
                 {
                     ImGui.Indent();

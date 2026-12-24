@@ -128,19 +128,12 @@ public sealed partial class ClickAutomationPort
             ExpeditionPlacementStage("Placement is paused for this hold after a confirmation failure.");
             return YieldExpeditionPlacement(next.Site.Site, active, ExpeditionPlacementEnabled);
         }
-        if (next.Site.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.IsCoveredValuable(next.Site, remnant)))
-        {
-            ExpeditionPlacementStage("Waiting for a valuable reward within the placed blasts to be selected.");
-            return active;
-        }
-
         bool Current()
         {
             var current = ExpeditionRoute?.CaptureNext(_settings, _gameController);
             return ExpeditionPlacementEnabled() && _gameController.IngameState.IngameUi.Expedition2Window?.IsVisible == false
                 && current is { } live && live.Site.Site.Address == next.Site.Site.Address
-                && live.Grid == next.Grid && live.Site.Site.Placed.SequenceEqual(next.Site.Site.Placed)
-                && !live.Site.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.IsCoveredValuable(live.Site, remnant));
+                && live.Grid == next.Grid && live.Site.Site.Placed.SequenceEqual(next.Site.Site.Placed);
         }
 
         if (PriceCurrencyMath.GoodValueThreshold(next.Site.Remnants.Preferences.ExpeditionGoodValue,
@@ -274,7 +267,10 @@ public sealed partial class ClickAutomationPort
     }
 
     private void ExpeditionPlacementStage(string message, string stage = "ExpeditionPlacement")
-        => ClickDebugPublisher.PublishClickFlowDebugStage(stage, message, MechanicIds.ExpeditionRemnants);
+    {
+        ClickDebugPublisher.PublishClickFlowDebugStage(stage, message, MechanicIds.ExpeditionRemnants);
+        if (_settings.DebugMode.Value) ClickAutomationSupport.DebugLog($"[{stage}] {message}");
+    }
 
     private static bool IsExpeditionRemnantDecoration(Element hovered, Vector2 screen, IReadOnlyList<LabelOnGround>? labels)
     {

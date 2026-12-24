@@ -64,16 +64,23 @@ namespace ClickIt.Features.Pathfinding.Grid
 
         internal List<PathfindingService.GridPoint>? FindPathAStar(bool[][] walkable, PathfindingService.GridPoint start, PathfindingService.GridPoint goal, int maxExpandedNodes, out int expandedNodes)
         {
+            int goalKey = Search(walkable, start, goal, maxExpandedNodes, float.PositiveInfinity, out expandedNodes);
+            return goalKey >= 0 ? BuildPathFromParents(goalKey, walkable[0].Length) : null;
+        }
+
+        private int Search(bool[][] walkable, PathfindingService.GridPoint start, PathfindingService.GridPoint goal,
+            int maxExpandedNodes, float maximumCost, out int expandedNodes)
+        {
             expandedNodes = 0;
 
             if (!TryGetGridDimensions(walkable, out int width, out int height))
-                return null;
+                return -1;
 
             PathfindingService.GridPoint dims = new(width, height);
             if (!IsInside(start, dims) || !IsInside(goal, dims))
-                return null;
+                return -1;
             if (!walkable[start.Y][start.X] || !walkable[goal.Y][goal.X])
-                return null;
+                return -1;
 
             int budget = SystemMath.Max(1, maxExpandedNodes);
             _nodes.Clear();
@@ -85,9 +92,11 @@ namespace ClickIt.Features.Pathfinding.Grid
             _nodes.Add(startKey, new SearchNode { Parent = -1 });
             _open.Enqueue(startKey, EstimateCost(start, goal));
 
-            while (_open.Count > 0 && expandedNodes < budget)
+            while (expandedNodes < budget && _open.TryDequeue(out int currentKey, out float estimatedCost))
             {
-                int currentKey = _open.Dequeue();
+                if (estimatedCost > maximumCost)
+                    break;
+
                 ref SearchNode currentNode = ref CollectionsMarshal.GetValueRefOrNullRef(_nodes, currentKey);
                 if (currentNode.Closed)
                     continue;
@@ -96,7 +105,7 @@ namespace ClickIt.Features.Pathfinding.Grid
                 float currentCost = currentNode.Cost;
                 expandedNodes++;
                 if (currentKey == goalKey)
-                    return BuildPathFromParents(currentKey, width);
+                    return currentKey;
 
                 PathfindingService.GridPoint current = FromKey(currentKey, width);
 
@@ -126,7 +135,7 @@ namespace ClickIt.Features.Pathfinding.Grid
                 }
             }
 
-            return null;
+            return -1;
         }
 
         internal (string Summary, string Map) DescribeFailedSearch(bool[][] walkable, PathfindingService.GridPoint requestedGoal, PathfindingService.GridPoint resolvedGoal, int expandedNodes, int budget, bool terrainFromCache)
@@ -336,15 +345,80 @@ namespace ClickIt.Features.Pathfinding.Grid
             int steps = SystemMath.Max(SystemMath.Abs(dx), SystemMath.Abs(dy));
             if (steps > 384)
                 return false;
-            // A chest can occupy its own blocked tile. Only the approach matters.
+            // Ignore the destination tile, which a chest may occupy.
             for (int step = 1; step < steps; step++)
             {
                 float fraction = (float)step / steps;
                 int x = (int)MathF.Round(start.X + dx * fraction), y = (int)MathF.Round(start.Y + dy * fraction);
                 if (!walkable[y][x])
+                {
+                    float length = MathF.Sqrt(dx * dx + dy * dy);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        int offsetX = (int)MathF.Round(-dy / length * 3 * side), offsetY = (int)MathF.Round(dx / length * 3 * side);
+                        PathfindingService.GridPoint waypoint = new(x + offsetX, y + offsetY);
+                        if ((uint)waypoint.X < (uint)width && (uint)waypoint.Y < (uint)height && walkable[waypoint.Y][waypoint.X]
+                            && IsClear(walkable, start, waypoint, false) && IsClear(walkable, waypoint, goal, true)) return false;
+                    }
                     return true;
+                }
             }
             return false;
+        }
+
+        internal bool HasMinorApproachDetour(bool[][] walkable, PathfindingService.GridPoint start, PathfindingService.GridPoint target)
+        {
+            const int approachRadius = 6;
+            const int searchBudget = 384;
+            const float allowedExtraCost = 6f;
+            if (!TryResolveWalkableGoal(walkable, target, approachRadius, out var approach))
+                return false;
+
+            // Compare the route with an unobstructed walk to the same approach tile.
+            return Search(walkable, start, approach, searchBudget, EstimateCost(start, approach) + allowedExtraCost, out _) >= 0;
+        }
+
+        internal static bool HasClearChestApproach(bool[][] walkable, PathfindingService.GridPoint start, PathfindingService.GridPoint chest)
+        {
+            const int maximumDistance = 12;
+            const int footprintRadius = 6;
+            if (!TryGetGridDimensions(walkable, out int width, out int height)
+                || !IsInside(start, new(width, height)) || !IsInside(chest, new(width, height))
+                || !walkable[start.Y][start.X] || walkable[chest.Y][chest.X])
+                return false;
+
+            int dx = start.X - chest.X, dy = start.Y - chest.Y;
+            if (SystemMath.Abs(dx) > maximumDistance || SystemMath.Abs(dy) > maximumDistance
+                || dx * dx + dy * dy > maximumDistance * maximumDistance)
+                return false;
+
+            for (int y = SystemMath.Max(0, chest.Y - footprintRadius); y <= SystemMath.Min(height - 1, chest.Y + footprintRadius); y++)
+                for (int x = SystemMath.Max(0, chest.X - footprintRadius); x <= SystemMath.Min(width - 1, chest.X + footprintRadius); x++)
+                {
+                    if (!walkable[y][x])
+                        continue;
+                    PathfindingService.GridPoint approach = new(x, y);
+                    // A gap between the chest and this tile means the tile is beyond the blocked footprint.
+                    if (IsClear(walkable, chest, approach, ignoreEnd: true, expectedWalkable: false)
+                        && IsClear(walkable, start, approach, ignoreEnd: false))
+                        return true;
+                }
+            return false;
+        }
+
+        private static bool IsClear(bool[][] walkable, PathfindingService.GridPoint from, PathfindingService.GridPoint to,
+            bool ignoreEnd, bool expectedWalkable = true)
+        {
+            int dx = to.X - from.X, dy = to.Y - from.Y;
+            int steps = SystemMath.Max(SystemMath.Abs(dx), SystemMath.Abs(dy));
+            for (int step = 1; step <= steps - (ignoreEnd ? 1 : 0); step++)
+            {
+                float fraction = (float)step / steps;
+                int x = (int)MathF.Round(from.X + dx * fraction), y = (int)MathF.Round(from.Y + dy * fraction);
+                if (walkable[y][x] != expectedWalkable)
+                    return false;
+            }
+            return true;
         }
 
         private static PathfindingService.GridPoint ClampToGrid(PathfindingService.GridPoint point, int width, int height)

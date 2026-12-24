@@ -53,7 +53,7 @@ internal static class PricingThresholdEditor
     }
 
     internal static PricingThresholdSettings DrawGoodValue(string label, PricingThresholdSettings value,
-        PricingPreferences preferences, EditState state)
+        PricingPreferences preferences, EditState state, string? tooltip = null)
     {
         ImGui.PushID(label);
         float labelWidth = SystemMath.Max(ImGui.CalcTextSize("Good Item Value").X,
@@ -62,9 +62,21 @@ internal static class PricingThresholdEditor
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(label);
         PricingThresholdSettings result = DrawAmount(null, preferences, value, state,
-            "Prices at or above this value are green. Prices at or below one tenth are red.", isGoodValue: true, amountSpacing: amountSpacing);
+            tooltip ?? "Prices at or above this value are green. Prices at or below one tenth are red.", isGoodValue: true, amountSpacing: amountSpacing);
         ImGui.PopID();
         return result;
+    }
+
+    internal static PricingThresholdSettings DrawRitualThreshold(PricingThresholdSettings value, PricingPreferences preferences, EditState state)
+    {
+        ImGui.PushID("RitualDeferAndBuy");
+        bool enabled = value.Enabled;
+        if (ImGui.Checkbox("Defer & Buy Items Worth More than", ref enabled))
+            value = value with { Enabled = enabled };
+        value = DrawAmount(null, preferences, value, state,
+            "Hold the click key in the Favours window after completing all altars.\nOnly confirmed prices above this value qualify.\nBuy when Tribute can cover the purchases, or defer other favours first and buy with the remaining Tribute.\nDefer qualifying favours before rerolling.", isGoodValue: true);
+        ImGui.PopID();
+        return value;
     }
 
     private static PricingThresholdSettings DrawAmount(ClickItSettings? settings, PricingPreferences preferences,

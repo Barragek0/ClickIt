@@ -3,6 +3,75 @@ namespace ClickIt.Tests.Features.Click.Interaction
     [TestClass]
     public class InteractionExecutorTests
     {
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void LockedDispatcher_UsesRitualAuthorityOnlyForExplicitRitualClicks()
+        {
+            var settings = new ClickItSettings();
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow);
+            int normalChecks = 0, ritualChecks = 0;
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true,
+                canDispatchAutomaticInput: (_, _) => { normalChecks++; return false; },
+                canDispatchRitualInput: _ => { ritualChecks++; return true; });
+            var controller = UnpausedInputController.Create();
+
+            dispatcher.PerformClick(new Vector2(-500, -500), null, controller).Should().BeFalse();
+            normalChecks.Should().Be(1);
+            ritualChecks.Should().Be(0);
+            dispatcher.PerformClick(new Vector2(-500, -500), null, controller, ritualWindowClick: true,
+                canDispatchClick: () => false).Should().BeFalse();
+            normalChecks.Should().Be(1);
+            ritualChecks.Should().Be(1);
+            dispatcher.PerformClick(new Vector2(-500, -500), null, controller, ritualWindowClick: true,
+                allowWhenHotkeyInactive: true).Should().BeFalse();
+            ritualChecks.Should().Be(1);
+            var withoutRitualAuthority = new LockedInteractionDispatcher(executor, _ => true);
+            withoutRitualAuthority.PerformClick(new Vector2(-500, -500), null, controller, ritualWindowClick: true).Should().BeFalse();
+        }
+
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        [TestCategory("Regression")]
+        public void RitualPurchaseDispatchesCtrlLeftClickOnlyAfterItsFinalGuard(bool allowed)
+        {
+            var settings = new ClickItSettings();
+            settings.LeftHanded.Value = true;
+            string? report = null;
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow,
+                dispatchInput: action => { action(); return true; }, reportDispatchTiming: (message, _) => report = message);
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true, canDispatchRitualInput: _ => true);
+            dispatcher.PerformClick(new Vector2(50, 50), null, UnpausedInputController.Create(),
+                ritualWindowClick: true, controlLeftClick: true, finalDispatchCheck: () => allowed).Should().Be(allowed);
+            if (allowed) report.Should().Contain("Ctrl+left click");
+            else report.Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void HeldRitualActionsUseLeftClickWithoutTheLazyModeLimiter()
+        {
+            var settings = new ClickItSettings();
+            settings.LeftHanded.Value = true;
+            settings.LazyMode.Value = true;
+            settings.LazyModeClickLimiting.Value = 1000;
+            List<string> reports = [];
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow,
+                dispatchInput: action => { action(); return true; }, reportDispatchTiming: (message, _) => reports.Add(message));
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true, canDispatchRitualInput: _ => true);
+            var controller = UnpausedInputController.Create();
+            var point = new Vector2(50, 50);
+
+            dispatcher.PerformClick(point, null, controller).Should().BeTrue();
+            dispatcher.PerformClick(point, null, controller).Should().BeFalse();
+            dispatcher.PerformClick(point, null, controller, ritualWindowClick: true).Should().BeTrue();
+            dispatcher.PerformClick(point, null, controller, ritualWindowClick: true).Should().BeTrue();
+
+            reports.Should().HaveCount(3);
+            reports[0].Should().Contain(" right click");
+            reports.Skip(1).Should().OnlyContain(report => report.Contains(" left click"));
+        }
+
         [DataTestMethod]
         [DataRow(0)]
         [DataRow(1)]
@@ -837,6 +906,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 null,
                 null,
                 null,
+                false,
                 false
             ];
 

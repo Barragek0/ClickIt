@@ -4,6 +4,20 @@ namespace ClickIt.Tests.Features.Labels.Inventory
     public class InventoryReadModelServiceTests
     {
         [TestMethod]
+        [TestCategory("Boundary")]
+        public void PurchaseFitDistinguishesUnreadableLayoutFromNoSpace()
+        {
+            var layout = new InventoryLayoutSnapshot([new(0, 0, 2, 2)], "test", "", true, 1);
+            var snapshot = InventorySnapshot.Empty with { HasPrimaryInventory = true, Width = 3, Height = 2, Layout = layout };
+            InventoryReadModelService.GetItemFit(snapshot, 1, 2).Status.Should().Be(InventoryFitStatus.Fits);
+            InventoryReadModelService.GetItemFit(snapshot, 2, 2).Status.Should().Be(InventoryFitStatus.NoFit);
+            InventoryReadModelService.GetItemFit(snapshot with { Layout = layout with { IsReliable = false } }, 1, 1).Status.Should().Be(InventoryFitStatus.LayoutUnreliable);
+            InventoryReadModelService.GetItemFit(snapshot with { HasPrimaryInventory = false }, 1, 1).Status.Should().Be(InventoryFitStatus.InventoryUnavailable);
+            InventoryReadModelService.GetItemFit(snapshot with { Width = 0 }, 1, 1).Status.Should().Be(InventoryFitStatus.LayoutUnreliable);
+            InventoryReadModelService.GetItemFit(snapshot, 0, 1).Status.Should().Be(InventoryFitStatus.ItemSizeUnavailable);
+        }
+
+        [TestMethod]
         public void TryBuild_ReturnsLayoutFailureSnapshot_WhenLayoutEntriesCannotBeResolved()
         {
             object primaryInventory = new();

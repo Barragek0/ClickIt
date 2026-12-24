@@ -18,6 +18,10 @@ internal enum GameStateDumpTarget
     UltimatumWindow,
     UltimatumGroundChoices,
     EssenceGroundLabel,
+    RitualWindow,
+    RitualRerollButton,
+    RitualServerState,
+    RitualAltars,
 }
 
 internal readonly record struct GameStateDumpSnapshot(
@@ -136,6 +140,21 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
         SkipMemberNames = DumpOptions.SkipMemberNames!.AsValueEnumerable().Where(static name => name is not "Tooltip")
             .Concat(new[] { "Modifiers", "ChoicesElements" }).ToArray(),
         ExtraChildrenProvider = null
+    };
+    internal static readonly RuntimeObjectIntrospectionOptions RitualWindowDumpOptions = DumpOptions with
+    {
+        MaxDepth = 12,
+        MaxCollectionItems = 100,
+        MaxMembersPerObject = 64,
+        MaxTotalNodes = 20000,
+        ProgressNodeTotal = 20000,
+        PriorityMembers = ["Items", "InventoryElement", "DeferToggle", "DeferBar", "RerollButton", "PrimaryActionButton", "IsDeferring", "Text", "Children"],
+        ExtraChildrenProvider = null
+    };
+    internal static readonly RuntimeObjectIntrospectionOptions RitualRerollDumpOptions = UltimatumDumpOptions with
+    {
+        Title = "Ritual Reroll Button",
+        PriorityMembers = ["Address", "IsVisible", "Text", "TextNoTags", "Tooltip", "Children"]
     };
     private static readonly RuntimeObjectIntrospectionOptions EssenceGroundLabelDumpOptions = DumpOptions with
     {
@@ -323,6 +342,8 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
                     {
                         GameStateDumpTarget.DelveWindow => DelveDumpOptions,
                         GameStateDumpTarget.UltimatumWindow or GameStateDumpTarget.UltimatumGroundChoices => UltimatumDumpOptions,
+                        GameStateDumpTarget.RitualWindow => RitualWindowDumpOptions,
+                        GameStateDumpTarget.RitualRerollButton => RitualRerollDumpOptions,
                         GameStateDumpTarget.EssenceGroundLabel => EssenceGroundLabelDumpOptions,
                         GameStateDumpTarget.GameController => DumpOptions with
                         {
@@ -600,6 +621,10 @@ internal sealed class GameStateDumpCoordinator(DebugClipboardServiceDependencies
             GameStateDumpTarget.UltimatumWindow => UltimatumPanelUiQuery.TryGetVisiblePanelObject(gc, false, static _ => { }, out object? panel) ? panel : null,
             GameStateDumpTarget.UltimatumGroundChoices => UltimatumUiTreeResolver.GetGroundChoicePanelForDump(_dependencies.State.Services.CachedLabels?.Value),
             GameStateDumpTarget.EssenceGroundLabel => ResolveEssenceGroundLabel(_dependencies.State.Services.CachedLabels?.Value),
+            GameStateDumpTarget.RitualWindow => HostGame.IsPoE2 && DynamicAccess.TryGetDynamicValue(gc?.IngameState?.IngameUi, static ui => ui.RitualWindow, out object? ritualWindow) ? ritualWindow : null,
+            GameStateDumpTarget.RitualRerollButton => HostGame.IsPoE2 && DynamicAccess.TryGetDynamicValue(gc?.IngameState?.IngameUi, static ui => ui.RitualWindow.RerollButton, out object? rerollButton) ? rerollButton : null,
+            GameStateDumpTarget.RitualServerState => HostGame.IsPoE2 && DynamicAccess.TryGetDynamicValue(gc?.IngameState?.ServerData, static data => data.RitualState, out object? ritualState) ? ritualState : null,
+            GameStateDumpTarget.RitualAltars => HostGame.IsPoE2 && DynamicAccess.TryGetDynamicValue(gc?.IngameState?.ServerData, static data => data.RitualAltars, out object? ritualAltars) ? ritualAltars : null,
             GameStateDumpTarget.PluginWrappers => _dependencies.State.Services,
             GameStateDumpTarget.UiHover => gc?.IngameState?.UIHover,
             GameStateDumpTarget.UiHoverTooltip => gc?.IngameState?.UIHoverElement?.Tooltip,

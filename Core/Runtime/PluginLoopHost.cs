@@ -332,10 +332,29 @@ namespace ClickIt.Core.Runtime
             _state.Services.PerformanceMonitor.RecordBreakdownStage(ProcessingSection.Click,
                 PerformanceMonitor.ClickReadinessStageIndex, GC.GetAllocatedBytesForCurrentThread() - readinessBytes,
                 GetElapsedMs(readinessStart));
+            int idleWaitMs = ClickIdleWaitMs, frequencyWaitMaxMs = ClickFrequencyWaitMaxMs;
+#if CLICKIT_POE2
+            const int ritualPollMs = 5;
+            clickPort.UpdateRitualWindowState();
+            if (clickPort.IsVerifyingRitualClose)
+                idleWaitMs = frequencyWaitMaxMs = ritualPollMs;
+#endif
             if (gateDecision.IsBlocked)
             {
                 if (HostGame.IsPoE2 && !gateDecision.CanClick)
                     clickPort.StopKeyboardMovement();
+#if CLICKIT_POE2
+                if (gateDecision.FailureReason == "Ritual window is open.")
+                {
+                    clickPort.CancelOffscreenPathingState();
+                    bool allowed = _settings.Enable.Value
+                        && _state.Services.InputHandler?.CanClickForRitualWindow(_gameController, runtimeState.HasLazyModeRestrictedItems, runtimeState.IsRitualActive) == true;
+                    clickPort.TryHandleRitualWindow(allowed);
+                    _state.Runtime.WorkFinished = true;
+                    yield return new WaitTime(allowed ? ritualPollMs : idleWaitMs);
+                    yield break;
+                }
+#endif
                 if (gateDecision.FailureReason == "Ultimatum panel is open.")
                 {
                     clickPort.CancelOffscreenPathingState();
@@ -381,9 +400,9 @@ namespace ClickIt.Core.Runtime
                 _state.Runtime.WorkFinished = true;
 
                 if (!gateDecision.ReadyByTime && gateDecision.CanClick)
-                    yield return new WaitTime(SystemMath.Clamp((int)SystemMath.Ceiling(targetTime - elapsedSinceClickMs), 1, ClickFrequencyWaitMaxMs));
+                    yield return new WaitTime(SystemMath.Clamp((int)SystemMath.Ceiling(targetTime - elapsedSinceClickMs), 1, frequencyWaitMaxMs));
                 else
-                    yield return new WaitTime(ClickIdleWaitMs);
+                    yield return new WaitTime(idleWaitMs);
                 yield break;
             }
 

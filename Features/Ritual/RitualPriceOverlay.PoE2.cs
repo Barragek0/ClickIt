@@ -1,0 +1,450 @@
+namespace ClickIt.Features.Ritual;
+
+internal sealed class RitualPriceOverlay : IOverlay
+{
+    internal readonly record struct Sources(PricingSnapshot? Primary, PricingSnapshot? First, PricingSnapshot? Second)
+    {
+        internal PricingSnapshot? Market => Primary ?? First ?? Second;
+        internal PriceRates Rates => new(
+            Primary?.Rates.ExaltedPerDivine ?? First?.Rates.ExaltedPerDivine ?? Second?.Rates.ExaltedPerDivine,
+            Primary?.Rates.ChaosPerDivine ?? First?.Rates.ChaosPerDivine ?? Second?.Rates.ChaosPerDivine);
+        internal bool MatchesLeague(PricingSnapshot snapshot)
+            => Market?.Market is { } market && snapshot.Market.Host == market.Host && snapshot.Market.League == market.League;
+
+        internal bool HasNinjaVariantData => HasNinja(Primary) || HasNinja(First) || HasNinja(Second);
+
+        private bool HasNinja(PricingSnapshot? snapshot)
+            => snapshot is { Market.Provider: PricingProvider.PoeNinja } && MatchesLeague(snapshot);
+
+        internal bool CanIgnoreMissingUnique(bool enabled, string? name, string? baseName, (decimal? Price, PricingProvider? Provider) lookup)
+            => enabled && lookup is (null, null) && !string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(baseName) && HasAllProviders;
+
+        private bool HasAllProviders
+            => Primary is { Market.Host: PricingHost.PoE2 } primary && First is { } first && Second is { } second
+                && primary.Market.Provider != first.Market.Provider && primary.Market.Provider != second.Market.Provider
+                && first.Market.Provider != second.Market.Provider && MatchesLeague(first) && MatchesLeague(second);
+
+        internal bool CanIgnoreMissingItem(bool enabled, string? name, string? metadata, (decimal? Price, PricingProvider? Provider) lookup)
+            => enabled && lookup is (null, null) && !string.IsNullOrWhiteSpace(name) && MarketItemKey.IsItemMetadata(metadata)
+                && HasAllProviders
+                && !HasRelevantPrice(Primary!, name, metadata!) && !HasRelevantPrice(First!, name, metadata!) && !HasRelevantPrice(Second!, name, metadata!);
+
+        private static bool HasRelevantPrice(PricingSnapshot snapshot, string name, string metadata)
+            => snapshot.DisplayRows.AsValueEnumerable().Any(row => (row.DivinePrice is > 0m || row.SourcePrice is > 0m)
+                && (string.Equals(row.Name, name, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(row.Name, metadata, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(row.Variant, metadata, StringComparison.OrdinalIgnoreCase)));
+
+        internal (decimal? Price, PricingProvider? Provider) QuoteItem(GroundItemPriceFacts facts)
+            => Quote(Primary, facts) ?? Quote(First, facts) ?? Quote(Second, facts) ?? default;
+
+        private (decimal? Price, PricingProvider? Provider)? Quote(PricingSnapshot? snapshot, GroundItemPriceFacts facts)
+            => snapshot != null && MatchesLeague(snapshot) && GroundItemPricePolicy.Quote(snapshot, facts) is > 0m and var price
+                ? (price, snapshot.Market.Provider) : null;
+    }
+    internal readonly record struct PriceDiagnostic(string? Base, string? Unique, string? RawUnique, string? Artwork, string? Metadata,
+        ItemRarity? Rarity, bool? Identified, bool? Corrupted, string Reason, GroundItemPriceFacts? Facts, bool? InsideViewport, bool? VisibleInViewport,
+        RectangleF? ItemRect, RectangleF? Viewport);
+    internal readonly record struct Offer(NormalInventoryItem Element, long Address, long ItemAddress, int Version, decimal? Price, string? Text,
+        Vector2 Position, PriceDiagnostic? Diagnostic = null, bool IgnoreMissingPrice = false);
+    internal sealed record Frame(int Area, long At, int? Page, PricingPreferences Preferences, Sources Prices,
+        RitualWindow Window, long WindowAddress, Offer[] Offers, bool Complete, decimal Minimum, decimal Maximum)
+    {
+        internal PricingSnapshot Market => Prices.Market!;
+    }
+    private sealed record PriceSource(PricingProvider Provider, Dictionary<(string Name, string Base), decimal?> Unique, HashSet<string> MissingBases);
+    private sealed record Earnings(int Area, long At, string Text);
+    private readonly OverlaySnapshot<Frame> _frame = new();
+    private readonly OverlaySnapshot<Earnings> _earnings = new();
+    private Sources _indexedSources;
+    private PriceSource[] _prices = [];
+    private GameController? _artController;
+    private Dictionary<string, string?>? _uniqueArtwork;
+    private long _nextArtRead;
+    private long _lastFullRefresh;
+    private bool _windowOpen;
+    internal Func<bool>? HasPendingStockAction { get; init; }
+
+    public string Name => "Ritual prices";
+    public RenderSection Section => RenderSection.GroundPriceOverlay;
+    public OverlayRefreshPolicy RefreshPolicy => OverlayRefreshPolicy.DirtyTracked(_windowOpen ? 10 : 100);
+    public bool UsesRefreshLabels => false;
+    public TimingChannel? RefreshTimingChannel => null;
+    public ProcessingSection ProcessingSection => ProcessingSection.GroundPrices;
+    public bool IsEnabled(ClickItSettings settings) => settings.Pricing.RitualShowPriceOverlay || settings.Pricing.ShowRitualCurrencyMade;
+
+    internal void ShowEarnings(int area, decimal value, PriceRates rates)
+    {
+        if (FormatEarnings(value, rates) is { } text)
+            _earnings.Replace(new(area, Environment.TickCount64, text));
+    }
+
+    internal static string? FormatEarnings(decimal value, PriceRates rates)
+        => value >= 1m ? $"+{PriceCurrencyMath.FormatAmount(value, "div")}"
+            : value > 0m && PriceCurrencyMath.FromDivines(value, PriceCurrency.Exalted, rates) is decimal exalted
+                ? $"+{PriceCurrencyMath.FormatAmount(exalted, "ex")}" : null;
+
+    internal static int EarningsAlpha(long elapsed)
+        => elapsed is < 0 or >= 2500 ? 0 : elapsed <= 2000 ? 255 : (int)((2500 - elapsed) * 255 / 500);
+
+    public void Refresh(OverlayRefreshContext ctx)
+    {
+        PricingPreferences preferences = ctx.Settings.Pricing;
+        try
+        {
+            var state = ctx.GameController?.IngameState;
+            RitualWindow? window = state?.IngameUi?.RitualWindow;
+            _windowOpen = false;
+            if ((!preferences.RitualShowPriceOverlay && (!preferences.RitualDeferAndBuy.Enabled || preferences.RitualDeferAllTributeToKing)
+                    && HasPendingStockAction?.Invoke() != true)
+                || window is not { IsValid: true, IsVisible: true, Address: not 0 })
+            {
+                _frame.Replace(null!);
+                return;
+            }
+            _windowOpen = true;
+            Sources sources = ReadSources(ctx.Settings, preferences);
+            if (sources.Market == null)
+            {
+                ReadSources(ctx.Settings, preferences, requestFallback: true);
+                _frame.Replace(null!);
+                return;
+            }
+            int? page = state?.ServerData?.RitualState?.RerollsPerformed;
+            if (window.Items is not { Count: <= 512 } items)
+            {
+                _frame.Replace(null!);
+                return;
+            }
+            int area = EntityEventHub.Instance.AreaRevision;
+            long now = Environment.TickCount64;
+            bool debug = ctx.Settings.DebugMode.Value;
+            if (now - _lastFullRefresh < 100 && _frame.Current is { Complete: true } previous
+                && previous.Area == area && previous.WindowAddress == window.Address && previous.Page == page
+                && previous.Prices == sources && previous.Preferences == preferences
+                && (previous.Offers.Length == 0 || (previous.Offers[0].Diagnostic != null) == debug) && MatchesStock(items, previous.Offers)
+                && state?.ServerData?.RitualState?.RerollsPerformed == page)
+            {
+                _frame.Replace(previous with { At = now });
+                return;
+            }
+            if (_indexedSources != sources)
+            {
+                _prices = IndexSources(sources);
+                _indexedSources = sources;
+            }
+            List<Offer> offers = [];
+            bool complete = true;
+            decimal min = decimal.MaxValue, max = 0m;
+            bool missing = false;
+            bool viewportValid = false;
+            RectangleF debugViewport = default;
+            if (debug) try { viewportValid = LabelGeometry.TryGetElementRectOnScreen(window.InventoryElement, ctx.WindowArea, out debugViewport); } catch { }
+            foreach (NormalInventoryItem element in items)
+            {
+                if (element is not { IsValid: true, IsVisible: true, Address: not 0 } || element.Item is not { IsValid: true, Address: not 0 } item)
+                {
+                    complete = false;
+                    continue;
+                }
+                Base? itemBase = item.GetComponent<Base>();
+                Mods? mods = item.GetComponent<Mods>();
+                string? uniqueName = mods is { ItemRarity: ItemRarity.Unique, Identified: true } ? mods.UniqueName : null;
+                string? art = null;
+                if (mods is { ItemRarity: ItemRarity.Unique, Identified: false })
+                {
+                    if (!ReferenceEquals(_artController, ctx.GameController))
+                    {
+                        _artController = ctx.GameController;
+                        _uniqueArtwork = null;
+                        _nextArtRead = 0;
+                    }
+                    if (_uniqueArtwork == null && Environment.TickCount64 >= _nextArtRead)
+                    {
+                        _nextArtRead = Environment.TickCount64 + 5000;
+                        try
+                        {
+                            var descriptions = ctx.GameController!.Files.UniqueItemDescriptions;
+                            descriptions.ReloadIfEmptyOrZero();
+                            var artwork = BuildArtworkIndex(descriptions.EntriesList.Select(description =>
+                                (description.ItemVisualIdentity?.ArtPath, description.UniqueName?.Text)));
+                            if (artwork.Count > 0) _uniqueArtwork = artwork;
+                        }
+                        catch { _uniqueArtwork = null; }
+                    }
+                    art = item.GetComponent<RenderItem>()?.ResourcePath;
+                    uniqueName = art != null && _uniqueArtwork != null && _uniqueArtwork.TryGetValue(art, out string? name) ? name : null;
+                }
+                bool unique = mods?.ItemRarity == ItemRarity.Unique;
+                string metadata = unique ? string.Empty : item.Path ?? string.Empty;
+                GroundItemPriceFacts? facts = unique ? null
+                    : WorldItemPriceFactReader.ReadItem(item, metadata, itemBase, true, includeOtherStackables: true);
+                var lookup = unique
+                    ? QuoteUnique(_prices, uniqueName, itemBase?.Name)
+                    : facts is { } itemFacts ? sources.QuoteItem(itemFacts) : default;
+                bool ignore = unique
+                    ? sources.CanIgnoreMissingUnique(preferences.RitualIgnoreItemsWithoutPriceData, uniqueName, itemBase?.Name, lookup)
+                    : sources.CanIgnoreMissingItem(preferences.RitualIgnoreItemsWithoutPriceData,
+                        facts?.Key.Name ?? (mods is { ItemRarity: ItemRarity.Normal or ItemRarity.Magic or ItemRarity.Rare } ? itemBase?.Name : null), metadata, lookup);
+                bool needsVariantData = unique && lookup is (> 0m, PricingProvider.Poe2Scout) && !sources.HasNinjaVariantData;
+                var (price, pricedBy) = unique && (itemBase?.isCorrupted != false || needsVariantData) ? default : lookup;
+                if (price is > 0m and var value)
+                {
+                    min = SystemMath.Min(min, value);
+                    max = SystemMath.Max(max, value);
+                }
+                else missing = true;
+                PriceDiagnostic? diagnostic = null;
+                if (debug)
+                    try
+                    {
+                        if (mods?.ItemRarity == ItemRarity.Unique) metadata = item.Path ?? string.Empty;
+                        string? rawUnique = mods is { ItemRarity: ItemRarity.Unique, Identified: false } ? mods.UniqueName : uniqueName;
+                        bool hasRect = LabelGeometry.TryGetElementRectOnScreen(element, ctx.WindowArea, out RectangleF rect);
+                        bool? inside = viewportValid && hasRect ? ExpeditionPriceOverlay.IsInsideViewport(rect, debugViewport) : null;
+                        bool? visible = viewportValid && hasRect ? TryVisibleItemRect(rect, debugViewport, out _) : null;
+                        diagnostic = new(itemBase?.Name, uniqueName, rawUnique, art, metadata, mods?.ItemRarity,
+                            mods?.Identified, itemBase?.isCorrupted, price is > 0m ? $"priced by {pricedBy}"
+                                : ignore ? "skipped because no source has a price for this item"
+                                : needsVariantData ? "waiting for poe.ninja variant data" : mods?.ItemRarity == ItemRarity.Unique
+                                ? pricedBy.HasValue ? $"{pricedBy} cannot distinguish the matching unique variants"
+                                    : UniquePriceFailure(_prices[0].Unique, uniqueName, itemBase?.Name, itemBase?.isCorrupted, mods.Identified, art, _uniqueArtwork != null)
+                                : facts == null ? "item identity or quantity is unsupported or unreadable" : "provider has no matching positive quote", facts, inside, visible,
+                            hasRect ? rect : null, viewportValid ? debugViewport : null);
+                    }
+                    catch (Exception error) { diagnostic = new(null, null, null, null, null, null, null, null, $"diagnostic read failed: {error.GetType().Name}", null, null, null, null, null); }
+                offers.Add(new(element, element.Address, item.Address, element.ItemVersion, price,
+                    price is > 0m ? FormatPrice(price.Value, sources.Rates, preferences) : null, element.Position, diagnostic, ignore));
+            }
+            if (area != EntityEventHub.Instance.AreaRevision || state?.ServerData?.RitualState?.RerollsPerformed != page)
+            {
+                _frame.Replace(null!);
+                return;
+            }
+            if (missing || PriceCurrencyMath.GoodValueThreshold(preferences.RitualDeferAndBuy, preferences, sources.Rates, true) == null)
+                ReadSources(ctx.Settings, preferences, requestFallback: true);
+            _lastFullRefresh = Environment.TickCount64;
+            _windowOpen = complete;
+            _frame.Replace(new(area, _lastFullRefresh, page, preferences, sources, window, window.Address, offers.ToArray(), complete,
+                max == 0m ? 0m : min, max));
+        }
+        catch
+        {
+            _windowOpen = false;
+            _frame.Replace(null!);
+        }
+    }
+
+    private static Sources ReadSources(ClickItSettings settings, PricingPreferences preferences, bool requestFallback = false)
+    {
+        PricingReadContext? read = settings.TransientState.PricingSnapshot?.Invoke();
+        if (read is not { Market: { } market } context || !context.MatchesSelection(preferences, PricingHost.PoE2)) return default;
+        var fallback = settings.TransientState.RitualFallbackPrices?.Invoke(market, requestFallback) ?? default;
+        return new(context.GetSelectedSnapshot(preferences, PricingHost.PoE2), fallback.First, fallback.Second);
+    }
+
+    private static bool MatchesStock(IReadOnlyList<NormalInventoryItem> items, Offer[] offers)
+    {
+        if (items.Count != offers.Length) return false;
+        for (int i = 0; i < offers.Length; i++)
+        {
+            var item = items[i];
+            var offer = offers[i];
+            if (item is not { IsValid: true, IsVisible: true } || item.Address != offer.Address
+                || item.ItemVersion != offer.Version || item.Position != offer.Position || item.Item?.Address != offer.ItemAddress)
+                return false;
+        }
+        return items.Count == offers.Length;
+    }
+
+    internal static string FormatPrice(decimal price, PriceRates rates, PricingPreferences preferences)
+    {
+        PriceCurrency unit = price >= 1m ? PriceCurrency.Divine : PriceCurrencyMath.LowerCurrency(DisplayStructure(preferences), true);
+        decimal? amount = PriceCurrencyMath.FromDivines(price, unit, rates);
+        if (amount is not decimal value) return "?";
+        return value is > 0m and < 0.1m ? "<0.1"
+            : $"{decimal.Round(value, 1, MidpointRounding.ToZero):0.#}{(unit == PriceCurrency.Divine ? " div" : string.Empty)}";
+    }
+
+    private static string DisplayStructure(PricingPreferences preferences)
+        => PriceCurrencyMath.OverlayStructure(preferences.RitualGoodValue, preferences.PoE2Structure);
+
+    internal static string UniquePriceFailure(Dictionary<(string Name, string Base), decimal?> prices, string? name, string? baseName,
+        bool? corrupted, bool identified, string? art, bool artworkIndexAvailable)
+    {
+        if (corrupted == null) return "base or corruption state unavailable";
+        if (corrupted == true) return "corrupted unique variant is not priced";
+        if (string.IsNullOrWhiteSpace(name)) return identified ? "identified unique name unavailable"
+            : !artworkIndexAvailable ? "unique artwork index unavailable" : string.IsNullOrWhiteSpace(art) ? "unique artwork unavailable" : "artwork has no unambiguous unique identity";
+        if (string.IsNullOrWhiteSpace(baseName)) return "base name unavailable";
+        return prices.TryGetValue((NormalizeUniqueName(name), baseName.Trim().ToUpperInvariant()), out decimal? quote)
+            ? quote is > 0m ? "quote available" : "provider rows have ambiguous, unsupported or unpriced variants"
+            : "provider has no exact unique name and base match";
+    }
+
+    internal static bool TryVisibleItemRect(RectangleF item, RectangleF viewport, out RectangleF visible)
+    {
+        visible = default;
+        if (!float.IsFinite(item.Left) || !float.IsFinite(item.Top) || !float.IsFinite(item.Right) || !float.IsFinite(item.Bottom)
+            || !float.IsFinite(viewport.Left) || !float.IsFinite(viewport.Top) || !float.IsFinite(viewport.Right) || !float.IsFinite(viewport.Bottom)
+            || item.Width <= 0 || item.Height <= 0 || viewport.Width <= 0 || viewport.Height <= 0) return false;
+        float left = MathF.Max(item.Left, viewport.Left), top = MathF.Max(item.Top, viewport.Top);
+        float right = MathF.Min(item.Right, viewport.Right), bottom = MathF.Min(item.Bottom, viewport.Bottom);
+        if (right <= left || bottom <= top) return false;
+        visible = new RectangleF(left, top, right - left, bottom - top);
+        return true;
+    }
+
+    internal IReadOnlyList<string> GetPricingDiagnostics(ClickItSettings settings)
+    {
+        Frame? frame = Current(settings);
+        if (frame == null)
+        {
+            PricingReadContext? pricing = settings.TransientState.PricingSnapshot?.Invoke();
+            return [$"No current Ritual pricing snapshot (window closed, market unavailable or data stale). Selected={settings.Pricing.PoE2Source}; market={pricing?.Market?.ToString() ?? "?"}; lastSuccess={pricing?.LastSuccessfulRefresh?.ToString("O") ?? "?"}; error={pricing?.LastError ?? "none"}"];
+        }
+        List<string> lines = [$"Market: {frame.Market.Market.Provider} / {frame.Market.Market.League}; fetched {frame.Market.FetchedAt:O}; complete={frame.Complete}; items={frame.Offers.Length}; overlay={settings.Pricing.RitualShowPriceOverlay}",
+            $"Backup prices: {frame.Prices.First?.Market.Provider.ToString() ?? "unavailable"}, {frame.Prices.Second?.Market.Provider.ToString() ?? "unavailable"}"];
+        foreach (Offer offer in frame.Offers)
+        {
+            if (offer.Diagnostic is not { } d) { lines.Add($"Version {offer.Version}: diagnostic data unavailable"); continue; }
+            string price = offer.Price is decimal value ? ExpeditionPriceOverlay.FormatPrice(value, frame.Prices.Rates, DisplayStructure(frame.Preferences)) : "?";
+            lines.Add($"Version {offer.Version} item=0x{offer.ItemAddress:X} base={d.Base ?? "?"} unique={d.Unique ?? "?"} rawUnique={d.RawUnique ?? "?"} rarity={d.Rarity?.ToString() ?? "?"} identified={d.Identified?.ToString() ?? "?"} corrupted={d.Corrupted?.ToString() ?? "?"} price={price} ({d.Reason})");
+            lines.Add($"  metadata={d.Metadata ?? "?"}; artwork={d.Artwork ?? "?"}; key={d.Facts?.Key.ToString() ?? "?"}; quantity={d.Facts?.Quantity.ToString() ?? "?"}; insideViewport={d.InsideViewport?.ToString() ?? "?"}; visibleInViewport={d.VisibleInViewport?.ToString() ?? "?"}");
+            lines.Add($"  itemRect={d.ItemRect?.ToString() ?? "?"}; viewport={d.Viewport?.ToString() ?? "?"}");
+        }
+        return lines;
+    }
+
+    internal Frame? Current(ClickItSettings settings)
+    {
+        Frame? frame = _frame.Current;
+        return frame != null && frame.Area == EntityEventHub.Instance.AreaRevision && Environment.TickCount64 - frame.At <= 500
+            && frame.Preferences == settings.Pricing
+            && frame.Prices == ReadSources(settings, frame.Preferences)
+            ? frame : null;
+    }
+
+    internal static Dictionary<string, string?> BuildArtworkIndex(IEnumerable<(string? Art, string? Name)> descriptions)
+    {
+        Dictionary<string, string?> result = new(StringComparer.OrdinalIgnoreCase);
+        foreach ((string? art, string? name) in descriptions)
+        {
+            if (string.IsNullOrWhiteSpace(art)) continue;
+            if (string.IsNullOrWhiteSpace(name)) { result[art] = null; continue; }
+            if (result.TryGetValue(art, out string? previous))
+            {
+                if (!string.Equals(previous, name, StringComparison.OrdinalIgnoreCase)) result[art] = null;
+            }
+            else result.Add(art, name);
+        }
+        return result;
+    }
+
+    internal static decimal? QuoteUnique(PricingSnapshot market, string? name, string? baseName)
+        => QuoteUnique(new Sources(market, null, null), name, baseName).Price;
+
+    internal static (decimal? Price, PricingProvider? Provider) QuoteUnique(Sources sources, string? name, string? baseName)
+        => QuoteUnique(IndexSources(sources), name, baseName);
+
+    private static PriceSource[] IndexSources(Sources sources)
+        => new[] { sources.Primary, sources.First, sources.Second }.OfType<PricingSnapshot>()
+            .Where(sources.MatchesLeague)
+            .Select(BuildUniqueIndex).ToArray();
+
+    private static (decimal? Price, PricingProvider? Provider) QuoteUnique(PriceSource[] sources, string? name, string? baseName)
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(baseName)) return default;
+        var key = (Name: NormalizeUniqueName(name), Base: baseName.Trim().ToUpperInvariant());
+        foreach (var source in sources)
+        {
+            if (source.MissingBases.Contains(key.Name)) return (null, source.Provider);
+            if (source.Unique.TryGetValue(key, out decimal? price) && price != 0m)
+            {
+                if (price > 0m && source.Provider == PricingProvider.Poe2Scout && sources.AsValueEnumerable().Any(ninja =>
+                    ninja.Provider == PricingProvider.PoeNinja && (ninja.MissingBases.Contains(key.Name)
+                        || ninja.Unique.TryGetValue(key, out decimal? variant) && variant == null)))
+                    return (null, PricingProvider.PoeNinja);
+                return (price, source.Provider);
+            }
+        }
+        return default;
+    }
+
+    // The host and market feeds can use different spellings after the PoE2 1.0 rename.
+    private static string NormalizeUniqueName(string name)
+        => name.Trim().Replace('\u2019', '\'').ToUpperInvariant() switch { "HORNS OF BYNDEN" => "HORNS OF BRYNDEN", var normalized => normalized };
+
+    private static PriceSource BuildUniqueIndex(PricingSnapshot market)
+    {
+        Dictionary<(string Name, string Base), decimal?> prices = [];
+        HashSet<string> missingBases = new(StringComparer.Ordinal);
+        foreach (PricingDisplayRow row in market.ExpeditionUniqueRows.IsEmpty ? market.DisplayRows : market.ExpeditionUniqueRows)
+        {
+            if (!(row.Category.StartsWith("stash:Unique", StringComparison.OrdinalIgnoreCase)
+                || row.Category.StartsWith("Uniques:", StringComparison.OrdinalIgnoreCase)))
+                continue;
+            string name = NormalizeUniqueName(row.Name);
+            bool hasNinjaBase = row.Variant.StartsWith("baseType: ", StringComparison.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(row.Variant) || row.Category.StartsWith("stash:", StringComparison.OrdinalIgnoreCase) && !hasNinjaBase)
+            {
+                missingBases.Add(name);
+                continue;
+            }
+            string variant = hasNinjaBase ? row.Variant[10..] : row.Variant;
+            int extra = variant.IndexOf(", ", StringComparison.Ordinal);
+            string baseType = extra >= 0 ? variant[..extra] : variant;
+            if (string.IsNullOrWhiteSpace(baseType)) { missingBases.Add(name); continue; }
+            var key = (name, baseType.Trim().ToUpperInvariant());
+            // Zero is missing data. Null means the feed cannot distinguish the variants.
+            decimal? quote = extra >= 0 || row.DivinePrice is not > 0m && row.SourcePrice is > 0m ? null : row.DivinePrice is > 0m ? row.DivinePrice : 0m;
+            if (prices.TryGetValue(key, out decimal? existing) && existing != quote)
+                prices[key] = null;
+            else if (!prices.ContainsKey(key))
+                prices.Add(key, quote);
+        }
+        PricingProvider provider = market.Market.Provider == PricingProvider.PoeWatch && !market.ExpeditionUniqueRows.IsEmpty
+            ? PricingProvider.PoeNinja : market.Market.Provider;
+        return new(provider, prices, missingBases);
+    }
+
+    internal static Color ColorFor(decimal price, decimal min, decimal max, decimal? good)
+    {
+        if (!good.HasValue || price < good.Value)
+        {
+            decimal end = good.HasValue && max >= good.Value ? good.Value : max;
+            decimal belowFraction = end <= min ? 1m : SystemMath.Clamp((price - min) / (end - min), 0m, 1m);
+            return PriceCurrencyMath.Gradient(belowFraction / 2m, 0m, 1m);
+        }
+        if (min >= good.Value) return PriceCurrencyMath.Gradient(price, min, max);
+        decimal fraction = max <= good.Value ? 1m : (price - good.Value) / (max - good.Value);
+        return PriceCurrencyMath.Gradient(0.5m + fraction / 2m, 0m, 1m);
+    }
+
+    public void Draw(OverlayRenderContext ctx)
+    {
+        try
+        {
+            if (ctx.Settings.Pricing.ShowRitualCurrencyMade && _earnings.Current is { } earnings
+                && earnings.Area == EntityEventHub.Instance.AreaRevision && EarningsAlpha(Environment.TickCount64 - earnings.At) is > 0 and var alpha
+                && ctx.GameController?.IngameState?.IngameUi?.RitualWindow?.IsVisible != true
+                && InventoryFullWarningOverlay.TryProjectPlayerPosition(ctx.GameController) is { } screen)
+                ctx.DrawQueue.EnqueueScaledText(earnings.Text, new RectangleF(screen.X, screen.Y - 65f, 0, 0),
+                    HostColor.Rgba(88, 255, 122, alpha), 2f, centerHorizontally: true);
+            if (!ctx.Settings.Pricing.RitualShowPriceOverlay || Current(ctx.Settings) is not { } frame) return;
+            if (!frame.Window.IsValid || !frame.Window.IsVisible || frame.Window.Address != frame.WindowAddress
+                || !LabelGeometry.TryGetElementRectOnScreen(frame.Window.InventoryElement, ctx.WindowArea, out RectangleF bounds)) return;
+            decimal? good = PriceCurrencyMath.GoodValueThreshold(frame.Preferences.RitualGoodValue, frame.Preferences, frame.Prices.Rates, true);
+            foreach (Offer offer in frame.Offers)
+            {
+                if (offer.Price is not > 0m || offer.Text == null || !offer.Element.IsValid || !offer.Element.IsVisible || offer.Element.Address != offer.Address
+                    || offer.Element.ItemVersion != offer.Version || offer.Element.Item?.Address != offer.ItemAddress
+                    || !LabelGeometry.TryGetElementRectOnScreen(offer.Element, ctx.WindowArea, out RectangleF rect)
+                    || !TryVisibleItemRect(rect, bounds, out RectangleF visible)) continue;
+                ctx.DrawQueue.EnqueueRightAlignedTextBox(offer.Text, new RectangleF(visible.X, visible.Y, visible.Width, 0),
+                    ColorFor(offer.Price.Value, frame.Minimum, frame.Maximum, good), 1f, offer.Price >= 1m);
+            }
+        }
+        catch { }
+    }
+}

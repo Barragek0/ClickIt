@@ -28,7 +28,7 @@ internal static class WorldItemPriceFactReader
         }
     }
 
-    internal static GroundItemPriceFacts? ReadItem(Entity item, string metadata, Base? baseItem, bool isPoE2)
+    internal static GroundItemPriceFacts? ReadItem(Entity item, string metadata, Base? baseItem, bool isPoE2, bool includeOtherStackables = false)
     {
         try
         {
@@ -49,7 +49,7 @@ internal static class WorldItemPriceFactReader
             }
             if (!InventoryStackMatchService.TryReadStackSize(stack, out int quantity) || quantity <= 0)
                 return null;
-            return Create(metadata, name, quantity, isPoE2);
+            return Create(metadata, name, quantity, isPoE2, includeOtherStackables);
         }
         catch
         {
@@ -57,7 +57,7 @@ internal static class WorldItemPriceFactReader
         }
     }
 
-    internal static GroundItemPriceFacts? Create(string? metadata, string? name, int quantity, bool isPoE2)
+    internal static GroundItemPriceFacts? Create(string? metadata, string? name, int quantity, bool isPoE2, bool includeOtherStackables = false)
     {
         if (string.IsNullOrWhiteSpace(metadata) || string.IsNullOrWhiteSpace(name) || quantity <= 0)
             return null;
@@ -74,7 +74,8 @@ internal static class WorldItemPriceFactReader
             if (category.IsAvailable(isPoE2) && Matches(category, metadata, name, isPoE2))
                 return new(MarketItemKey.Create(MarketItemKind.Currency, name), quantity, metadata);
         }
-        return null;
+        return includeOtherStackables && MarketItemKey.IsItemMetadata(metadata)
+            ? new(MarketItemKey.Create(MarketItemKind.Currency, name), quantity, metadata) : null;
     }
 
     private static GroundItemPriceFacts? CreateUncutGem(string metadata, string? name, int quantity)

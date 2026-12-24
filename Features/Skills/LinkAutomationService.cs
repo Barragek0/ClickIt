@@ -29,7 +29,6 @@ internal sealed class LinkAutomationService(
 
     internal void Update()
     {
-        const string battlePaused = "Paused while the Conquerors Battle window is visible";
         string linkName = _destructive ? "Destructive Link" : HostGame.IsPoE2 ? "Holyflame Link" : "Flame Link";
         bool castOnMercenaries = (_destructive ? _settings.CastDestructiveLinkOnMercenaries : _settings.CastFlameLinkOnMercenaries)?.Value == true;
         bool castOnAnimateGuardian = !HostGame.IsPoE2 && (_destructive ? _settings.CastDestructiveLinkOnAnimateGuardian : _settings.CastFlameLinkOnAnimateGuardian)?.Value == true;
@@ -54,9 +53,9 @@ internal sealed class LinkAutomationService(
             return;
         }
 
-        if (IsConquerorsBattleWindowVisible())
+        if (GetPoE2LinkBlockReason() is { } blocked)
         {
-            PublishDebugSnapshot(debug with { Status = battlePaused });
+            PublishDebugSnapshot(debug with { Status = blocked });
             return;
         }
 
@@ -233,9 +232,9 @@ internal sealed class LinkAutomationService(
             ClickPipelineTiming.Sleep(10);
             if (!_inputHandler.TryDispatchBackgroundInput(_gameController, () =>
             {
-                if (IsConquerorsBattleWindowVisible())
+                if (GetPoE2LinkBlockReason() is { } dispatchBlocked)
                 {
-                    PublishDebugSnapshot(debug with { AutomationAllowed = false, Status = battlePaused });
+                    PublishDebugSnapshot(debug with { AutomationAllowed = false, Status = dispatchBlocked });
                     return;
                 }
                 if (!LinkAutomationPolicy.IsNonPlayerTarget(target) || SafeReadEntityId(target) != targetId
@@ -276,8 +275,25 @@ internal sealed class LinkAutomationService(
         DebugLog($"Used {linkName} on target {targetId} with key {binding.BoundKey} (attempt {attempts}); waiting for its target buff before selecting another target.");
     }
 
-    private bool IsConquerorsBattleWindowVisible()
-        => HostGame.IsPoE2 && LinkAutomationPolicy.IsConquerorsBattleWindowVisible(_gameController.IngameState?.IngameUi);
+    private string? GetPoE2LinkBlockReason()
+    {
+        if (!HostGame.IsPoE2) return null;
+        string? area = _gameController.Area?.CurrentArea?.Name;
+        return LinkAutomationPolicy.GetPoE2LinkBlockReason(area, _gameController.IngameState?.IngameUi,
+            LinkAutomationPolicy.IsCaerTarth(area) && HasVisibleRitualWendigoBoss());
+    }
+
+    private bool HasVisibleRitualWendigoBoss()
+    {
+        try
+        {
+            return _gameController.EntityListWrapper?.OnlyValidEntities is { } entities
+                && entities.AsValueEnumerable().Any(static entity => entity is { IsValid: true }
+                    && LinkAutomationPolicy.IsRitualWendigoBoss(entity.Path)
+                    && LinkAutomationPolicy.HasVisibleBossLifeBar(entity.GetComponent<StateMachine>()?.States));
+        }
+        catch { return false; }
+    }
 
     private bool TryRefreshLocallyOwnedCompanionAddresses()
     {

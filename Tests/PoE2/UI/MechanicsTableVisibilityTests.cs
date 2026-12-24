@@ -3,6 +3,121 @@ namespace ClickIt.Tests.UI
     [TestClass]
     public class MechanicsTableVisibilityTests
     {
+        [DataTestMethod]
+        [TestCategory("Settings")]
+        [DataRow("{}")]
+        [DataRow("""{"RitualGoodValue":null,"RitualDeferAndBuy":null}""")]
+        public void RitualPricingDefaultsSurviveOlderSavedPreferences(string json)
+        {
+            var preferences = Newtonsoft.Json.JsonConvert.DeserializeObject<PricingPreferences>(json)!.Normalize();
+            preferences.RitualShowPriceOverlay.Should().BeTrue();
+            preferences.RitualIgnoreItemsWithoutPriceData.Should().BeTrue();
+            preferences.RitualDeferAllTributeToKing.Should().BeFalse();
+            preferences.RitualRerollAfterProcessing.Should().BeTrue();
+            preferences.RitualOfferLeftoverTribute.Should().BeTrue();
+            preferences.RitualCloseFavoursAfterProcessing.Should().BeTrue();
+            preferences.ShowRitualCurrencyMade.Should().BeTrue();
+            preferences.RitualSkipCompletedAltarsAfterClosing.Should().BeTrue();
+            preferences.RitualGoodValue.Unit.Should().Be("exalted");
+            preferences.RitualGoodValue.ExaltedAmount.Should().Be(10m);
+            preferences.RitualDeferAndBuy.Enabled.Should().BeTrue();
+            preferences.RitualDeferAndBuy.Unit.Should().Be("exalted");
+            preferences.RitualDeferAndBuy.ExaltedAmount.Should().Be(10m);
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void TurningOffAutoCloseDisablesTheCurrencySummaryWithoutChangingItsSavedSetting()
+        {
+            var preferences = new PricingPreferences { RitualCloseFavoursAfterProcessing = false };
+            preferences.RitualShowCurrencyMade.Should().BeTrue();
+            preferences.ShowRitualCurrencyMade.Should().BeFalse();
+            (preferences with { RitualCloseFavoursAfterProcessing = true }).ShowRitualCurrencyMade.Should().BeTrue();
+            (preferences with { RitualCloseFavoursAfterProcessing = true, RitualShowCurrencyMade = false }).ShowRitualCurrencyMade.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void OfferingAllTributeCanRunWithoutDeferAndBuyAndPreservesSavedRewardChoices()
+        {
+            const string json = """
+                {
+                    "RitualDeferAllTributeToKing": true,
+                    "RitualDeferAndBuy": { "Enabled": false, "Unit": "exalted", "ExaltedAmount": 7 },
+                    "RitualRerollAfterProcessing": true,
+                    "RitualOfferLeftoverTribute": false
+                }
+                """;
+            var preferences = Newtonsoft.Json.JsonConvert.DeserializeObject<PricingPreferences>(json)!.Normalize();
+            preferences.RitualAutomationEnabled.Should().BeTrue();
+            var restored = preferences with { RitualDeferAllTributeToKing = false };
+            restored.RitualAutomationEnabled.Should().BeFalse();
+            restored.RitualDeferAndBuy.Enabled.Should().BeFalse();
+            restored.RitualDeferAndBuy.ExaltedAmount.Should().Be(7m);
+            restored.RitualRerollAfterProcessing.Should().BeTrue();
+            restored.RitualOfferLeftoverTribute.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
+        public void ExplicitRitualSettingsSurviveTheNewDefaults()
+        {
+            const string json = """
+                {
+                    "RitualIgnoreItemsWithoutPriceData": false,
+                    "RitualOfferLeftoverTribute": false,
+                    "RitualCloseFavoursAfterProcessing": false,
+                    "RitualSkipCompletedAltarsAfterClosing": false,
+                    "RitualGoodValue": { "Unit": "chaos", "ChaosAmount": 3 },
+                    "RitualDeferAndBuy": { "Enabled": false, "Unit": "exalted", "ExaltedAmount": 7 }
+                }
+                """;
+            var preferences = Newtonsoft.Json.JsonConvert.DeserializeObject<PricingPreferences>(json)!.Normalize();
+            preferences.RitualIgnoreItemsWithoutPriceData.Should().BeFalse();
+            preferences.RitualOfferLeftoverTribute.Should().BeFalse();
+            preferences.RitualCloseFavoursAfterProcessing.Should().BeFalse();
+            preferences.RitualSkipCompletedAltarsAfterClosing.Should().BeFalse();
+            preferences.RitualGoodValue.Unit.Should().Be("chaos");
+            preferences.RitualGoodValue.ChaosAmount.Should().Be(3m);
+            preferences.RitualDeferAndBuy.Enabled.Should().BeFalse();
+            preferences.RitualDeferAndBuy.ExaltedAmount.Should().Be(7m);
+        }
+        [DataTestMethod]
+        [TestCategory("Settings")]
+        [DataRow(true, true, true, 9, false)]
+        [DataRow(true, true, true, 10, true)]
+        [DataRow(true, false, true, 9, true)]
+        [DataRow(true, true, false, 9, true)]
+        [DataRow(false, true, true, 9, false)]
+        public void CompletedAltarSuppressionRequiresBothSettingsAndTheCurrentArea(
+            bool clickAltars, bool closeFavours, bool skipAfterClosing, int area, bool expected)
+        {
+            var settings = new ClickItSettings();
+            settings.ClickRitualCompleted.Value = clickAltars;
+            settings.Pricing = settings.Pricing with
+            {
+                RitualCloseFavoursAfterProcessing = closeFavours,
+                RitualSkipCompletedAltarsAfterClosing = skipAfterClosing
+            };
+            settings.CanClickCompletedRitualAltars(area).Should().Be(clickAltars);
+            settings.TransientState.RuntimeCache.RitualFavoursClosedArea = 9;
+            settings.CanClickCompletedRitualAltars(area).Should().Be(expected);
+        }
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CompletedAltarsWaitDuringTheReopenCheckEvenWhenLongTermSuppressionIsOff()
+        {
+            var settings = new ClickItSettings();
+            settings.ClickRitualCompleted.Value = true;
+            settings.Pricing = settings.Pricing with { RitualCloseFavoursAfterProcessing = true, RitualSkipCompletedAltarsAfterClosing = false };
+            settings.TransientState.RuntimeCache.RitualFavoursClosedArea = 9;
+            settings.TransientState.RuntimeCache.RitualFavoursReopenUntil = long.MaxValue;
+            settings.CanClickCompletedRitualAltars(9).Should().BeFalse();
+            settings.CanClickCompletedRitualAltars(10).Should().BeTrue();
+            settings.TransientState.RuntimeCache.RitualFavoursReopenUntil = 0;
+            settings.CanClickCompletedRitualAltars(9).Should().BeTrue();
+        }
+
         [TestMethod]
         [TestCategory("Settings")]
         public void BasicChestEntries_ExplainTheirRewardsAndQuestItem()

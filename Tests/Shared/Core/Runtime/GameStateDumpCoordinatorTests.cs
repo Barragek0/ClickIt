@@ -277,6 +277,10 @@ namespace ClickIt.Tests.Core.Runtime
             InvokeResolveRoot(coordinator, GameStateDumpTarget.IngameState).Should().BeNull();
             InvokeResolveRoot(coordinator, GameStateDumpTarget.DelveWindow).Should().BeNull();
             InvokeResolveRoot(coordinator, GameStateDumpTarget.EssenceGroundLabel).Should().BeNull();
+            InvokeResolveRoot(coordinator, GameStateDumpTarget.RitualWindow).Should().BeNull();
+            InvokeResolveRoot(coordinator, GameStateDumpTarget.RitualRerollButton).Should().BeNull();
+            InvokeResolveRoot(coordinator, GameStateDumpTarget.RitualServerState).Should().BeNull();
+            InvokeResolveRoot(coordinator, GameStateDumpTarget.RitualAltars).Should().BeNull();
             InvokeResolveRoot(coordinator, GameStateDumpTarget.UiHover).Should().BeNull();
             InvokeResolveRoot(coordinator, GameStateDumpTarget.UiHoverTooltip).Should().BeNull();
             InvokeResolveRoot(coordinator, GameStateDumpTarget.UiHoverTooltipTitle).Should().BeNull();

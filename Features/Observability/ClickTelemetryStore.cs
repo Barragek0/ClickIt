@@ -10,6 +10,8 @@ namespace ClickIt.Features.Observability
         private readonly DebugSnapshotChannel<ClickDebugSnapshot, ClickDebugSnapshot> _clickDebugChannel;
         private readonly DebugSnapshotChannel<RuntimeDebugLogSnapshot, string> _runtimeDebugLogChannel;
         private readonly DebugSnapshotChannel<RuntimeDebugLogSnapshot, string> _craftingLogChannel;
+        private readonly DebugSnapshotChannel<RuntimeDebugLogSnapshot, string> _expeditionLogChannel;
+        private readonly DebugSnapshotChannel<RuntimeDebugLogSnapshot, string> _ritualLogChannel;
         private readonly DebugSnapshotChannel<UltimatumDebugSnapshot, UltimatumDebugEvent> _ultimatumDebugChannel;
         private readonly Lock _attemptLock = new();
         private readonly Queue<ClickDebugSnapshot[]> _recentAttempts = new();
@@ -35,6 +37,8 @@ namespace ClickIt.Features.Observability
 
             _runtimeDebugLogChannel = CreateLogChannel(RuntimeDebugLogTrailCapacity);
             _craftingLogChannel = CreateLogChannel(40);
+            _expeditionLogChannel = CreateLogChannel(80);
+            _ritualLogChannel = CreateLogChannel(80);
 
             _ultimatumDebugChannel = new DebugSnapshotChannel<UltimatumDebugSnapshot, UltimatumDebugEvent>(
                 UltimatumDebugSnapshot.Empty,
@@ -88,6 +92,8 @@ namespace ClickIt.Features.Observability
 
         public IReadOnlyList<string> GetLatestRuntimeDebugLogTrail() => _runtimeDebugLogChannel.GetTrail();
         internal IReadOnlyList<string> GetCraftingTrail() => _craftingLogChannel.GetTrail();
+        internal IReadOnlyList<string> GetExpeditionTrail() => _expeditionLogChannel.GetTrail();
+        internal IReadOnlyList<string> GetRitualTrail() => _ritualLogChannel.GetTrail();
         internal void PublishCraftingLog(string message) => _craftingLogChannel.PublishEvent(message);
 
         private static DebugSnapshotChannel<RuntimeDebugLogSnapshot, string> CreateLogChannel(int capacity)
@@ -152,6 +158,8 @@ namespace ClickIt.Features.Observability
                 return;
 
             _runtimeDebugLogChannel.PublishEvent(message);
+            if (message.StartsWith("[Expedition", StringComparison.Ordinal)) _expeditionLogChannel.PublishEvent(message);
+            if (message.StartsWith("[Ritual]", StringComparison.Ordinal)) _ritualLogChannel.PublishEvent(message);
         }
 
         private UltimatumDebugSnapshot BuildUltimatumSnapshotFromEvent(UltimatumDebugEvent debugEvent)

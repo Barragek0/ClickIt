@@ -4,12 +4,25 @@ namespace ClickIt.Features.Labels.Inventory
         InventoryProbeService probeService,
         InventoryItemEntityService itemEntityService,
         InventoryPickupPolicyEngine pickupPolicy,
-        string stoneOfPassageMetadataIdentifier)
+        string stoneOfPassageMetadataIdentifier,
+        InventoryReadModelService? readModel = null,
+        InventoryLayoutCache? layoutCache = null)
     {
         private readonly InventoryProbeService _probeService = probeService;
         private readonly InventoryItemEntityService _itemEntityService = itemEntityService;
         private readonly InventoryPickupPolicyEngine _pickupPolicy = pickupPolicy;
         private readonly string _stoneOfPassageMetadataIdentifier = stoneOfPassageMetadataIdentifier;
+
+        internal InventoryFitResult GetFreshItemFit(Entity item, GameController gameController)
+        {
+            if (readModel == null || layoutCache == null) return new(InventoryFitStatus.InventoryUnavailable);
+            try
+            {
+                layoutCache.Clear();
+                return readModel.GetItemFit(item, gameController);
+            }
+            catch { return new(InventoryFitStatus.InventoryUnavailable); }
+        }
 
         internal void PrepareForFirstUse()
         {
@@ -24,6 +37,22 @@ namespace ClickIt.Features.Labels.Inventory
         {
             _itemEntityService.TryEnumerateInventoryItemEntities(gameController, out IReadOnlyList<Entity> items, refresh: true);
             return items;
+        }
+
+        internal bool TryReadCurrentInventoryItems(GameController gameController, out IReadOnlyList<Entity> items)
+        {
+            items = [];
+            if (readModel == null || layoutCache == null) return false;
+            try
+            {
+                layoutCache.Clear();
+                if (!readModel.TryBuild(gameController, out InventorySnapshot snapshot, includeInventoryItems: false)
+                    || !snapshot.HasPrimaryInventory || !snapshot.Layout.IsReliable) return false;
+                bool read = _itemEntityService.TryEnumerateInventoryItemEntities(gameController, out items, refresh: true)
+                    || _itemEntityService.IsInventoryDefinitelyEmpty(gameController);
+                return read && items.Count == snapshot.Layout.RawEntryCount && items.All(item => item.IsValid && item.Address != 0);
+            }
+            catch { items = []; return false; }
         }
 
         internal bool IsInventoryDefinitelyEmpty(GameController gameController)

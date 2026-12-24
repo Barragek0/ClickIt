@@ -199,13 +199,13 @@ namespace ClickIt.Shared.Rendering
                 0, outline, color, 0, false, text, align, size, shadow));
         }
 
-        internal void EnqueueRightAlignedTextBox(string text, RectangleF label, Color color, float textScale)
+        internal void EnqueueRightAlignedTextBox(string text, RectangleF label, Color color, float textScale, bool glow = false)
         {
             if (string.IsNullOrEmpty(text) || !float.IsFinite(textScale) || textScale <= 0f)
                 return;
 
             Add(new DeferredDrawItem(DeferredDrawKind.RightAlignedTextBox, label, default, default, default,
-                0, 0, color, 0, false, text, FontAlign.Left, 0, false, TextScale: textScale));
+                0, 0, color, 0, false, text, FontAlign.Left, 0, false, TextScale: textScale, Glow: glow));
         }
 
         internal void EnqueueCenteredTextBox(string text, Vector2 position, Color color, float textScale, bool glow = false)

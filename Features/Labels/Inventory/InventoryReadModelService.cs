@@ -160,6 +160,26 @@ namespace ClickIt.Features.Labels.Inventory
             return true;
         }
 
+        internal InventoryFitResult GetItemFit(Entity? item, GameController? gameController)
+        {
+            if (item == null) return new(InventoryFitStatus.ItemMissing);
+            if (!InventoryCoreLogic.TryResolveInventoryItemSize(item, out int width, out int height)
+                && !InventoryCoreLogic.TryResolveFallbackInventoryItemSizeFromPath(item.Path, out width, out height))
+                return new(InventoryFitStatus.ItemSizeUnavailable);
+            _ = TryBuild(gameController, out InventorySnapshot snapshot, includeInventoryItems: false);
+            return GetItemFit(snapshot, width, height);
+        }
+
+        internal static InventoryFitResult GetItemFit(InventorySnapshot snapshot, int width, int height)
+        {
+            InventoryFitStatus status = width <= 0 || height <= 0 ? InventoryFitStatus.ItemSizeUnavailable
+                : !snapshot.HasPrimaryInventory ? InventoryFitStatus.InventoryUnavailable
+                : !snapshot.Layout.IsReliable || snapshot.Width <= 0 || snapshot.Height <= 0 ? InventoryFitStatus.LayoutUnreliable
+                : InventoryFitEvaluator.HasSpaceForItemFootprint(snapshot.Width, snapshot.Height, snapshot.Layout.Entries, width, height)
+                    ? InventoryFitStatus.Fits : InventoryFitStatus.NoFit;
+            return new(status, width, height, snapshot.Width, snapshot.Height);
+        }
+
         private IReadOnlyList<Entity> ResolveInventoryItems(object primaryInventory)
         {
             (bool success, IReadOnlyList<Entity> entities) = _dependencies.TryEnumeratePrimaryInventoryItemEntitiesFast(primaryInventory);
