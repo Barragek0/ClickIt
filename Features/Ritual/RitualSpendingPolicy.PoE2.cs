@@ -2,7 +2,9 @@ namespace ClickIt.Features.Ritual;
 
 internal static class RitualSpendingPolicy
 {
-    internal readonly record struct ItemQuote(int Version, decimal? Value, long Address = 0, Vector2 Position = default, bool IgnoreMissingPrice = false);
+    internal enum Review { None, UnmatchedPrice, ThresholdUnavailable, VariablePrice, ValuableUnique, HighValue, ProtectedName }
+    internal readonly record struct ItemQuote(int Version, decimal? Value, long Address = 0, Vector2 Position = default,
+        bool IgnoreMissingPrice = false, Review Pause = Review.None, bool ExcludeFromSpending = false);
     internal readonly record struct ServerOffer(int Version, int Price, bool Selected, RitualServerDataItemState State);
     internal readonly record struct JoinedOffer(ItemQuote Item, ServerOffer Server);
     internal enum TransactionKind { Buy, EnterDefer, Select, Deselect, ConfirmDefer, CancelDefer, Reroll, OfferTribute }
@@ -15,8 +17,11 @@ internal static class RitualSpendingPolicy
         internal bool HasSettledTributeDisplay => Balance is int balance && balance == DisplayedBalance && balance == ServerBalance;
     }
     internal enum Action { Wait, Buy }
+    internal enum Completion { Wait, OfferTribute, Close }
+    internal enum OfferingControl { Unverified, Available, Hidden }
     internal readonly record struct Decision(Action Kind, long Id = 0);
-    internal readonly record struct CloseVerification(int Area, long Window, int Tribute, int[]? Versions, long Until, long RetryAt, bool Closed)
+    internal readonly record struct CloseVerification(int Area, long Window, int Tribute, int[]? Versions, long Until, long RetryAt, bool Closed,
+        PricingPreferences? Preferences = null, bool RequiresHiddenOfferingControl = false)
     {
         internal bool ShouldExpire(int area, long now, bool clickHeld)
             => Area != area || now >= Until && !(Closed && clickHeld);
@@ -34,6 +39,11 @@ internal static class RitualSpendingPolicy
     internal static bool IsTributeOffering(bool deferring, string? text)
         => !deferring && string.Equals(text?.Trim(), "offer tribute to the king", StringComparison.OrdinalIgnoreCase);
 
+    internal static Completion CompletePage(int tribute, bool offerEnabled, bool closeEnabled, OfferingControl control)
+        => offerEnabled && tribute > 0 && control != OfferingControl.Hidden
+            ? control == OfferingControl.Available ? Completion.OfferTribute : Completion.Wait
+            : closeEnabled ? Completion.Close : Completion.Wait;
+
     internal static int? RerollCost(string? text)
     {
         if (string.IsNullOrEmpty(text)) return null;
@@ -50,13 +60,41 @@ internal static class RitualSpendingPolicy
     {
         if (offers == null || threshold is not >= 0m || !enabled || cost is not >= 0 || cost > tribute) return false;
         if (offers.Length == 0) return verifiedEmpty;
-        return offers.All(offer => offer.Item.Address != 0) && !HasUnpricedAvailableOffers(offers)
+        return offers.All(offer => offer.Item.Address != 0) && !BlocksInput(offers)
             && PlanDeferrals(offers, threshold) is { Length: 0 };
     }
 
     internal static bool HasUnpricedAvailableOffers(JoinedOffer[] offers)
         => offers.AsValueEnumerable().Any(offer => offer.Server.State != RitualServerDataItemState.Deferred
             && offer.Item.Value is not > 0m && !offer.Item.IgnoreMissingPrice);
+
+    internal static Review ReviewOffer(string? name, bool unique, bool variable, decimal? value, bool ignoreMissing,
+        decimal? reviewValue, bool omensOnly, decimal? spendingValue)
+    {
+        ReadOnlySpan<char> identity = name.AsSpan().Trim();
+        if (identity.Equals("Mageblood", StringComparison.OrdinalIgnoreCase) || identity.Equals("Temporalis", StringComparison.OrdinalIgnoreCase)
+            || identity.Equals("Mirror of Kalandra", StringComparison.OrdinalIgnoreCase) || identity.Equals("Headhunter", StringComparison.OrdinalIgnoreCase))
+            return Review.ProtectedName;
+        if (value is > 0m && value >= reviewValue) return Review.HighValue;
+        if (variable) return Review.VariablePrice;
+        if (value is not > 0m) return ignoreMissing ? Review.None : Review.UnmatchedPrice;
+        if (reviewValue == null) return Review.ThresholdUnavailable;
+        return omensOnly && unique && (spendingValue == null || value > spendingValue) ? Review.ValuableUnique : Review.None;
+    }
+
+    internal static bool BlocksInput(JoinedOffer[] offers)
+        => offers.AsValueEnumerable().Any(offer => offer.Server.State != RitualServerDataItemState.Deferred && offer.Item.Pause != Review.None)
+            || HasUnpricedAvailableOffers(offers);
+
+    internal static bool ActionDelayElapsed(long? previous, long now, int delay)
+        => previous == null || delay <= 0 || now - previous.Value >= SystemMath.Min(delay, PricingPreferences.MaximumRitualDelayMs);
+
+    internal static bool IsOmen(string? name, string metadata)
+        => name?.StartsWith("Omen of ", StringComparison.OrdinalIgnoreCase) == true
+            || metadata.StartsWith("Metadata/Items/Currency/Omen", StringComparison.OrdinalIgnoreCase);
+
+    private static bool Qualifies(JoinedOffer offer, decimal? threshold)
+        => !offer.Item.ExcludeFromSpending && offer.Item.Value > threshold && offer.Server.State != RitualServerDataItemState.Deferred;
 
     internal static bool WasDelivered(long address, IReadOnlyCollection<long> before, IEnumerable<long> after)
         => address > 0 && !before.Contains(address) && after.Contains(address);
@@ -113,8 +151,8 @@ internal static class RitualSpendingPolicy
     internal static Decision ChoosePurchase(JoinedOffer[]? offers, decimal? threshold, int? tribute, bool deferring = false)
     {
         if (deferring || offers == null || tribute is not >= 0 || PlanDeferrals(offers, threshold) is not { Length: > 0 }
-            || HasUnpricedAvailableOffers(offers)) return new(Action.Wait);
-        var wanted = offers.AsValueEnumerable().Where(offer => offer.Item.Value > threshold && offer.Server.State != RitualServerDataItemState.Deferred)
+            || BlocksInput(offers)) return new(Action.Wait);
+        var wanted = offers.AsValueEnumerable().Where(offer => Qualifies(offer, threshold))
             .OrderByDescending(offer => offer.Item.Value).ThenBy(offer => offer.Server.Price).ThenBy(offer => offer.Item.Version).ToArray();
         bool canBuyAll = wanted.AsValueEnumerable().Sum(offer => (long)offer.Server.Price) <= tribute;
         return canBuyAll || wanted[0].Server.Price == 0 ? new(Action.Buy, wanted[0].Item.Version) : new(Action.Wait);
@@ -293,7 +331,7 @@ internal static class RitualSpendingPolicy
                 || offer.Server.Price == 65535 && offer.Server.State != RitualServerDataItemState.Deferred)
             || offers.Select(offer => offer.Item.Version).Distinct().Count() != offers.Length)
             return null;
-        return offers.Where(offer => offer.Item.Value > threshold && offer.Server.State != RitualServerDataItemState.Deferred)
+        return offers.Where(offer => Qualifies(offer, threshold))
             .OrderByDescending(offer => offer.Item.Value).ThenBy(offer => offer.Item.Position.X)
             .ThenBy(offer => offer.Item.Position.Y).ThenBy(offer => offer.Item.Version)
             .Select(offer => offer.Item.Version).ToArray();

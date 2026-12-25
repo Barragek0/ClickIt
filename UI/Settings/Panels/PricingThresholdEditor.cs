@@ -53,7 +53,7 @@ internal static class PricingThresholdEditor
     }
 
     internal static PricingThresholdSettings DrawGoodValue(string label, PricingThresholdSettings value,
-        PricingPreferences preferences, EditState state, string? tooltip = null)
+        PricingPreferences preferences, EditState state, string? tooltip = null, decimal maximumDivines = 10m)
     {
         ImGui.PushID(label);
         float labelWidth = SystemMath.Max(ImGui.CalcTextSize("Good Item Value").X,
@@ -62,7 +62,8 @@ internal static class PricingThresholdEditor
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(label);
         PricingThresholdSettings result = DrawAmount(null, preferences, value, state,
-            tooltip ?? "Prices at or above this value are green. Prices at or below one tenth are red.", isGoodValue: true, amountSpacing: amountSpacing);
+            tooltip ?? "Prices at or above this value are green. Prices at or below one tenth are red.", isGoodValue: true,
+            amountSpacing: SystemMath.Max(ImGui.GetStyle().ItemSpacing.X, amountSpacing), maximumDivines: maximumDivines);
         ImGui.PopID();
         return result;
     }
@@ -80,13 +81,13 @@ internal static class PricingThresholdEditor
     }
 
     private static PricingThresholdSettings DrawAmount(ClickItSettings? settings, PricingPreferences preferences,
-        PricingThresholdSettings threshold, EditState state, string tooltip, bool isGoodValue, float? amountSpacing = null)
+        PricingThresholdSettings threshold, EditState state, string tooltip, bool isGoodValue, float? amountSpacing = null, decimal maximumDivines = 10m)
     {
         bool isPoE2 = HostGame.IsPoE2;
         PriceCurrency unit = PriceCurrencyMath.ThresholdCurrency(threshold, preferences, isPoE2);
         PricingSnapshot? snapshot = settings?.TransientState.PricingSnapshot?.Invoke()
             .GetSelectedSnapshot(preferences, isPoE2 ? PricingHost.PoE2 : PricingHost.PoE1);
-        decimal? maximum = isGoodValue ? unit == PriceCurrency.Divine ? 10m : 10000000m
+        decimal? maximum = isGoodValue ? unit == PriceCurrency.Divine ? maximumDivines : 10000000m
             : PriceCurrencyMath.EffectiveMaximum(unit, snapshot?.Rates ?? default);
         decimal saved = PriceCurrencyMath.ThresholdAmount(threshold, unit);
         decimal effective = maximum.HasValue ? SystemMath.Min(saved, maximum.Value) : saved;

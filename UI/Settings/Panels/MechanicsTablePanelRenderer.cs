@@ -713,6 +713,10 @@ namespace ClickIt.UI.Settings.Panels
                         if (ImGui.Checkbox("Ignore Items that have no Pricing Data##Ritual", ref ignoreUnpricedItems))
                             preferences = preferences with { RitualIgnoreItemsWithoutPriceData = ignoreUnpricedItems };
                         SettingsUiRenderHelpers.DrawInlineTooltip("Some items, especially those added in a new patch, may have no price on any source.\nSkipping them is recommended to keep Ritual automation running.\nTurn this off to pause and check the price yourself before rerolling.");
+                        bool onlyOmens = preferences.RitualOnlyBuyOmens;
+                        if (ImGui.Checkbox("Only Buy Omens##Ritual", ref onlyOmens))
+                            preferences = preferences with { RitualOnlyBuyOmens = onlyOmens };
+                        SettingsUiRenderHelpers.DrawInlineTooltip("Only buy or defer Omens. Pause for manual review when a Unique exceeds the Defer & Buy value.");
                         bool reroll = preferences.RitualRerollAfterProcessing;
                         if (ImGui.Checkbox("Reroll after Deferring and Buying##Ritual", ref reroll))
                             preferences = preferences with { RitualRerollAfterProcessing = reroll };
@@ -724,6 +728,21 @@ namespace ClickIt.UI.Settings.Panels
                         ImGui.Unindent();
                     }
                     ImGui.BeginDisabled(!preferences.RitualAutomationEnabled);
+                    preferences = preferences with
+                    {
+                        RitualReviewValue = PricingThresholdEditor.DrawGoodValue("Pause for Items Worth at Least", preferences.RitualReviewValue,
+                            preferences, _settings.UiState.RitualReviewValueEdit,
+                            "Pause for manual review when a favour reaches this value.\nMageblood, Temporalis, Mirror of Kalandra and Headhunter always pause automation.",
+                            PricingPreferences.MaximumRitualReviewValue)
+                    };
+                    int delay = preferences.RitualActionDelayMs;
+                    ImGui.AlignTextToFramePadding();
+                    ImGui.TextUnformatted("Delay after Each Ritual Action");
+                    ImGui.SameLine();
+                    ImGui.SetNextItemWidth(120f);
+                    if (ImGui.SliderInt("##RitualActionDelay", ref delay, 0, PricingPreferences.MaximumRitualDelayMs, "%d ms"))
+                        preferences = preferences with { RitualActionDelayMs = delay };
+                    SettingsUiRenderHelpers.DrawInlineTooltip("Minimum time between successful automated clicks in the Favours window.");
                     bool closeFavours = preferences.RitualCloseFavoursAfterProcessing;
                     if (ImGui.Checkbox("Close Favours Window after Completing Automation##Ritual", ref closeFavours))
                         preferences = preferences with { RitualCloseFavoursAfterProcessing = closeFavours };

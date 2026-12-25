@@ -47,14 +47,15 @@ internal sealed class RitualPriceOverlay : IOverlay
         ItemRarity? Rarity, bool? Identified, bool? Corrupted, string Reason, GroundItemPriceFacts? Facts, bool? InsideViewport, bool? VisibleInViewport,
         RectangleF? ItemRect, RectangleF? Viewport);
     internal readonly record struct Offer(NormalInventoryItem Element, long Address, long ItemAddress, int Version, decimal? Price, string? Text,
-        Vector2 Position, PriceDiagnostic? Diagnostic = null, bool IgnoreMissingPrice = false);
+        Vector2 Position, PriceDiagnostic? Diagnostic = null, bool IgnoreMissingPrice = false,
+        RitualSpendingPolicy.Review Pause = RitualSpendingPolicy.Review.None, bool ExcludeFromSpending = false, string? Name = null);
     internal sealed record Frame(int Area, long At, int? Page, PricingPreferences Preferences, Sources Prices,
-        RitualWindow Window, long WindowAddress, Offer[] Offers, bool Complete, decimal Minimum, decimal Maximum)
+        RitualWindow Window, long WindowAddress, Offer[] Offers, bool Complete, decimal Minimum, decimal Maximum, HashSet<int>? DeferredReviews = null)
     {
-        internal PricingSnapshot Market => Prices.Market!;
+        internal bool NeedsReview(Offer offer) => offer.Pause != RitualSpendingPolicy.Review.None && DeferredReviews?.Contains(offer.Version) != true;
     }
     private sealed record PriceSource(PricingProvider Provider, Dictionary<(string Name, string Base), decimal?> Unique,
-        HashSet<string> MissingBases, HashSet<string> QuotedNames);
+        HashSet<string> MissingBases, HashSet<string> QuotedNames, HashSet<(string Name, string Base)> VariablePrices);
     private sealed record Earnings(int Area, long At, string Text);
     private readonly OverlaySnapshot<Frame> _frame = new();
     private readonly OverlaySnapshot<Earnings> _earnings = new();
@@ -73,7 +74,8 @@ internal sealed class RitualPriceOverlay : IOverlay
     public bool UsesRefreshLabels => false;
     public TimingChannel? RefreshTimingChannel => null;
     public ProcessingSection ProcessingSection => ProcessingSection.GroundPrices;
-    public bool IsEnabled(ClickItSettings settings) => settings.Pricing.RitualShowPriceOverlay || settings.Pricing.ShowRitualCurrencyMade;
+    public bool IsEnabled(ClickItSettings settings) => settings.Pricing.RitualShowPriceOverlay
+        || settings.Pricing.ShowRitualCurrencyMade || settings.Pricing.RitualAutomationEnabled;
 
     internal void ShowEarnings(int area, decimal value, PriceRates rates)
     {
@@ -97,8 +99,7 @@ internal sealed class RitualPriceOverlay : IOverlay
             var state = ctx.GameController?.IngameState;
             RitualWindow? window = state?.IngameUi?.RitualWindow;
             _windowOpen = false;
-            if ((!preferences.RitualShowPriceOverlay && (!preferences.RitualDeferAndBuy.Enabled || preferences.RitualDeferAllTributeToKing)
-                    && HasPendingStockAction?.Invoke() != true)
+            if ((!preferences.RitualShowPriceOverlay && !preferences.RitualAutomationEnabled && HasPendingStockAction?.Invoke() != true)
                 || window is not { IsValid: true, IsVisible: true, Address: not 0 })
             {
                 _frame.Replace(null!);
@@ -106,12 +107,6 @@ internal sealed class RitualPriceOverlay : IOverlay
             }
             _windowOpen = true;
             Sources sources = ReadSources(ctx.Settings, preferences);
-            if (sources.Market is not { } market)
-            {
-                ReadSources(ctx.Settings, preferences, requestFallback: true);
-                _frame.Replace(null!);
-                return;
-            }
             int? page = state?.ServerData?.RitualState?.RerollsPerformed;
             if (window.Items is not { Count: <= 512 } items)
             {
@@ -121,13 +116,18 @@ internal sealed class RitualPriceOverlay : IOverlay
             int area = EntityEventHub.Instance.AreaRevision;
             long now = Environment.TickCount64;
             bool debug = ctx.Settings.DebugMode.Value;
+            HashSet<int>? ReadDeferredReviews(Offer[] offers)
+                => offers.AsValueEnumerable().Any(offer => offer.Pause != RitualSpendingPolicy.Review.None)
+                    && state?.ServerData?.RitualState?.Items is { Count: <= 512 } stock
+                    ? stock.AsValueEnumerable().Where(item => item.State == RitualServerDataItemState.Deferred).Select(item => item.Version).ToHashSet()
+                    : null;
             if (now - _lastFullRefresh < 100 && _frame.Current is { Complete: true } previous
                 && previous.Area == area && previous.WindowAddress == window.Address && previous.Page == page
                 && previous.Prices == sources && previous.Preferences == preferences
                 && (previous.Offers.Length == 0 || (previous.Offers[0].Diagnostic != null) == debug) && MatchesStock(items, previous.Offers)
                 && state?.ServerData?.RitualState?.RerollsPerformed == page)
             {
-                _frame.Replace(previous with { At = now });
+                _frame.Replace(previous with { At = now, DeferredReviews = ReadDeferredReviews(previous.Offers) });
                 return;
             }
             if (_indexedSources != sources)
@@ -140,7 +140,9 @@ internal sealed class RitualPriceOverlay : IOverlay
             decimal min = decimal.MaxValue, max = 0m;
             bool missing = false;
             bool viewportValid = false;
-            string league = market.Market.League;
+            string? league = sources.Market?.Market.League;
+            decimal? reviewValue = PriceCurrencyMath.GoodValueThreshold(preferences.RitualReviewValue, preferences, sources.Rates, true);
+            decimal? spendingValue = PriceCurrencyMath.GoodValueThreshold(preferences.RitualDeferAndBuy, preferences, sources.Rates, true);
             RectangleF debugViewport = default;
             if (debug) try { viewportValid = LabelGeometry.TryGetElementRectOnScreen(window.InventoryElement, ctx.WindowArea, out debugViewport); } catch { }
             foreach (NormalInventoryItem element in items)
@@ -186,8 +188,9 @@ internal sealed class RitualPriceOverlay : IOverlay
                 string metadata = unique ? string.Empty : item.Path ?? string.Empty;
                 GroundItemPriceFacts? facts = unique ? null
                     : WorldItemPriceFactReader.ReadItem(item, metadata, itemBase, true, includeOtherStackables: true);
+                bool variable = false;
                 var lookup = unique
-                    ? QuoteUnique(_prices, uniqueName, itemBase?.Name, league)
+                    ? QuoteUnique(_prices, uniqueName, itemBase?.Name, league, out variable)
                     : facts is { } itemFacts ? sources.QuoteItem(itemFacts) : default;
                 bool ignore = unique
                     ? sources.CanIgnoreMissingUnique(preferences.RitualIgnoreItemsWithoutPriceData, uniqueName, itemBase?.Name, lookup)
@@ -195,6 +198,9 @@ internal sealed class RitualPriceOverlay : IOverlay
                         facts?.Key.Name ?? (mods is { ItemRarity: ItemRarity.Normal or ItemRarity.Magic or ItemRarity.Rare } ? itemBase?.Name : null), metadata, lookup);
                 bool needsVariantData = unique && lookup is (> 0m, PricingProvider.Poe2Scout) && !sources.HasNinjaVariantData;
                 var (price, pricedBy) = unique && (itemBase?.isCorrupted != false || needsVariantData) ? default : lookup;
+                string? nameForReview = unique ? uniqueName : facts?.Key.Name ?? itemBase?.Name;
+                var pause = RitualSpendingPolicy.ReviewOffer(nameForReview, unique, variable, price, ignore, reviewValue,
+                    preferences.RitualOnlyBuyOmens && !preferences.RitualDeferAllTributeToKing, spendingValue);
                 if (price is > 0m and var value)
                 {
                     min = SystemMath.Min(min, value);
@@ -213,6 +219,7 @@ internal sealed class RitualPriceOverlay : IOverlay
                         diagnostic = new(itemBase?.Name, uniqueName, rawUnique, art, metadata, mods?.ItemRarity,
                             mods?.Identified, itemBase?.isCorrupted, price is > 0m ? $"priced by {pricedBy}"
                                 : ignore ? "skipped because no source has a price for this item"
+                                : sources.Market == null ? "waiting for market pricing data"
                                 : needsVariantData ? "waiting for poe.ninja variant data" : mods?.ItemRarity == ItemRarity.Unique
                                 ? pricedBy.HasValue ? $"{pricedBy} cannot distinguish the matching unique variants"
                                     : UniquePriceFailure(_prices[0].Unique, uniqueName, itemBase?.Name, itemBase?.isCorrupted, mods.Identified, art, _uniqueArtwork != null, league)
@@ -221,19 +228,21 @@ internal sealed class RitualPriceOverlay : IOverlay
                     }
                     catch (Exception error) { diagnostic = new(null, null, null, null, null, null, null, null, $"diagnostic read failed: {error.GetType().Name}", null, null, null, null, null); }
                 offers.Add(new(element, element.Address, item.Address, element.ItemVersion, price,
-                    price is > 0m ? FormatPrice(price.Value, sources.Rates, preferences) : null, element.Position, diagnostic, ignore));
+                    price is > 0m ? FormatPrice(price.Value, sources.Rates, preferences) : null, element.Position, diagnostic, ignore,
+                    pause, preferences.RitualOnlyBuyOmens && (unique || !RitualSpendingPolicy.IsOmen(nameForReview, metadata)), nameForReview));
             }
             if (area != EntityEventHub.Instance.AreaRevision || state?.ServerData?.RitualState?.RerollsPerformed != page)
             {
                 _frame.Replace(null!);
                 return;
             }
-            if (missing || PriceCurrencyMath.GoodValueThreshold(preferences.RitualDeferAndBuy, preferences, sources.Rates, true) == null)
+            if (missing || reviewValue == null || spendingValue == null)
                 ReadSources(ctx.Settings, preferences, requestFallback: true);
             _lastFullRefresh = Environment.TickCount64;
             _windowOpen = complete;
-            _frame.Replace(new(area, _lastFullRefresh, page, preferences, sources, window, window.Address, offers.ToArray(), complete,
-                max == 0m ? 0m : min, max));
+            Offer[] captured = offers.ToArray();
+            _frame.Replace(new(area, _lastFullRefresh, page, preferences, sources, window, window.Address, captured, complete,
+                max == 0m ? 0m : min, max, ReadDeferredReviews(captured)));
         }
         catch
         {
@@ -313,13 +322,13 @@ internal sealed class RitualPriceOverlay : IOverlay
             PricingReadContext? pricing = settings.TransientState.PricingSnapshot?.Invoke();
             return [$"No current Ritual pricing snapshot (window closed, market unavailable or data stale). Selected={settings.Pricing.PoE2Source}; market={pricing?.Market?.ToString() ?? "?"}; lastSuccess={pricing?.LastSuccessfulRefresh?.ToString("O") ?? "?"}; error={pricing?.LastError ?? "none"}"];
         }
-        List<string> lines = [$"Market: {frame.Market.Market.Provider} / {frame.Market.Market.League}; fetched {frame.Market.FetchedAt:O}; complete={frame.Complete}; items={frame.Offers.Length}; overlay={settings.Pricing.RitualShowPriceOverlay}",
+        List<string> lines = [$"Market: {frame.Prices.Market?.Market.Provider.ToString() ?? "unavailable"} / {frame.Prices.Market?.Market.League ?? "?"}; fetched {frame.Prices.Market?.FetchedAt:O}; complete={frame.Complete}; items={frame.Offers.Length}; overlay={settings.Pricing.RitualShowPriceOverlay}",
             $"Backup prices: {frame.Prices.First?.Market.Provider.ToString() ?? "unavailable"}, {frame.Prices.Second?.Market.Provider.ToString() ?? "unavailable"}"];
         foreach (Offer offer in frame.Offers)
         {
             if (offer.Diagnostic is not { } d) { lines.Add($"Version {offer.Version}: diagnostic data unavailable"); continue; }
             string price = offer.Price is decimal value ? ExpeditionPriceOverlay.FormatPrice(value, frame.Prices.Rates, DisplayStructure(frame.Preferences)) : "?";
-            lines.Add($"Version {offer.Version} item=0x{offer.ItemAddress:X} base={d.Base ?? "?"} unique={d.Unique ?? "?"} rawUnique={d.RawUnique ?? "?"} rarity={d.Rarity?.ToString() ?? "?"} identified={d.Identified?.ToString() ?? "?"} corrupted={d.Corrupted?.ToString() ?? "?"} price={price} ({d.Reason})");
+            lines.Add($"Version {offer.Version} item=0x{offer.ItemAddress:X} base={d.Base ?? "?"} unique={d.Unique ?? "?"} rawUnique={d.RawUnique ?? "?"} rarity={d.Rarity?.ToString() ?? "?"} identified={d.Identified?.ToString() ?? "?"} corrupted={d.Corrupted?.ToString() ?? "?"} price={price} ({d.Reason}) | Review={offer.Pause} | Spending excluded={offer.ExcludeFromSpending}");
             lines.Add($"  metadata={d.Metadata ?? "?"}; artwork={d.Artwork ?? "?"}; key={d.Facts?.Key.ToString() ?? "?"}; quantity={d.Facts?.Quantity.ToString() ?? "?"}; insideViewport={d.InsideViewport?.ToString() ?? "?"}; visibleInViewport={d.VisibleInViewport?.ToString() ?? "?"}");
             lines.Add($"  itemRect={d.ItemRect?.ToString() ?? "?"}; viewport={d.Viewport?.ToString() ?? "?"}");
         }
@@ -355,7 +364,10 @@ internal sealed class RitualPriceOverlay : IOverlay
         => QuoteUnique(new Sources(market, null, null), name, baseName).Price;
 
     internal static (decimal? Price, PricingProvider? Provider) QuoteUnique(Sources sources, string? name, string? baseName)
-        => QuoteUnique(IndexSources(sources), name, baseName, sources.Market?.Market.League);
+        => QuoteUnique(sources, name, baseName, out _);
+
+    internal static (decimal? Price, PricingProvider? Provider) QuoteUnique(Sources sources, string? name, string? baseName, out bool variable)
+        => QuoteUnique(IndexSources(sources), name, baseName, sources.Market?.Market.League, out variable);
 
     private static PriceSource[] IndexSources(Sources sources)
         => new[] { sources.Primary, sources.First, sources.Second }.OfType<PricingSnapshot>()
@@ -366,20 +378,26 @@ internal sealed class RitualPriceOverlay : IOverlay
         => market.Market.Provider == PricingProvider.PoeNinja
             || market.Market.Provider == PricingProvider.PoeWatch && !market.ExpeditionUniqueRows.IsEmpty;
 
-    private static (decimal? Price, PricingProvider? Provider) QuoteUnique(PriceSource[] sources, string? name, string? baseName, string? league)
+    private static (decimal? Price, PricingProvider? Provider) QuoteUnique(PriceSource[] sources, string? name, string? baseName,
+        string? league, out bool variable)
     {
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(baseName) || IsSharedUniqueName(name)) return default;
+        variable = IsSharedUniqueName(name);
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(baseName) || variable) return default;
         var key = (Name: NormalizeUniqueName(name, league), Base: NormalizeUniqueBase(baseName, league));
         PricingProvider? unresolvedBase = null;
         foreach (var source in sources)
         {
+            variable |= source.VariablePrices.Contains(key);
             if (source.MissingBases.Contains(key.Name)) return (null, source.Provider);
             if (source.Unique.TryGetValue(key, out decimal? price) && price != 0m)
             {
                 if (price > 0m && source.Provider == PricingProvider.Poe2Scout && sources.AsValueEnumerable().Any(ninja =>
                     ninja.Provider == PricingProvider.PoeNinja && (ninja.MissingBases.Contains(key.Name)
                         || ninja.Unique.TryGetValue(key, out decimal? variant) && variant == null)))
+                {
+                    variable |= sources.AsValueEnumerable().Any(ninja => ninja.Provider == PricingProvider.PoeNinja && ninja.VariablePrices.Contains(key));
                     return (null, PricingProvider.PoeNinja);
+                }
                 return (price, source.Provider);
             }
             if (source.QuotedNames.Contains(key.Name)) unresolvedBase ??= source.Provider;
@@ -468,6 +486,7 @@ internal sealed class RitualPriceOverlay : IOverlay
         HashSet<string> missingBases = new(StringComparer.Ordinal);
         HashSet<string> quotedNames = new(StringComparer.Ordinal);
         HashSet<(string Name, string Base)> corrupted = [];
+        HashSet<(string Name, string Base)> variable = [];
         foreach (PricingDisplayRow row in market.ExpeditionUniqueRows.IsEmpty ? market.DisplayRows : market.ExpeditionUniqueRows)
         {
             if (!(row.Category.StartsWith("stash:Unique", StringComparison.OrdinalIgnoreCase)
@@ -493,6 +512,8 @@ internal sealed class RitualPriceOverlay : IOverlay
             }
             // Zero is missing data. Null means the feed cannot distinguish the variants.
             decimal? quote = extra >= 0 || row.DivinePrice is not > 0m && row.SourcePrice is > 0m ? null : row.DivinePrice is > 0m ? row.DivinePrice : 0m;
+            if (extra >= 0 || prices.TryGetValue(key, out decimal? competing) && competing is > 0m && quote is > 0m && competing != quote)
+                variable.Add(key);
             if (prices.TryGetValue(key, out decimal? existing) && existing != quote)
                 prices[key] = null;
             else if (!prices.ContainsKey(key))
@@ -501,7 +522,7 @@ internal sealed class RitualPriceOverlay : IOverlay
         foreach (var key in corrupted)
             if (prices.GetValueOrDefault(key) is not > 0m) prices[key] = null;
         PricingProvider provider = IsNinjaUniqueSource(market) ? PricingProvider.PoeNinja : market.Market.Provider;
-        return new(provider, prices, missingBases, quotedNames);
+        return new(provider, prices, missingBases, quotedNames, variable);
     }
 
     internal static Color ColorFor(decimal price, decimal min, decimal max, decimal? good)
@@ -527,18 +548,42 @@ internal sealed class RitualPriceOverlay : IOverlay
                 && InventoryFullWarningOverlay.TryProjectPlayerPosition(ctx.GameController) is { } screen)
                 ctx.DrawQueue.EnqueueScaledText(earnings.Text, new RectangleF(screen.X, screen.Y - 65f, 0, 0),
                     HostColor.Rgba(88, 255, 122, alpha), 2f, centerHorizontally: true);
-            if (!ctx.Settings.Pricing.RitualShowPriceOverlay || Current(ctx.Settings) is not { } frame) return;
+            if (Current(ctx.Settings) is not { } frame) return;
             if (!frame.Window.IsValid || !frame.Window.IsVisible || frame.Window.Address != frame.WindowAddress
                 || !LabelGeometry.TryGetElementRectOnScreen(frame.Window.InventoryElement, ctx.WindowArea, out RectangleF bounds)) return;
             decimal? good = PriceCurrencyMath.GoodValueThreshold(frame.Preferences.RitualGoodValue, frame.Preferences, frame.Prices.Rates, true);
+            Offer warning = default;
             foreach (Offer offer in frame.Offers)
             {
-                if (offer.Price is not > 0m || offer.Text == null || !offer.Element.IsValid || !offer.Element.IsVisible || offer.Element.Address != offer.Address
+                bool paused = frame.Preferences.RitualAutomationEnabled && frame.NeedsReview(offer);
+                if (paused && offer.Pause > warning.Pause) warning = offer;
+                string? text = paused && offer.Price is not > 0m ? "Automation Paused\nCan't Match Price"
+                    : !frame.Preferences.RitualShowPriceOverlay ? null : offer.Text ?? "Can't Match Price";
+                if (text == null || !offer.Element.IsValid || !offer.Element.IsVisible || offer.Element.Address != offer.Address
                     || offer.Element.ItemVersion != offer.Version || offer.Element.Item?.Address != offer.ItemAddress
                     || !LabelGeometry.TryGetElementRectOnScreen(offer.Element, ctx.WindowArea, out RectangleF rect)
                     || !TryVisibleItemRect(rect, bounds, out RectangleF visible)) continue;
-                ctx.DrawQueue.EnqueueRightAlignedTextBox(offer.Text, new RectangleF(visible.X, visible.Y, visible.Width, 0),
-                    ColorFor(offer.Price.Value, frame.Minimum, frame.Maximum, good), 1f, offer.Price >= 1m);
+                ctx.DrawQueue.EnqueueRightAlignedTextBox(text, new RectangleF(visible.X, visible.Y, visible.Width, 0),
+                    offer.Price is > 0m and var price ? ColorFor(price, frame.Minimum, frame.Maximum, good) : Color.Red, 1f, offer.Price >= 1m);
+            }
+            if (warning.Pause is not (RitualSpendingPolicy.Review.None or RitualSpendingPolicy.Review.UnmatchedPrice))
+            {
+                var threshold = frame.Preferences.RitualReviewValue;
+                var unit = PriceCurrencyMath.ThresholdCurrency(threshold, frame.Preferences, true);
+                string amount = PriceCurrencyMath.FormatAmount(PriceCurrencyMath.ThresholdAmount(threshold, unit),
+                    unit == PriceCurrency.Divine ? "div" : unit == PriceCurrency.Chaos ? "c" : "ex");
+                string reason = warning.Pause switch
+                {
+                    RitualSpendingPolicy.Review.HighValue => $"Item worth {amount} or more",
+                    RitualSpendingPolicy.Review.ProtectedName when warning.Price >= PriceCurrencyMath.GoodValueThreshold(threshold, frame.Preferences, frame.Prices.Rates, true)
+                        => $"Protected item worth {amount} or more: {warning.Name}",
+                    RitualSpendingPolicy.Review.ProtectedName => $"Protected item: {warning.Name}",
+                    RitualSpendingPolicy.Review.VariablePrice => "Variable unique price. Review manually.",
+                    RitualSpendingPolicy.Review.ValuableUnique => $"Valuable unique: {warning.Name}",
+                    RitualSpendingPolicy.Review.ThresholdUnavailable => "Waiting for the review threshold's currency rate",
+                    _ => "Can't Match Price"
+                };
+                ctx.DrawQueue.EnqueueCenteredTextBox($"Automation Paused\n{reason}", new Vector2(bounds.Center.X, bounds.Top - 30f), Color.Red, 1f);
             }
         }
         catch { }

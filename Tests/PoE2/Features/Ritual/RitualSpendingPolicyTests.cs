@@ -6,6 +6,89 @@ using global::ClickIt.Features.Pricing;
 public class RitualSpendingPolicyTests
 {
     [DataTestMethod]
+    [DataRow("Mageblood")]
+    [DataRow("temporalis")]
+    [DataRow(" Mirror of Kalandra ")]
+    [DataRow("Headhunter")]
+    public void NamedRewardsPauseWithAnIncorrectlyLowOrMissingQuote(string name)
+    {
+        foreach (decimal? value in new decimal?[] { null, 0.001m, 200m })
+            RitualSpendingPolicy.ReviewOffer(name, false, false, value, true, 500m, false, 1m)
+                .Should().Be(RitualSpendingPolicy.Review.ProtectedName);
+    }
+
+    [TestMethod]
+    public void ReviewProtectsThresholdPriceRangesAndOmensOnlyUniques()
+    {
+        RitualSpendingPolicy.ReviewOffer("Offer", false, false, 20m, false, 20m, false, 0.1m).Should().Be(RitualSpendingPolicy.Review.HighValue);
+        RitualSpendingPolicy.ReviewOffer("Offer", false, false, 19.99m, false, 20m, false, 0.1m).Should().Be(RitualSpendingPolicy.Review.None);
+        RitualSpendingPolicy.ReviewOffer("Unknown", true, true, null, true, 20m, false, 0.1m).Should().Be(RitualSpendingPolicy.Review.VariablePrice);
+        RitualSpendingPolicy.ReviewOffer("Unknown", true, false, null, false, 20m, false, 0.1m).Should().Be(RitualSpendingPolicy.Review.UnmatchedPrice);
+        RitualSpendingPolicy.ReviewOffer("Unknown", true, false, null, true, 20m, false, 0.1m).Should().Be(RitualSpendingPolicy.Review.None);
+        RitualSpendingPolicy.ReviewOffer("Unique", true, false, 0.11m, false, 20m, true, 0.1m).Should().Be(RitualSpendingPolicy.Review.ValuableUnique);
+        RitualSpendingPolicy.ReviewOffer("Unique", true, false, 0.09m, false, 20m, true, 0.1m).Should().Be(RitualSpendingPolicy.Review.None);
+        RitualSpendingPolicy.ReviewOffer("Offer", false, false, 1m, false, null, false, 0.1m).Should().Be(RitualSpendingPolicy.Review.ThresholdUnavailable);
+    }
+
+    [TestMethod]
+    public void PausedFavourBlocksBuyingAndRerollingUntilItIsDeferred()
+    {
+        RitualSpendingPolicy.JoinedOffer[] offers = [
+            new(new(1, 0.001m, 101, Pause: RitualSpendingPolicy.Review.ProtectedName), new(1, 4000, false, RitualServerDataItemState.Available)),
+            new(new(2, 0.4m, 102), new(2, 900, false, RitualServerDataItemState.Available))];
+        RitualSpendingPolicy.ChoosePurchase(offers, 0.01m, 1900).Kind.Should().Be(RitualSpendingPolicy.Action.Wait);
+        RitualSpendingPolicy.CanReroll(offers, 1m, 1900, true, 1000).Should().BeFalse();
+        offers[0] = offers[0] with { Server = offers[0].Server with { State = RitualServerDataItemState.Deferred } };
+        RitualSpendingPolicy.ChoosePurchase(offers, 0.01m, 1900).Id.Should().Be(2);
+        RitualSpendingPolicy.CanReroll(offers, 1m, 1900, true, 1000).Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void OmensOnlyExcludesOtherRewardsFromPurchaseAndDeferralPlans()
+    {
+        RitualSpendingPolicy.IsOmen("OMEN OF WHITTLING", "").Should().BeTrue();
+        RitualSpendingPolicy.IsOmen(null, "Metadata/Items/Currency/OmenOnExaltAddPrefixes").Should().BeTrue();
+        RitualSpendingPolicy.IsOmen("Aldur's Saga", "Metadata/Items/Expedition/Expedition2LogbookSpecial").Should().BeFalse();
+        RitualSpendingPolicy.JoinedOffer[] offers = [
+            new(new(1, 2m, 101, ExcludeFromSpending: true), new(1, 5000, false, RitualServerDataItemState.Available)),
+            new(new(2, 0.4m, 102), new(2, 900, false, RitualServerDataItemState.Available))];
+        RitualSpendingPolicy.PlanDeferrals(offers, 0.01m).Should().Equal(2);
+        RitualSpendingPolicy.ChoosePurchase(offers, 0.01m, 1000).Id.Should().Be(2);
+    }
+
+    [TestMethod]
+    public void EndingRitualPreservesRemainingTributeWhileTheOfferingButtonSettles()
+    {
+        RitualSpendingPolicy.CompletePage(2059, true, true, RitualSpendingPolicy.OfferingControl.Unverified).Should().Be(RitualSpendingPolicy.Completion.Wait);
+        RitualSpendingPolicy.CompletePage(2059, true, true, RitualSpendingPolicy.OfferingControl.Available).Should().Be(RitualSpendingPolicy.Completion.OfferTribute);
+        RitualSpendingPolicy.CompletePage(0, true, true, RitualSpendingPolicy.OfferingControl.Unverified).Should().Be(RitualSpendingPolicy.Completion.Close);
+        RitualSpendingPolicy.CompletePage(2059, false, true, RitualSpendingPolicy.OfferingControl.Unverified).Should().Be(RitualSpendingPolicy.Completion.Close);
+        RitualSpendingPolicy.CompletePage(2059, false, false, RitualSpendingPolicy.OfferingControl.Unverified).Should().Be(RitualSpendingPolicy.Completion.Wait);
+    }
+
+    [TestMethod]
+    public void EndingRitualWithTheOfferingButtonHiddenHonorsAutomaticClosing()
+    {
+        RitualSpendingPolicy.CompletePage(125, true, true, RitualSpendingPolicy.OfferingControl.Hidden).Should().Be(RitualSpendingPolicy.Completion.Close);
+        RitualSpendingPolicy.CompletePage(125, true, false, RitualSpendingPolicy.OfferingControl.Hidden).Should().Be(RitualSpendingPolicy.Completion.Wait);
+    }
+
+    [TestMethod]
+    public void ActionDelayStartsAtTheLastSuccessfulClickAndNormalizesSavedValues()
+    {
+        var preferences = new PricingPreferences().Normalize();
+        preferences.RitualReviewValue.Unit.Should().Be("divine");
+        preferences.RitualReviewValue.DivineAmount.Should().Be(20m);
+        preferences.RitualActionDelayMs.Should().Be(0);
+        (preferences with { RitualActionDelayMs = 100 }).Normalize().RitualActionDelayMs.Should().Be(50);
+        (preferences with { RitualActionDelayMs = -1 }).Normalize().RitualActionDelayMs.Should().Be(0);
+        RitualSpendingPolicy.ActionDelayElapsed(null, 100, 50).Should().BeTrue();
+        RitualSpendingPolicy.ActionDelayElapsed(100, 100, 0).Should().BeTrue();
+        RitualSpendingPolicy.ActionDelayElapsed(100, 149, 50).Should().BeFalse();
+        RitualSpendingPolicy.ActionDelayElapsed(100, 150, 50).Should().BeTrue();
+    }
+
+    [DataTestMethod]
     [TestCategory("Regression")]
     [DataRow((int)RitualSpendingPolicy.TransactionKind.Buy)]
     [DataRow((int)RitualSpendingPolicy.TransactionKind.EnterDefer)]

@@ -9,20 +9,22 @@ public sealed record PricingThresholdSettings
     public decimal ChaosAmount { get; init; } = 1m;
     public decimal DivineAmount { get; init; } = 1m;
 
-    internal PricingThresholdSettings Normalize()
+    internal PricingThresholdSettings Normalize(decimal maximumDivines = 10m)
     {
         return this with
         {
             Unit = Unit is "exalted" or "chaos" or "divine" or "lower" ? Unit : "automatic",
             ExaltedAmount = SystemMath.Max(0m, ExaltedAmount),
             ChaosAmount = SystemMath.Max(0m, ChaosAmount),
-            DivineAmount = SystemMath.Clamp(DivineAmount, 0m, 10m)
+            DivineAmount = SystemMath.Clamp(DivineAmount, 0m, maximumDivines)
         };
     }
 }
 
 public sealed record PricingPreferences
 {
+    internal const int MaximumRitualDelayMs = 50;
+    internal const decimal MaximumRitualReviewValue = 10000000m;
     private static PricingThresholdSettings CreateDefaultPickup() => new() { Unit = "exalted" };
     private static PricingThresholdSettings CreateDefaultEssence() => new() { Enabled = !HostGame.IsPoE2, Unit = "chaos", ShowPriceOverlay = HostGame.IsPoE2 };
     private static PricingThresholdSettings CreateDefaultItemGoodValue() => new() { Unit = HostGame.IsPoE2 ? "chaos" : "exalted" };
@@ -48,6 +50,9 @@ public sealed record PricingPreferences
     public bool RitualSkipCompletedAltarsAfterClosing { get; init; } = HostGame.IsPoE2;
     public PricingThresholdSettings RitualGoodValue { get; init; } = CreateDefaultRitualValue();
     public PricingThresholdSettings RitualDeferAndBuy { get; init; } = CreateDefaultRitualValue(HostGame.IsPoE2);
+    public PricingThresholdSettings RitualReviewValue { get; init; } = new() { Unit = "divine", DivineAmount = 20m };
+    public bool RitualOnlyBuyOmens { get; init; }
+    public int RitualActionDelayMs { get; init; }
 
     internal bool RitualAutomationEnabled => RitualDeferAllTributeToKing || RitualDeferAndBuy.Enabled;
     internal bool ShowRitualCurrencyMade => RitualCloseFavoursAfterProcessing && RitualShowCurrencyMade;
@@ -74,7 +79,9 @@ public sealed record PricingPreferences
         EssenceGoodValue = (EssenceGoodValue ?? new PricingThresholdSettings { Unit = "chaos" }).Normalize(),
         ExpeditionGoodValue = (ExpeditionGoodValue ?? new PricingThresholdSettings { Unit = "chaos" }).Normalize(),
         RitualGoodValue = (RitualGoodValue ?? CreateDefaultRitualValue()).Normalize(),
-        RitualDeferAndBuy = (RitualDeferAndBuy ?? CreateDefaultRitualValue(HostGame.IsPoE2)).Normalize()
+        RitualDeferAndBuy = (RitualDeferAndBuy ?? CreateDefaultRitualValue(HostGame.IsPoE2)).Normalize(),
+        RitualReviewValue = (RitualReviewValue ?? new() { Unit = "divine", DivineAmount = 20m }).Normalize(MaximumRitualReviewValue),
+        RitualActionDelayMs = SystemMath.Clamp(RitualActionDelayMs, 0, MaximumRitualDelayMs)
     };
 
 }

@@ -179,6 +179,24 @@ public class RitualPriceOverlayTests
     }
 
     [TestMethod]
+    public void ConflictingPricesForOneUniqueBaseRequireManualReview()
+    {
+        var market = new PricingSnapshot(new(PricingHost.PoE2, PricingProvider.PoeNinja, "Test"), DateTimeOffset.UtcNow, default,
+            System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(new Dictionary<MarketItemKey, decimal>()), [])
+        {
+            DisplayRows = [
+                new("stash:UniqueArmours", "Unique", "baseType: Jacket", 0.003m, "divine", 0.003m),
+                new("stash:UniqueArmours", "Unique", "baseType: Jacket", 100m, "divine", 100m),
+                new("stash:UniqueArmours", "Unique", "baseType: Runemastered Jacket", 2m, "divine", 2m)]
+        };
+        var sources = new RitualPriceOverlay.Sources(market, null, null);
+        RitualPriceOverlay.QuoteUnique(sources, "Unique", "Jacket", out bool variable).Price.Should().BeNull();
+        variable.Should().BeTrue();
+        RitualPriceOverlay.QuoteUnique(sources, "Unique", "Runemastered Jacket", out variable).Price.Should().Be(2m);
+        variable.Should().BeFalse();
+    }
+
+    [TestMethod]
     [TestCategory("Regression")]
     public void NormalVowOfNaomaUsesItsOwnPriceWhenPoeWatchHasNoUniqueData()
     {
