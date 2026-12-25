@@ -16,14 +16,15 @@ internal static class RitualSpendingPolicy
     }
     internal enum Action { Wait, Buy }
     internal readonly record struct Decision(Action Kind, long Id = 0);
-    internal readonly record struct CloseVerification(int Area, long Shop, int Page, int Tribute, long Until, long RetryAt, bool Closed)
+    internal readonly record struct CloseVerification(int Area, long Window, int Tribute, int[]? Versions, long Until, long RetryAt, bool Closed)
     {
         internal bool ShouldExpire(int area, long now, bool clickHeld)
             => Area != area || now >= Until && !(Closed && clickHeld);
 
-        internal bool CanReclose(int area, long shop, int page, int tribute, long now)
+        internal bool CanReclose(int area, long window, int tribute, int[]? versions, long now)
             => !ShouldExpire(area, now, clickHeld: true) && (Closed || now >= RetryAt)
-                && Shop != 0 && Shop == shop && Page == page && Tribute == tribute;
+                && window != 0 && Tribute == tribute && Versions != null && versions != null
+                && (Versions.Length != 0 || Window == window) && Versions.AsSpan().SequenceEqual(versions);
     }
 
     internal static bool IsDeferralConfirmation(bool deferring, string? text)
@@ -65,6 +66,12 @@ internal static class RitualSpendingPolicy
 
     internal static bool SettledRerollOffers(long sentAt, long previousAt, JoinedOffer[]? previous, long currentAt, JoinedOffer[] current)
         => previousAt > sentAt && currentAt > previousAt && previous != null && previous.SequenceEqual(current);
+
+    internal static bool ReplacedRerollOffers(IReadOnlySet<int> original, JoinedOffer[] current)
+        => current.Length > 0 && !current.AsValueEnumerable().Any(offer => original.Contains(offer.Server.Version));
+
+    internal static int RerollAcknowledgementPage(int originalPage, int observedPage, bool settled)
+        => observedPage < originalPage || observedPage > originalPage + 1 ? observedPage : settled ? originalPage + 1 : originalPage;
 
     internal sealed class PendingAction
     {

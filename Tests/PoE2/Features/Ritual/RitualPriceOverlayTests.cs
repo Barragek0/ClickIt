@@ -41,8 +41,8 @@ public class RitualPriceOverlayTests
         RitualPriceOverlay.FormatPrice(0.025m, rates, preferences).Should().Be("5");
         RitualPriceOverlay.FormatPrice(0.04085m, rates, preferences).Should().Be("8.1");
         RitualPriceOverlay.FormatPrice(0.999m, rates, preferences).Should().Be("199.8");
-        RitualPriceOverlay.FormatPrice(1m, rates, preferences).Should().Be("1 div");
-        RitualPriceOverlay.FormatPrice(1.29m, rates, preferences).Should().Be("1.2 div");
+        RitualPriceOverlay.FormatPrice(1m, rates, preferences).Should().Be("1 d");
+        RitualPriceOverlay.FormatPrice(5.59m, rates, preferences).Should().Be("5.5 d");
         RitualPriceOverlay.FormatPrice(0.0001m, rates, preferences).Should().Be("<0.1");
         RitualPriceOverlay.FormatPrice(0.025m, rates, preferences with { PoE2Structure = "exalted-divine", RitualGoodValue = new() { Unit = "chaos" } })
             .Should().Be("0.5");
@@ -114,6 +114,8 @@ public class RitualPriceOverlayTests
             .Price.Should().Be(440m);
         RitualPriceOverlay.QuoteUnique(sources with { First = null, Second = null }, "Mageblood", "Utility Belt").Price.Should().BeNull();
         RitualPriceOverlay.QuoteUnique(sources, "Mageblood", "Heavy Belt").Price.Should().BeNull();
+        RitualPriceOverlay.QuoteUnique(sources with { Primary = Market(primaryId, "Test", "Heavy Belt", 450m) },
+            "Mageblood", "Utility Belt").Price.Should().Be(430m);
         RitualPriceOverlay.QuoteUnique(sources with { Primary = Market(primaryId, "Test", "Utility Belt, variant: unknown", 450m) },
             "Mageblood", "Utility Belt").Price.Should().BeNull();
 
@@ -131,6 +133,10 @@ public class RitualPriceOverlayTests
             .Should().BeFalse();
         sources.CanIgnoreMissingUnique(true, "Mageblood", "Utility Belt", RitualPriceOverlay.QuoteUnique(sources, "Mageblood", "Utility Belt"))
             .Should().BeFalse();
+        sources.CanIgnoreMissingUnique(true, "Mageblood", "Heavy Belt", RitualPriceOverlay.QuoteUnique(sources, "Mageblood", "Heavy Belt"))
+            .Should().BeFalse("a priced name paired with an unexpected base requires investigation");
+        noData.CanIgnoreMissingUnique(true, "Guiding Palm", "Shrine Sceptre", default).Should().BeFalse();
+        noData.CanIgnoreMissingUnique(true, "Sekhema's Resolve", "Ring", default).Should().BeFalse();
         const string item = "New Currency";
         const string metadata = "Metadata/Items/Currency/New";
         noData.CanIgnoreMissingItem(true, item, metadata, default).Should().BeTrue();
@@ -164,13 +170,19 @@ public class RitualPriceOverlayTests
         quote.Price.Should().BeNull();
         quote.Provider.Should().Be(PricingProvider.PoeNinja);
         RitualPriceOverlay.QuoteUnique(sources with { First = ninja with { DisplayRows = [] } }, "Voices", "Sapphire").Price.Should().Be(1m);
+        var watch = ninja with { Market = ninja.Market with { Provider = PricingProvider.PoeWatch },
+            ExpeditionUniqueRows = ninja.DisplayRows, DisplayRows = [] };
+        var delegated = pending with { First = watch };
+        delegated.HasNinjaVariantData.Should().BeTrue();
+        RitualPriceOverlay.QuoteUnique(delegated, "Voices", "Sapphire").Should().Be(quote);
+        (delegated with { First = watch with { ExpeditionUniqueRows = [] } }).HasNinjaVariantData.Should().BeFalse();
     }
 
     [TestMethod]
     [TestCategory("Regression")]
     public void NormalVowOfNaomaUsesItsOwnPriceWhenPoeWatchHasNoUniqueData()
     {
-        var watch = new PricingSnapshot(new(PricingHost.PoE2, PricingProvider.PoeWatch, "Test"), DateTimeOffset.UtcNow, default,
+        var watch = new PricingSnapshot(new(PricingHost.PoE2, PricingProvider.PoeWatch, "Conquerors of Wraeclast"), DateTimeOffset.UtcNow, default,
             System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(new Dictionary<MarketItemKey, decimal>()), []);
         var ninja = watch with
         {
@@ -187,6 +199,83 @@ public class RitualPriceOverlayTests
         quote.Price.Should().Be(0.00333m);
         quote.Provider.Should().Be(PricingProvider.PoeNinja);
         RitualPriceOverlay.QuoteUnique(sources, "Vow of Naoma", "Runemastered Wayfarer Jacket").Price.Should().Be(0.1011m);
+        RitualPriceOverlay.QuoteUnique(sources, "The Dancing Mirage", "Wayfarer Jacket").Should().Be(quote);
+        RitualPriceOverlay.QuoteUnique(sources, "The Dancing Mirage", "Runemastered Wayfarer Jacket").Price.Should().Be(0.1011m);
+        RitualPriceOverlay.QuoteUnique(sources, "The Dancing Mirage", "Different Jacket").Price.Should().BeNull();
+        RitualPriceOverlay.QuoteUnique(ninja with { Market = ninja.Market with { League = "Standard" } }, "The Dancing Mirage", "Wayfarer Jacket")
+            .Should().BeNull("the permanent league can have the old unique");
+    }
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow("Aerisvane's Wings", "Pledge of Absolution", "Burnished Gauntlets")]
+    [DataRow("Infernoclasp", "Molten Tenet", "Plate Belt")]
+    [DataRow("Kingsguard", "The Biting Gale", "Full Plate")]
+    [DataRow("Husk of Dreams", "Reverie", "Shaman Mantle")]
+    [DataRow("Keeper's Oblation", "Benevolence", "Commander Sword")]
+    [DataRow("Rod of Enervation", "Sable Edge", "Covetous Blade")]
+    [DataRow("Feast of Entropy", "Vile Communion", "Lapis Amulet")]
+    [DataRow("Brynabas", "Byrnabas", "Wide Belt")]
+    [DataRow("Splinter of Loratta", "Splinter of Lorrata", "Hardwood Spear")]
+    [DataRow("Sekhema's Resolve Fire", "Safrin's Resolve", "Ring")]
+    [DataRow("Sekhema's Resolve Cold", "Eshtera's Path", "Ring")]
+    [DataRow("Sekhema's Resolve Lightning", "Zaida's Longevity", "Ring")]
+    public void CatalogueRenamesResolveOnlyTheMatchingBaseThroughEachFeed(string oldName, string name, string baseName)
+    {
+        foreach (PricingProvider provider in new[] { PricingProvider.PoeNinja, PricingProvider.Poe2Scout, PricingProvider.PoeWatch })
+        {
+            bool scout = provider == PricingProvider.Poe2Scout;
+            var row = new PricingDisplayRow(scout ? "Uniques:equipment" : "stash:UniqueArmours", name,
+                scout ? baseName : $"baseType: {baseName}", 0.03m, "divine", 0.03m);
+            var market = new PricingSnapshot(new(PricingHost.PoE2, provider, "Conquerors of Wraeclast"), DateTimeOffset.UtcNow, default,
+                System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(new Dictionary<MarketItemKey, decimal>()), [])
+            {
+                DisplayRows = provider == PricingProvider.PoeWatch ? [] : [row],
+                ExpeditionUniqueRows = provider == PricingProvider.PoeWatch ? [row] : []
+            };
+            RitualPriceOverlay.QuoteUnique(market, oldName, baseName).Should().Be(0.03m);
+            RitualPriceOverlay.QuoteUnique(market, oldName, $"Runemastered {baseName}").Should().BeNull();
+        }
+    }
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow("Guiding Palm", "GuidingPalmFire", "Guiding Palm of the Heart")]
+    [DataRow("Guiding Palm", "GuidingPalmCold", "Guiding Palm of the Eye")]
+    [DataRow("Guiding Palm", "GuidingPalmLightning", "Guiding Palm of the Mind")]
+    [DataRow("Sekhema's Resolve", "EmberheartSeal", "Safrin's Resolve")]
+    [DataRow("Sekhema's Resolve", "RimeveilSeal", "Eshtera's Path")]
+    [DataRow("Sekhema's Resolve", "StormforgedSeal", "Zaida's Longevity")]
+    public void SharedLegacyNameRequiresDisambiguatingArtwork(string name, string asset, string expected)
+    {
+        const string league = "Conquerors of Wraeclast";
+        string folder = name == "Guiding Palm" ? "Weapons/OneHandWeapons/Scepters" : "Rings";
+        string art = $"Art/2DItems/{folder}/Uniques/{asset}.dds";
+        RitualPriceOverlay.ResolveSharedUniqueName(name, art, league).Should().Be(expected);
+        RitualPriceOverlay.ResolveSharedUniqueName(null, art, league).Should().Be(expected);
+        RitualPriceOverlay.ResolveSharedUniqueName(name, art + ".metadata", league).Should().Be(name);
+        RitualPriceOverlay.ResolveSharedUniqueName(name, $"Art/Other/{asset}.dds", league).Should().Be(name);
+        RitualPriceOverlay.ResolveSharedUniqueName(name, null, league).Should().Be(name);
+        RitualPriceOverlay.ResolveSharedUniqueName(name, art, "Standard").Should().Be(name);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ChangedTabletBaseNamesMatchAndCorruptedQuotesCannotOverridePristineOffers()
+    {
+        var market = new PricingSnapshot(new(PricingHost.PoE2, PricingProvider.PoeNinja, "Conquerors of Wraeclast"), DateTimeOffset.UtcNow, default,
+            System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(new Dictionary<MarketItemKey, decimal>()), [])
+        {
+            DisplayRows = [
+                new("stash:UniqueTablets", "Freedom of Faith", "baseType: Ritual Tablet", 0.3m, "divine", 0.3m),
+                new("stash:UniqueArmours", "Vow of Naoma", "baseType: Wayfarer Jacket", 0.003m, "divine", 0.003m),
+                new("stash:UniqueArmours", "Vow of Naoma", "baseType: Wayfarer Jacket, corrupted: True", 5m, "divine", 5m),
+                new("stash:UniqueJewels", "Voices", "baseType: Sapphire, corrupted: True", 430m, "divine", 430m)]
+        };
+        RitualPriceOverlay.QuoteUnique(market, "Freedom of Faith", "Ritual Precursor Tablet").Should().Be(0.3m);
+        RitualPriceOverlay.QuoteUnique(market, "Freedom of Faith", "Abyss Precursor Tablet").Should().BeNull();
+        RitualPriceOverlay.QuoteUnique(market, "The Dancing Mirage", "Wayfarer Jacket").Should().Be(0.003m);
+        RitualPriceOverlay.QuoteUnique(market, "Voices", "Sapphire").Should().BeNull();
     }
 
     [DataTestMethod]
@@ -263,7 +352,7 @@ public class RitualPriceOverlayTests
         RitualPriceOverlay.UniquePriceFailure(prices, null, "Wide Belt", false, false, null, false).Should().Contain("index unavailable");
         RitualPriceOverlay.UniquePriceFailure(prices, null, "Wide Belt", false, false, "art/path", true).Should().Contain("no unambiguous");
         RitualPriceOverlay.UniquePriceFailure(prices, "Birthright Buckle", "Wide Belt", false, true, null, true).Should().Be("quote available");
-        RitualPriceOverlay.UniquePriceFailure(prices, "Birthright Buckle", "Other Belt", false, true, null, true).Should().Contain("no exact");
+        RitualPriceOverlay.UniquePriceFailure(prices, "Birthright Buckle", "Other Belt", false, true, null, true).Should().Contain("different base");
         RitualPriceOverlay.UniquePriceFailure(prices, "Ambiguous", "Wide Belt", false, true, null, true).Should().Contain("ambiguous");
         RitualPriceOverlay.UniquePriceFailure(prices, "Birthright Buckle", "Wide Belt", true, true, null, true).Should().Contain("corrupted");
     }
@@ -407,7 +496,7 @@ public class RitualPriceOverlayTests
         RitualPriceOverlay.QuoteUnique(market, "Mageblood", "Heavy Belt").Should().Be(450m);
         RitualPriceOverlay.QuoteUnique(market, null, "Heavy Belt").Should().BeNull();
         RitualPriceOverlay.QuoteUnique(market, "Mageblood", "Leather Belt").Should().BeNull();
-        var variantRow = new PricingDisplayRow(category, "Mageblood", variant + ", corrupted: True", 500m, "divine", 500m);
+        var variantRow = new PricingDisplayRow(category, "Mageblood", variant + ", variant: unknown", 500m, "divine", 500m);
         var ambiguous = provider == PricingProvider.PoeWatch ? market with { ExpeditionUniqueRows = [.. rows, variantRow] }
             : market with { DisplayRows = [.. rows, variantRow] };
         RitualPriceOverlay.QuoteUnique(ambiguous, "Mageblood", "Heavy Belt").Should().BeNull();

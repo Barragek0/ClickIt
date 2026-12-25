@@ -40,7 +40,7 @@ internal sealed class PoeWatchPriceProvider(PriceFeedHttpClient client, TimeProv
                 return [];
             string ninjaLeague = Uri.EscapeDataString((string)matches[0]["id"]!);
             var uniqueRows = ImmutableArray.CreateBuilder<PricingDisplayRow>();
-            foreach (string category in new[] { "UniqueAccessories", "UniqueWeapons", "UniqueArmours", "UniqueFlasks", "UniqueCharms", "UniqueJewels", "UniqueTablets" })
+            foreach (string category in PoeNinjaPriceProvider.PoE2Stash.Where(category => category.StartsWith("Unique", StringComparison.Ordinal)))
             {
                 JToken data = await client.GetJsonAsync(new Uri($"{ninja}/stash/current/item/overview?league={ninjaLeague}&type={category}"), timeout.Token).ConfigureAwait(false);
                 uniqueRows.AddRange(PoeNinjaStashParser.Parse(data, PricingHost.PoE2, category, rates));

@@ -5,7 +5,7 @@ internal sealed class PoeNinjaPriceProvider(PriceFeedHttpClient client, TimeProv
     private static readonly string[] PoE1Exchange = ["Essence", "Fragment", "Runegraft", "AllflameEmber", "Tattoo", "Omen", "DjinnCoin", "Ducat", "EnshroudingCrystal", "DivinationCard", "Artifact", "Oil", "DeliriumOrb", "Scarab", "Astrolabe", "Thread", "Fossil", "Resonator"];
     private static readonly string[] PoE2Exchange = ["Essences", "Fragments", "Abyss", "UncutGems", "LineageSupportGems", "SoulCores", "Idols", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Forgemarks"];
     private static readonly string[] PoE1Stash = ["Wombgift", "Corpse", "Viscera", "Incubator", "UniqueWeapon", "UniqueArmour", "UniqueAccessory", "UniqueFlask", "UniqueJewel", "ForbiddenJewel", "ShrineBelt", "UniqueTincture", "UniqueRelic", "SkillGem", "ImbuedGem", "ClusterJewel", "Map", "BlightedMap", "BlightRavagedMap", "UniqueMap", "ValdoMap", "Invitation", "Memory", "IncursionTemple", "ScryingOrb", "BaseType", "Flask", "Beast", "Vial"];
-    private static readonly string[] PoE2Stash = ["UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms", "UniqueJewels", "UniqueSanctumRelics", "UniqueTablets", "PrecursorTablets"];
+    internal static readonly string[] PoE2Stash = ["UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms", "UniqueJewels", "UniqueSanctumRelics", "UniqueTablets", "PrecursorTablets"];
 
     public async Task<PricingSnapshot> FetchAsync(PricingMarket market, CancellationToken cancellationToken)
     {

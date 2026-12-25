@@ -60,6 +60,34 @@ public class RitualSpendingPolicyTests
 
     [TestMethod]
     [TestCategory("Regression")]
+    public void RerollWithAnUnchangedHostCounterResumesOnlyAfterTheEntireNewStockSettles()
+    {
+        HashSet<int> original = [24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35];
+        RitualSpendingPolicy.JoinedOffer[] replacement = Enumerable.Range(48, 12)
+            .Select(id => new RitualSpendingPolicy.JoinedOffer(
+                new(id, id == 54 ? 0.08m : 0.01m, id + 100), new(id, id == 54 ? 1423 : 824, false, RitualServerDataItemState.Available)))
+            .ToArray();
+        RitualSpendingPolicy.ReplacedRerollOffers(original, []).Should().BeFalse();
+        RitualSpendingPolicy.ReplacedRerollOffers(original, [.. replacement, new(new(32, 0.01m, 132),
+            new(32, 1450, false, RitualServerDataItemState.Available))]).Should().BeFalse();
+        RitualSpendingPolicy.ReplacedRerollOffers(original, replacement).Should().BeTrue();
+        var reroll = new RitualSpendingPolicy.PendingAction();
+        reroll.Begin(new(RitualSpendingPolicy.TransactionKind.Reroll, 1, 1, 1669, 430, 0, [], 2000)).Should().BeTrue();
+        var state = RitualSpendingPolicy.CaptureObservation(1, 1, false, "1,669 Tribute", replacement)!.Value with { ServerBalance = 1669 };
+        ObservationAt(1, settled: false).Page.Should().Be(1);
+        reroll.Update(ObservationAt(2, settled: false), 1900).Should().Be(RitualSpendingPolicy.Acknowledgement.Pending);
+        reroll.Update(ObservationAt(1, settled: false), 2100).Should().Be(RitualSpendingPolicy.Acknowledgement.TimedOut);
+        var verified = ObservationAt(1, settled: true);
+        reroll.Update(verified with { ServerBalance = 1600 }, 2200).Should().Be(RitualSpendingPolicy.Acknowledgement.TimedOut);
+        reroll.Update(verified, 2300).Should().Be(RitualSpendingPolicy.Acknowledgement.Confirmed);
+        RitualSpendingPolicy.ChoosePurchase(replacement, 0.03176m, verified.ServerBalance!.Value).Id.Should().Be(54);
+
+        RitualSpendingPolicy.Observation ObservationAt(int page, bool settled)
+            => state with { Page = RitualSpendingPolicy.RerollAcknowledgementPage(1, page, settled) };
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void VerifiedNewPageSupportsAFreeRerollProcWithoutAcceptingAStaleBalance()
     {
         RitualSpendingPolicy.Transaction reroll = new(RitualSpendingPolicy.TransactionKind.Reroll, 1, 2, 1123, 1000, 0, [], 2000);
@@ -221,26 +249,31 @@ public class RitualSpendingPolicyTests
     [TestCategory("Regression")]
     public void ReopenedShopClosesImmediatelyAndAStillVisibleShopCanRetryAfterOneShortWait()
     {
-        var closing = new RitualSpendingPolicy.CloseVerification(9, 120, 2, 0, 2000, 50, Closed: true);
-        closing.CanReclose(9, 120, 2, 0, 1).Should().BeTrue();
+        int[] stock = [48, 49, 50, 59];
+        var closing = new RitualSpendingPolicy.CloseVerification(9, 120, 53, stock, 2000, 50, Closed: true);
+        closing.CanReclose(9, 121, 53, [48, 49, 50, 59], 1).Should().BeTrue();
         var stillVisible = closing with { Closed = false };
-        stillVisible.CanReclose(9, 120, 2, 0, 49).Should().BeFalse();
-        stillVisible.CanReclose(9, 120, 2, 0, 50).Should().BeTrue();
-        stillVisible.CanReclose(9, 120, 2, 0, 2000).Should().BeFalse();
-        closing.CanReclose(10, 120, 2, 0, 1999).Should().BeFalse();
-        closing.CanReclose(9, 121, 2, 0, 1999).Should().BeFalse();
-        closing.CanReclose(9, 120, 3, 0, 1999).Should().BeFalse();
-        closing.CanReclose(9, 120, 2, 343, 1999).Should().BeFalse();
+        stillVisible.CanReclose(9, 120, 53, stock, 49).Should().BeFalse();
+        stillVisible.CanReclose(9, 120, 53, stock, 50).Should().BeTrue();
+        stillVisible.CanReclose(9, 120, 53, stock, 2000).Should().BeFalse();
+        closing.CanReclose(10, 121, 53, stock, 1999).Should().BeFalse();
+        closing.CanReclose(9, 120, 53, [48, 49, 50, 60], 1999).Should().BeFalse();
+        closing.CanReclose(9, 120, 53, [48, 49, 50], 1999).Should().BeFalse();
+        closing.CanReclose(9, 120, 53, null, 1999).Should().BeFalse();
+        closing.CanReclose(9, 120, 343, stock, 1999).Should().BeFalse();
+        (closing with { Versions = [] }).CanReclose(9, 121, 53, [], 1).Should().BeFalse();
+        (closing with { Versions = [] }).CanReclose(9, 120, 53, [], 1).Should().BeTrue();
     }
 
     [TestMethod]
     [TestCategory("Regression")]
     public void LateReopenOfCompletedShopIsStillEligibleWhileHoldingClick()
     {
-        var closing = new RitualSpendingPolicy.CloseVerification(9, 120, 2, 0, 2000, 50, Closed: true);
+        int[] stock = [48, 49, 50, 59];
+        var closing = new RitualSpendingPolicy.CloseVerification(9, 120, 0, stock, 2000, 50, Closed: true);
         closing.ShouldExpire(9, 2001, clickHeld: true).Should().BeFalse();
-        closing.CanReclose(9, 120, 2, 0, 2001).Should().BeTrue();
-        closing.CanReclose(9, 121, 2, 0, 2001).Should().BeFalse();
+        closing.CanReclose(9, 121, 0, stock, 2001).Should().BeTrue();
+        closing.CanReclose(9, 121, 0, [48, 49, 50, 60], 2001).Should().BeFalse();
         closing.ShouldExpire(9, 2001, clickHeld: false).Should().BeTrue();
         closing.ShouldExpire(10, 2001, clickHeld: true).Should().BeTrue();
     }

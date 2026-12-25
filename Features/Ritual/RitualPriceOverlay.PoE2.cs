@@ -14,10 +14,11 @@ internal sealed class RitualPriceOverlay : IOverlay
         internal bool HasNinjaVariantData => HasNinja(Primary) || HasNinja(First) || HasNinja(Second);
 
         private bool HasNinja(PricingSnapshot? snapshot)
-            => snapshot is { Market.Provider: PricingProvider.PoeNinja } && MatchesLeague(snapshot);
+            => snapshot != null && MatchesLeague(snapshot) && IsNinjaUniqueSource(snapshot);
 
         internal bool CanIgnoreMissingUnique(bool enabled, string? name, string? baseName, (decimal? Price, PricingProvider? Provider) lookup)
-            => enabled && lookup is (null, null) && !string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(baseName) && HasAllProviders;
+            => enabled && lookup is (null, null) && !string.IsNullOrWhiteSpace(name) && !IsSharedUniqueName(name)
+                && !string.IsNullOrWhiteSpace(baseName) && HasAllProviders;
 
         private bool HasAllProviders
             => Primary is { Market.Host: PricingHost.PoE2 } primary && First is { } first && Second is { } second
@@ -52,7 +53,8 @@ internal sealed class RitualPriceOverlay : IOverlay
     {
         internal PricingSnapshot Market => Prices.Market!;
     }
-    private sealed record PriceSource(PricingProvider Provider, Dictionary<(string Name, string Base), decimal?> Unique, HashSet<string> MissingBases);
+    private sealed record PriceSource(PricingProvider Provider, Dictionary<(string Name, string Base), decimal?> Unique,
+        HashSet<string> MissingBases, HashSet<string> QuotedNames);
     private sealed record Earnings(int Area, long At, string Text);
     private readonly OverlaySnapshot<Frame> _frame = new();
     private readonly OverlaySnapshot<Earnings> _earnings = new();
@@ -104,7 +106,7 @@ internal sealed class RitualPriceOverlay : IOverlay
             }
             _windowOpen = true;
             Sources sources = ReadSources(ctx.Settings, preferences);
-            if (sources.Market == null)
+            if (sources.Market is not { } market)
             {
                 ReadSources(ctx.Settings, preferences, requestFallback: true);
                 _frame.Replace(null!);
@@ -138,6 +140,7 @@ internal sealed class RitualPriceOverlay : IOverlay
             decimal min = decimal.MaxValue, max = 0m;
             bool missing = false;
             bool viewportValid = false;
+            string league = market.Market.League;
             RectangleF debugViewport = default;
             if (debug) try { viewportValid = LabelGeometry.TryGetElementRectOnScreen(window.InventoryElement, ctx.WindowArea, out debugViewport); } catch { }
             foreach (NormalInventoryItem element in items)
@@ -150,6 +153,7 @@ internal sealed class RitualPriceOverlay : IOverlay
                 Base? itemBase = item.GetComponent<Base>();
                 Mods? mods = item.GetComponent<Mods>();
                 string? uniqueName = mods is { ItemRarity: ItemRarity.Unique, Identified: true } ? mods.UniqueName : null;
+                string? rawUniqueName = uniqueName;
                 string? art = null;
                 if (mods is { ItemRarity: ItemRarity.Unique, Identified: false })
                 {
@@ -175,12 +179,15 @@ internal sealed class RitualPriceOverlay : IOverlay
                     art = item.GetComponent<RenderItem>()?.ResourcePath;
                     uniqueName = art != null && _uniqueArtwork != null && _uniqueArtwork.TryGetValue(art, out string? name) ? name : null;
                 }
+                if (IsSharedUniqueName(uniqueName))
+                    art ??= item.GetComponent<RenderItem>()?.ResourcePath;
+                if (art != null) uniqueName = ResolveSharedUniqueName(uniqueName, art, league);
                 bool unique = mods?.ItemRarity == ItemRarity.Unique;
                 string metadata = unique ? string.Empty : item.Path ?? string.Empty;
                 GroundItemPriceFacts? facts = unique ? null
                     : WorldItemPriceFactReader.ReadItem(item, metadata, itemBase, true, includeOtherStackables: true);
                 var lookup = unique
-                    ? QuoteUnique(_prices, uniqueName, itemBase?.Name)
+                    ? QuoteUnique(_prices, uniqueName, itemBase?.Name, league)
                     : facts is { } itemFacts ? sources.QuoteItem(itemFacts) : default;
                 bool ignore = unique
                     ? sources.CanIgnoreMissingUnique(preferences.RitualIgnoreItemsWithoutPriceData, uniqueName, itemBase?.Name, lookup)
@@ -199,7 +206,7 @@ internal sealed class RitualPriceOverlay : IOverlay
                     try
                     {
                         if (mods?.ItemRarity == ItemRarity.Unique) metadata = item.Path ?? string.Empty;
-                        string? rawUnique = mods is { ItemRarity: ItemRarity.Unique, Identified: false } ? mods.UniqueName : uniqueName;
+                        string? rawUnique = mods is { ItemRarity: ItemRarity.Unique, Identified: false } ? mods.UniqueName : rawUniqueName;
                         bool hasRect = LabelGeometry.TryGetElementRectOnScreen(element, ctx.WindowArea, out RectangleF rect);
                         bool? inside = viewportValid && hasRect ? ExpeditionPriceOverlay.IsInsideViewport(rect, debugViewport) : null;
                         bool? visible = viewportValid && hasRect ? TryVisibleItemRect(rect, debugViewport, out _) : null;
@@ -208,7 +215,7 @@ internal sealed class RitualPriceOverlay : IOverlay
                                 : ignore ? "skipped because no source has a price for this item"
                                 : needsVariantData ? "waiting for poe.ninja variant data" : mods?.ItemRarity == ItemRarity.Unique
                                 ? pricedBy.HasValue ? $"{pricedBy} cannot distinguish the matching unique variants"
-                                    : UniquePriceFailure(_prices[0].Unique, uniqueName, itemBase?.Name, itemBase?.isCorrupted, mods.Identified, art, _uniqueArtwork != null)
+                                    : UniquePriceFailure(_prices[0].Unique, uniqueName, itemBase?.Name, itemBase?.isCorrupted, mods.Identified, art, _uniqueArtwork != null, league)
                                 : facts == null ? "item identity or quantity is unsupported or unreadable" : "provider has no matching positive quote", facts, inside, visible,
                             hasRect ? rect : null, viewportValid ? debugViewport : null);
                     }
@@ -263,23 +270,26 @@ internal sealed class RitualPriceOverlay : IOverlay
         decimal? amount = PriceCurrencyMath.FromDivines(price, unit, rates);
         if (amount is not decimal value) return "?";
         return value is > 0m and < 0.1m ? "<0.1"
-            : $"{decimal.Round(value, 1, MidpointRounding.ToZero):0.#}{(unit == PriceCurrency.Divine ? " div" : string.Empty)}";
+            : $"{decimal.Round(value, 1, MidpointRounding.ToZero):0.#}{(unit == PriceCurrency.Divine ? " d" : string.Empty)}";
     }
 
     private static string DisplayStructure(PricingPreferences preferences)
         => PriceCurrencyMath.OverlayStructure(preferences.RitualGoodValue, preferences.PoE2Structure);
 
     internal static string UniquePriceFailure(Dictionary<(string Name, string Base), decimal?> prices, string? name, string? baseName,
-        bool? corrupted, bool identified, string? art, bool artworkIndexAvailable)
+        bool? corrupted, bool identified, string? art, bool artworkIndexAvailable, string? league = null)
     {
         if (corrupted == null) return "base or corruption state unavailable";
         if (corrupted == true) return "corrupted unique variant is not priced";
         if (string.IsNullOrWhiteSpace(name)) return identified ? "identified unique name unavailable"
             : !artworkIndexAvailable ? "unique artwork index unavailable" : string.IsNullOrWhiteSpace(art) ? "unique artwork unavailable" : "artwork has no unambiguous unique identity";
         if (string.IsNullOrWhiteSpace(baseName)) return "base name unavailable";
-        return prices.TryGetValue((NormalizeUniqueName(name), baseName.Trim().ToUpperInvariant()), out decimal? quote)
+        if (IsSharedUniqueName(name)) return "shared unique name without verified variant artwork";
+        string key = NormalizeUniqueName(name, league);
+        return prices.TryGetValue((key, NormalizeUniqueBase(baseName, league)), out decimal? quote)
             ? quote is > 0m ? "quote available" : "provider rows have ambiguous, unsupported or unpriced variants"
-            : "provider has no exact unique name and base match";
+            : prices.Keys.Any(candidate => candidate.Name == key) ? "provider lists this unique with a different base"
+                : "provider has no exact unique name and base match";
     }
 
     internal static bool TryVisibleItemRect(RectangleF item, RectangleF viewport, out RectangleF visible)
@@ -345,17 +355,22 @@ internal sealed class RitualPriceOverlay : IOverlay
         => QuoteUnique(new Sources(market, null, null), name, baseName).Price;
 
     internal static (decimal? Price, PricingProvider? Provider) QuoteUnique(Sources sources, string? name, string? baseName)
-        => QuoteUnique(IndexSources(sources), name, baseName);
+        => QuoteUnique(IndexSources(sources), name, baseName, sources.Market?.Market.League);
 
     private static PriceSource[] IndexSources(Sources sources)
         => new[] { sources.Primary, sources.First, sources.Second }.OfType<PricingSnapshot>()
             .Where(sources.MatchesLeague)
             .Select(BuildUniqueIndex).ToArray();
 
-    private static (decimal? Price, PricingProvider? Provider) QuoteUnique(PriceSource[] sources, string? name, string? baseName)
+    private static bool IsNinjaUniqueSource(PricingSnapshot market)
+        => market.Market.Provider == PricingProvider.PoeNinja
+            || market.Market.Provider == PricingProvider.PoeWatch && !market.ExpeditionUniqueRows.IsEmpty;
+
+    private static (decimal? Price, PricingProvider? Provider) QuoteUnique(PriceSource[] sources, string? name, string? baseName, string? league)
     {
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(baseName)) return default;
-        var key = (Name: NormalizeUniqueName(name), Base: baseName.Trim().ToUpperInvariant());
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(baseName) || IsSharedUniqueName(name)) return default;
+        var key = (Name: NormalizeUniqueName(name, league), Base: NormalizeUniqueBase(baseName, league));
+        PricingProvider? unresolvedBase = null;
         foreach (var source in sources)
         {
             if (source.MissingBases.Contains(key.Name)) return (null, source.Provider);
@@ -367,24 +382,99 @@ internal sealed class RitualPriceOverlay : IOverlay
                     return (null, PricingProvider.PoeNinja);
                 return (price, source.Provider);
             }
+            if (source.QuotedNames.Contains(key.Name)) unresolvedBase ??= source.Provider;
         }
-        return default;
+        return (null, unresolvedBase);
     }
 
-    // The host and market feeds can use different spellings after the PoE2 1.0 rename.
-    private static string NormalizeUniqueName(string name)
-        => name.Trim().Replace('\u2019', '\'').ToUpperInvariant() switch { "HORNS OF BYNDEN" => "HORNS OF BRYNDEN", var normalized => normalized };
+    private static bool IsConquerorsMarket(string? league)
+        => league?.EndsWith("Conquerors of Wraeclast", StringComparison.OrdinalIgnoreCase) == true;
+
+    private static bool IsSharedUniqueName(string? name)
+        => name?.Trim() is { } text && (text.Equals("Guiding Palm", StringComparison.OrdinalIgnoreCase)
+            || text.Equals("Sekhema's Resolve", StringComparison.OrdinalIgnoreCase)
+            || text.Equals("Sekhema\u2019s Resolve", StringComparison.OrdinalIgnoreCase));
+
+    private static string NormalizeUniqueText(string name) => name.Trim().Replace('\u2019', '\'').ToUpperInvariant();
+
+    internal static string? ResolveSharedUniqueName(string? name, string? art, string? league)
+    {
+        if (!IsConquerorsMarket(league) || string.IsNullOrWhiteSpace(art)) return name;
+        string asset = art.Replace('\\', '/').ToUpperInvariant();
+        if (asset.StartsWith("ART/", StringComparison.Ordinal)) asset = asset[4..];
+        if (asset.EndsWith(".DDS", StringComparison.Ordinal)) asset = asset[..^4];
+        (string Family, string? Name) identity = asset switch
+        {
+            "2DITEMS/WEAPONS/ONEHANDWEAPONS/SCEPTERS/UNIQUES/GUIDINGPALMFIRE" => ("GUIDING PALM", "Guiding Palm of the Heart"),
+            "2DITEMS/WEAPONS/ONEHANDWEAPONS/SCEPTERS/UNIQUES/GUIDINGPALMCOLD" => ("GUIDING PALM", "Guiding Palm of the Eye"),
+            "2DITEMS/WEAPONS/ONEHANDWEAPONS/SCEPTERS/UNIQUES/GUIDINGPALMLIGHTNING" => ("GUIDING PALM", "Guiding Palm of the Mind"),
+            "2DITEMS/RINGS/UNIQUES/EMBERHEARTSEAL" => ("SEKHEMA'S RESOLVE", "Safrin's Resolve"),
+            "2DITEMS/RINGS/UNIQUES/RIMEVEILSEAL" => ("SEKHEMA'S RESOLVE", "Eshtera's Path"),
+            "2DITEMS/RINGS/UNIQUES/STORMFORGEDSEAL" => ("SEKHEMA'S RESOLVE", "Zaida's Longevity"),
+            _ => default
+        };
+        return identity.Name != null && (name == null || NormalizeUniqueText(name) == identity.Family) ? identity.Name : name;
+    }
+
+    private static string NormalizeUniqueName(string name, string? league)
+        => NormalizeUniqueText(name) switch
+        {
+            "HORNS OF BYNDEN" => "HORNS OF BRYNDEN",
+            "BRYNABAS" => "BYRNABAS",
+            "SPLINTER OF LORATTA" => "SPLINTER OF LORRATA",
+            "VOW OF NOAMA" => "VOW OF NAOMA",
+            // Current-league items can have the old host name. Keep permanent-league variants distinct.
+            var current when IsConquerorsMarket(league) => current switch
+            {
+                "AERISVANE'S WINGS" => "PLEDGE OF ABSOLUTION",
+                "INFERNOCLASP" => "MOLTEN TENET",
+                "KINGSGUARD" => "THE BITING GALE",
+                "THE DANCING MIRAGE" => "VOW OF NAOMA",
+                "HUSK OF DREAMS" => "REVERIE",
+                "KEEPER'S OBLATION" => "BENEVOLENCE",
+                "DEAD RINGER" => "GRAVETURN BELL",
+                "ROD OF ENERVATION" => "SABLE EDGE",
+                "FEAST OF ENTROPY" => "VILE COMMUNION",
+                "ITER EXILIUM" => "ECHO OF KALANDRA",
+                "DOMHAN'S DESPAIR" => "SILVER WOLVES HEIRLOOM",
+                "SEKHEMA'S RESOLVE FIRE" => "SAFRIN'S RESOLVE",
+                "SEKHEMA'S RESOLVE COLD" => "ESHTERA'S PATH",
+                "SEKHEMA'S RESOLVE LIGHTNING" => "ZAIDA'S LONGEVITY",
+                _ => current
+            },
+            var normalized => normalized
+        };
+
+    private static string NormalizeUniqueBase(string baseName, string? league)
+        => baseName.Trim().ToUpperInvariant() switch
+        {
+            var current when IsConquerorsMarket(league) => current switch
+            {
+                "PRECURSOR TABLET" or "IRRADIATED PRECURSOR TABLET" => "IRRADIATED TABLET",
+                "ABYSS PRECURSOR TABLET" => "ABYSS TABLET",
+                "BREACH PRECURSOR TABLET" => "BREACH TABLET",
+                "DELIRIUM PRECURSOR TABLET" => "DELIRIUM TABLET",
+                "EXPEDITION PRECURSOR TABLET" => "EXPEDITION TABLET",
+                "RITUAL PRECURSOR TABLET" => "RITUAL TABLET",
+                "OVERSEER PRECURSOR TABLET" => "OVERSEER TABLET",
+                _ => current
+            },
+            var normalized => normalized
+        };
 
     private static PriceSource BuildUniqueIndex(PricingSnapshot market)
     {
         Dictionary<(string Name, string Base), decimal?> prices = [];
         HashSet<string> missingBases = new(StringComparer.Ordinal);
+        HashSet<string> quotedNames = new(StringComparer.Ordinal);
+        HashSet<(string Name, string Base)> corrupted = [];
         foreach (PricingDisplayRow row in market.ExpeditionUniqueRows.IsEmpty ? market.DisplayRows : market.ExpeditionUniqueRows)
         {
             if (!(row.Category.StartsWith("stash:Unique", StringComparison.OrdinalIgnoreCase)
                 || row.Category.StartsWith("Uniques:", StringComparison.OrdinalIgnoreCase)))
                 continue;
-            string name = NormalizeUniqueName(row.Name);
+            string name = NormalizeUniqueName(row.Name, market.Market.League);
+            if (row.DivinePrice is > 0m || row.SourcePrice is > 0m) quotedNames.Add(name);
             bool hasNinjaBase = row.Variant.StartsWith("baseType: ", StringComparison.OrdinalIgnoreCase);
             if (string.IsNullOrWhiteSpace(row.Variant) || row.Category.StartsWith("stash:", StringComparison.OrdinalIgnoreCase) && !hasNinjaBase)
             {
@@ -395,7 +485,12 @@ internal sealed class RitualPriceOverlay : IOverlay
             int extra = variant.IndexOf(", ", StringComparison.Ordinal);
             string baseType = extra >= 0 ? variant[..extra] : variant;
             if (string.IsNullOrWhiteSpace(baseType)) { missingBases.Add(name); continue; }
-            var key = (name, baseType.Trim().ToUpperInvariant());
+            var key = (name, NormalizeUniqueBase(baseType, market.Market.League));
+            if (hasNinjaBase && variant.Contains(", corrupted: True", StringComparison.OrdinalIgnoreCase))
+            {
+                corrupted.Add(key);
+                continue;
+            }
             // Zero is missing data. Null means the feed cannot distinguish the variants.
             decimal? quote = extra >= 0 || row.DivinePrice is not > 0m && row.SourcePrice is > 0m ? null : row.DivinePrice is > 0m ? row.DivinePrice : 0m;
             if (prices.TryGetValue(key, out decimal? existing) && existing != quote)
@@ -403,9 +498,10 @@ internal sealed class RitualPriceOverlay : IOverlay
             else if (!prices.ContainsKey(key))
                 prices.Add(key, quote);
         }
-        PricingProvider provider = market.Market.Provider == PricingProvider.PoeWatch && !market.ExpeditionUniqueRows.IsEmpty
-            ? PricingProvider.PoeNinja : market.Market.Provider;
-        return new(provider, prices, missingBases);
+        foreach (var key in corrupted)
+            if (prices.GetValueOrDefault(key) is not > 0m) prices[key] = null;
+        PricingProvider provider = IsNinjaUniqueSource(market) ? PricingProvider.PoeNinja : market.Market.Provider;
+        return new(provider, prices, missingBases, quotedNames);
     }
 
     internal static Color ColorFor(decimal price, decimal min, decimal max, decimal? good)

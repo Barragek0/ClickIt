@@ -171,7 +171,7 @@ try {
                 else {
                     $expected += @('Features/Click/ClickAutomationPort.Ritual.PoE2.cs', 'Features/Ritual/RitualPriceOverlay.PoE2.cs', 'Features/Ritual/RitualSpendingPolicy.PoE2.cs', 'Features/Pricing/ExpeditionPriceOverlay.PoE2.cs', 'Features/Pricing/ExpeditionRemnantOfferPolicy.PoE2.cs',
                         'Features/Pricing/ExpeditionRemnantOfferReader.PoE2.cs', 'Features/Pricing/ExpeditionRouteOverlay.PoE2.cs',
-                        'Features/Pricing/ExpeditionPlacementVolumes.PoE2.cs',
+                        'Features/Pricing/ExpeditionOffsets.PoE2.cs', 'Features/Pricing/ExpeditionPlacementVolumes.PoE2.cs',
                         'Features/Pricing/ExpeditionValuableRoutePlanner.PoE2.cs', 'Features/Pricing/ExpeditionWireRouter.PoE2.cs',
                         'Features/Click/ClickAutomationPort.Expedition.PoE2.cs', 'Features/Click/ClickAutomationPort.ExpeditionDetonator.PoE2.cs',
                         'Features/Click/ClickAutomationPort.ExpeditionPlacement.PoE2.cs', 'Features/Click/ExpeditionBlastScouting.PoE2.cs',
@@ -184,8 +184,10 @@ try {
                 $expected += @('Core/Runtime/Scheduling/IPluginTaskScheduler.cs', 'Core/Runtime/Scheduling/PluginTaskScheduler.cs', 'Core/Runtime/Scheduling/NestedPluginTask.cs')
             }
             $expectedPaths = @($expected | ForEach-Object { Join-Path $root.Path $_ })
-            if ($hostSources.Count -ne $expectedPaths.Count -or @(Compare-Object $expectedPaths $hostSources).Count -ne 0) {
-                throw "Unexpected host-specific source selection for $project ($hostName)."
+            $hostSourceDiff = @(Compare-Object $expectedPaths $hostSources)
+            if ($hostSources.Count -ne $expectedPaths.Count -or $hostSourceDiff.Count -ne 0) {
+                $details = ($hostSourceDiff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join ', '
+                throw "Unexpected host-specific source selection for $project ($hostName). $details"
             }
         }
         Assert-Rejected $project 'Incomplete PoE1 host reference folder' @("/p:exapiPackage=$marker1")

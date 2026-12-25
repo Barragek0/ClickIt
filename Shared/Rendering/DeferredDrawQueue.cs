@@ -355,12 +355,13 @@ namespace ClickIt.Shared.Rendering
         {
             using var scale = graphics.SetTextScale(item.TextScale);
             NumericsVector2 size = graphics.MeasureText(item.Text);
-            RectangleF box = (item.Align & FontAlign.Center) != 0
+            bool centered = (item.Align & FontAlign.Center) != 0;
+            RectangleF box = centered
                 ? GetCenteredTextBox(new NumericsVector2(item.Rect.X, item.Rect.Y), size, (item.Align & FontAlign.VerticalCenter) != 0)
                 : GetRightAlignedTextBox(item.Rect, size);
             graphics.DrawBox(new Vector2(box.Left, box.Top), new Vector2(box.Right, box.Bottom), Color.Black);
             if (item.Glow)
-                graphics.DrawFrame(box, Color.Gold, 1);
+                graphics.DrawFrame(box, centered ? Color.Gold : HostColor.Rgba(255, 255, 112), 1);
             // The visible glyphs sit slightly low inside the host font's measured line box.
             Vector2 position = new(box.Left + TextBoxPadding, box.Top + (box.Height - size.Y) / 2f + TextBoxOpticalOffsetY);
             graphics.DrawText(item.Text, position, item.Color, FontAlign.Left);
