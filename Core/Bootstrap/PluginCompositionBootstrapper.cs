@@ -98,6 +98,8 @@ namespace ClickIt.Core.Bootstrap
 #endif
             rendering.OverlayRenderHost.Register(RenderingDomainAssembler.CreateUltimatumOverlay(clickAutomationPort));
             rendering.InventoryFullWarningOverlay.EssenceCurrencyWarning = clickAutomationPort.GetEssenceCurrencyWarning;
+            if (HostGame.IsPoE2)
+                rendering.InventoryFullWarningOverlay.StrongboxCurrencyWarning = clickAutomationPort.GetStrongboxCurrencyWarning;
             SettingsDomainServices settingsDomain = SettingsDomainAssembler.Assemble(owner);
             return new CompositionRootParts(core, rendering, clickAutomationPort, settingsDomain);
         }

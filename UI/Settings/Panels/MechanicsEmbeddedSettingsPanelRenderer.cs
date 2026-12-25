@@ -308,8 +308,7 @@ namespace ClickIt.UI.Settings.Panels
 
         internal string[] GetStrongboxSections() => _strongboxFilterPanelRenderer.GetSharedSections();
 
-        internal void DrawStrongboxSection(string section, bool moveToClick)
-            => _strongboxFilterPanelRenderer.DrawSharedSection(section, moveToClick);
+        internal void DrawStrongboxSection(string section) => _strongboxFilterPanelRenderer.DrawSharedSection(section);
 
         private void DrawDelveSettings()
         {

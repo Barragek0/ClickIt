@@ -42,6 +42,7 @@ namespace ClickIt.Features.Click
         /// click domain is assembled; the harvest warning can be passed in because its owner lives in the core domain.
         /// </summary>
         internal Func<string?>? EssenceCurrencyWarning { get; set; }
+        internal Func<string?>? StrongboxCurrencyWarning { get; set; }
 
         public string Name => "InventoryFullWarning";
 
@@ -107,7 +108,7 @@ namespace ClickIt.Features.Click
             _lastProcessedInventoryDebugSequence = snapshot.Sequence;
 
             bool showInventoryWarning = ShouldShowInventoryFullWarning(now, _lastInventoryFullBlockedTimestampMs);
-            string? harvestWarning = _getHarvestCurrencyWarning?.Invoke();
+            string? craftingWarning = _getHarvestCurrencyWarning?.Invoke() ?? StrongboxCurrencyWarning?.Invoke();
             string? essenceWarning = EssenceCurrencyWarning?.Invoke();
             DelveSupplies? supplies = Volatile.Read(ref _delveSupplies);
             bool fresh = supplies != null && now - supplies.Timestamp is >= 0 and <= 1000;
@@ -115,7 +116,7 @@ namespace ClickIt.Features.Click
             int? dynamiteCount = fresh && ctx.Settings.ShowLowDelveDynamiteWarning.Value ? supplies!.Dynamite : null;
             bool showFlareWarning = IsLowDelveSupply(flareCount, ctx.Settings.LowDelveFlaresThreshold.Value);
             bool showDynamiteWarning = IsLowDelveSupply(dynamiteCount, ctx.Settings.LowDelveDynamiteThreshold.Value);
-            if (!showInventoryWarning && harvestWarning == null && essenceWarning == null && !showFlareWarning && !showDynamiteWarning)
+            if (!showInventoryWarning && craftingWarning == null && essenceWarning == null && !showFlareWarning && !showDynamiteWarning)
                 return;
 
             RectangleF windowRect = ctx.WindowArea;
@@ -127,24 +128,24 @@ namespace ClickIt.Features.Click
             if (showInventoryWarning)
                 EnqueueBoldWarningText(ctx.DrawQueue, pos, InventoryFullWarningText, InventoryFullWarningTextSize);
 
-            if (harvestWarning != null)
+            if (craftingWarning != null)
             {
-                Vector2 harvestPos = showInventoryWarning ? pos + new Vector2(0, InventoryFullWarningTextSize) : pos;
-                EnqueueBoldWarningText(ctx.DrawQueue, harvestPos, harvestWarning, 32);
+                Vector2 craftingPos = showInventoryWarning ? pos + new Vector2(0, InventoryFullWarningTextSize) : pos;
+                EnqueueBoldWarningText(ctx.DrawQueue, craftingPos, craftingWarning, 32);
             }
 
             if (essenceWarning != null)
             {
                 // Stacks under whichever lines are already drawn, so all the warnings stay readable together.
                 float offsetY = showInventoryWarning ? InventoryFullWarningTextSize : 0f;
-                if (harvestWarning != null)
+                if (craftingWarning != null)
                     offsetY += 32f;
 
                 EnqueueBoldWarningText(ctx.DrawQueue, pos + new Vector2(0, offsetY), essenceWarning, 32);
             }
 
             float supplyOffset = (showInventoryWarning ? InventoryFullWarningTextSize : 0f)
-                + (harvestWarning != null ? 32f : 0f) + (essenceWarning != null ? 32f : 0f);
+                + (craftingWarning != null ? 32f : 0f) + (essenceWarning != null ? 32f : 0f);
             if (showFlareWarning)
             {
                 EnqueueBoldWarningText(ctx.DrawQueue, pos + new Vector2(0, supplyOffset), $"Low Flares: {flareCount}", 32);

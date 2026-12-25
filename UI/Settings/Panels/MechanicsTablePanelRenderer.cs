@@ -548,15 +548,7 @@ namespace ClickIt.UI.Settings.Panels
                 if (ImGui.TableSetColumnIndex(1))
                     DrawBasicChestSectionHeader(section, true);
                 firstSection = false;
-                ImGui.TableNextRow();
-                if (ImGui.TableSetColumnIndex(0))
-                {
-                    ImGui.Indent();
-                    _embeddedSettingsPanelRenderer.DrawStrongboxSection(section, false);
-                    ImGui.Unindent();
-                }
-                if (ImGui.TableSetColumnIndex(1))
-                    _embeddedSettingsPanelRenderer.DrawStrongboxSection(section, true);
+                _embeddedSettingsPanelRenderer.DrawStrongboxSection(section);
             }
             ImGui.TableNextRow();
             ImGui.TableSetColumnIndex(0);

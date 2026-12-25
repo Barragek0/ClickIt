@@ -788,7 +788,8 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
 
     public void Draw(OverlayRenderContext ctx)
     {
-        if (!ctx.Settings.Pricing.ExpeditionShowPriceOverlay)
+        PriceOverlayOcclusion? occlusion = ctx.DrawQueue.PriceOcclusion;
+        if (!ctx.Settings.Pricing.ExpeditionShowPriceOverlay || occlusion?.HideAll == true)
             return;
         if (ctx.Settings.ExpeditionPriceOnRemnants.Value)
             DrawRemnants(ctx);
@@ -821,10 +822,10 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
             foreach ((Row row, RectangleF rect, int index) in _visible)
             {
                 Color color = row.Price is decimal price ? PriceCurrencyMath.Gradient(price, min!.Value, max!.Value) : Color.FromArgb(255, 255, 72, 72);
-                if (index == frame.BestIndex)
+                if (index == frame.BestIndex && occlusion?.Covers(rect, padding: 3f) != true)
                     ctx.DrawQueue.EnqueueFrame(rect, Color.LawnGreen, 3);
                 ctx.DrawQueue.EnqueueScaledText(row.Text, new RectangleF(rect.Right + 4f, rect.Top, 0f, rect.Height),
-                    color, 1f, outline: 2);
+                    color, 1f, outline: 2, clipAgainstPriceWindows: true);
             }
         }
         catch
@@ -847,7 +848,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                     || !LabelGeometry.TryGetElementRectOnScreen(element, ctx.WindowArea, out RectangleF rect))
                     continue;
                 ctx.DrawQueue.EnqueueCenteredTextBox(entry.Text, new Vector2(rect.Center.X, rect.Bottom + 2f), entry.Color, 1f,
-                    glow: entry.Offer is { Price: >= 1m });
+                    glow: entry.Offer is { Price: >= 1m }, clipAgainstPriceWindows: true);
             }
             catch
             {

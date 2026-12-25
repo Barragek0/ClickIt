@@ -28,6 +28,11 @@ namespace ClickIt.Features.Click.Application
 
     internal sealed class ClickLabelInteractionService(ClickLabelInteractionServiceDependencies dependencies)
     {
+        private readonly StrongboxRolling? _strongboxRolling = HostGame.IsPoE2 && dependencies.Inventory is { } inventory
+            ? new(dependencies.Settings, inventory) : null;
+
+        internal string? GetStrongboxCurrencyWarning() => _strongboxRolling?.GetWarning();
+
         private readonly RecrystallisationDetector _recrystallisationDetector = new();
         private readonly HashSet<long> _essenceFirstCorruptionLabels = [];
         private readonly HashSet<long> _essenceSecondCorruptionLabels = [];
@@ -491,7 +496,7 @@ namespace ClickIt.Features.Click.Application
             return _recrystallisationDetector.IsActive(ingameData);
         }
 
-        internal enum LabelActionResult { Clicked, NoMatch, Unavailable, Blocked }
+        internal enum LabelActionResult { Clicked, NoMatch, Unavailable, Blocked, Rejected }
 
         // A tooltip can be empty until the cursor enters its icon. Use the guarded
         // dispatcher to move and settle the cursor, and only authorize input on a match.
@@ -506,10 +511,10 @@ namespace ClickIt.Features.Click.Application
             string path = ResolveLabelItemPath(label, explicitPath: null);
             long searchDeadline = Environment.TickCount64 + 1_000;
             LabelActionResult result = TryRow(rowIndex);
-            if (result != LabelActionResult.Clicked && alternateRowIndex is { } alternate)
+            if (result is not (LabelActionResult.Clicked or LabelActionResult.Rejected) && alternateRowIndex is { } alternate)
             {
                 LabelActionResult alternateResult = TryRow(alternate);
-                if (alternateResult == LabelActionResult.Clicked || result == LabelActionResult.NoMatch
+                if (alternateResult is LabelActionResult.Clicked or LabelActionResult.Rejected || result == LabelActionResult.NoMatch
                     || (alternateResult == LabelActionResult.Blocked && result != LabelActionResult.Clicked))
                     result = alternateResult;
             }
@@ -676,7 +681,7 @@ namespace ClickIt.Features.Click.Application
                     // An expected button that failed validation must not be replaced
                     // with a different action.
                     if (string.Equals(observedTitle, tooltipName, StringComparison.OrdinalIgnoreCase))
-                        return LabelActionResult.Unavailable;
+                        return LabelActionResult.Rejected;
                     unreadable |= observedTitle == null;
                 }
 
@@ -719,14 +724,17 @@ namespace ClickIt.Features.Click.Application
             }
         }
 
-        internal bool TryHandleHarvestUpgrade(LabelOnGround label, string? mechanicId, Vector2 windowTopLeft,
-            out bool readyToOpenUpgradedTree, out bool needsApproach, bool allowWhenHotkeyInactive = false)
+        internal bool TryHandleLabelUpgrade(LabelOnGround label, string? mechanicId, Vector2 windowTopLeft,
+            out bool readyToOpenUpgradedLabel, out bool needsApproach, bool allowWhenHotkeyInactive = false)
         {
-            readyToOpenUpgradedTree = false;
+            readyToOpenUpgradedLabel = false;
             needsApproach = false;
+            if (mechanicId == MechanicIds.Strongboxes && _strongboxRolling is { } rolling)
+                return rolling.TryHandle(label, windowTopLeft, _dependencies.GameController, this, allowWhenHotkeyInactive,
+                    out readyToOpenUpgradedLabel, out needsApproach);
             return string.Equals(mechanicId, MechanicIds.Harvest, StringComparison.OrdinalIgnoreCase)
                 && _dependencies.HarvestUpgrade?.TryHandle(label, windowTopLeft, _dependencies.GameController,
-                    this, allowWhenHotkeyInactive, out readyToOpenUpgradedTree, out needsApproach) == true;
+                    this, allowWhenHotkeyInactive, out readyToOpenUpgradedLabel, out needsApproach) == true;
         }
 
         internal bool PerformLabelClick(

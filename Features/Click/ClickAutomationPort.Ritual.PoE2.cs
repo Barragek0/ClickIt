@@ -23,6 +23,7 @@ public sealed partial class ClickAutomationPort
     private (int Area, long Window, int Page, int Balance)? _ritualSettledBalance;
     private Dictionary<int, RitualSpendingPolicy.ServerOffer>? _ritualPurchasedOffers;
     private (int Area, long Window, int Page) _ritualPurchasePage;
+    private (int Area, long Window, int Page, HashSet<(int Version, long Address)> Offers)? _ritualRejectedDeferrals;
     private HashSet<long>? _ritualInventoryBefore;
     private (string Path, string? Unique, int Quantity, int Before)? _ritualPurchasedQuantity;
     private (int Area, long Window, int Page)? _ritualVerifiedEmptyPage;
@@ -288,6 +289,14 @@ public sealed partial class ClickAutomationPort
             long now = Environment.TickCount64;
             bool confirmingDeferral = session.AwaitingConfirmation;
             RitualSpendingPolicy.DeferralCommand command = session.Next(observation, offers, inputAllowed, now);
+            if (session.LastRejectedDeferral is int rejected
+                && offers.FirstOrDefault(offer => offer.Server.Version == rejected).Item is { Address: not 0 } rejectedItem)
+            {
+                if (_ritualRejectedDeferrals is not { } known || (known.Area, known.Window, known.Page) != (frame.Area, observation.Window, observation.Page))
+                    _ritualRejectedDeferrals = (frame.Area, observation.Window, observation.Page, []);
+                if (_ritualRejectedDeferrals.Value.Offers.Add((rejectedItem.Version, rejectedItem.Address)))
+                    ReportRitualStatus($"Offer {rejected}: deferral did not select it. Reconsidering for purchase.");
+            }
             if (command.Step == RitualSpendingPolicy.DeferralStep.Complete)
             {
                 if (confirmingDeferral)
@@ -712,12 +721,14 @@ public sealed partial class ClickAutomationPort
             || frame.Window.Address != frame.WindowAddress)
             return null;
 
-        var serverOffers = items.Select(offer => new RitualSpendingPolicy.ServerOffer(offer.Version, offer.Price, offer.IsSelected, offer.State)).ToArray();
+        var serverOffers = items.Select(offer => new RitualSpendingPolicy.ServerOffer(offer.Version, offer.Price, offer.IsSelected, offer.State, offer.BasePrice)).ToArray();
         int page = RitualPage(frame.Area, frame.WindowAddress, hostPage);
         bool purchasePage = _ritualPurchasePage == (frame.Area, frame.WindowAddress, page);
+        var rejected = _ritualRejectedDeferrals is { } known && (known.Area, known.Window, known.Page) == (frame.Area, frame.WindowAddress, page)
+            ? known.Offers : null;
         var joined = RitualSpendingPolicy.JoinOffers(
             frame.Offers.Select(offer => new RitualSpendingPolicy.ItemQuote(offer.Version, offer.Price, offer.ItemAddress, offer.Position,
-                offer.IgnoreMissingPrice, offer.Pause, offer.ExcludeFromSpending)).ToArray(),
+                offer.IgnoreMissingPrice, offer.Pause, offer.ExcludeFromSpending, rejected?.Contains((offer.Version, offer.ItemAddress)) == true)).ToArray(),
             serverOffers, purchasePage ? _ritualPurchasedOffers : null, purchasePage ? _ritualPendingPurchaseOffer : null);
         if (joined == null)
         {
@@ -745,7 +756,8 @@ public sealed partial class ClickAutomationPort
         return observation.Value with
         {
             Balance = trustSettledBalance && !observation.Value.Deferring ? serverBalance : observation.Value.Balance,
-            ServerBalance = serverBalance
+            ServerBalance = serverBalance,
+            Status = deferring ? frame.Window.StatusText : null
         };
     }
 }

@@ -37,7 +37,8 @@ namespace ClickIt.Shared.Rendering
         bool Shadow,
         RenderSection Section = RenderSection.Unknown,
         float TextScale = 1f,
-        bool Glow = false);
+        bool Glow = false,
+        bool ClipAgainstPriceWindows = false);
 
     /// <summary>
     /// Unified deferred draw queue: frames, lines, circles, filled discs and text, including
@@ -67,6 +68,7 @@ namespace ClickIt.Shared.Rendering
 
         // Ambient render section set by the overlay host around each overlay's Draw, so flushed items can be attributed back to the feature that enqueued them. Render-thread only.
         internal RenderSection CurrentSection { get; set; } = RenderSection.Unknown;
+        internal PriceOverlayOcclusion? PriceOcclusion { get; set; }
 
         private static bool IsValidRect(RectangleF rectangle)
         {
@@ -180,14 +182,14 @@ namespace ClickIt.Shared.Rendering
             => EnqueueTextCore(text, position, color, size, align, shadow: false, outline);
 
         internal void EnqueueScaledText(string text, RectangleF bounds, Color color, float textScale, int outline = 0,
-            bool centerHorizontally = false)
+            bool centerHorizontally = false, bool clipAgainstPriceWindows = false)
         {
             if (string.IsNullOrEmpty(text) || !float.IsFinite(textScale) || textScale <= 0f)
                 return;
 
             Add(new DeferredDrawItem(DeferredDrawKind.ScaledLabelText, bounds, default, default, default,
                 0, outline, color, 0, false, text, centerHorizontally ? FontAlign.Center : FontAlign.Left,
-                0, false, TextScale: textScale));
+                0, false, TextScale: textScale, ClipAgainstPriceWindows: clipAgainstPriceWindows));
         }
 
         private void EnqueueTextCore(string text, Vector2 position, Color color, int size, FontAlign align, bool shadow, int outline)
@@ -199,21 +201,21 @@ namespace ClickIt.Shared.Rendering
                 0, outline, color, 0, false, text, align, size, shadow));
         }
 
-        internal void EnqueueRightAlignedTextBox(string text, RectangleF label, Color color, float textScale, bool glow = false)
+        internal void EnqueueRightAlignedTextBox(string text, RectangleF label, Color color, float textScale, bool glow = false, bool clipAgainstPriceWindows = false)
         {
             if (string.IsNullOrEmpty(text) || !float.IsFinite(textScale) || textScale <= 0f)
                 return;
 
             Add(new DeferredDrawItem(DeferredDrawKind.RightAlignedTextBox, label, default, default, default,
-                0, 0, color, 0, false, text, FontAlign.Left, 0, false, TextScale: textScale, Glow: glow));
+                0, 0, color, 0, false, text, FontAlign.Left, 0, false, TextScale: textScale, Glow: glow, ClipAgainstPriceWindows: clipAgainstPriceWindows));
         }
 
-        internal void EnqueueCenteredTextBox(string text, Vector2 position, Color color, float textScale, bool glow = false)
+        internal void EnqueueCenteredTextBox(string text, Vector2 position, Color color, float textScale, bool glow = false, bool clipAgainstPriceWindows = false)
         {
             if (string.IsNullOrEmpty(text) || !float.IsFinite(textScale) || textScale <= 0f)
                 return;
             Add(new DeferredDrawItem(DeferredDrawKind.RightAlignedTextBox, new RectangleF(position.X, position.Y, 0f, 0f),
-                default, default, default, 0, 0, color, 0, false, text, FontAlign.Center, 0, false, TextScale: textScale, Glow: glow));
+                default, default, default, 0, 0, color, 0, false, text, FontAlign.Center, 0, false, TextScale: textScale, Glow: glow, ClipAgainstPriceWindows: clipAgainstPriceWindows));
         }
 
         internal void EnqueueMapPriceText(string text, NumericsVector2 grid, Color color, bool glow = false)
@@ -221,7 +223,7 @@ namespace ClickIt.Shared.Rendering
             if (string.IsNullOrEmpty(text) || !float.IsFinite(grid.X) || !float.IsFinite(grid.Y))
                 return;
             Add(new DeferredDrawItem(DeferredDrawKind.MapPriceText, default, grid, default, default,
-                0, 0, color, 0, false, text, FontAlign.Center, 0, false, Glow: glow));
+                0, 0, color, 0, false, text, FontAlign.Center, 0, false, Glow: glow, ClipAgainstPriceWindows: true));
         }
 
         public void Flush(Graphics graphics, Action<RenderSection, double>? recordSectionFlush = null)
@@ -335,12 +337,15 @@ namespace ClickIt.Shared.Rendering
             graphics.DrawText(item.Text, position, item.Color, align);
         }
 
-        private static void DrawScaledLabelText(Graphics graphics, in DeferredDrawItem item)
+        private void DrawScaledLabelText(Graphics graphics, in DeferredDrawItem item)
         {
             using var scale = graphics.SetTextScale(item.TextScale);
             bool centered = item.Align == FontAlign.Center;
             NumericsVector2 size = centered || item.Rect.Height > 0f ? graphics.MeasureText(item.Text) : default;
-            DrawStyledText(graphics, GetScaledTextPosition(item.Rect, size, centered), item, FontAlign.Left);
+            NumericsVector2 position = GetScaledTextPosition(item.Rect, size, centered);
+            RectangleF bounds = new(position.X, position.Y, size.X, size.Y);
+            if (!IsPriceCovered(item, bounds, item.Thickness))
+                DrawStyledText(graphics, position, item, FontAlign.Left);
         }
 
         internal static NumericsVector2 GetScaledTextPosition(RectangleF bounds, NumericsVector2 size, bool centered)
@@ -352,7 +357,7 @@ namespace ClickIt.Shared.Rendering
             return new(MathF.Round(x), MathF.Round(y));
         }
 
-        private static void DrawRightAlignedTextBox(Graphics graphics, in DeferredDrawItem item)
+        private void DrawRightAlignedTextBox(Graphics graphics, in DeferredDrawItem item)
         {
             using var scale = graphics.SetTextScale(item.TextScale);
             NumericsVector2 size = graphics.MeasureText(item.Text);
@@ -360,13 +365,18 @@ namespace ClickIt.Shared.Rendering
             RectangleF box = centered
                 ? GetCenteredTextBox(new NumericsVector2(item.Rect.X, item.Rect.Y), size, (item.Align & FontAlign.VerticalCenter) != 0)
                 : GetRightAlignedTextBox(item.Rect, size);
+            // The visible glyphs sit slightly low inside the host font's measured line box.
+            Vector2 position = new(box.Left + TextBoxPadding, box.Top + (box.Height - size.Y) / 2f + TextBoxOpticalOffsetY);
+            if (IsPriceCovered(item, box, item.Glow ? 1 : 0) || IsPriceCovered(item, new RectangleF(position.X, position.Y, size.X, size.Y)))
+                return;
             graphics.DrawBox(new Vector2(box.Left, box.Top), new Vector2(box.Right, box.Bottom), Color.Black);
             if (item.Glow)
                 graphics.DrawFrame(box, centered ? Color.Gold : HostColor.Rgba(255, 255, 112), 1);
-            // The visible glyphs sit slightly low inside the host font's measured line box.
-            Vector2 position = new(box.Left + TextBoxPadding, box.Top + (box.Height - size.Y) / 2f + TextBoxOpticalOffsetY);
             graphics.DrawText(item.Text, position, item.Color, FontAlign.Left);
         }
+
+        private bool IsPriceCovered(in DeferredDrawItem item, RectangleF bounds, int padding = 0)
+            => item.ClipAgainstPriceWindows && PriceOcclusion?.Covers(bounds, padding) == true;
 
         internal static RectangleF GetRightAlignedTextBox(RectangleF label, NumericsVector2 textSize)
         {
@@ -381,7 +391,7 @@ namespace ClickIt.Shared.Rendering
             return new(MathF.Round(position.X - width / 2f), MathF.Round(position.Y - (centerVertically ? height / 2f : 0f)), width, height);
         }
 
-        private static void DrawMapPriceText(Graphics graphics, in DeferredDrawItem item)
+        private void DrawMapPriceText(Graphics graphics, in DeferredDrawItem item)
         {
             if (!HostGame.IsPoE2)
                 return;
@@ -393,7 +403,7 @@ namespace ClickIt.Shared.Rendering
             DrawRightAlignedTextBox(graphics, item with { Rect = new RectangleF(position.X, position.Y + 12f, 0f, 0f) });
         }
 
-        private static void DrawMapRouteStep(Graphics graphics, in DeferredDrawItem item)
+        private void DrawMapRouteStep(Graphics graphics, in DeferredDrawItem item)
         {
             using var clip = graphics.MapSurfaceClip();
             graphics.DrawLineOnMap(item.A, item.B, 2f, item.Color);

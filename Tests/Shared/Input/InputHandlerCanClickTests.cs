@@ -180,6 +180,20 @@ namespace ClickIt.Tests.Shared.Input
             state.MicrotransactionShopWindowOpen.Should().BeFalse();
         }
 
+        [DataTestMethod]
+        [DataRow(true, false, true)]
+        [DataRow(false, true, true)]
+        [DataRow(false, false, false)]
+        public void PriceOverlaysUseTheExistingModalListWithoutTheClickExceptions(bool ritual, bool ultimatum, bool expected)
+        {
+            var ui = new FakeUiState
+            {
+                RitualWindow = new FakeVisibleElement { IsVisible = ritual },
+                UltimatumPanel = new FakeVisibleElement { IsVisible = ultimatum }
+            };
+            PriceOverlayOcclusion.ShouldHideAll(InputHandler.CaptureUiBlockingState(ui)).Should().Be(expected);
+        }
+
         [TestMethod]
         [TestCategory("Boundary")]
         public void UnreadablePanelOrVisibility_BlocksNormalAndUltimatumInteraction()

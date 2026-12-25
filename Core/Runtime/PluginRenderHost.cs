@@ -42,6 +42,7 @@ namespace ClickIt.Core.Runtime
 
                 if (rendering.DeferredDrawQueue != null)
                 {
+                    rendering.DeferredDrawQueue.PriceOcclusion = services.PricingRuntime?.PriceOcclusion;
                     OverlayRenderContext overlayContext = new(
                         effectiveSettings,
                         gameController,

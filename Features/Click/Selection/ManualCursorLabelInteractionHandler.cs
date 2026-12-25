@@ -43,8 +43,8 @@ namespace ClickIt.Features.Click.Selection
                 return _dependencies.AltarAutomation?.TryClickManualCursorPreferredAltarOption(cursorAbsolute, windowTopLeft) == true;
             }
 
-            if (_dependencies.LabelInteraction.TryHandleHarvestUpgrade(hoveredLabel, mechanicId, windowTopLeft,
-                out bool readyToOpenUpgradedTree, out _, allowWhenHotkeyInactive: true)
+            if (_dependencies.LabelInteraction.TryHandleLabelUpgrade(hoveredLabel, mechanicId, windowTopLeft,
+                out bool readyToOpenUpgradedLabel, out _, allowWhenHotkeyInactive: true)
                 || _dependencies.LabelInteraction.TryCorruptEssence(hoveredLabel, mechanicId, windowTopLeft, allowWhenHotkeyInactive: true))
                 return true;
 
@@ -58,7 +58,7 @@ namespace ClickIt.Features.Click.Selection
             if (!resolved)
                 return false;
 
-            bool clicked = readyToOpenUpgradedTree
+            bool clicked = readyToOpenUpgradedLabel
                 ? _dependencies.LabelInteraction.PerformResolvedLabelInteraction(clickPos, hoveredLabel, mechanicId,
                     allowWhenHotkeyInactive: true, clientClickPosition: clickPos - windowTopLeft, allLabels: allLabels)
                 : _dependencies.LabelInteraction.PerformManualCursorInteraction(cursorAbsolute,

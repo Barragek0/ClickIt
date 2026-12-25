@@ -195,6 +195,23 @@ namespace ClickIt.Tests.Shared.Diagnostics
         }
 
         [TestMethod]
+        public void PriceOverlaySidePanelsHideOnlyIntersectingPriceSegments()
+        {
+            RectangleF left = new(0, 0, 300, 800);
+            RectangleF right = new(700, 0, 300, 800);
+            var panels = new PriceOverlayOcclusion(false, left, right);
+
+            panels.Covers(new RectangleF(290, 100, 22, 14)).Should().BeTrue();
+            panels.Covers(new RectangleF(680, 100, 22, 14)).Should().BeTrue();
+            panels.Covers(new RectangleF(320, 100, 50, 14)).Should().BeFalse();
+            RectangleF label = new(310, 100, 40, 14);
+            panels.Covers(DeferredDrawQueue.GetRightAlignedTextBox(label, new NumericsVector2(60, 14))).Should().BeTrue();
+            panels.Covers(new RectangleF(301, 100, 50, 14), padding: 2).Should().BeTrue();
+            (panels with { RightPanel = default }).Covers(new RectangleF(700, 100, 22, 14)).Should().BeFalse();
+            (panels with { HideAll = true }).Covers(new RectangleF(320, 100, 50, 14)).Should().BeTrue();
+        }
+
+        [TestMethod]
         public void DeferredDrawQueue_EnqueueText_IgnoresEmptyText()
         {
             var queue = new DeferredDrawQueue();

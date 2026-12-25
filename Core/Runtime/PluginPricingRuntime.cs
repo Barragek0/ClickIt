@@ -9,9 +9,12 @@ internal sealed class PluginPricingRuntime : IDisposable
     private GameController? _controller;
     private int _areaRevision = -1;
     private long _nextRead;
+    private long _nextPriceWindowRead;
+    private PriceOverlayOcclusion? _priceOcclusion;
     private string? _league;
 
     public PricingCache Cache { get; } = new(TimeProvider.System);
+    internal PriceOverlayOcclusion? PriceOcclusion => Volatile.Read(ref _priceOcclusion);
     public PricingReadContext CaptureStatus() => _worker.CaptureStatus();
 
     public PluginPricingRuntime(string configDirectory)
@@ -55,6 +58,7 @@ internal sealed class PluginPricingRuntime : IDisposable
     {
         if (settings == null || controller == null)
         {
+            Volatile.Write(ref _priceOcclusion, null);
             _controller = null;
             _league = null;
             _worker.SetMarket(null);
@@ -66,6 +70,7 @@ internal sealed class PluginPricingRuntime : IDisposable
             _controller = controller;
             _areaRevision = areaRevision;
             _nextRead = 0;
+            _nextPriceWindowRead = 0;
             _league = null;
         }
         if (now >= _nextRead)
@@ -74,6 +79,19 @@ internal sealed class PluginPricingRuntime : IDisposable
             _league = PricingLeagueReader.TryRead(controller, out string league) ? league : null;
         }
         PricingPreferences preferences = settings.Pricing ?? new();
+        if (settings.Enable.Value && (preferences.Pickup.ShowPriceOverlay || HostGame.IsPoE2 && preferences.ExpeditionShowPriceOverlay))
+        {
+            if (now >= _nextPriceWindowRead)
+            {
+                _nextPriceWindowRead = now + 50;
+                Volatile.Write(ref _priceOcclusion, PriceOverlayOcclusion.Capture(controller));
+            }
+        }
+        else if (_nextPriceWindowRead != 0)
+        {
+            _nextPriceWindowRead = 0;
+            Volatile.Write(ref _priceOcclusion, null);
+        }
         PricingHost host = HostGame.IsPoE2 ? PricingHost.PoE2 : PricingHost.PoE1;
         PricingMarket? market = _league == null ? null : new PricingMarket(host, preferences.GetProvider(host), _league);
         _worker.SetMarket(market);

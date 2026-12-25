@@ -339,6 +339,8 @@ namespace ClickIt.Features.Click
         internal string? GetEssenceCurrencyWarning()
             => LabelInteraction.GetVaalOrbWarning();
 
+        internal string? GetStrongboxCurrencyWarning() => LabelInteraction.GetStrongboxCurrencyWarning();
+
         internal void RefreshUltimatumPreview()
             => UltimatumAutomation?.RefreshUltimatumPreview();
 

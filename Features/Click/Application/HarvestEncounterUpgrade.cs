@@ -347,7 +347,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
     /// The player's grid position, or null when it cannot be read. Null is treated as "not still" by
     /// <see cref="IsPlayerStillAt"/>, so an unreadable boundary never grants a click.
     /// </summary>
-    private static NumericsVector2? ReadPlayerGridPos(GameController? gameController)
+    internal static NumericsVector2? ReadPlayerGridPos(GameController? gameController)
     {
         try
         {

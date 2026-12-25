@@ -12,6 +12,7 @@ namespace ClickIt.UI.Settings
         internal string ItemTypeSearchFilter = string.Empty;
         internal string EssenceSearchFilter = string.Empty;
         internal string StrongboxSearchFilter = string.Empty;
+        internal string ExpandedStrongboxTypeId = string.Empty;
         internal PricingTableSort PricingSort;
         internal bool PricingSortDescending;
         internal PricingMarket? PricingTableMarket;

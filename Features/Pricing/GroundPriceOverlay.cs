@@ -75,9 +75,10 @@ internal sealed class GroundPriceOverlay : IOverlay
             return;
 
         // Quote discovery is throttled. Read only the cached labels' geometry at draw cadence.
+        bool hideItemPrices = ctx.DrawQueue.PriceOcclusion?.HideAll == true;
         foreach (PricedLabel entry in frame.Prices)
         {
-            if (GetVisibleElement(entry.Label) is not { } element || element.Address != entry.ElementAddress
+            if (hideItemPrices && entry.Essences == null || GetVisibleElement(entry.Label) is not { } element || element.Address != entry.ElementAddress
                 || !LabelGeometry.TryGetElementRectOnScreen(element, ctx.WindowArea, out RectangleF rect))
                 continue;
 
@@ -177,7 +178,7 @@ internal sealed class GroundPriceOverlay : IOverlay
     }
 
     private static void DrawPrice(DeferredDrawQueue queue, PriceText price, RectangleF label)
-        => queue.EnqueueRightAlignedTextBox(price.Text, label, price.Color, textScale: 2f);
+        => queue.EnqueueRightAlignedTextBox(price.Text, label, price.Color, textScale: 2f, clipAgainstPriceWindows: true);
 
     private static PriceText CreatePrice(PricingPreferences preferences, PriceRates rates, decimal? value,
         bool essence, bool total = false)

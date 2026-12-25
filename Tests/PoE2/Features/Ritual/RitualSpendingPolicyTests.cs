@@ -702,6 +702,56 @@ public class RitualSpendingPolicyTests
         RitualSpendingPolicy.ChoosePurchase([cheap, other], 1m, 1050).Should().Be(new RitualSpendingPolicy.Decision(RitualSpendingPolicy.Action.Buy, 2));
     }
 
+    [TestMethod]
+    public void ReturningOmenFromReportedPageIsBoughtInsteadOfDeferred()
+    {
+        RitualSpendingPolicy.JoinedOffer[] offers =
+        [
+            new(new(208, 2.3m, 208), new(208, 1823, false, RitualServerDataItemState.DeferredBefore, 11455)),
+            new(new(209, 10.46m, 209), new(209, 768, false, RitualServerDataItemState.DeferredBefore, 19488)),
+            new(new(210, 0.03153m, 210), new(210, 4797, false, RitualServerDataItemState.DeferredBefore, 5104))
+        ];
+        const decimal threshold = 0.03113m;
+
+        RitualSpendingPolicy.ChoosePurchase(offers, threshold, 1010, purchaseLimit: 3000).Id.Should().Be(209);
+        RitualSpendingPolicy.ChoosePurchase(offers, threshold, 767, purchaseLimit: 3000).Kind.Should().Be(RitualSpendingPolicy.Action.Wait);
+        RitualSpendingPolicy.ChoosePurchase(offers, threshold, 1010, purchaseLimit: 500).Kind.Should().Be(RitualSpendingPolicy.Action.Wait);
+        RitualSpendingPolicy.PlanDeferrals(offers, threshold, deferrableOnly: true).Should().Equal(208, 210);
+        RitualSpendingPolicy.CanReroll([offers[1]], threshold, 1010, true, 500).Should().BeFalse();
+    }
+
+    [DataTestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void UnchangedSelectionRecoversFromFreshAndStaleTooCheapMessages(bool stale)
+    {
+        const string rejection = "Deferring Failed: Item is too cheap to defer again";
+        RitualSpendingPolicy.JoinedOffer[] offers =
+        [
+            new(new(209, 10.46m, 209), new(209, 768, false, RitualServerDataItemState.DeferredBefore)),
+            new(new(210, 2.3m, 210), new(210, 1823, false, RitualServerDataItemState.Available))
+        ];
+        var state = new RitualSpendingPolicy.Observation(1, 10, true, true, false, null, 0, [], [], [209, 210],
+            ServerBalance: 1010, PendingBaseBalance: 1010, Status: stale ? rejection : null);
+        var session = RitualSpendingPolicy.DeferralSession.Create(state, offers, 1m, purchaseLimit: 3000)!;
+        session.Sent(new(RitualSpendingPolicy.DeferralStep.Select, 209), state, offers, 1).Should().BeTrue();
+
+        state = state with { Status = rejection };
+        if (stale)
+        {
+            session.Next(state, offers, true, 2).Step.Should().Be(RitualSpendingPolicy.DeferralStep.Wait);
+            session.LastRejectedDeferral.Should().BeNull();
+        }
+        long acknowledgedAt = stale ? 2001 : 2;
+        session.Sent(new(RitualSpendingPolicy.DeferralStep.Cancel), state, offers, acknowledgedAt).Should().BeTrue();
+        session.LastRejectedDeferral.Should().Be(209);
+
+        offers[0] = offers[0] with { Item = offers[0].Item with { DeferralRejected = true } };
+        state = state with { Deferring = false, Balance = 1010, PendingCost = null };
+        session.Next(state, offers, true, acknowledgedAt + 1).Step.Should().Be(RitualSpendingPolicy.DeferralStep.Complete);
+        RitualSpendingPolicy.ChoosePurchase(offers, 1m, state.Balance, purchaseLimit: 3000).Id.Should().Be(209);
+    }
+
     [DataTestMethod]
     [TestCategory("Regression")]
     [DataRow(1415, 2)]

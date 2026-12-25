@@ -195,12 +195,12 @@ namespace ClickIt.Features.Click.Application
                 return false;
             }
 
-            if (_dependencies.LabelInteraction.TryHandleHarvestUpgrade(stickyLabel, mechanicId, windowTopLeft, out _, out bool harvestNeedsApproach))
+            if (_dependencies.LabelInteraction.TryHandleLabelUpgrade(stickyLabel, mechanicId, windowTopLeft, out _, out bool upgradeNeedsApproach))
             {
-                if (harvestNeedsApproach)
+                if (upgradeNeedsApproach)
                     ClearStickyOffscreenTarget();
-                needsApproach = harvestNeedsApproach;
-                return !harvestNeedsApproach;
+                needsApproach = upgradeNeedsApproach;
+                return !upgradeNeedsApproach;
             }
 
             if (_dependencies.HandleSpecialLabel?.Invoke(stickyLabel, mechanicId, windowTopLeft) == true)

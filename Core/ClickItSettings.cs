@@ -751,6 +751,17 @@ namespace ClickIt
         [SettingsBackendOnly]
         public HashSet<string> StrongboxDontClickIds { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        [SettingsBackendOnly]
+        public Dictionary<string, StrongboxCurrency> StrongboxCurrencyPermissions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+        internal StrongboxCurrency GetStrongboxCurrencies(string typeId)
+        {
+            lock (StrongboxFilterSync)
+                return StrongboxCurrencyPermissions?.GetValueOrDefault(typeId, StrongboxRolling.DefaultCurrencies(typeId))
+                    ?? StrongboxRolling.DefaultCurrencies(typeId);
+        }
+
         [Menu("Settings", 1, 121)]
         [JsonIgnore]
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]

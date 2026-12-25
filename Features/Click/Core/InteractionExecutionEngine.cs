@@ -581,20 +581,20 @@ namespace ClickIt.Features.Click.Core
             if (nextLabelItem != null && candidates.NextLabelMechanicId is { } mechanicId)
                 _dependencies.Selection.LabelInteractionPort.ObserveTraversalLabel(nextLabel, nextLabelItem, mechanicId);
 
-            bool harvestHandled;
-            bool harvestNeedsApproach;
+            bool upgradeHandled;
+            bool upgradeNeedsApproach;
             bool specialHandled = false;
             using (Measure(PerformanceMonitor.ClickSpecialLabelStageIndex))
             {
-                harvestHandled = _dependencies.Selection.LabelInteraction.TryHandleHarvestUpgrade(nextLabel, candidates.NextLabelMechanicId, context.WindowTopLeft, out _, out harvestNeedsApproach);
-                if (!harvestHandled)
+                upgradeHandled = _dependencies.Selection.LabelInteraction.TryHandleLabelUpgrade(nextLabel, candidates.NextLabelMechanicId, context.WindowTopLeft, out _, out upgradeNeedsApproach);
+                if (!upgradeHandled)
                     specialHandled = _dependencies.Selection.SpecialLabelInteraction.TryHandle(nextLabel, candidates.NextLabelMechanicId, context.WindowTopLeft);
             }
-            if (harvestHandled)
+            if (upgradeHandled)
             {
-                if (harvestNeedsApproach && nextLabelItem != null)
+                if (upgradeNeedsApproach && nextLabelItem != null)
                 {
-                    _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("WalkTowardHarvestCraft", "Harvest crafting controls are blocked; pathfinding toward tree", candidates.NextLabelMechanicId);
+                    _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("WalkTowardCraftingTarget", "Currency controls are blocked. Approaching the target.", candidates.NextLabelMechanicId);
                     WalkTowardEntity(nextLabelItem, candidates.NextLabelMechanicId);
                 }
                 return StopExecution();
