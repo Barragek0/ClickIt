@@ -29,7 +29,8 @@ public class ExpeditionValuableRoutePlannerTests
         var plan = ExpeditionPriceOverlay.PlanValuableRemnants(site, CancellationToken.None);
         plan.Should().NotBeNull();
         plan!.Covered.Should().ContainSingle().Which.Should().Be(6);
-        site.IsOutsidePlacementExclusions(plan.Placements.Should().ContainSingle().Which).Should().BeTrue();
+        var placement = plan.Placements.Should().ContainSingle().Which;
+        site.IsOutsidePlacementExclusions(placement).Should().BeTrue();
 
         var blocked = site with { PlacementVolumes = [new SystemDrawingRectangle(0, 0, 200, 200)] };
         ExpeditionPriceOverlay.PlanValuableRemnants(blocked, CancellationToken.None)!.Placements.Should().BeEmpty();
@@ -44,6 +45,19 @@ public class ExpeditionValuableRoutePlannerTests
         nearPlan.Covered.Should().Equal(6L);
         nearby.IsOutsidePlacementExclusions(nearPlan.Placements.Should().ContainSingle().Which).Should().BeTrue();
         nearby.IsOutsidePlacementExclusions(remnant.Grid).Should().BeFalse();
+
+        ExpeditionRemnantAutomationPolicy.IsCoveredValuable(site, remnant).Should().BeFalse();
+        var placed = site with { Site = detonator with { Placed = [placement], Remaining = 0 } };
+        ExpeditionRouteOverlay.ConfirmedPrefix(detonator.Placed, plan.Placements, placed.Site.Placed).Should().Be(1);
+        ExpeditionRemnantAutomationPolicy.IsCoveredValuable(placed, remnant).Should().BeTrue();
+
+        var checkedFrame = frame with { At = 1000, Observer = placement, RetainedReseed = 1, Remnants = [remnant with { HasSelection = true }] };
+        var scouting = new ExpeditionBlastScouting();
+        scouting.Observe(placed, checkedFrame);
+        scouting.Complete(placed, checkedFrame).Should().BeFalse();
+        scouting.Observe(placed, checkedFrame with { At = 1100 });
+        scouting.Complete(placed, checkedFrame).Should().BeTrue();
+        ExpeditionRemnantAutomationPolicy.IsCoveredValuable(placed, checkedFrame.Remnants[0]).Should().BeFalse();
     }
 
     [DataTestMethod]
@@ -242,5 +256,9 @@ public class ExpeditionValuableRoutePlannerTests
             static _ => true, static (_, _) => true).Should().BeNull();
         ExpeditionValuableRoutePlanner.Find(new(10, 10), [], targets, 1m, 15f, 100f, 2,
             static _ => true, static (_, _) => true, new CancellationToken(true)).Should().BeNull();
+        ExpeditionValuableRoutePlanner.Find(new(10, 10), [], [targets[0], targets[0] with { Position = new(60, 20) }], 1m, 15f, 100f, 2,
+            static _ => true, static (_, _) => true).Should().BeNull();
+        ExpeditionValuableRoutePlanner.Find(new(10, 10), [], targets, 1m, float.MaxValue, 100f, 2,
+            static _ => true, static (_, _) => true).Should().BeNull();
     }
 }

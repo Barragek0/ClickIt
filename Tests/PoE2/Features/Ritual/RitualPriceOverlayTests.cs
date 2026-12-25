@@ -6,6 +6,63 @@ using global::ClickIt.Features.Pricing.Providers;
 [TestClass]
 public class RitualPriceOverlayTests
 {
+    [DataTestMethod]
+    [TestCategory("Settings")]
+    [DataRow(false, false, false, false, false, false)]
+    [DataRow(true, false, false, false, false, true)]
+    [DataRow(false, true, false, false, false, true)]
+    [DataRow(false, false, true, false, false, true)]
+    [DataRow(false, false, false, true, true, true)]
+    [DataRow(false, false, false, false, true, false)]
+    public void PricingRefreshStaysEnabledForAnyRitualConsumer(bool prices, bool buy, bool offerAll, bool close, bool earnings, bool expected)
+    {
+        var settings = new ClickItSettings();
+        settings.Pricing = settings.Pricing with
+        {
+            RitualShowPriceOverlay = prices,
+            RitualDeferAndBuy = settings.Pricing.RitualDeferAndBuy with { Enabled = buy },
+            RitualDeferAllTributeToKing = offerAll,
+            RitualCloseFavoursAfterProcessing = close,
+            RitualShowCurrencyMade = earnings
+        };
+        var overlay = new RitualPriceOverlay();
+        overlay.IsEnabled(settings).Should().Be(expected);
+        var queue = new DeferredDrawQueue();
+        overlay.Refresh(new(null, null, default, settings));
+        overlay.Current(settings).Should().BeNull();
+        overlay.Draw(new(settings, null, null, default, null, queue));
+        queue.GetPendingCount().Should().Be(0);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void DeferredReviewWarningIsScopedToTheExactOfferVersion()
+    {
+        RitualPriceOverlay.Offer warned = new(null!, 1, 101, 10, 45m, "45 d", default, Pause: RitualSpendingPolicy.Review.HighValue);
+        RitualPriceOverlay.Frame frame = new(1, 0, 2, new(), default, null!, 1, [warned], true, 45m, 45m);
+        frame.NeedsReview(warned).Should().BeTrue();
+        frame.NeedsReview(warned with { Pause = RitualSpendingPolicy.Review.None }).Should().BeFalse();
+        var deferred = frame with { DeferredReviews = [10] };
+        deferred.NeedsReview(warned).Should().BeFalse();
+        deferred.NeedsReview(warned with { Version = 11 }).Should().BeTrue();
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void RitualFillsMissingCurrencyRatesInProviderOrder()
+    {
+        var primary = new PricingSnapshot(new(PricingHost.PoE2, PricingProvider.PoeNinja, "Test"), DateTimeOffset.UtcNow,
+            new PriceRates(null, 20m), System.Collections.Frozen.FrozenDictionary<MarketItemKey, decimal>.Empty, []);
+        var first = primary with { Market = primary.Market with { Provider = PricingProvider.Poe2Scout }, Rates = new PriceRates(250m, 25m) };
+        var second = primary with { Market = primary.Market with { Provider = PricingProvider.PoeWatch }, Rates = new PriceRates(260m, 26m) };
+        var sources = new RitualPriceOverlay.Sources(primary, first, second);
+
+        sources.Rates.Should().Be(new PriceRates(250m, 20m));
+        (sources with { First = null }).Rates.Should().Be(new PriceRates(260m, 20m));
+        (sources with { Primary = null }).Rates.Should().Be(first.Rates);
+        default(RitualPriceOverlay.Sources).Rates.Should().Be(default(PriceRates));
+    }
+
     [TestMethod]
     [TestCategory("Regression")]
     public void CurrencySummaryFormatsExaltedAndDivineTotals()

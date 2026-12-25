@@ -21,7 +21,10 @@ public class ExpeditionWireRouterTests
         path[0].Should().Be(start);
         path[^1].Should().Be(end);
         path.Length.Should().BeGreaterThan(2);
-        Enumerable.Range(1, path.Length - 1).Sum(i => NumericsVector2.Distance(path[i - 1], path[i])).Should().BeGreaterThan(23f);
+        float wireLength = Enumerable.Range(1, path.Length - 1).Sum(i => NumericsVector2.Distance(path[i - 1], path[i]));
+        wireLength.Should().BeGreaterThan(23f);
+        router.CanReach(start, end, 23f).Should().BeFalse();
+        router.CanReach(start, end, wireLength).Should().BeTrue();
     }
 
     [TestMethod]
@@ -32,6 +35,7 @@ public class ExpeditionWireRouterTests
         var blocked = ExpeditionPriceOverlay.WireGrid.Create(3, 2, 0, 0, [255, 0, 2, 1, 8, 8])!;
         var router = new ExpeditionWireRouter(blocked, ExpeditionWireRouter.Terrain.Create(terrain)!);
         router.TryRoute(new(0, 0), new(23, 0), out _).Should().BeFalse();
+        router.CanReach(new(0, 0), new(23, 0), 100f).Should().BeFalse();
 
         var open = ExpeditionPriceOverlay.WireGrid.Create(3, 1, 0, 0, [255, 255, 255])!;
         var clear = new ExpeditionWireRouter(open, ExpeditionWireRouter.Terrain.Create(terrain)!);

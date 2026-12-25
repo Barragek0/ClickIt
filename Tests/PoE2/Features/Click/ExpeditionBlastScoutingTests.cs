@@ -48,6 +48,34 @@ public class ExpeditionBlastScoutingTests
         scouting.Complete(site, frame with { AllTrackedRead = false }).Should().BeFalse();
     }
 
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void IncompleteReadsAndUndonePlacementsRequireFreshBlastObservations()
+    {
+        var preferences = new PricingPreferences();
+        var market = new PricingSnapshot(new(PricingHost.PoE2, PricingProvider.PoeNinja, "Test"), DateTimeOffset.UtcNow,
+            new PriceRates(20m, 100m), System.Collections.Frozen.FrozenDictionary<MarketItemKey, decimal>.Empty, []);
+        var remnant = new ExpeditionPriceOverlay.SiteRemnant(null!, 5, 6, new(120, 100), default,
+            new("reward", "Test", 1, 0.02m), true, true, "", Color.Green);
+        var frame = new ExpeditionPriceOverlay.SiteFrame(1, 1000, preferences, market, true, [remnant], new(100, 100), 1);
+        var detonator = new ExpeditionPriceOverlay.Detonator(7, new(50, 100), 4, [new(100, 100)]);
+        var site = new ExpeditionPriceOverlay.RouteSite(frame, detonator, null!, null!, 8, new(30, 90), [detonator.Grid]);
+        var scouting = new ExpeditionBlastScouting();
+
+        scouting.Observe(site, frame);
+        scouting.Observe(site, frame with { At = 1100, AllTrackedRead = false });
+        scouting.Observe(site, frame with { At = 1200 });
+        scouting.Complete(site, frame).Should().BeFalse();
+
+        var undone = site with { Site = detonator with { Remaining = 5, Placed = [] } };
+        scouting.Observe(undone, frame with { At = 1300 });
+        scouting.Observe(site, frame with { At = 1400 });
+        scouting.Complete(site, frame).Should().BeFalse();
+        scouting.NextUnchecked(site).Should().Be(detonator.Placed[0]);
+        scouting.Observe(site, frame with { At = 1500 });
+        scouting.Complete(site, frame).Should().BeTrue();
+    }
+
     [DataTestMethod]
     [DataRow("same site", true)]
     [DataRow("different area", false)]

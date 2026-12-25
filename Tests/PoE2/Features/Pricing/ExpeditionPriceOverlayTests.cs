@@ -59,6 +59,9 @@ public class ExpeditionPriceOverlayTests
         prices.ConfirmDetonatedSite(site, activated: true).Should().BeTrue();
         prices.IsDetonatedSite(area, detonator.Grid).Should().BeTrue();
         prices.IsDetonatedSite(area, new(200, 100)).Should().BeFalse();
+        prices.ConfirmDetonatedSite(site, activated: true).Should().BeTrue();
+        prices.DetonatedSitePositions(area).Should().Equal(detonator.Grid);
+        prices.DetonatedSitePositions(area + 1).Should().BeEmpty();
     }
 
     [TestMethod]
@@ -147,6 +150,8 @@ public class ExpeditionPriceOverlayTests
         ExpeditionRouteOverlay.ConfirmedPrefix(before, planned, [.. before, new NumericsVector2(31, 30)]).Should().Be(-1);
         ExpeditionRouteOverlay.ConfirmedPrefix(before, planned, [.. before, new NumericsVector2(31, 30), planned[1]], i => i == 0).Should().Be(2);
         ExpeditionRouteOverlay.ConfirmedPrefix(before, planned, []).Should().Be(-1);
+        ExpeditionRouteOverlay.ConfirmedPrefix(before, planned, [new(11, 10), planned[0]], _ => true).Should().Be(-1);
+        ExpeditionRouteOverlay.ConfirmedPrefix(before, planned, [.. before, .. planned, new NumericsVector2(70, 70)]).Should().Be(-1);
     }
 
     [TestMethod]

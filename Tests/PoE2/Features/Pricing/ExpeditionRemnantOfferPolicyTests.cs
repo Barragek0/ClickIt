@@ -57,4 +57,32 @@ public class ExpeditionRemnantOfferPolicyTests
         best!.Value.RecipeId.Should().Be("low");
         ExpeditionRemnantOfferPolicy.TryBest(unpinned with { LockedRecipeId = "unknown" }, Recipes, Quote, out _).Should().BeFalse();
     }
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AnUnreadableRecipeCannotBePresentedAsASkillReward(bool locked)
+    {
+        var recipe = Recipes[0] with { Runes = null! };
+        var shape = new ExpeditionRemnantOfferPolicy.Shape(2, 0, "A", 80, "Standard", locked ? recipe.Id : null);
+        ExpeditionRemnantOfferPolicy.TryBest(shape, [recipe], Quote, out var best).Should().BeFalse();
+        best.Should().BeNull();
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ALeagueRewardAndInvalidRecipeRecordsDoNotDisplaceTheBestRealOffer()
+    {
+        var normal = Recipes[0];
+        var special = normal with { Id = "saga", RewardName = "Saga", RewardMetadata = "Metadata/Items/Expedition/Expedition2LogbookSpecial" };
+        var shape = new ExpeditionRemnantOfferPolicy.Shape(2, 0, "A", 80, "Standard", null);
+        static decimal? RewardPrice(string name, string? _, int count) => name == "Saga" ? 500m : count;
+        ExpeditionRemnantOfferPolicy.TryBest(shape, [normal, special], RewardPrice, out var best).Should().BeTrue();
+        best!.Value.RecipeId.Should().Be(normal.Id);
+        ExpeditionRemnantOfferPolicy.TryBest(shape with { League = "Aldur" }, [normal, special], RewardPrice, out best).Should().BeTrue();
+        best!.Value.RecipeId.Should().Be(special.Id);
+        ExpeditionRemnantOfferPolicy.TryBest(shape, [normal with { Id = " " }], RewardPrice, out best).Should().BeFalse();
+        best.Should().BeNull();
+    }
 }

@@ -277,6 +277,91 @@ public class RitualSpendingPolicyTests
         RitualSpendingPolicy.CanReroll([offers[0]], threshold, 6227, true, 500).Should().BeTrue();
     }
 
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(2000)]
+    [DataRow(3500)]
+    public void ReappearingFavourIsDeferredUntilItsTributeCostReachesTheConfiguredLimit(int configuredLimit)
+    {
+        const decimal threshold = 0.03202m;
+        const int rerollCost = 500;
+        const int fee = 44;
+        var preferences = (new PricingPreferences { RitualPurchaseLimit = configuredLimit }).Normalize();
+        int[] prices = [7308, configuredLimit + 1, configuredLimit];
+        var stock = new[] { Favour(0) };
+        var state = new RitualSpendingPolicy.Observation(1, 0, true, false, false, 7697, null, [], [], [1],
+            ServerBalance: 7697, DisplayedBalance: 7697);
+        long now = 1000;
+
+        for (int page = 0; page < prices.Length - 1; page++)
+        {
+            int version = stock[0].Server.Version;
+            int balance = state.Balance!.Value;
+            RitualSpendingPolicy.ChoosePurchase(stock, threshold, balance, purchaseLimit: Limit())
+                .Kind.Should().Be(RitualSpendingPolicy.Action.Wait);
+            var session = RitualSpendingPolicy.DeferralSession.Create(state, stock, threshold, previewPurchases: true, purchaseLimit: Limit())!;
+
+            Send(RitualSpendingPolicy.DeferralStep.Enter);
+            state = state with { Deferring = true, Balance = null, PendingCost = 0 };
+            Send(RitualSpendingPolicy.DeferralStep.Select, version);
+            state = state with { Selection = [version], PendingCost = fee };
+            Send(RitualSpendingPolicy.DeferralStep.Confirm);
+            session.AwaitingConfirmation.Should().BeTrue();
+            session.IsComplete.Should().BeFalse();
+            balance -= fee;
+            state = state with { Deferring = false, Balance = balance, ServerBalance = balance, DisplayedBalance = balance,
+                PendingCost = null, Selection = [], Available = [], Protected = [version] };
+            stock[0] = stock[0] with { Server = stock[0].Server with { State = RitualServerDataItemState.Deferred, Price = 65535 } };
+            session.Next(state, stock, true, now++).Step.Should().Be(RitualSpendingPolicy.DeferralStep.Complete);
+            session.AwaitingConfirmation.Should().BeFalse();
+            session.IsComplete.Should().BeTrue();
+            RitualSpendingPolicy.CanReroll(stock, threshold, balance, true, rerollCost).Should().BeTrue();
+
+            var reroll = new RitualSpendingPolicy.Transaction(RitualSpendingPolicy.TransactionKind.Reroll, state.Window,
+                page, balance, rerollCost, 0, [], now + 2000);
+            stock = [Favour(page + 1)];
+            RitualSpendingPolicy.ReplacedRerollOffers(new HashSet<int> { version }, stock).Should().BeTrue();
+            balance -= rerollCost;
+            state = state with { Page = page + 1, Balance = balance, ServerBalance = balance, DisplayedBalance = balance,
+                Available = [stock[0].Server.Version], Protected = [] };
+            RitualSpendingPolicy.Observe(reroll, state, now++).Should().Be(RitualSpendingPolicy.Acknowledgement.Confirmed);
+
+            void Send(RitualSpendingPolicy.DeferralStep step, int target = 0)
+            {
+                var command = session.Next(state, stock, true, now);
+                command.Should().Be(new RitualSpendingPolicy.DeferralCommand(step, target));
+                session.Sent(command, state, stock, now++).Should().BeTrue();
+            }
+        }
+
+        RitualSpendingPolicy.CanReroll(stock, threshold, state.Balance!.Value, true, rerollCost).Should().BeFalse();
+        var decision = RitualSpendingPolicy.ChoosePurchase(stock, threshold, state.Balance, purchaseLimit: Limit());
+        decision.Should().Be(new RitualSpendingPolicy.Decision(RitualSpendingPolicy.Action.Buy, stock[0].Server.Version));
+        var purchase = new RitualSpendingPolicy.Transaction(RitualSpendingPolicy.TransactionKind.Buy, state.Window, state.Page,
+            state.Balance.Value, configuredLimit, stock[0].Server.Version, [], now + 3000);
+        RitualSpendingPolicy.Observe(purchase, state, now).Should().Be(RitualSpendingPolicy.Acknowledgement.Pending);
+        RitualSpendingPolicy.Observe(purchase, state with { Available = [], DeliveryVerified = true, ServerBalance = state.Balance - configuredLimit }, now)
+            .Should().Be(RitualSpendingPolicy.Acknowledgement.Confirmed);
+
+        int Limit() => RitualSpendingPolicy.PurchaseLimit(preferences.RitualPurchaseLimit, true, 4 - state.Page, rerollCost, state.Balance!.Value)!.Value;
+        RitualSpendingPolicy.JoinedOffer Favour(int page) => new(new(page + 1, 0.5264m, 102 + page),
+            new(page + 1, prices[page], false, page == 0 ? RitualServerDataItemState.Available : RitualServerDataItemState.DeferredBefore));
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void CancelDeferralAcceptsVerifiedServerBalanceDuringLabelAnimation()
+    {
+        var cancel = new RitualSpendingPolicy.Transaction(RitualSpendingPolicy.TransactionKind.CancelDefer,
+            1, 2, 80, 0, 0, [], 2000);
+        var state = new RitualSpendingPolicy.Observation(1, 2, true, false, false, 80, null, [], [], [12], ServerBalance: 79);
+        RitualSpendingPolicy.Observe(cancel, state, 1000).Should().Be(RitualSpendingPolicy.Acknowledgement.Pending);
+        RitualSpendingPolicy.Observe(cancel, state with { ServerBalance = 80, Balance = null }, 1000)
+            .Should().Be(RitualSpendingPolicy.Acknowledgement.Confirmed);
+        RitualSpendingPolicy.Observe(cancel, state with { ServerBalance = null }, 1000)
+            .Should().Be(RitualSpendingPolicy.Acknowledgement.Confirmed);
+    }
+
     [TestMethod]
     [TestCategory("Scenario")]
     public void RerollProtectsEveryValuableOrUnresolvedOffer()
