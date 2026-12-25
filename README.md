@@ -77,7 +77,7 @@ Tests run through a memory guard, which defaults to 2048 MB and can be configure
 
 ### Expedition offsets
 
-The **Sync Expedition offsets** workflow is scheduled every 10 minutes. It reads the constants from one resolved commit on AutoExpedition's public `main` branch and pushes a changed offsets file to the default branch after the guarded PoE2 build and test pass. Only the publication job has repository write permission. An incompatible layout stops the run before publication. Run `Tests/scripts/sync-expedition-offsets.ps1` to check locally, or pass `-SourcePath` with an AutoExpedition `Offsets.cs` checkout to work offline.
+Expedition offsets are provided by AutoExpedition and automatically synced from that repo every 10 minutes. It resolves AutoExpedition's public `main` branch with Git and reads the constants from that exact commit. If the generated offsets differ, the workflow pushes the changed offsets file to the default branch after the guarded PoE2 build and test pass. An incompatible layout stops the run before publication.
 
 ### Contributing
 

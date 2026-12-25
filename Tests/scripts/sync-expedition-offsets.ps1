@@ -11,9 +11,18 @@ if ($SourcePath) {
     $source = Get-Content -LiteralPath $SourcePath -Raw
 } else {
     $repo = 'bnc-anonymous/AutoExpedition'
+    $PSNativeCommandUseErrorActionPreference = $false
+    $ref = git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=30 ls-remote --exit-code "https://github.com/$repo.git" refs/heads/main 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        if ("$ref" -notmatch 'requested URL returned error: (50[234])\b') {
+            throw "Could not resolve AutoExpedition main (git exit $LASTEXITCODE)."
+        }
+        Write-Warning "Skipping Expedition offset sync because GitHub returned HTTP $($Matches[1])."
+        return
+    }
+    if ([string]$ref -cnotmatch '\A([a-f0-9]{40})\trefs/heads/main\z') { throw 'AutoExpedition returned an invalid main ref.' }
+    $revision = $Matches[1]
     try {
-        $revision = (Invoke-RestMethod "https://api.github.com/repos/$repo/commits/main" -TimeoutSec 30).sha
-        if ($revision -cnotmatch '^[a-f0-9]{40}$') { throw 'AutoExpedition returned an invalid commit SHA.' }
         $source = (Invoke-WebRequest "https://raw.githubusercontent.com/$repo/$revision/Offsets.cs" -UseBasicParsing -TimeoutSec 30).Content
     } catch {
         $response = $_.Exception.PSObject.Properties['Response']
