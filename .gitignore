@@ -151,6 +151,7 @@ Scripts/*
 .github/workflows/*
 !.github/workflows/ci.yml
 !.github/workflows/release.yml
+!.github/workflows/sync-expedition-offsets.yml
 
 # Keep local host libraries out of version control.
 !ThirdParty/

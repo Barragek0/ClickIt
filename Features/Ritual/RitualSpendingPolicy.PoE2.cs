@@ -43,7 +43,7 @@ internal static class RitualSpendingPolicy
     }
 
     internal static bool RerollUnavailable(bool enabled, int? remaining, int? cost, int tribute)
-        => !enabled || remaining == 0 || cost > tribute;
+        => !enabled || remaining == 0 || remaining > 0 && cost > tribute;
 
     internal static bool CanReroll(JoinedOffer[]? offers, decimal? threshold, int tribute, bool enabled, int? cost, bool verifiedEmpty = false)
     {

@@ -3,11 +3,8 @@ namespace ClickIt.Features.Pricing;
 internal static class ExpeditionPlacementVolumes
 {
     // AutoExpedition's 1.0 Volumes.cs and Offsets.cs document this tile and component layout.
-    private const int TileSize = 23, TileBytes = 0x38, EntryBytes = 16;
-    private const long LowestPointer = 0x10000;
-    // AutoExpedition bce84ad verified the volume descriptor after the 2026-12-23 patch.
-    private const long VolumeDescriptorRva = 0x3A9D1AC;
-    private const ushort NoPlacementTag = 0x970C;
+    private const int TileSize = 23, TableEntryBytes = 16;
+    private const int LowestPointer = ExpeditionOffsets.Lowest;
 
     internal static int? ReadDetonatorQuarterTurns(Vector2 grid)
     {
@@ -53,16 +50,16 @@ internal static class ExpeditionPlacementVolumes
                 long first = BitConverter.ToInt64(bounds), last = BitConverter.ToInt64(bounds, 8);
                 if (first == last)
                     return [];
-                if (first <= LowestPointer || last < first || last - first > maximumEntries * EntryBytes || (last - first) % EntryBytes != 0)
+                if (first <= LowestPointer || last < first || last - first > maximumEntries * TableEntryBytes || (last - first) % TableEntryBytes != 0)
                     throw new InvalidOperationException();
                 return ReadBytes(first, (int)(last - first));
             }
 
-            long session = Pointer(Pointer(info + 0x48) + 0x2270);
+            long session = Pointer(Pointer(info + ExpeditionOffsets.ExpeditionOwner) + ExpeditionOffsets.OwnerSession);
             if (session <= LowestPointer || controller.Memory.AddressOfProcess <= LowestPointer)
                 return default;
             long module = controller.Memory.AddressOfProcess;
-            byte[] terrain = ReadBytes(session + 0x940 + 0x18, 24);
+            byte[] terrain = ReadBytes(session + ExpeditionOffsets.SessionTerrain + ExpeditionOffsets.NumTileIndexCols, 24);
             long width = BitConverter.ToInt64(terrain), height = BitConverter.ToInt64(terrain, 8);
             long tiles = BitConverter.ToInt64(terrain, 16);
             if (width is < 1 or > 4096 || height is < 1 or > 4096 || tiles <= LowestPointer)
@@ -76,38 +73,40 @@ internal static class ExpeditionPlacementVolumes
             HashSet<long> instances = [];
             Dictionary<long, int> slots = [];
             var zones = ImmutableArray.CreateBuilder<SystemDrawingRectangle>();
+            const int tileBytes = ExpeditionOffsets.TileBytes, objectBytes = ExpeditionOffsets.ObjectEntryBytes;
             for (int y = top; y <= bottom; y++)
             {
-                byte[] row = ReadBytes(tiles + (y * width + left) * TileBytes, (right - left + 1) * TileBytes);
-                for (int offset = 0; offset < row.Length; offset += TileBytes)
+                byte[] row = ReadBytes(tiles + (y * width + left) * tileBytes, (right - left + 1) * tileBytes);
+                for (int offset = 0; offset < row.Length; offset += tileBytes)
                 {
-                    long first = BitConverter.ToInt64(row, offset + 0x10), last = BitConverter.ToInt64(row, offset + 0x18);
+                    long first = BitConverter.ToInt64(row, offset + ExpeditionOffsets.TileObjectsFirst);
+                    long last = BitConverter.ToInt64(row, offset + ExpeditionOffsets.TileObjectsLast);
                     if (first == last)
                         continue;
-                    if (first <= LowestPointer || last < first || last - first > 4096 * EntryBytes || (last - first) % EntryBytes != 0)
+                    if (first <= LowestPointer || last < first || last - first > 4096 * objectBytes || (last - first) % objectBytes != 0)
                         return default;
                     byte[] objects = ReadBytes(first, (int)(last - first));
-                    for (int entry = 0; entry < objects.Length; entry += EntryBytes)
+                    for (int entry = 0; entry < objects.Length; entry += objectBytes)
                     {
                         long wrapper = BitConverter.ToInt64(objects, entry);
-                        if (wrapper <= LowestPointer || (objects[entry + 8] & 0x7F) < 4)
+                        if (wrapper <= LowestPointer || (objects[entry + ExpeditionOffsets.ObjectEntryKind] & 0x7F) < 4)
                             continue;
-                        long instance = Pointer(wrapper + 8);
+                        long instance = Pointer(wrapper + ExpeditionOffsets.Inner);
                         if (instance <= LowestPointer || !instances.Add(instance))
                             continue;
 
-                        long type = Pointer(instance + 8);
+                        long type = Pointer(instance + ExpeditionOffsets.Inner);
                         if (type <= LowestPointer)
                             continue;
                         if (!slots.TryGetValue(type, out int slot))
                         {
-                            long registry = Pointer(type + 0x28);
+                            long registry = Pointer(type + ExpeditionOffsets.TypeRegistry);
                             slot = -1;
                             if (registry > LowestPointer)
                             {
-                                byte[] entries = Vector(registry + 0x28, 32);
-                                for (int i = 0; i < entries.Length; i += EntryBytes)
-                                    if (BitConverter.ToInt64(entries, i) - module == VolumeDescriptorRva)
+                                byte[] entries = Vector(registry + ExpeditionOffsets.TableAt, 32);
+                                for (int i = 0; i < entries.Length; i += TableEntryBytes)
+                                    if (BitConverter.ToInt64(entries, i) - module == ExpeditionOffsets.VolumeDescriptor)
                                     {
                                         slot = BitConverter.ToInt32(entries, i + 8);
                                         break;
@@ -117,19 +116,19 @@ internal static class ExpeditionPlacementVolumes
                         }
                         if (slot is < 0 or > 64)
                             continue;
-                        long parts = Pointer(instance + 0x10);
+                        long parts = Pointer(instance + ExpeditionOffsets.Components);
                         long part = parts > LowestPointer ? Pointer(parts + slot * sizeof(long)) : 0;
                         if (part <= LowestPointer)
                             continue;
-                        byte[] volume = ReadBytes(part + 0x40, 10);
-                        if (BitConverter.ToUInt16(volume, 8) != NoPlacementTag)
+                        byte[] volume = ReadBytes(part + ExpeditionOffsets.VolumeWide, 10);
+                        if (BitConverter.ToUInt16(volume, 8) != ExpeditionOffsets.NoPlacementTag)
                             continue;
                         int w = BitConverter.ToInt32(volume), h = BitConverter.ToInt32(volume, 4);
                         long owner = Pointer(part + 8);
-                        long position = owner > LowestPointer ? Pointer(owner + 0x98) : 0;
+                        long position = owner > LowestPointer ? Pointer(owner + ExpeditionOffsets.OwnerPlaced) : 0;
                         if (w is < 1 or > 4096 || h is < 1 or > 4096 || position <= LowestPointer)
                             return default;
-                        byte[] center = ReadBytes(position + 0x44C, 8);
+                        byte[] center = ReadBytes(position + ExpeditionOffsets.PlacedX, 8);
                         int x = BitConverter.ToInt32(center), cy = BitConverter.ToInt32(center, 4);
                         if (x < 0 || x >= width * TileSize || cy < 0 || cy >= height * TileSize)
                             return default;

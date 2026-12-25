@@ -367,19 +367,21 @@ public sealed partial class ClickAutomationPort
 
         _ritualSessionArea = area;
         Element? reroll = rerollEnabled ? window.RerollButton : null;
-        int? RemainingRerolls() => int.TryParse(reroll?.GetChildAtIndex(0)?.TextNoTags, out int count) ? count : null;
+        static int? RemainingRerolls(Element? control)
+            => control is { IsValid: true, IsVisible: true }
+                && int.TryParse(control.GetChildAtIndex(0)?.TextNoTags, out int count) && count >= 0 ? count : null;
         int? ReadCost()
         {
-            int? live = RitualSpendingPolicy.RerollCost(reroll?.Tooltip?.TextNoTags);
+            int? live = reroll?.Tooltip is { IsVisible: true } tooltip ? RitualSpendingPolicy.RerollCost(tooltip.TextNoTags) : null;
             if (live is int readPrice) _ritualRerollCost = (area, observation.Window, observation.Page, readPrice);
             return live;
         }
         int? KnownCost() => _ritualRerollCost is { } known && known.Area == area
             && known.Window == observation.Window && known.Page == observation.Page ? known.Cost : null;
-        if (KnownCost() == null && RemainingRerolls() is > 0 && reroll?.Tooltip is { IsVisible: true }) ReadCost();
-        bool RerollUnavailable() => reroll is { IsValid: true, IsActive: false } && KnownCost() == null
-            || RitualSpendingPolicy.RerollUnavailable(rerollEnabled, RemainingRerolls(), KnownCost(), balance);
-        bool finished = RerollUnavailable();
+        int? remaining = RemainingRerolls(reroll);
+        if (remaining > 0) ReadCost();
+        bool RerollUnavailable(int? count) => RitualSpendingPolicy.RerollUnavailable(rerollEnabled, count, KnownCost(), balance);
+        bool finished = RerollUnavailable(remaining);
         bool IsOfferingStateReadable(RitualWindow current)
             => !offerEnabled || balance == 0 || current.PrimaryActionButton is { IsValid: true, Address: not 0 };
         if (finished && !IsOfferingStateReadable(window))
@@ -397,7 +399,7 @@ public sealed partial class ClickAutomationPort
             ReportRitualStatus("Favours remain open because automatic closing is disabled.");
             return;
         }
-        if (!finished && RemainingRerolls() is not > 0)
+        if (!finished && remaining is not > 0)
         {
             ReportRitualStatus("Favours remain open because the remaining reroll count is unreadable.");
             return;
@@ -435,16 +437,17 @@ public sealed partial class ClickAutomationPort
                 && button is { IsValid: true, IsVisible: true } && button.Address == address
                 && LabelGeometry.TryGetElementRect(button, out RectangleF live) && live == rect
                 && ClickAutomationSupport.IsClickableInEitherSpace(live.Center, "Ritual")
-                && (finished ? button.IsActive && RerollUnavailable() && IsOfferingStateReadable(current) && (offerTribute
+                && (finished ? button.IsActive && RerollUnavailable(rerollEnabled ? RemainingRerolls(current.RerollButton) : null) && IsOfferingStateReadable(current) && (offerTribute
                     ? AvailableTributeButton(current)?.Address == address
                         && RitualSpendingPolicy.IsTributeOffering(state.Deferring, current.PrimaryActionButton.GetChildAtIndex(0)?.TextNoTags)
                     : AvailableTributeButton(current) == null && current.GetChildAtIndex(12)?.Address == address)
-                    : current.RerollButton.Address == address && RemainingRerolls() is > 0 && !RerollUnavailable());
+                    : current.RerollButton is { } liveReroll && liveReroll.Address == address
+                        && RemainingRerolls(liveReroll) is int count && count > 0 && !RerollUnavailable(count));
 
         int? cost = null;
         if (!ClickRitualControl(button, rect, Check, finished ? null : () => (cost = ReadCost()) is >= 0 && cost <= balance && button.IsActive))
         {
-            if (_settings.DebugMode.Value) ReportRitualStatus($"{action} input was guarded | Tribute {balance} | Reroll cost {KnownCost()} | Remaining {RemainingRerolls()}");
+            if (_settings.DebugMode.Value) ReportRitualStatus($"{action} input was guarded | Tribute {balance} | Reroll cost {KnownCost()} | Remaining {remaining}");
             return;
         }
         if (offerTribute)
@@ -452,7 +455,8 @@ public sealed partial class ClickAutomationPort
             _ritualTributeOffer = new();
             _ritualTributeOffer.Begin(new(RitualSpendingPolicy.TransactionKind.OfferTribute, observation.Window, observation.Page,
                 balance, balance, 0, [], Environment.TickCount64 + 2000));
-            if (_settings.DebugMode.Value) ReportRitualStatus($"Offering {balance} {(offerAll ? "Tribute" : "leftover Tribute")} to the King");
+            if (_settings.DebugMode.Value)
+                ReportRitualStatus($"Offering {balance} {(offerAll ? "Tribute" : "leftover Tribute")} to the King | Reroll enabled {rerollEnabled} | Cost {KnownCost()} | Remaining {remaining}");
             return;
         }
         if (finished)
@@ -461,7 +465,7 @@ public sealed partial class ClickAutomationPort
             long now = Environment.TickCount64;
             _ritualClosing = new(area, shop, observation.Page, balance, now + RitualCloseVerificationMs, now + RitualCloseRetryMs, false);
             if (_settings.DebugMode.Value)
-                ReportRitualStatus($"Closing completed Favours | Tribute {balance} | Reroll cost {KnownCost()} | Remaining rerolls {RemainingRerolls()}");
+                ReportRitualStatus($"Closing completed Favours | Tribute {balance} | Reroll cost {KnownCost()} | Remaining rerolls {remaining}");
             return;
         }
         _ritualRerollPage = observation.Page;

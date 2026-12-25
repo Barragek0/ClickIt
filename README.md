@@ -75,6 +75,10 @@ Tests run through a memory guard, which defaults to 2048 MB and can be configure
 - `Tests/README.md` documents the repo's testing conventions.
 - GitHub CI runs separate PoE1 and PoE2 jobs and uploads each successful build DLL, test results and coverage reports as Actions artifacts.
 
+### Expedition offsets
+
+The **Sync Expedition offsets** workflow is scheduled every 10 minutes. It reads the constants from one resolved commit on AutoExpedition's public `main` branch and pushes a changed offsets file to the default branch after the guarded PoE2 build and test pass. Only the publication job has repository write permission. An incompatible layout stops the run before publication. Run `Tests/scripts/sync-expedition-offsets.ps1` to check locally, or pass `-SourcePath` with an AutoExpedition `Offsets.cs` checkout to work offline.
+
 ### Contributing
 
 - Prefer merge-first changes inside the existing owner; no wrappers just to preserve an old shape.

@@ -94,6 +94,10 @@ public class RitualSpendingPolicyTests
     [DataRow(true, 1, -1, 403, false)]
     [DataRow(true, 0, -1, 403, true)]
     [DataRow(true, -1, -1, 403, false)]
+    [DataRow(true, 1, -1, 3400, false)]
+    [DataRow(true, 1, 1000, 3400, false)]
+    [DataRow(true, 1, 3500, 3400, true)]
+    [DataRow(true, -1, 3500, 3400, false)]
     [DataRow(false, 1, -1, 403, true)]
     public void RerollIsExhaustedOnlyWhenDisabledSpentOrKnownUnaffordable(bool enabled, int remaining, int cost, int balance, bool expected)
         => RitualSpendingPolicy.RerollUnavailable(enabled, remaining < 0 ? null : remaining, cost < 0 ? null : cost, balance).Should().Be(expected);

@@ -641,14 +641,12 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
 
     private static WireGrid? ReadWireGrid(GameController controller, long infoAddress)
     {
-        // AutoExpedition bce84ad verified the routing holder after the 2026-12-23 patch.
-        const int routingHolder = 0x228, gridPointer = 0x38;
-        byte[] first = controller.Memory.ReadBytes(infoAddress + routingHolder, sizeof(long));
-        if (first == null || first.Length != sizeof(long) || BitConverter.ToInt64(first) <= 0x10000)
+        byte[] first = controller.Memory.ReadBytes(infoAddress + ExpeditionOffsets.ExpeditionRouting, sizeof(long));
+        if (first == null || first.Length != sizeof(long) || BitConverter.ToInt64(first) <= ExpeditionOffsets.Lowest)
             return null;
         long holderAddress = BitConverter.ToInt64(first);
-        byte[] second = controller.Memory.ReadBytes(holderAddress + gridPointer, sizeof(long));
-        if (second == null || second.Length != sizeof(long) || BitConverter.ToInt64(second) <= 0x10000)
+        byte[] second = controller.Memory.ReadBytes(holderAddress + ExpeditionOffsets.RoutingGrid, sizeof(long));
+        if (second == null || second.Length != sizeof(long) || BitConverter.ToInt64(second) <= ExpeditionOffsets.Lowest)
             return null;
         long address = BitConverter.ToInt64(second);
         byte[] header = controller.Memory.ReadBytes(address, 16);
@@ -657,11 +655,11 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
         int width = BitConverter.ToUInt16(header, 0), height = BitConverter.ToUInt16(header, 2);
         int originX = BitConverter.ToUInt16(header, 4), originY = BitConverter.ToUInt16(header, 6);
         long body = BitConverter.ToInt64(header, 8), length = (long)width * height;
-        if (width == 0 || height == 0 || length > 1 << 22 || body <= 0x10000)
+        if (width == 0 || height == 0 || length > 1 << 22 || body <= ExpeditionOffsets.Lowest)
             return null;
         byte[] cells = controller.Memory.ReadBytes(body, (int)length);
-        if (!first.SequenceEqual(controller.Memory.ReadBytes(infoAddress + routingHolder, sizeof(long)))
-            || !second.SequenceEqual(controller.Memory.ReadBytes(holderAddress + gridPointer, sizeof(long)))
+        if (!first.SequenceEqual(controller.Memory.ReadBytes(infoAddress + ExpeditionOffsets.ExpeditionRouting, sizeof(long)))
+            || !second.SequenceEqual(controller.Memory.ReadBytes(holderAddress + ExpeditionOffsets.RoutingGrid, sizeof(long)))
             || !header.SequenceEqual(controller.Memory.ReadBytes(address, 16)))
             return null;
         return WireGrid.Create(width, height, originX, originY, cells);
