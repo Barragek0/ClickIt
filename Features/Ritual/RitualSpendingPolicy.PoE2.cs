@@ -74,16 +74,16 @@ internal static class RitualSpendingPolicy
             && offer.Item.Value is not > 0m && !offer.Item.IgnoreMissingPrice);
 
     internal static Review ReviewOffer(string? name, bool unique, bool variable, decimal? value, bool ignoreMissing,
-        decimal? reviewValue, bool omensOnly, decimal? spendingValue)
+        decimal? reviewValue, bool omensOnly, decimal? spendingValue, bool pauseForHighValue = true)
     {
         ReadOnlySpan<char> identity = name.AsSpan().Trim();
         if (identity.Equals("Mageblood", StringComparison.OrdinalIgnoreCase) || identity.Equals("Temporalis", StringComparison.OrdinalIgnoreCase)
             || identity.Equals("Mirror of Kalandra", StringComparison.OrdinalIgnoreCase) || identity.Equals("Headhunter", StringComparison.OrdinalIgnoreCase))
             return Review.ProtectedName;
-        if (value is > 0m && value >= reviewValue) return Review.HighValue;
+        if (pauseForHighValue && value is > 0m && value >= reviewValue) return Review.HighValue;
         if (variable) return Review.VariablePrice;
         if (value is not > 0m) return ignoreMissing ? Review.None : Review.UnmatchedPrice;
-        if (reviewValue == null) return Review.ThresholdUnavailable;
+        if (pauseForHighValue && reviewValue == null) return Review.ThresholdUnavailable;
         return omensOnly && unique && (spendingValue == null || value > spendingValue) ? Review.ValuableUnique : Review.None;
     }
 

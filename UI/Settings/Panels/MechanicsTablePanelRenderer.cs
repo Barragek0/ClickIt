@@ -695,11 +695,12 @@ namespace ClickIt.UI.Settings.Panels
                     if (!deferAllTribute)
                     {
                         ImGui.Indent();
-                        preferences = preferences with
-                        {
-                            RitualDeferAndBuy = PricingThresholdEditor.DrawRitualThreshold(
-                                preferences.RitualDeferAndBuy, preferences, _settings.UiState.RitualDeferAndBuyEdit)
-                        };
+                        var (deferAndBuy, deferAndBuyEnabled) = PricingThresholdEditor.DrawRitualThreshold("Defer & Buy Items Worth More than",
+                            preferences.RitualDeferAndBuy, preferences.RitualDeferAndBuy.Enabled, preferences, _settings.UiState.RitualDeferAndBuyEdit,
+                            "Hold the click key in Favours after completing all altars.\nOnly favours with a confirmed market price above this value qualify.\nBuy when Tribute covers the purchase and the other qualifying rewards.\nWith an affordable reroll available, defer favours above the Tribute cutoff below.");
+                        if (deferAndBuy.Enabled != deferAndBuyEnabled)
+                            deferAndBuy = deferAndBuy with { Enabled = deferAndBuyEnabled };
+                        preferences = preferences with { RitualDeferAndBuy = deferAndBuy };
                         ImGui.BeginDisabled(!preferences.RitualDeferAndBuy.Enabled);
                         bool ignoreUnpricedItems = preferences.RitualIgnoreItemsWithoutPriceData;
                         if (ImGui.Checkbox("Ignore Items that have no Pricing Data##Ritual", ref ignoreUnpricedItems))
@@ -716,13 +717,13 @@ namespace ClickIt.UI.Settings.Panels
                         ImGui.BeginDisabled(!reroll);
                         int purchaseLimit = preferences.RitualPurchaseLimit;
                         ImGui.AlignTextToFramePadding();
-                        ImGui.TextUnformatted("Purchase Limit before Rerolling");
+                        ImGui.TextUnformatted("Defer Items Costing More than");
                         ImGui.SameLine();
                         ImGui.SetNextItemWidth(120f);
                         if (ImGui.SliderInt("##RitualPurchaseLimit", ref purchaseLimit, PricingPreferences.MinimumRitualPurchaseLimit,
-                                PricingPreferences.MaximumRitualPurchaseLimit, "%d"))
+                                PricingPreferences.MaximumRitualPurchaseLimit, "%d Tribute"))
                             preferences = preferences with { RitualPurchaseLimit = purchaseLimit };
-                        SettingsUiRenderHelpers.DrawInlineTooltip("Maximum Tribute per favour. Defer qualifying favours above this limit.\nApplies only when rerolling is enabled, a reroll remains,\nand you have enough Tribute for the current reroll.");
+                        SettingsUiRenderHelpers.DrawInlineTooltip("Defer qualifying favours costing more than this amount.\nApplies only when rerolling is enabled and you can afford a remaining reroll.\nFavours at or below this amount are still eligible to buy.");
                         ImGui.EndDisabled();
                         bool offerTribute = preferences.RitualOfferLeftoverTribute;
                         if (ImGui.Checkbox("Offer Leftover Tribute to the King##Ritual", ref offerTribute))
@@ -732,21 +733,11 @@ namespace ClickIt.UI.Settings.Panels
                         ImGui.Unindent();
                     }
                     ImGui.BeginDisabled(!preferences.RitualAutomationEnabled);
-                    preferences = preferences with
-                    {
-                        RitualReviewValue = PricingThresholdEditor.DrawGoodValue("Pause for Items Worth at Least", preferences.RitualReviewValue,
-                            preferences, _settings.UiState.RitualReviewValueEdit,
-                            "Pause for manual review when a favour reaches this value.\nMageblood, Temporalis, Mirror of Kalandra and Headhunter always pause automation.",
-                            PricingPreferences.MaximumRitualReviewValue)
-                    };
-                    int delay = preferences.RitualActionDelayMs;
-                    ImGui.AlignTextToFramePadding();
-                    ImGui.TextUnformatted("Delay after Each Ritual Action");
-                    ImGui.SameLine();
-                    ImGui.SetNextItemWidth(120f);
-                    if (ImGui.SliderInt("##RitualActionDelay", ref delay, 0, PricingPreferences.MaximumRitualDelayMs, "%d ms"))
-                        preferences = preferences with { RitualActionDelayMs = delay };
-                    SettingsUiRenderHelpers.DrawInlineTooltip("Minimum time between successful automated clicks in the Favours window.");
+                    var (reviewValue, pauseForHighValue) = PricingThresholdEditor.DrawRitualThreshold("Pause for Items Worth at Least",
+                        preferences.RitualReviewValue, preferences.RitualPauseForHighValueItems, preferences, _settings.UiState.RitualReviewValueEdit,
+                        "Pause for manual review when a favour reaches this value.\nMageblood, Temporalis, Mirror of Kalandra and Headhunter always pause automation.",
+                        PricingPreferences.MaximumRitualReviewValue);
+                    preferences = preferences with { RitualReviewValue = reviewValue, RitualPauseForHighValueItems = pauseForHighValue };
                     bool closeFavours = preferences.RitualCloseFavoursAfterProcessing;
                     if (ImGui.Checkbox("Close Favours Window after Completing Automation##Ritual", ref closeFavours))
                         preferences = preferences with { RitualCloseFavoursAfterProcessing = closeFavours };
@@ -757,8 +748,23 @@ namespace ClickIt.UI.Settings.Panels
                         bool showCurrency = preferences.RitualShowCurrencyMade;
                         if (ImGui.Checkbox("Show Currency Made from Ritual after Closing the Window##Ritual", ref showCurrency))
                             preferences = preferences with { RitualShowCurrencyMade = showCurrency };
+                        if (_settings.ClickRitualCompleted.Value)
+                        {
+                            bool skip = preferences.RitualSkipCompletedAltarsAfterClosing;
+                            if (ImGui.Checkbox("Don't Click Completed Altars after Closing the Favours Window##Ritual", ref skip))
+                                preferences = preferences with { RitualSkipCompletedAltarsAfterClosing = skip };
+                            SettingsUiRenderHelpers.DrawInlineTooltip("After automation closes Favours, skip completed altars in this area until you leave.");
+                        }
                         ImGui.Unindent();
                     }
+                    int delay = preferences.RitualActionDelayMs;
+                    ImGui.AlignTextToFramePadding();
+                    ImGui.TextUnformatted("Delay after Each Ritual Action");
+                    ImGui.SameLine();
+                    ImGui.SetNextItemWidth(120f);
+                    if (ImGui.SliderInt("##RitualActionDelay", ref delay, 0, PricingPreferences.MaximumRitualDelayMs, "%d ms"))
+                        preferences = preferences with { RitualActionDelayMs = delay };
+                    SettingsUiRenderHelpers.DrawInlineTooltip("Minimum time between successful automated clicks in the Favours window.");
                     ImGui.EndDisabled();
                     if (preferences != _settings.Pricing)
                         _settings.Pricing = preferences;
@@ -922,16 +928,6 @@ namespace ClickIt.UI.Settings.Panels
                     moveToClick ? SettingsUiPalette.BlacklistTextColor : SettingsUiPalette.WhitelistTextColor, entry.Tooltip,
                     moveToClick ? ImGui.GetStyle().IndentSpacing : 0f))
                     entry.Node.Value = moveToClick;
-                if (!moveToClick && HostGame.IsPoE2 && entry.Id == MechanicIds.RitualCompleted && entry.Node.Value
-                    && _settings.Pricing.RitualCloseFavoursAfterProcessing)
-                {
-                    ImGui.Indent();
-                    bool skip = _settings.Pricing.RitualSkipCompletedAltarsAfterClosing;
-                    if (ImGui.Checkbox("Don't Click Completed Altars after Closing the Favours Window##Ritual", ref skip))
-                        _settings.Pricing = _settings.Pricing with { RitualSkipCompletedAltarsAfterClosing = skip };
-                    SettingsUiRenderHelpers.DrawInlineTooltip("After automation closes Favours, skip completed altars in this area until you leave.");
-                    ImGui.Unindent();
-                }
                 if (!moveToClick && HostGame.IsPoE2 && entry.Id == MechanicIds.UltimatumInitialOverlay && entry.Node.Value)
                 {
                     ImGui.Indent();

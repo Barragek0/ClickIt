@@ -31,6 +31,38 @@ public class RitualSpendingPolicyTests
     }
 
     [TestMethod]
+    [TestCategory("Regression")]
+    public void DisabledHighValuePauseStillAppliesOtherReviewRules()
+    {
+        RitualSpendingPolicy.ReviewOffer("Omen", false, false, 25m, false, 20m, false, 1m, pauseForHighValue: false)
+            .Should().Be(RitualSpendingPolicy.Review.None);
+        RitualSpendingPolicy.ReviewOffer("Omen", false, false, 25m, false, null, false, 1m, pauseForHighValue: false)
+            .Should().Be(RitualSpendingPolicy.Review.None);
+        RitualSpendingPolicy.ReviewOffer("Mirror of Kalandra", false, false, 100m, false, null, false, 1m, pauseForHighValue: false)
+            .Should().Be(RitualSpendingPolicy.Review.ProtectedName);
+        RitualSpendingPolicy.ReviewOffer("Unique", true, true, 25m, false, null, false, 1m, pauseForHighValue: false)
+            .Should().Be(RitualSpendingPolicy.Review.VariablePrice);
+        RitualSpendingPolicy.ReviewOffer("Unique", true, false, 25m, false, null, true, 1m, pauseForHighValue: false)
+            .Should().Be(RitualSpendingPolicy.Review.ValuableUnique);
+        RitualSpendingPolicy.ReviewOffer("Unknown", false, false, null, false, null, false, 1m, pauseForHighValue: false)
+            .Should().Be(RitualSpendingPolicy.Review.UnmatchedPrice);
+    }
+
+    [TestMethod]
+    [TestCategory("Settings")]
+    public void HighValuePauseStartsEnabledForExistingSavesAndPersistsWhenDisabled()
+    {
+        const string legacySave = """{"RitualReviewValue":{"Enabled":false,"Unit":"chaos","ChaosAmount":57}}""";
+        var previous = JsonConvert.DeserializeObject<PricingPreferences>(legacySave)!.Normalize();
+        previous.RitualPauseForHighValueItems.Should().BeTrue();
+        var updated = previous with { RitualPauseForHighValueItems = false };
+        var restored = JsonConvert.DeserializeObject<PricingPreferences>(JsonConvert.SerializeObject(updated))!.Normalize();
+        restored.RitualPauseForHighValueItems.Should().BeFalse();
+        restored.RitualReviewValue.Unit.Should().Be("chaos");
+        restored.RitualReviewValue.ChaosAmount.Should().Be(57m);
+    }
+
+    [TestMethod]
     public void PausedFavourBlocksBuyingAndRerollingUntilItIsDeferred()
     {
         RitualSpendingPolicy.JoinedOffer[] offers = [
@@ -77,6 +109,7 @@ public class RitualSpendingPolicyTests
     public void ActionDelayStartsAtTheLastSuccessfulClickAndNormalizesSavedValues()
     {
         var preferences = new PricingPreferences().Normalize();
+        preferences.RitualPauseForHighValueItems.Should().BeTrue();
         preferences.RitualReviewValue.Unit.Should().Be("divine");
         preferences.RitualReviewValue.DivineAmount.Should().Be(20m);
         preferences.RitualActionDelayMs.Should().Be(0);

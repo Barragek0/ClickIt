@@ -52,6 +52,7 @@ public sealed record PricingPreferences
     public bool RitualSkipCompletedAltarsAfterClosing { get; init; } = HostGame.IsPoE2;
     public PricingThresholdSettings RitualGoodValue { get; init; } = CreateDefaultRitualValue();
     public PricingThresholdSettings RitualDeferAndBuy { get; init; } = CreateDefaultRitualValue(HostGame.IsPoE2);
+    public bool RitualPauseForHighValueItems { get; init; } = true;
     public PricingThresholdSettings RitualReviewValue { get; init; } = new() { Unit = "divine", DivineAmount = 20m };
     public bool RitualOnlyBuyOmens { get; init; }
     public int RitualActionDelayMs { get; init; }

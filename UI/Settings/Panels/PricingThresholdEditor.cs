@@ -68,16 +68,14 @@ internal static class PricingThresholdEditor
         return result;
     }
 
-    internal static PricingThresholdSettings DrawRitualThreshold(PricingThresholdSettings value, PricingPreferences preferences, EditState state)
+    internal static (PricingThresholdSettings Value, bool Enabled) DrawRitualThreshold(string label, PricingThresholdSettings value,
+        bool enabled, PricingPreferences preferences, EditState state, string tooltip, decimal maximumDivines = 10m)
     {
-        ImGui.PushID("RitualDeferAndBuy");
-        bool enabled = value.Enabled;
-        if (ImGui.Checkbox("Defer & Buy Items Worth More than", ref enabled))
-            value = value with { Enabled = enabled };
-        value = DrawAmount(null, preferences, value, state,
-            "Hold the click key in Favours after completing all altars.\nOnly favours with a confirmed market price above this value qualify.\nBuy when Tribute covers the purchase and the other qualifying rewards.\nWith an affordable reroll available, defer favours above the purchase limit.", isGoodValue: true);
+        ImGui.PushID(label);
+        ImGui.Checkbox(label, ref enabled);
+        value = DrawAmount(null, preferences, value, state, tooltip, isGoodValue: true, maximumDivines: maximumDivines);
         ImGui.PopID();
-        return value;
+        return (value, enabled);
     }
 
     private static PricingThresholdSettings DrawAmount(ClickItSettings? settings, PricingPreferences preferences,

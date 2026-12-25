@@ -141,7 +141,9 @@ internal sealed class RitualPriceOverlay : IOverlay
             bool missing = false;
             bool viewportValid = false;
             string? league = sources.Market?.Market.League;
-            decimal? reviewValue = PriceCurrencyMath.GoodValueThreshold(preferences.RitualReviewValue, preferences, sources.Rates, true);
+            bool pauseForHighValue = preferences.RitualPauseForHighValueItems;
+            decimal? reviewValue = pauseForHighValue
+                ? PriceCurrencyMath.GoodValueThreshold(preferences.RitualReviewValue, preferences, sources.Rates, true) : null;
             decimal? spendingValue = PriceCurrencyMath.GoodValueThreshold(preferences.RitualDeferAndBuy, preferences, sources.Rates, true);
             RectangleF debugViewport = default;
             if (debug) try { viewportValid = LabelGeometry.TryGetElementRectOnScreen(window.InventoryElement, ctx.WindowArea, out debugViewport); } catch { }
@@ -200,7 +202,7 @@ internal sealed class RitualPriceOverlay : IOverlay
                 var (price, pricedBy) = unique && (itemBase?.isCorrupted != false || needsVariantData) ? default : lookup;
                 string? nameForReview = unique ? uniqueName : facts?.Key.Name ?? itemBase?.Name;
                 var pause = RitualSpendingPolicy.ReviewOffer(nameForReview, unique, variable, price, ignore, reviewValue,
-                    preferences.RitualOnlyBuyOmens && !preferences.RitualDeferAllTributeToKing, spendingValue);
+                    preferences.RitualOnlyBuyOmens && !preferences.RitualDeferAllTributeToKing, spendingValue, pauseForHighValue);
                 if (price is > 0m and var value)
                 {
                     min = SystemMath.Min(min, value);
@@ -236,7 +238,7 @@ internal sealed class RitualPriceOverlay : IOverlay
                 _frame.Replace(null!);
                 return;
             }
-            if (missing || reviewValue == null || spendingValue == null)
+            if (missing || pauseForHighValue && reviewValue == null || spendingValue == null)
                 ReadSources(ctx.Settings, preferences, requestFallback: true);
             _lastFullRefresh = Environment.TickCount64;
             _windowOpen = complete;
@@ -575,7 +577,8 @@ internal sealed class RitualPriceOverlay : IOverlay
                 string reason = warning.Pause switch
                 {
                     RitualSpendingPolicy.Review.HighValue => $"Item worth {amount} or more",
-                    RitualSpendingPolicy.Review.ProtectedName when warning.Price >= PriceCurrencyMath.GoodValueThreshold(threshold, frame.Preferences, frame.Prices.Rates, true)
+                    RitualSpendingPolicy.Review.ProtectedName when frame.Preferences.RitualPauseForHighValueItems
+                        && warning.Price >= PriceCurrencyMath.GoodValueThreshold(threshold, frame.Preferences, frame.Prices.Rates, true)
                         => $"Protected item worth {amount} or more: {warning.Name}",
                     RitualSpendingPolicy.Review.ProtectedName => $"Protected item: {warning.Name}",
                     RitualSpendingPolicy.Review.VariablePrice => "Variable unique price. Review manually.",
