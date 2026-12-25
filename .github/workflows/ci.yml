@@ -56,6 +56,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Scripts/validate-release-archive-contract.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./Tests/Scripts/validate-expedition-offset-sync.ps1
           node Tests/Scripts/validate-release-workflow.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

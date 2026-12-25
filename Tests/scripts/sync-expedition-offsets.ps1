@@ -11,9 +11,16 @@ if ($SourcePath) {
     $source = Get-Content -LiteralPath $SourcePath -Raw
 } else {
     $repo = 'bnc-anonymous/AutoExpedition'
-    $revision = (Invoke-RestMethod "https://api.github.com/repos/$repo/commits/main" -TimeoutSec 30).sha
-    if ($revision -cnotmatch '^[a-f0-9]{40}$') { throw 'AutoExpedition returned an invalid commit SHA.' }
-    $source = (Invoke-WebRequest "https://raw.githubusercontent.com/$repo/$revision/Offsets.cs" -UseBasicParsing -TimeoutSec 30).Content
+    try {
+        $revision = (Invoke-RestMethod "https://api.github.com/repos/$repo/commits/main" -TimeoutSec 30).sha
+        if ($revision -cnotmatch '^[a-f0-9]{40}$') { throw 'AutoExpedition returned an invalid commit SHA.' }
+        $source = (Invoke-WebRequest "https://raw.githubusercontent.com/$repo/$revision/Offsets.cs" -UseBasicParsing -TimeoutSec 30).Content
+    } catch {
+        $response = $_.Exception.PSObject.Properties['Response']
+        if (-not $response -or -not $response.Value -or [int]$response.Value.StatusCode -notin 502, 503, 504) { throw }
+        Write-Warning "Skipping Expedition offset sync because GitHub returned HTTP $([int]$response.Value.StatusCode)."
+        return
+    }
     Write-Output "AutoExpedition revision $revision"
 }
 
