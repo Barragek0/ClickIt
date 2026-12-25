@@ -41,6 +41,12 @@ namespace ClickIt.Tests.Features.Area
             bool blocked = BlockedAreaHitTestEngine.PointInAnyBlockedUiRectangle(point, blockedRects, fullScreen);
 
             blocked.Should().BeTrue();
+
+            RectangleF offsetWindow = new(100, 200, 1280, 720);
+            RectangleF miss = new(500, 500, 10, 10);
+            Vector2 absolutePoint = new(115, 225);
+            BlockedAreaHitTestEngine.PointInAnyBlockedUiRectangle(absolutePoint, [miss, new(10, 20, 10, 10)], offsetWindow).Should().BeTrue();
+            BlockedAreaHitTestEngine.PointInAnyBlockedUiRectangle(absolutePoint, [miss], offsetWindow).Should().BeFalse();
         }
     }
 }

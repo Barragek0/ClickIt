@@ -7,6 +7,17 @@ namespace ClickIt.Tests.Features.Mechanics
             (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
 
         [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(true, "Metadata/" + Constants.Brequel, MechanicIds.BreachNodes)]
+        [DataRow(false, "Metadata/NoMatchingMechanic", null)]
+        public void TryResolve_BreachAndNoMatchingRule(bool enabled, string path, string? expected)
+        {
+            ClickSettings settings = new() { ClickBreach = enabled };
+            InteractionMechanicRuleCatalog.TryResolve(settings, path, DummyLabel, null, CreateInventoryInteractionPolicy())
+                .Should().Be(expected);
+        }
+
+        [DataTestMethod]
         [TestCategory("Settings")]
         [DataRow(false, "Metadata/Terrain/Leagues/Delve/Objects/DelveNodeNoEncounter", null)]
         [DataRow(true, "Metadata/Terrain/Leagues/Delve/Objects/DelveNodeNoEncounter", MechanicIds.DelveCrawler)]

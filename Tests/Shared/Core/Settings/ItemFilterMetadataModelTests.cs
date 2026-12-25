@@ -97,9 +97,9 @@ namespace ClickIt.Tests.Core.Settings
 
         [TestMethod]
         [TestCategory("Regression")]
-        public void StrongboxMetadata_UsesCatalogOrderAndCaseInsensitiveDistinctIdentifiers()
+        public void StrongboxMetadata_PreservesFirstOrderAndSkipsUnavailableEntries()
         {
-            var ids = new HashSet<string>(StringComparer.Ordinal) { "large", "LARGE", "unknown", "regular" };
+            var ids = new HashSet<string>(StringComparer.Ordinal) { "large", "LARGE", "unknown", "arcanist", "regular" };
             var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string id in ids)
             {
@@ -111,8 +111,12 @@ namespace ClickIt.Tests.Core.Settings
                         expected.Add(identifier);
             }
 
-            MethodInfo build = typeof(ClickItSettings).GetMethod("BuildStrongboxMetadataIdentifiers", BindingFlags.Static | BindingFlags.NonPublic)!;
-            ((string[])build.Invoke(null, [ids])!).Should().Equal(expected);
+            var settings = new ClickItSettings
+            {
+                StrongboxClickIds = ids,
+                StrongboxDontClickIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "campaign-act4", "campaign-act6" }
+            };
+            settings.GetStrongboxClickMetadataIdentifiers().Should().Equal(expected);
         }
 
         [TestMethod]

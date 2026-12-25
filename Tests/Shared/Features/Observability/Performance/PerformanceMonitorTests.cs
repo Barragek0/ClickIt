@@ -444,7 +444,7 @@ namespace ClickIt.Tests.Features.Observability.Performance
             monitor.RecordAllocation(ProcessingSection.Click, 512);
 
             var allocations = monitor.GetDebugSnapshot().Allocations!;
-            allocations.Keys.Should().BeEquivalentTo(new[] { ProcessingSection.Label, ProcessingSection.Click });
+            allocations.Keys.Should().Equal(ProcessingSection.Click, ProcessingSection.Label);
             allocations[ProcessingSection.Label].AvgBytesPerRun.Should().Be(128);
             allocations[ProcessingSection.Click].AvgBytesPerRun.Should().Be(512);
         }
@@ -508,6 +508,19 @@ namespace ClickIt.Tests.Features.Observability.Performance
             bytes[0] = 1024 * 1024; bytes[1] = 4096; bytes[2] = 32768;
             ms[0] = 10.0; ms[1] = 1.0; ms[2] = 2.0;
             monitor.RecordBreakdown(ProcessingSection.Pathfinding, bytes, ms);
+
+            monitor.RecordBreakdownStage(ProcessingSection.Click, PerformanceMonitor.ClickContextStageIndex, 128, 1.5);
+            monitor.RecordBreakdownStage(ProcessingSection.Blight, PerformanceMonitor.BlightEventsStageIndex, 512, 2.5);
+            var sampled = monitor.GetBreakdownStats();
+            sampled.Keys.Should().Equal(ProcessingSection.Pathfinding, ProcessingSection.Blight, ProcessingSection.Click);
+            var blight = sampled[ProcessingSection.Blight];
+            blight.SampleCount.Should().Be(1);
+            blight.Stages[PerformanceMonitor.BlightEventsStageIndex].Allocation.AvgBytesPerRun.Should().Be(512);
+            blight.Stages[PerformanceMonitor.BlightEventsStageIndex].Time.AvgMs.Should().Be(2.5);
+            var click = sampled[ProcessingSection.Click];
+            click.SampleCount.Should().Be(1);
+            click.Stages[PerformanceMonitor.ClickContextStageIndex].Allocation.AvgBytesPerRun.Should().Be(128);
+            click.Stages[PerformanceMonitor.ClickContextStageIndex].Time.AvgMs.Should().Be(1.5);
 
             PerformanceMetricsSnapshot snapshot = monitor.GetDebugSnapshot();
             snapshot.Breakdowns.Should().ContainKey(ProcessingSection.Pathfinding);

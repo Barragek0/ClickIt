@@ -61,14 +61,17 @@ namespace ClickIt.Tests.Features.Click
             saturatedCount.Should().Be(2);
         }
 
-        [TestMethod]
-        public void ResolveGruelingSaturation_HandlesNoSaturatedCandidates()
+        [DataTestMethod]
+        [TestCategory("Boundary")]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void ResolveGruelingSaturation_HandlesNoSaturatedCandidates(bool empty)
         {
-            var candidates = new[]
-            {
+            UltimatumPanelChoiceCandidate[] candidates = empty ? [] :
+            [
                 new UltimatumPanelChoiceCandidate(null!, "A", 2, false),
                 new UltimatumPanelChoiceCandidate(null!, "B", 5, false)
-            };
+            ];
 
             UltimatumPanelChoiceCollector.ResolveGruelingSaturation(
                 candidates,

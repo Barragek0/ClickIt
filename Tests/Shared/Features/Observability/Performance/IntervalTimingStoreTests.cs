@@ -11,21 +11,21 @@ public class IntervalTimingStoreTests
         var store = new IntervalTimingStore(() => now);
         store.Mark(IntervalKind.Click);
         store.Mark(IntervalKind.Blight);
-        now += 40;
+        now += 50;
         store.Mark(IntervalKind.Click);
-        now += 30;
+        now += 25;
         store.Mark(IntervalKind.Blight);
         store.Mark(IntervalKind.Label);
 
         IReadOnlyDictionary<IntervalKind, IntervalTimingSnapshot> first = store.GetSnapshots();
         first.Keys.Should().BeEquivalentTo(new[] { IntervalKind.Click, IntervalKind.Blight });
-        first[IntervalKind.Click].LastMs.Should().Be(40);
-        first[IntervalKind.Blight].LastMs.Should().Be(70);
+        first[IntervalKind.Click].LastMs.Should().Be(50);
+        first[IntervalKind.Blight].LastMs.Should().Be(75);
 
         now += 20;
         store.Mark(IntervalKind.Click);
-        store.GetSnapshots()[IntervalKind.Click].LastMs.Should().Be(50);
-        first[IntervalKind.Click].LastMs.Should().Be(40);
+        store.GetSnapshots()[IntervalKind.Click].LastMs.Should().Be(45);
+        first[IntervalKind.Click].LastMs.Should().Be(50);
     }
 
     [TestMethod]

@@ -3,6 +3,30 @@ namespace ClickIt.Tests.UI
     [TestClass]
     public class MechanicSettingsVisibilityTests
     {
+        [DataTestMethod]
+        [TestCategory("Settings")]
+        [DataRow(false, false)]
+        [DataRow(false, true)]
+        [DataRow(true, false)]
+        [DataRow(true, true)]
+        public void ItemsAndStrongboxes_RespectHostEntriesAndEmptySelections(bool isPoE2, bool selected)
+        {
+            var settings = new ClickItSettings();
+            settings.ClickItems.Value = false;
+            settings.ItemTypeWhitelistIds.Clear();
+            settings.ItemTypeWhitelistSubtypeIds.Clear();
+            settings.ItemTypeBlacklistSubtypeIds.Clear();
+            settings.StrongboxClickIds.Clear();
+            if (selected)
+            {
+                settings.ItemTypeWhitelistIds.Add(ItemCategoryCatalog.All.Last(category => category.IsAvailable(isPoE2)).Id);
+                settings.StrongboxClickIds.Add(ClickItSettings.StrongboxTableEntries.Last(entry => entry.IsAvailable(isPoE2)).Id);
+            }
+
+            MechanicSettingsVisibility.ShouldRenderItemsRow(settings, false, "", isPoE2).Should().Be(selected);
+            MechanicSettingsVisibility.ShouldRenderStrongboxesRow(settings, false, "", isPoE2).Should().Be(selected);
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void ChestAndStrongboxLabels_OmitRedundantTypeNames()

@@ -33,6 +33,8 @@ namespace ClickIt.Tests.Features.Altars
             AltarModMatcher.NormalizeLetters("Map boss gains: 25% increased Pack Size!")
                 .Should().Be("MapbossgainsincreasedPackSize");
 
+            AltarModMatcher.NormalizeLetters("A-3 \u00e9 \u03a9 \u6f22 \ud83d\ude42").Should().Be("A\u00e9\u03a9\u6f22");
+            AltarModMatcher.NormalizeLetters("").Should().BeEmpty();
             AltarModMatcher.NormalizeLetters("1234 !!!")
                 .Should().BeEmpty();
         }

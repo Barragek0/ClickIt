@@ -3,6 +3,18 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class VisibleMechanicSelectionPolicyTests
     {
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(MechanicIds.SettlersCrimsonIronMarker, MechanicIds.SettlersCrimsonIron)]
+        [DataRow(MechanicIds.SettlersVerisiumMarker + "/Child", MechanicIds.SettlersVerisium)]
+        [DataRow(MechanicIds.SettlersVerisiumMarker + "/VerisiumBossSubAreaTransition", null)]
+        [DataRow("Metadata/NoMatchingMechanic", null)]
+        public void SettlersMetadata_ResolvesMarkerChildAndRejectsBossTransition(string path, string? expected)
+        {
+            MechanicRuleCatalog.TryResolveSettlersOreMechanicId(path, out string? mechanicId).Should().Be(expected != null);
+            mechanicId.Should().Be(expected);
+        }
+
         [TestMethod]
         public void IsLostShipmentPath_MatchesKnownLostShipmentMarkers()
         {

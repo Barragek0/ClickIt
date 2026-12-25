@@ -53,6 +53,10 @@ namespace ClickIt.Tests.Core.Settings
         [DataRow("Ruin III", true, "Ruin")]
         [DataRow("Ruin IV", true, "Ruin")]
         [DataRow("Ruin  IV", true, "Ruin")]
+        [DataRow("Blood Mist IV", true, "Blood Mist")]
+        [DataRow("Blood Mist", false, "")]
+        [DataRow("Blood Mist\tIV", false, "")]
+        [DataRow("Blood Mist ii", true, "Blood Mist")]
         public void ModifierGroupBaseName_ParsesOnlyRecognizedTiers(string? input, bool expected, string expectedName)
         {
             UltimatumModifierGroupCatalog.TryGetUltimatumModifierBaseName(input!, out string name).Should().Be(expected);

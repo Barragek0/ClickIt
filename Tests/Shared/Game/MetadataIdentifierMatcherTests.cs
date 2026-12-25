@@ -7,7 +7,7 @@ namespace ClickIt.Tests.Shared.Game
         [TestCategory("Regression")]
         public void ItemIdentifiers_PreserveHostMatchingAndPathBoundaries()
         {
-            string[] paths = ["", "Items/Currency/Orb", "metadata/items/currency/orb", "OtherItems/Currency/Orb", "OtherItems/Currency/Orb/Items/Currency/Orb", "Metadata/Items/Currency/Other"];
+            string[] paths = ["", "Items/Currency/Orb", "metadata/items/currency/orb", "OtherItems/Currency/Orb", "OtherItems/Currency/Orb/Items/Currency/Orb", "Metadata/Items/Currency/Other", "Metadata/Items/Currency/Orb", "Metadata/Items/Weapons/Sword"];
             string[] identifiers = ["Items/Currency/Orb", "items/currency", "Items/Missing"];
             foreach (string path in paths)
                 foreach (string identifier in identifiers)
@@ -17,6 +17,17 @@ namespace ClickIt.Tests.Shared.Game
                         : path.Contains(identifier, StringComparison.OrdinalIgnoreCase) || path.Contains("Metadata/" + identifier, StringComparison.OrdinalIgnoreCase);
                     MetadataIdentifierMatcher.ContainsSingle(path, string.Empty, identifier).Should().Be(expected, "path {0}, identifier {1}", path, identifier);
                 }
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ContainsAny_WalksRulesThroughLastMatchAndRejectsMissing()
+        {
+            const string path = "Metadata/Chests/Reward";
+            MetadataIdentifierMatcher.ContainsAny(path, "", ["not-in-path", "all:Chest|Reward"]).Should().BeTrue();
+            MetadataIdentifierMatcher.ContainsAny(path, "", ["not-in-path", null!, "also-absent"]).Should().BeFalse();
+            MetadataIdentifierMatcher.ContainsAny(path, "", []).Should().BeFalse();
+            MetadataIdentifierMatcher.ContainsAny(path, "", null!).Should().BeFalse();
         }
 
         [TestMethod]

@@ -22,6 +22,7 @@ public class ItemCategoryCatalogTests
         ItemCategoryCatalog.IsPoE2GeneralCurrency("Metadata/Items/Currency/CurrencyModValues").Should().BeTrue();
         ItemCategoryCatalog.IsPoE2GeneralCurrency("metadata/items/currency/currencymodvalues").Should().BeTrue();
         ItemCategoryCatalog.IsPoE2GeneralCurrency("Metadata/Items/Armours/Helmet").Should().BeFalse();
+        ItemCategoryCatalog.IsPoE2GeneralCurrency("Metadata/Items/Currency/CurrencyGreaterEssence").Should().BeFalse();
         ItemCategoryCatalog.IsPoE2GeneralCurrency("").Should().BeFalse();
     }
 

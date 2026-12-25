@@ -4,6 +4,16 @@ namespace ClickIt.Tests.Features.Click.Interaction
     public class LabelClickPointSearchTests
     {
         [TestMethod]
+        [TestCategory("Boundary")]
+        public void IsPointBlocked_IncludesRightAndBottomEdgeOfLastRectangle()
+        {
+            Vector2 point = new(20, 30);
+            RectangleF miss = new(500, 500, 10, 10);
+            LabelClickPointSearch.IsPointBlocked(point, [miss, new(10, 20, 10, 10)]).Should().BeTrue();
+            LabelClickPointSearch.IsPointBlocked(point, [miss]).Should().BeFalse();
+        }
+
+        [TestMethod]
         public void ResolveVisibleClickPoint_WhenPreferredPointIsUnblocked_ReturnsPreferredPoint()
         {
             var target = new RectangleF(0, 0, 100, 40);
