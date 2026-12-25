@@ -18,13 +18,25 @@ public sealed class StrongboxRollingTests
     {
         var settings = new ClickItSettings();
         settings.StrongboxCurrencyPermissions["researcher"] = StrongboxCurrency.None;
-        settings.StrongboxCurrencyPermissions["ornate"] = StrongboxCurrency.Alchemy | StrongboxCurrency.Vaal;
+        settings.StrongboxCurrencyPermissions["ornate"] = StrongboxCurrency.Alchemy | StrongboxCurrency.Vaal | StrongboxCurrency.Regal;
 
         var restored = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(settings))!;
 
         restored.GetStrongboxCurrencies("researcher").Should().Be(StrongboxCurrency.None);
-        restored.GetStrongboxCurrencies("ornate").Should().Be(StrongboxCurrency.Alchemy | StrongboxCurrency.Vaal);
+        restored.GetStrongboxCurrencies("ornate").Should().Be(StrongboxCurrency.Alchemy | StrongboxCurrency.Vaal | StrongboxCurrency.Regal);
         restored.GetStrongboxCurrencies("abyssal-coffer").Should().Be(StrongboxCurrency.All);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void RegalPrecedesAlchemyAndDefaultsToCurrencyBoxes()
+    {
+        StrongboxRolling.Currencies.Select(currency => currency.Kind).Should().ContainInOrder(
+            StrongboxCurrency.Wisdom, StrongboxCurrency.Regal, StrongboxCurrency.Alchemy, StrongboxCurrency.Exalted);
+        StrongboxRolling.Currencies.Single(currency => currency.Kind == StrongboxCurrency.Regal).Name.Should().Be("Regal Orb");
+        (StrongboxRolling.DefaultCurrencies("researcher") & StrongboxCurrency.Regal).Should().Be(StrongboxCurrency.Regal);
+        (StrongboxRolling.DefaultCurrencies("abyssal-coffer") & StrongboxCurrency.Regal).Should().Be(StrongboxCurrency.Regal);
+        (StrongboxRolling.DefaultCurrencies("ornate") & StrongboxCurrency.Regal).Should().Be(StrongboxCurrency.None);
     }
 
     [DataTestMethod]
@@ -44,10 +56,10 @@ public sealed class StrongboxRollingTests
         => StrongboxRolling.ResolveType(path, string.Empty).Should().Be(expected);
 
     [DataTestMethod]
-    [DataRow(MonsterRarity.White, false, false, StrongboxCurrency.Alchemy | StrongboxCurrency.Exalted | StrongboxCurrency.Vaal | StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.White, false, false, StrongboxCurrency.All & ~StrongboxCurrency.Wisdom)]
     [DataRow(MonsterRarity.Magic, true, false, StrongboxCurrency.Wisdom)]
-    [DataRow(MonsterRarity.Magic, false, false, StrongboxCurrency.Alchemy | StrongboxCurrency.Exalted | StrongboxCurrency.Vaal | StrongboxCurrency.CrypticKey)]
-    [DataRow(MonsterRarity.Rare, false, false, StrongboxCurrency.Alchemy | StrongboxCurrency.Exalted | StrongboxCurrency.Vaal | StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.Magic, false, false, StrongboxCurrency.All & ~StrongboxCurrency.Wisdom)]
+    [DataRow(MonsterRarity.Rare, false, false, StrongboxCurrency.All & ~StrongboxCurrency.Wisdom)]
     [DataRow(MonsterRarity.Rare, false, true, StrongboxCurrency.CrypticKey)]
     [DataRow(MonsterRarity.Unique, false, false, StrongboxCurrency.None)]
     public void EligibleCurrenciesRespectBoxState(MonsterRarity rarity, bool unidentified, bool corrupted, StrongboxCurrency expected)
@@ -55,6 +67,8 @@ public sealed class StrongboxRollingTests
 
     [DataTestMethod]
     [TestCategory("Regression")]
+    [DataRow(2, 3, -1, -1, true)]
+    [DataRow(2, 2, 1, 1, false)]
     [DataRow(4, 5, -1, -1, true)]
     [DataRow(5, 6, -1, -1, true)]
     [DataRow(6, 7, -1, -1, true)]

@@ -3,17 +3,19 @@ namespace ClickIt.Features.Strongboxes;
 [Flags]
 public enum StrongboxCurrency
 {
-    None = 0, Wisdom = 1, Alchemy = 2, Exalted = 4, Vaal = 8, CrypticKey = 16,
-    All = Wisdom | Alchemy | Exalted | Vaal | CrypticKey
+    None = 0, Wisdom = 1, Alchemy = 2, Exalted = 4, Vaal = 8, CrypticKey = 16, Regal = 32,
+    All = Wisdom | Alchemy | Exalted | Vaal | CrypticKey | Regal
 }
 
 internal sealed class StrongboxRolling(ClickItSettings settings, InventoryInteractionPolicy inventory)
 {
     internal readonly record struct Currency(StrongboxCurrency Kind, string Name, string Path, string Tooltip);
+    private const StrongboxCurrency Upgrades = StrongboxCurrency.Regal | StrongboxCurrency.Alchemy;
 
     internal static readonly Currency[] Currencies =
     [
         new(StrongboxCurrency.Wisdom, LabelActionButtons.ScrollOfWisdom, "/Currency/CurrencyIdentification", "Identify the strongbox before applying other currency."),
+        new(StrongboxCurrency.Regal, "Regal Orb", "/Currency/CurrencyUpgradeMagicToRare", "Upgrade an identified magic strongbox to rare. Used before an Orb of Alchemy when available."),
         new(StrongboxCurrency.Alchemy, LabelActionButtons.OrbOfAlchemy, "/Currency/CurrencyUpgradeToRare", "Upgrade an identified normal or magic strongbox to rare when the game offers the button."),
         new(StrongboxCurrency.Exalted, "Exalted Orb", "/Currency/CurrencyAddModToRare", "Add modifiers to a rare strongbox while the game offers the button."),
         new(StrongboxCurrency.Vaal, LabelActionButtons.VaalOrb, "/Currency/CurrencyCorrupt", "Corrupt the strongbox after applying the other orbs."),
@@ -83,7 +85,7 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
 
         Span<int> stock = stackalloc int[Currencies.Length];
         ReadCurrencyStock(gameController, stock);
-        int? modifiers = ((allowed | state.Pending) & (StrongboxCurrency.Exalted | StrongboxCurrency.Alchemy)) != 0
+        int? modifiers = ((allowed | state.Pending) & (StrongboxCurrency.Exalted | Upgrades)) != 0
             && DynamicAccess.TryGetComponent(item, out Mods? mods)
             && DynamicAccess.TryReadInt(mods, static component => component.ExplicitMods.Count, out int count) ? count : null;
 
@@ -94,19 +96,19 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
             bool confirmed = state.Pending switch
             {
                 StrongboxCurrency.Wisdom => !unidentified,
-                StrongboxCurrency.Alchemy or StrongboxCurrency.Exalted => HasModifierProgress(state.ModsBefore, modifiers, state.StockBefore, currentStock),
+                StrongboxCurrency.Regal or StrongboxCurrency.Alchemy or StrongboxCurrency.Exalted
+                    => HasModifierProgress(state.ModsBefore, modifiers, state.StockBefore, currentStock),
                 StrongboxCurrency.Vaal => corrupted,
                 _ => false
             };
             if (!confirmed && now < state.WaitUntil)
                 return true;
             interaction.LogLabelAction(() => $"[Strongbox] {typeId} #{item.Id}: {Currencies[pendingIndex].Name} {(confirmed ? "confirmed" : "unconfirmed")}; explicit mods {state.ModsBefore?.ToString() ?? "?"} -> {modifiers?.ToString() ?? "?"}, stock {state.StockBefore} -> {currentStock}.");
-            if (!confirmed)
-            {
-                allowed &= ~state.Pending;
-                state = state with { Used = state.Used | state.Pending };
-            }
-            state = state with { Pending = StrongboxCurrency.None };
+            StrongboxCurrency finished = confirmed ? StrongboxCurrency.None : state.Pending;
+            if (confirmed && (state.Pending & (Upgrades | StrongboxCurrency.Exalted)) != 0)
+                finished = Upgrades;
+            allowed &= ~finished;
+            state = state with { Used = state.Used | finished, Pending = StrongboxCurrency.None };
             _boxes[identity] = state;
         }
 
@@ -119,7 +121,8 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
                 continue;
             if (stock[i] == 0)
             {
-                missing ??= currency;
+                if (currency.Kind != StrongboxCurrency.Regal || rarity == MonsterRarity.Magic)
+                    missing ??= currency;
                 if (currency.Kind != StrongboxCurrency.Exalted)
                     continue;
             }
@@ -196,7 +199,7 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
         if (corrupted)
             return StrongboxCurrency.CrypticKey;
         // The chest can report its original rarity after upgrading. The game only offers each icon while it applies.
-        return StrongboxCurrency.Alchemy | StrongboxCurrency.Exalted | StrongboxCurrency.Vaal | StrongboxCurrency.CrypticKey;
+        return Upgrades | StrongboxCurrency.Exalted | StrongboxCurrency.Vaal | StrongboxCurrency.CrypticKey;
     }
 
     internal static string? ResolveType(string path, string name)
