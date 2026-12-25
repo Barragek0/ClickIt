@@ -60,6 +60,13 @@ namespace ClickIt.Features.Click.Interaction
             }
         }
 
+        internal void PerformRitualHover(Vector2 point, GameController controller, Func<bool> canHover)
+        {
+            using (LockManager.AcquireStatic(ElementLock))
+                _interactionExecutor.PerformRitualHover(point, controller,
+                    () => CanDispatch(controller, false, false, false, false, canHover, ritualWindowClick: true));
+        }
+
         internal bool PerformScroll(Vector2 position, GameController controller, int delta,
             Func<Element?, bool> validateHover, Func<bool> canDispatchScroll, Func<bool> finalDispatchCheck)
         {

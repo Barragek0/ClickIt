@@ -514,6 +514,14 @@ namespace ClickIt.Features.Click.Interaction
 
         }
 
+        internal void PerformRitualHover(Vector2 point, GameController controller, Func<bool> canHover)
+        {
+            if (!Mouse.DisableNativeInput && LabelClickPointSearch.TryValidateAutomationScreenPoint(point, controller, _resolveWindow, out _)
+                && Mouse.TryGetCursorPosition(out SystemDrawingPoint cursor) && (cursor.X != (int)point.X || cursor.Y != (int)point.Y))
+                DispatchInput(() => Mouse.SetCursorPos((int)point.X, (int)point.Y),
+                    () => canHover() && Mouse.TryGetCursorPosition(out SystemDrawingPoint current) && current == cursor);
+        }
+
         private bool DispatchInput(Action input, Func<bool>? canDispatchClick = null)
         {
             if (canDispatchClick != null)

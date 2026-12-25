@@ -89,7 +89,7 @@ internal sealed class RitualPriceOverlay : IOverlay
                 ? $"+{PriceCurrencyMath.FormatAmount(exalted, "ex")}" : null;
 
     internal static int EarningsAlpha(long elapsed)
-        => elapsed is < 0 or >= 2500 ? 0 : elapsed <= 2000 ? 255 : (int)((2500 - elapsed) * 255 / 500);
+        => elapsed is < 0 or >= 4000 ? 0 : elapsed <= 3000 ? 255 : (int)((4000 - elapsed) * 255 / 1000);
 
     public void Refresh(OverlayRefreshContext ctx)
     {
@@ -547,7 +547,7 @@ internal sealed class RitualPriceOverlay : IOverlay
                 && ctx.GameController?.IngameState?.IngameUi?.RitualWindow?.IsVisible != true
                 && InventoryFullWarningOverlay.TryProjectPlayerPosition(ctx.GameController) is { } screen)
                 ctx.DrawQueue.EnqueueScaledText(earnings.Text, new RectangleF(screen.X, screen.Y - 65f, 0, 0),
-                    HostColor.Rgba(88, 255, 122, alpha), 2f, centerHorizontally: true);
+                    HostColor.Rgba(88, 255, 122, alpha), 2f, outline: 2, centerHorizontally: true);
             if (Current(ctx.Settings) is not { } frame) return;
             if (!frame.Window.IsValid || !frame.Window.IsVisible || frame.Window.Address != frame.WindowAddress
                 || !LabelGeometry.TryGetElementRectOnScreen(frame.Window.InventoryElement, ctx.WindowArea, out RectangleF bounds)) return;

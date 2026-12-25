@@ -213,6 +213,70 @@ public class RitualSpendingPolicyTests
     public void RerollIsExhaustedOnlyWhenDisabledSpentOrKnownUnaffordable(bool enabled, int remaining, int cost, int balance, bool expected)
         => RitualSpendingPolicy.RerollUnavailable(enabled, remaining < 0 ? null : remaining, cost < 0 ? null : cost, balance).Should().Be(expected);
 
+    [DataTestMethod]
+    [TestCategory("Boundary")]
+    [DataRow(true, 4, 500, 7697, 2000)]
+    [DataRow(true, 1, 500, 500, 2000)]
+    [DataRow(true, 1, 500, 499, int.MaxValue)]
+    [DataRow(true, 1, 0, 0, 2000)]
+    [DataRow(true, 0, -1, 7697, int.MaxValue)]
+    [DataRow(false, 4, 500, 7697, int.MaxValue)]
+    [DataRow(true, 4, -1, 7697, -1)]
+    [DataRow(true, -1, 500, 7697, -1)]
+    public void PurchaseCapRequiresARemainingAffordableReroll(bool enabled, int count, int cost, int balance, int expected)
+        => RitualSpendingPolicy.PurchaseLimit(2000, enabled, count < 0 ? null : count, cost < 0 ? null : cost, balance)
+            .Should().Be(expected < 0 ? null : expected);
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(2000, 2)]
+    [DataRow(2001, 0)]
+    [DataRow(7308, 0)]
+    public void OutrightPurchaseRespectsThePerItemCap(int price, int purchase)
+    {
+        RitualSpendingPolicy.JoinedOffer irongrasp = new(new(2, 0.5264m, 102), new(2, price, false, RitualServerDataItemState.Available));
+        RitualSpendingPolicy.ChoosePurchase([irongrasp], 0.03202m, 7697, purchaseLimit: 2000).Id.Should().Be(purchase);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void DeferralPreviewKeepsIrongraspDeferredAndReservesOnlyTheCheaperPurchase()
+    {
+        RitualSpendingPolicy.JoinedOffer[] offers =
+        [
+            new(new(2, 0.5264m, 102), new(2, 7308, false, RitualServerDataItemState.Available)),
+            new(new(8, 0.03781m, 108), new(8, 1426, false, RitualServerDataItemState.Available))
+        ];
+        const decimal threshold = 0.03202m;
+        var state = new RitualSpendingPolicy.Observation(1, 0, true, false, false, 7697, null, [], [], [2, 8]);
+        int limit = RitualSpendingPolicy.PurchaseLimit(2000, true, 4, 500, 7697)!.Value;
+        RitualSpendingPolicy.ChoosePurchase(offers, threshold, state.Balance, purchaseLimit: limit).Kind.Should().Be(RitualSpendingPolicy.Action.Wait);
+        var session = RitualSpendingPolicy.DeferralSession.Create(state, offers, threshold, previewPurchases: true, purchaseLimit: limit)!;
+        long now = 1000;
+        void Send(RitualSpendingPolicy.DeferralStep step, int version = 0)
+        {
+            var command = session.Next(state, offers, true, now);
+            command.Should().Be(new RitualSpendingPolicy.DeferralCommand(step, version));
+            session.Sent(command, state, offers, now++).Should().BeTrue();
+        }
+
+        Send(RitualSpendingPolicy.DeferralStep.Enter);
+        state = state with { Deferring = true, Balance = null, PendingCost = 0 };
+        Send(RitualSpendingPolicy.DeferralStep.Select, 2);
+        state = state with { Selection = [2], PendingCost = 44 };
+        Send(RitualSpendingPolicy.DeferralStep.Select, 8);
+        state = state with { Selection = [2, 8], PendingCost = 53 };
+        Send(RitualSpendingPolicy.DeferralStep.Deselect, 8);
+        state = state with { Selection = [2], PendingCost = 44 };
+        Send(RitualSpendingPolicy.DeferralStep.Confirm);
+        session.ReservedPurchaseCost.Should().Be(1426);
+        state = state with { Deferring = false, Selection = [], PendingCost = null, Balance = 7653, Available = [8], Protected = [2] };
+        offers[0] = offers[0] with { Server = offers[0].Server with { State = RitualServerDataItemState.Deferred, Price = 65535 } };
+        session.Next(state, offers, true, now).Step.Should().Be(RitualSpendingPolicy.DeferralStep.Complete);
+        RitualSpendingPolicy.ChoosePurchase(offers, threshold, state.Balance, purchaseLimit: limit).Id.Should().Be(8);
+        RitualSpendingPolicy.CanReroll([offers[0]], threshold, 6227, true, 500).Should().BeTrue();
+    }
+
     [TestMethod]
     [TestCategory("Scenario")]
     public void RerollProtectsEveryValuableOrUnresolvedOffer()

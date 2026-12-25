@@ -720,10 +720,22 @@ namespace ClickIt.UI.Settings.Panels
                         bool reroll = preferences.RitualRerollAfterProcessing;
                         if (ImGui.Checkbox("Reroll after Deferring and Buying##Ritual", ref reroll))
                             preferences = preferences with { RitualRerollAfterProcessing = reroll };
+                        SettingsUiRenderHelpers.DrawInlineTooltip("Reroll after qualifying favours have been bought or deferred,\nwhile rerolls remain and the current reroll is affordable.");
+                        ImGui.BeginDisabled(!reroll);
+                        int purchaseLimit = preferences.RitualPurchaseLimit;
+                        ImGui.AlignTextToFramePadding();
+                        ImGui.TextUnformatted("Purchase Limit before Rerolling");
+                        ImGui.SameLine();
+                        ImGui.SetNextItemWidth(120f);
+                        if (ImGui.SliderInt("##RitualPurchaseLimit", ref purchaseLimit, PricingPreferences.MinimumRitualPurchaseLimit,
+                                PricingPreferences.MaximumRitualPurchaseLimit, "%d"))
+                            preferences = preferences with { RitualPurchaseLimit = purchaseLimit };
+                        SettingsUiRenderHelpers.DrawInlineTooltip("Maximum Tribute per favour. Defer qualifying favours above this limit.\nApplies only when rerolling is enabled, a reroll remains,\nand you have enough Tribute for the current reroll.");
+                        ImGui.EndDisabled();
                         bool offerTribute = preferences.RitualOfferLeftoverTribute;
                         if (ImGui.Checkbox("Offer Leftover Tribute to the King##Ritual", ref offerTribute))
                             preferences = preferences with { RitualOfferLeftoverTribute = offerTribute };
-                        SettingsUiRenderHelpers.DrawInlineTooltip("Offer remaining Tribute when all qualifying offers are resolved and no enabled reroll is affordable.");
+                        SettingsUiRenderHelpers.DrawInlineTooltip("Offer leftover Tribute after buying and deferring.\nWith rerolling enabled, wait until rerolls run out or become unaffordable.");
                         ImGui.EndDisabled();
                         ImGui.Unindent();
                     }
@@ -746,7 +758,7 @@ namespace ClickIt.UI.Settings.Panels
                     bool closeFavours = preferences.RitualCloseFavoursAfterProcessing;
                     if (ImGui.Checkbox("Close Favours Window after Completing Automation##Ritual", ref closeFavours))
                         preferences = preferences with { RitualCloseFavoursAfterProcessing = closeFavours };
-                    SettingsUiRenderHelpers.DrawInlineTooltip("Close Favours once the automation has resolved the offers and has no reroll left that it can afford.");
+                    SettingsUiRenderHelpers.DrawInlineTooltip("Close Favours after automation finishes, including any enabled rerolls\nand leftover Tribute offering the game allows.");
                     if (closeFavours)
                     {
                         ImGui.Indent();

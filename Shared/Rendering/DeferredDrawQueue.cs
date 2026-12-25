@@ -326,8 +326,9 @@ namespace ClickIt.Shared.Rendering
         {
             if (item.Thickness > 0)
             {
+                Color outline = HostColor.Rgba(0, 0, 0, item.Color.A);
                 foreach (NumericsVector2 offset in TextOutlineOffsets)
-                    graphics.DrawText(item.Text, position + offset * item.Thickness, Color.Black, align);
+                    graphics.DrawText(item.Text, position + offset * item.Thickness, outline, align);
             }
             if (item.Shadow)
                 graphics.DrawText(item.Text, position + NumericsVector2.One, Color.Black, align);

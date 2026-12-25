@@ -34,6 +34,7 @@ namespace ClickIt.Tests.Core.Settings.Normalization
         {
             var settings = JsonConvert.DeserializeObject<ClickItSettings>("{}")!;
             settings.Pricing.Pickup.Enabled.Should().BeFalse();
+            settings.Pricing.RitualPurchaseLimit.Should().Be(2000);
             settings.ClickExpeditionPathfindToRemnants.Value = true;
             settings.ClickExpeditionPlaceExplosives.Value = true;
             settings.ClickExpeditionDetonator.Value = true;
@@ -42,6 +43,7 @@ namespace ClickIt.Tests.Core.Settings.Normalization
                 PoE1Source = "poe2scout",
                 PoE2Structure = "chaos-divine",
                 ExpeditionPlanValuableRoute = true,
+                RitualPurchaseLimit = 3500,
                 ExpeditionGoodValue = new PricingThresholdSettings { Unit = "chaos", ChaosAmount = 2.5m },
                 EssenceGoodValue = new PricingThresholdSettings { Unit = "divine", DivineAmount = 3m },
                 ItemGoodValue = new PricingThresholdSettings { Unit = "exalted", ExaltedAmount = 4m },
@@ -54,6 +56,7 @@ namespace ClickIt.Tests.Core.Settings.Normalization
             restored.Pricing.PoE1Source.Should().Be("poe.ninja");
             restored.Pricing.PoE2Structure.Should().Be("chaos-divine");
             restored.Pricing.ExpeditionPlanValuableRoute.Should().BeTrue();
+            restored.Pricing.RitualPurchaseLimit.Should().Be(3500);
             restored.ClickExpeditionPathfindToRemnants.Value.Should().BeTrue();
             restored.ClickExpeditionPlaceExplosives.Value.Should().BeTrue();
             restored.ClickExpeditionDetonator.Value.Should().BeTrue();
@@ -89,6 +92,13 @@ namespace ClickIt.Tests.Core.Settings.Normalization
             fresh.Pricing.Essence.Unit.Should().Be("chaos");
             fresh.Pricing.ExpeditionGoodValue.ChaosAmount.Should().Be(1m);
         }
+
+        [DataTestMethod]
+        [TestCategory("Settings")]
+        [DataRow(499, 500)]
+        [DataRow(5001, 5000)]
+        public void RitualPurchaseLimitClampsPersistedValues(int saved, int expected)
+            => (new PricingPreferences { RitualPurchaseLimit = saved }).Normalize().RitualPurchaseLimit.Should().Be(expected);
 
         [TestMethod]
         [TestCategory("Settings")]

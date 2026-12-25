@@ -24,6 +24,8 @@ public sealed record PricingThresholdSettings
 public sealed record PricingPreferences
 {
     internal const int MaximumRitualDelayMs = 50;
+    internal const int MinimumRitualPurchaseLimit = 500;
+    internal const int MaximumRitualPurchaseLimit = 5000;
     internal const decimal MaximumRitualReviewValue = 10000000m;
     private static PricingThresholdSettings CreateDefaultPickup() => new() { Unit = "exalted" };
     private static PricingThresholdSettings CreateDefaultEssence() => new() { Enabled = !HostGame.IsPoE2, Unit = "chaos", ShowPriceOverlay = HostGame.IsPoE2 };
@@ -53,6 +55,7 @@ public sealed record PricingPreferences
     public PricingThresholdSettings RitualReviewValue { get; init; } = new() { Unit = "divine", DivineAmount = 20m };
     public bool RitualOnlyBuyOmens { get; init; }
     public int RitualActionDelayMs { get; init; }
+    public int RitualPurchaseLimit { get; init; } = 2000;
 
     internal bool RitualAutomationEnabled => RitualDeferAllTributeToKing || RitualDeferAndBuy.Enabled;
     internal bool ShowRitualCurrencyMade => RitualCloseFavoursAfterProcessing && RitualShowCurrencyMade;
@@ -81,7 +84,8 @@ public sealed record PricingPreferences
         RitualGoodValue = (RitualGoodValue ?? CreateDefaultRitualValue()).Normalize(),
         RitualDeferAndBuy = (RitualDeferAndBuy ?? CreateDefaultRitualValue(HostGame.IsPoE2)).Normalize(),
         RitualReviewValue = (RitualReviewValue ?? new() { Unit = "divine", DivineAmount = 20m }).Normalize(MaximumRitualReviewValue),
-        RitualActionDelayMs = SystemMath.Clamp(RitualActionDelayMs, 0, MaximumRitualDelayMs)
+        RitualActionDelayMs = SystemMath.Clamp(RitualActionDelayMs, 0, MaximumRitualDelayMs),
+        RitualPurchaseLimit = SystemMath.Clamp(RitualPurchaseLimit, MinimumRitualPurchaseLimit, MaximumRitualPurchaseLimit)
     };
 
 }

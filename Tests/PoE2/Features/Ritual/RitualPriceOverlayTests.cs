@@ -21,10 +21,10 @@ public class RitualPriceOverlayTests
     [TestCategory("Boundary")]
     [DataRow(-1, 0)]
     [DataRow(0, 255)]
-    [DataRow(2000, 255)]
-    [DataRow(2250, 127)]
-    [DataRow(2500, 0)]
-    public void CurrencySummaryHoldsForTwoSecondsThenFades(int elapsed, int alpha)
+    [DataRow(3000, 255)]
+    [DataRow(3500, 127)]
+    [DataRow(4000, 0)]
+    public void CurrencySummaryHoldsForThreeSecondsThenFadesOverOneSecond(int elapsed, int alpha)
         => RitualPriceOverlay.EarningsAlpha(elapsed).Should().Be(alpha);
 
     [TestMethod]

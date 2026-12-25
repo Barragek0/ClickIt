@@ -56,6 +56,10 @@ internal static class RitualSpendingPolicy
     internal static bool RerollUnavailable(bool enabled, int? remaining, int? cost, int tribute)
         => !enabled || remaining == 0 || remaining > 0 && cost > tribute;
 
+    internal static int? PurchaseLimit(int limit, bool rerollEnabled, int? remaining, int? cost, int tribute)
+        => RerollUnavailable(rerollEnabled, remaining, cost, tribute) ? int.MaxValue
+            : remaining > 0 && cost is >= 0 ? limit : null;
+
     internal static bool CanReroll(JoinedOffer[]? offers, decimal? threshold, int tribute, bool enabled, int? cost, bool verifiedEmpty = false)
     {
         if (offers == null || threshold is not >= 0m || !enabled || cost is not >= 0 || cost > tribute) return false;
@@ -93,7 +97,7 @@ internal static class RitualSpendingPolicy
         => name?.StartsWith("Omen of ", StringComparison.OrdinalIgnoreCase) == true
             || metadata.StartsWith("Metadata/Items/Currency/Omen", StringComparison.OrdinalIgnoreCase);
 
-    private static bool Qualifies(JoinedOffer offer, decimal? threshold)
+    internal static bool Qualifies(JoinedOffer offer, decimal? threshold)
         => !offer.Item.ExcludeFromSpending && offer.Item.Value > threshold && offer.Server.State != RitualServerDataItemState.Deferred;
 
     internal static bool WasDelivered(long address, IReadOnlyCollection<long> before, IEnumerable<long> after)
@@ -148,14 +152,16 @@ internal static class RitualSpendingPolicy
     internal enum DeferralStep { Wait, Enter, Select, Deselect, Confirm, Cancel, Complete, Blocked }
     internal readonly record struct DeferralCommand(DeferralStep Step, int Version = 0);
 
-    internal static Decision ChoosePurchase(JoinedOffer[]? offers, decimal? threshold, int? tribute, bool deferring = false)
+    internal static Decision ChoosePurchase(JoinedOffer[]? offers, decimal? threshold, int? tribute, bool deferring = false,
+        int purchaseLimit = int.MaxValue)
     {
         if (deferring || offers == null || tribute is not >= 0 || PlanDeferrals(offers, threshold) is not { Length: > 0 }
             || BlocksInput(offers)) return new(Action.Wait);
         var wanted = offers.AsValueEnumerable().Where(offer => Qualifies(offer, threshold))
             .OrderByDescending(offer => offer.Item.Value).ThenBy(offer => offer.Server.Price).ThenBy(offer => offer.Item.Version).ToArray();
         bool canBuyAll = wanted.AsValueEnumerable().Sum(offer => (long)offer.Server.Price) <= tribute;
-        return canBuyAll || wanted[0].Server.Price == 0 ? new(Action.Buy, wanted[0].Item.Version) : new(Action.Wait);
+        return wanted[0].Server.Price <= purchaseLimit && (canBuyAll || wanted[0].Server.Price == 0)
+            ? new(Action.Buy, wanted[0].Item.Version) : new(Action.Wait);
     }
 
     internal sealed class DeferralSession
@@ -168,9 +174,10 @@ internal static class RitualSpendingPolicy
         private DeferralStep _stage, _sent;
         private readonly Dictionary<int, int> _selected = [];
         private readonly bool _previewPurchases;
+        private readonly int _purchaseLimit;
         private int _next, _pendingBeforeSelect, _removeVersion, _removePreviewCost, _afterRemoveCost, _purchaseCost;
 
-        private DeferralSession(Observation observation, int balance, int[] plan, JoinedOffer[] offers, bool previewPurchases)
+        private DeferralSession(Observation observation, int balance, int[] plan, JoinedOffer[] offers, bool previewPurchases, int purchaseLimit)
         {
             _window = observation.Window;
             _page = observation.Page;
@@ -179,6 +186,7 @@ internal static class RitualSpendingPolicy
             _plan = plan;
             _offers = (JoinedOffer[])offers.Clone();
             _previewPurchases = previewPurchases && !HasUnpricedAvailableOffers(offers);
+            _purchaseLimit = purchaseLimit;
         }
 
         internal (int Version, int Cost)? LastMeasuredFee { get; private set; }
@@ -189,7 +197,8 @@ internal static class RitualSpendingPolicy
         internal int? LastSkippedVersion { get; private set; }
         internal int ReservedPurchaseCost { get; private set; }
 
-        internal static DeferralSession? Create(Observation observation, JoinedOffer[]? offers, decimal? threshold, bool previewPurchases = false)
+        internal static DeferralSession? Create(Observation observation, JoinedOffer[]? offers, decimal? threshold, bool previewPurchases = false,
+            int purchaseLimit = int.MaxValue)
         {
             if (offers == null) return null;
             int[]? plan = offers.Length == 0 && threshold is >= 0m ? [] : PlanDeferrals(offers, threshold);
@@ -201,7 +210,7 @@ internal static class RitualSpendingPolicy
                 && observation.Available.Order().SequenceEqual(offers.Where(offer => offer.Server.State != RitualServerDataItemState.Deferred).Select(offer => offer.Item.Version).Order())
                 && offers.Where(offer => offer.Server.State == RitualServerDataItemState.Deferred)
                     .All(offer => observation.Protected.Contains(offer.Item.Version))
-                ? new(observation, balance.Value, plan, offers, previewPurchases) : null;
+                ? new(observation, balance.Value, plan, offers, previewPurchases, purchaseLimit) : null;
         }
 
         internal DeferralCommand Next(Observation observation, JoinedOffer[]? offers, bool inputAllowed, long now)
@@ -268,6 +277,7 @@ internal static class RitualSpendingPolicy
                 && _selected.Values.AsValueEnumerable().Sum(fee => (long)fee) == total)
             {
                 var candidate = _offers.AsValueEnumerable().Where(offer => _selected.TryGetValue(offer.Item.Version, out int fee)
+                        && offer.Server.Price <= _purchaseLimit
                         && (long)total - fee + ReservedPurchaseCost + offer.Server.Price <= _balance)
                     .OrderByDescending(offer => offer.Item.Value).ThenBy(offer => offer.Server.Price).ThenBy(offer => offer.Item.Version).FirstOrDefault();
                 if (candidate.Item.Version > 0)

@@ -248,7 +248,20 @@ public sealed partial class ClickAutomationPort
                     FinishRitualPage(frame, observation, offers, threshold);
                     return;
                 }
-                var purchase = RitualSpendingPolicy.ChoosePurchase(offers, threshold, observation.Balance, observation.Deferring);
+                int purchaseLimit = frame.Preferences.RitualPurchaseLimit;
+                if (offers.AsValueEnumerable().Any(offer => offer.Server.Price > purchaseLimit
+                    && offer.Server.Price <= (observation.Balance ?? observation.PendingBaseBalance)
+                    && RitualSpendingPolicy.Qualifies(offer, threshold)))
+                {
+                    int? limit = ReadRitualPurchaseLimit(frame, observation, probe: !observation.Deferring);
+                    if (limit == null && !observation.Deferring)
+                    {
+                        ReportRitualStatus("Checking the remaining rerolls and Tribute cost before an expensive purchase.");
+                        return;
+                    }
+                    purchaseLimit = limit ?? purchaseLimit;
+                }
+                var purchase = RitualSpendingPolicy.ChoosePurchase(offers, threshold, observation.Balance, observation.Deferring, purchaseLimit);
                 _ritualSessionArea = frame.Area;
                 if (purchase.Kind == RitualSpendingPolicy.Action.Buy
                     && TryBuyRitualOffer(frame, observation, offers, threshold, purchase) != false) return;
@@ -258,7 +271,7 @@ public sealed partial class ClickAutomationPort
                     return;
                 }
                 var initial = RitualSpendingPolicy.DeferralSession.Create(observation, offers, threshold,
-                    previewPurchases: purchase.Kind != RitualSpendingPolicy.Action.Buy);
+                    previewPurchases: purchase.Kind != RitualSpendingPolicy.Action.Buy, purchaseLimit: purchaseLimit);
                 if (initial == null)
                 {
                     if (_settings.DebugMode.Value)
@@ -363,6 +376,42 @@ public sealed partial class ClickAutomationPort
             ? RitualSpendingPolicy.OfferingControl.Hidden : RitualSpendingPolicy.OfferingControl.Unverified;
     }
 
+    private static int? RemainingRitualRerolls(Element? control)
+        => control is { IsValid: true, IsVisible: true }
+            && int.TryParse(control.GetChildAtIndex(0)?.TextNoTags, out int count) && count >= 0 ? count : null;
+
+    private int? ReadRitualRerollCost(RitualPriceOverlay.Frame frame, int page, Element? control)
+    {
+        int? cost = control?.Tooltip is { IsVisible: true } tooltip ? RitualSpendingPolicy.RerollCost(tooltip.TextNoTags) : null;
+        if (cost is int price) _ritualRerollCost = (frame.Area, frame.WindowAddress, page, price);
+        return cost;
+    }
+
+    private int? KnownRitualRerollCost(RitualPriceOverlay.Frame frame, int page)
+        => _ritualRerollCost is { } known && known.Area == frame.Area && known.Window == frame.WindowAddress && known.Page == page ? known.Cost : null;
+
+    private int? ReadRitualPurchaseLimit(RitualPriceOverlay.Frame frame, RitualSpendingPolicy.Observation observation, bool probe = false)
+    {
+        PricingPreferences preferences = frame.Preferences;
+        if (!preferences.RitualRerollAfterProcessing) return int.MaxValue;
+        Element? reroll = frame.Window.RerollButton;
+        int? remaining = RemainingRitualRerolls(reroll);
+        int? cost = remaining > 0 ? ReadRitualRerollCost(frame, observation.Page, reroll) ?? KnownRitualRerollCost(frame, observation.Page) : null;
+        if (probe && remaining > 0 && cost == null && reroll is { Address: not 0 }
+            && LabelGeometry.TryGetElementRect(reroll, out RectangleF rect) && rect.Width > 0 && rect.Height > 0
+            && !IsInsideElement(_gameController.IngameState?.UIHoverElement, reroll))
+        {
+            RectangleF gameWindow = GameWindowRectResolver.Resolve(_gameController);
+            LockedInteractionDispatcher.PerformRitualHover(rect.Center + new Vector2(gameWindow.X, gameWindow.Y), _gameController,
+                () => _settings.Pricing == preferences && EntityEventHub.Instance.AreaRevision == frame.Area
+                    && _gameController.IngameState?.IngameUi?.RitualWindow is { IsValid: true, IsVisible: true, IsDeferring: false } current
+                    && current.Address == frame.WindowAddress && current.RerollButton?.Address == reroll.Address
+                    && LabelGeometry.TryGetElementRect(reroll, out RectangleF live) && live == rect
+                    && ClickAutomationSupport.IsClickableInEitherSpace(live.Center, "Ritual"));
+        }
+        return RitualSpendingPolicy.PurchaseLimit(preferences.RitualPurchaseLimit, true, remaining, cost, observation.ServerBalance ?? 0);
+    }
+
     private void FinishRitualPage(RitualPriceOverlay.Frame frame, RitualSpendingPolicy.Observation observation,
         RitualSpendingPolicy.JoinedOffer[] offers, decimal? threshold, bool closeOnly = false)
     {
@@ -389,18 +438,9 @@ public sealed partial class ClickAutomationPort
 
         _ritualSessionArea = area;
         Element? reroll = rerollEnabled ? window.RerollButton : null;
-        static int? RemainingRerolls(Element? control)
-            => control is { IsValid: true, IsVisible: true }
-                && int.TryParse(control.GetChildAtIndex(0)?.TextNoTags, out int count) && count >= 0 ? count : null;
-        int? ReadCost()
-        {
-            int? live = reroll?.Tooltip is { IsVisible: true } tooltip ? RitualSpendingPolicy.RerollCost(tooltip.TextNoTags) : null;
-            if (live is int readPrice) _ritualRerollCost = (area, observation.Window, observation.Page, readPrice);
-            return live;
-        }
-        int? KnownCost() => _ritualRerollCost is { } known && known.Area == area
-            && known.Window == observation.Window && known.Page == observation.Page ? known.Cost : null;
-        int? remaining = RemainingRerolls(reroll);
+        int? ReadCost() => ReadRitualRerollCost(frame, observation.Page, reroll);
+        int? KnownCost() => KnownRitualRerollCost(frame, observation.Page);
+        int? remaining = RemainingRitualRerolls(reroll);
         if (remaining > 0) ReadCost();
         bool RerollUnavailable(int? count) => RitualSpendingPolicy.RerollUnavailable(rerollEnabled, count, KnownCost(), balance);
         bool finished = RerollUnavailable(remaining);
@@ -446,13 +486,13 @@ public sealed partial class ClickAutomationPort
                 && button is { IsValid: true, IsVisible: true } && button.Address == address
                 && LabelGeometry.TryGetElementRect(button, out RectangleF live) && live == rect
                 && ClickAutomationSupport.IsClickableInEitherSpace(live.Center, "Ritual")
-                && (finished ? button.IsActive && RerollUnavailable(rerollEnabled ? RemainingRerolls(current.RerollButton) : null) && (offerTribute
+                && (finished ? button.IsActive && RerollUnavailable(rerollEnabled ? RemainingRitualRerolls(current.RerollButton) : null) && (offerTribute
                     ? current.PrimaryActionButton?.Address == address
                         && ReadOfferingControl(current.PrimaryActionButton, state.HasSettledTributeDisplay) == RitualSpendingPolicy.OfferingControl.Available
                     : current.GetChildAtIndex(12)?.Address == address && (!awaitingOffer
                         || ReadOfferingControl(current.PrimaryActionButton, state.HasSettledTributeDisplay) == RitualSpendingPolicy.OfferingControl.Hidden))
                     : current.RerollButton is { } liveReroll && liveReroll.Address == address
-                        && RemainingRerolls(liveReroll) is int count && count > 0 && !RerollUnavailable(count));
+                        && RemainingRitualRerolls(liveReroll) is int count && count > 0 && !RerollUnavailable(count));
 
         int[]? closingVersions = finished && !offerTribute ? ReadRitualCloseVersions(window) : null;
         int? cost = null;
@@ -578,6 +618,9 @@ public sealed partial class ClickAutomationPort
                 delivery = (path, unique, quantity, total);
         }
         long targetAddress = target.Address;
+        int PurchaseLimit(RitualPriceOverlay.Frame current, RitualSpendingPolicy.Observation fresh)
+            => priced.Server.Price <= current.Preferences.RitualPurchaseLimit ? current.Preferences.RitualPurchaseLimit
+                : ReadRitualPurchaseLimit(current, fresh) ?? current.Preferences.RitualPurchaseLimit;
         bool Check()
         {
             var current = RitualOverlay?.Current(_settings);
@@ -588,7 +631,7 @@ public sealed partial class ClickAutomationPort
                 && current.Offers.Any(item => item.Version == offer.Version && item.Address == targetAddress && item.ItemAddress == offer.ItemAddress)
                 && !fresh.Deferring && fresh.Balance == balance && fresh.Page == observation.Page && fresh.Selection.Length == 0
                 && fresh.ServerBalance == balance
-                && RitualSpendingPolicy.ChoosePurchase(currentOffers, threshold, balance) == decision
+                && RitualSpendingPolicy.ChoosePurchase(currentOffers, threshold, balance, purchaseLimit: PurchaseLimit(current, fresh)) == decision
                 && currentOffers.Any(item => item.Item == priced.Item && item.Server == priced.Server)
                 && target.IsValid && target.IsVisible && target.Address == targetAddress && target.ItemVersion == offer.Version && target.Item?.Address == offer.ItemAddress
                 && LabelGeometry.TryGetElementRect(target, out RectangleF live) && live == rect

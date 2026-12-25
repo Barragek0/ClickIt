@@ -75,7 +75,7 @@ internal static class PricingThresholdEditor
         if (ImGui.Checkbox("Defer & Buy Items Worth More than", ref enabled))
             value = value with { Enabled = enabled };
         value = DrawAmount(null, preferences, value, state,
-            "Hold the click key in the Favours window after completing all altars.\nOnly confirmed prices above this value qualify.\nBuy when Tribute can cover the purchases, or defer other favours first and buy with the remaining Tribute.\nDefer qualifying favours before rerolling.", isGoodValue: true);
+            "Hold the click key in Favours after completing all altars.\nOnly favours with a confirmed market price above this value qualify.\nBuy when Tribute covers the purchase and the other qualifying rewards.\nWith an affordable reroll available, defer favours above the purchase limit.", isGoodValue: true);
         ImGui.PopID();
         return value;
     }
