@@ -55,7 +55,7 @@ public sealed record PricingPreferences
     public PricingThresholdSettings RitualReviewValue { get; init; } = new() { Unit = "divine", DivineAmount = 20m };
     public bool RitualOnlyBuyOmens { get; init; }
     public int RitualActionDelayMs { get; init; }
-    public int RitualPurchaseLimit { get; init; } = 2000;
+    public int RitualPurchaseLimit { get; init; } = 3000;
 
     internal bool RitualAutomationEnabled => RitualDeferAllTributeToKing || RitualDeferAndBuy.Enabled;
     internal bool ShowRitualCurrencyMade => RitualCloseFavoursAfterProcessing && RitualShowCurrencyMade;

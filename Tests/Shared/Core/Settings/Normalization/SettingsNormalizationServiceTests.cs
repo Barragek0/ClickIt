@@ -34,7 +34,7 @@ namespace ClickIt.Tests.Core.Settings.Normalization
         {
             var settings = JsonConvert.DeserializeObject<ClickItSettings>("{}")!;
             settings.Pricing.Pickup.Enabled.Should().BeFalse();
-            settings.Pricing.RitualPurchaseLimit.Should().Be(2000);
+            settings.Pricing.RitualPurchaseLimit.Should().Be(3000);
             settings.ClickExpeditionPathfindToRemnants.Value = true;
             settings.ClickExpeditionPlaceExplosives.Value = true;
             settings.ClickExpeditionDetonator.Value = true;
