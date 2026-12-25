@@ -13,6 +13,7 @@ namespace ClickIt.Tests.Features.Observability
             var support = CreateSupport(settings);
             support.DebugLog("[ExpeditionPlacement] No safe aim");
             support.DebugLog("[Ritual] Waiting for tribute");
+            support.DebugLog("[Ritual decision] Reroll confirmed");
             DebugTelemetrySnapshot snapshot = DebugTelemetryProjection.Build(
                 clickAutomationPort: null, clickAutomationSupport: support, labelDebugService: null,
                 lazyModeBlockerService: null, inventoryProbeService: null, pathfindingService: null,
@@ -20,6 +21,7 @@ namespace ClickIt.Tests.Features.Observability
                 inputHandler: null, settings: settings, cachedLabels: null, errorHandler: null);
             snapshot.Click.ExpeditionTrail.Should().ContainSingle().Which.Should().Contain("No safe aim");
             snapshot.Click.RitualTrail.Should().ContainSingle().Which.Should().Contain("Waiting for tribute");
+            snapshot.Click.RitualDecisions.Should().ContainSingle().Which.Should().Contain("Reroll confirmed");
         }
 
         [TestMethod]

@@ -44,12 +44,25 @@ public sealed class StrongboxRollingTests
         => StrongboxRolling.ResolveType(path, string.Empty).Should().Be(expected);
 
     [DataTestMethod]
-    [DataRow(MonsterRarity.White, false, false, StrongboxCurrency.Alchemy | StrongboxCurrency.Vaal | StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.White, false, false, StrongboxCurrency.Alchemy | StrongboxCurrency.Exalted | StrongboxCurrency.Vaal | StrongboxCurrency.CrypticKey)]
     [DataRow(MonsterRarity.Magic, true, false, StrongboxCurrency.Wisdom)]
-    [DataRow(MonsterRarity.Magic, false, false, StrongboxCurrency.Alchemy | StrongboxCurrency.Vaal | StrongboxCurrency.CrypticKey)]
-    [DataRow(MonsterRarity.Rare, false, false, StrongboxCurrency.Exalted | StrongboxCurrency.Vaal | StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.Magic, false, false, StrongboxCurrency.Alchemy | StrongboxCurrency.Exalted | StrongboxCurrency.Vaal | StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.Rare, false, false, StrongboxCurrency.Alchemy | StrongboxCurrency.Exalted | StrongboxCurrency.Vaal | StrongboxCurrency.CrypticKey)]
     [DataRow(MonsterRarity.Rare, false, true, StrongboxCurrency.CrypticKey)]
     [DataRow(MonsterRarity.Unique, false, false, StrongboxCurrency.None)]
     public void EligibleCurrenciesRespectBoxState(MonsterRarity rarity, bool unidentified, bool corrupted, StrongboxCurrency expected)
         => StrongboxRolling.EligibleCurrencies(rarity, unidentified, corrupted).Should().Be(expected);
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(4, 5, -1, -1, true)]
+    [DataRow(5, 6, -1, -1, true)]
+    [DataRow(6, 7, -1, -1, true)]
+    [DataRow(4, 4, 2, 2, false)]
+    [DataRow(4, 4, 2, 1, true)]
+    [DataRow(null, null, 1, 0, true)]
+    [DataRow(null, 4, -1, -1, false)]
+    [DataRow(4, null, 2, -1, false)]
+    public void ModifierCurrencyRequiresAnAddedAffixOrAnObservedDebit(int? modsBefore, int? modsAfter, int stockBefore, int stockAfter, bool expected)
+        => StrongboxRolling.HasModifierProgress(modsBefore, modsAfter, stockBefore, stockAfter).Should().Be(expected);
 }

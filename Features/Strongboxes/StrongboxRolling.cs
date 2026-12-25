@@ -20,7 +20,7 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
         new(StrongboxCurrency.CrypticKey, "Cryptic Key", "/Currency/StrongboxKey", "Open the strongbox with a key so it can be opened again. This is the final action.")
     ];
 
-    private readonly record struct BoxState(StrongboxCurrency Used, StrongboxCurrency Pending, int StockBefore, long WaitUntil);
+    private readonly record struct BoxState(StrongboxCurrency Used, StrongboxCurrency Pending, int StockBefore, int? ModsBefore, long WaitUntil);
     private sealed record Warning(string TypeId, StrongboxCurrency Kind, string Text, int Area, long Until);
     private readonly Dictionary<(long Id, long Address), BoxState> _boxes = [];
     private int _area = -1;
@@ -75,46 +75,34 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
         if ((state.Used & StrongboxCurrency.CrypticKey) != 0)
             return now < state.WaitUntil;
 
-        bool unidentified = rarity != MonsterRarity.White && LabelElementSearch.ElementContainsAnyStrings(root, ["Unidentified"]);
+        bool unidentified = LabelElementSearch.ElementContainsAnyStrings(root, ["Unidentified"]);
         bool corrupted = LabelElementSearch.ElementContainsAnyStrings(root, ["Corrupted"]);
         StrongboxCurrency allowed = EligibleCurrencies(rarity, unidentified, corrupted) & configured & ~state.Used;
         if (allowed == StrongboxCurrency.None && state.Pending == StrongboxCurrency.None)
             return false;
-        if (!inventory.TryReadCurrentInventoryItems(gameController, out var items))
-            return now < state.WaitUntil;
 
         Span<int> stock = stackalloc int[Currencies.Length];
-        stock.Clear();
-        foreach (Entity currencyItem in items)
-        {
-            if (!DynamicAccess.TryReadString(currencyItem, DynamicAccessProfiles.Path, out string currencyPath))
-                return now < state.WaitUntil;
-            for (int i = 0; i < Currencies.Length; i++)
-            {
-                if (!currencyPath.EndsWith(Currencies[i].Path, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                if (stock[i] >= 0)
-                    stock[i] = DynamicAccess.TryGetComponent(currencyItem, out StackComponent? stack)
-                        && DynamicAccess.TryReadInt(stack, static component => component.Size, out int count) && count > 0 ? stock[i] + count : -1;
-                break;
-            }
-        }
+        ReadCurrencyStock(gameController, stock);
+        int? modifiers = ((allowed | state.Pending) & (StrongboxCurrency.Exalted | StrongboxCurrency.Alchemy)) != 0
+            && DynamicAccess.TryGetComponent(item, out Mods? mods)
+            && DynamicAccess.TryReadInt(mods, static component => component.ExplicitMods.Count, out int count) ? count : null;
 
         if (state.Pending != StrongboxCurrency.None)
         {
             int pendingIndex = Array.FindIndex(Currencies, entry => entry.Kind == state.Pending);
+            int currentStock = stock[pendingIndex];
             bool confirmed = state.Pending switch
             {
                 StrongboxCurrency.Wisdom => !unidentified,
-                StrongboxCurrency.Alchemy => rarity == MonsterRarity.Rare,
+                StrongboxCurrency.Alchemy or StrongboxCurrency.Exalted => HasModifierProgress(state.ModsBefore, modifiers, state.StockBefore, currentStock),
                 StrongboxCurrency.Vaal => corrupted,
-                _ => state.StockBefore > 0 && stock[pendingIndex] >= 0 && stock[pendingIndex] < state.StockBefore
+                _ => false
             };
+            if (!confirmed && now < state.WaitUntil)
+                return true;
+            interaction.LogLabelAction(() => $"[Strongbox] {typeId} #{item.Id}: {Currencies[pendingIndex].Name} {(confirmed ? "confirmed" : "unconfirmed")}; explicit mods {state.ModsBefore?.ToString() ?? "?"} -> {modifiers?.ToString() ?? "?"}, stock {state.StockBefore} -> {currentStock}.");
             if (!confirmed)
             {
-                if (now < state.WaitUntil)
-                    return true;
-                interaction.LogLabelAction(() => $"[Strongbox] {typeId}: no confirmation for {Currencies[pendingIndex].Name} on {item.Id}.");
                 allowed &= ~state.Pending;
                 state = state with { Used = state.Used | state.Pending };
             }
@@ -132,7 +120,8 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
             if (stock[i] == 0)
             {
                 missing ??= currency;
-                continue;
+                if (currency.Kind != StrongboxCurrency.Exalted)
+                    continue;
             }
 
             var result = interaction.TryClickLabelAction(label, windowTopLeft, currency.Name,
@@ -141,13 +130,13 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
                 canStillClick: () => EntityEventHub.Instance.AreaRevision == area
                     && HarvestEncounterUpgrade.IsPlayerStillAt(HarvestEncounterUpgrade.ReadPlayerGridPos(gameController), playerPosition)
                     && (settings.GetStrongboxCurrencies(typeId) & currency.Kind) != 0 && IsUnopened(item)
-                    && TryReadRarity(item, out MonsterRarity currentRarity) && currentRarity == rarity
+                    && TryReadRarity(item, out _)
                     && interaction.IsTrackedLabelStillEligible(label, MechanicIds.Strongboxes, allLabels: null));
             if (result == ClickLabelInteractionService.LabelActionResult.Clicked)
             {
                 bool exalt = currency.Kind == StrongboxCurrency.Exalted;
                 _boxes[identity] = new(state.Used | (exalt ? StrongboxCurrency.None : currency.Kind),
-                    currency.Kind, stock[i], Environment.TickCount64 + 750);
+                    currency.Kind, stock[i], modifiers, Environment.TickCount64 + 750);
                 return true;
             }
             if (result == ClickLabelInteractionService.LabelActionResult.Blocked)
@@ -166,6 +155,38 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
         return false;
     }
 
+    private void ReadCurrencyStock(GameController gameController, Span<int> stock)
+    {
+        if (!inventory.TryReadCurrentInventoryItems(gameController, out var items))
+        {
+            stock.Fill(-1);
+            return;
+        }
+
+        stock.Clear();
+        foreach (Entity currencyItem in items)
+        {
+            if (!DynamicAccess.TryReadString(currencyItem, DynamicAccessProfiles.Path, out string path))
+            {
+                stock.Fill(-1);
+                return;
+            }
+
+            for (int i = 0; i < Currencies.Length; i++)
+            {
+                if (!path.EndsWith(Currencies[i].Path, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (stock[i] >= 0)
+                    stock[i] = DynamicAccess.TryGetComponent(currencyItem, out StackComponent? stack)
+                        && DynamicAccess.TryReadInt(stack, static component => component.Size, out int count) && count > 0 ? stock[i] + count : -1;
+                break;
+            }
+        }
+    }
+
+    internal static bool HasModifierProgress(int? modsBefore, int? modsAfter, int stockBefore, int stockAfter)
+        => modsAfter > modsBefore || (stockBefore > 0 && stockAfter >= 0 && stockAfter < stockBefore);
+
     internal static StrongboxCurrency EligibleCurrencies(MonsterRarity rarity, bool unidentified, bool corrupted)
     {
         if (rarity is not (MonsterRarity.White or MonsterRarity.Magic or MonsterRarity.Rare))
@@ -174,8 +195,8 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
             return StrongboxCurrency.Wisdom;
         if (corrupted)
             return StrongboxCurrency.CrypticKey;
-        return (rarity == MonsterRarity.Rare ? StrongboxCurrency.Exalted : StrongboxCurrency.Alchemy)
-            | StrongboxCurrency.Vaal | StrongboxCurrency.CrypticKey;
+        // The chest can report its original rarity after upgrading. The game only offers each icon while it applies.
+        return StrongboxCurrency.Alchemy | StrongboxCurrency.Exalted | StrongboxCurrency.Vaal | StrongboxCurrency.CrypticKey;
     }
 
     internal static string? ResolveType(string path, string name)

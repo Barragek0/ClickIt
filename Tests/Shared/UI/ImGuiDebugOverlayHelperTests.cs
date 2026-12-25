@@ -38,13 +38,19 @@ public class ImGuiDebugOverlayHelperTests
     {
         var settings = new ClickItSettings();
         var overlay = new ImGuiDebugOverlay(settings);
-        var click = ClickTelemetrySnapshot.Empty with { ExpeditionTrail = ["placement event"], RitualTrail = ["ritual event"], RitualPricing = ["Birthright Buckle: missing quote reason"] };
+        var click = ClickTelemetrySnapshot.Empty with
+        {
+            ExpeditionTrail = ["placement event"],
+            RitualTrail = ["ritual event"],
+            RitualDecisions = ["first shop stock"],
+            RitualPricing = ["Birthright Buckle: missing quote reason"]
+        };
         RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", DebugTelemetrySnapshot.Empty with { Click = click });
         string report = (string)typeof(ImGuiDebugOverlay).GetMethod("BuildReport", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(overlay, [false])!;
         settings.DebugShowExpedition.Value.Should().BeFalse();
         settings.DebugShowRitual.Value.Should().BeFalse();
         report.Should().Contain("--- Expedition ---").And.Contain("placement event")
-            .And.Contain("--- Ritual ---").And.Contain("ritual event").And.Contain("Birthright Buckle: missing quote reason");
+            .And.Contain("--- Ritual ---").And.Contain("ritual event").And.Contain("first shop stock").And.Contain("Birthright Buckle: missing quote reason");
     }
 
     [TestMethod]

@@ -30,15 +30,16 @@ public sealed partial class ClickAutomationPort
     private long _ritualSessionWindow;
     private int _ritualSessionArea, _ritualSessionPage;
     private string? _ritualStatus;
+    private (int Area, long Window, int Page, PricingPreferences Preferences, RitualPriceOverlay.Sources Prices)? _ritualLoggedPage;
     private long? _lastRitualActionAt;
     private (int Area, long Window, int Page, int Cost)? _ritualRerollCost;
     private RitualSpendingPolicy.CloseVerification? _ritualClosing;
 
-    private void ReportRitualStatus(string status)
+    private void ReportRitualStatus(string status, bool decision = false)
     {
-        if (_settings.DebugMode?.Value != true || _ritualStatus == status) return;
-        _ritualStatus = status;
-        ClickAutomationSupport.DebugLog($"[Ritual] {status}");
+        if (_settings.DebugMode?.Value != true || !decision && _ritualStatus == status) return;
+        if (!decision) _ritualStatus = status;
+        ClickAutomationSupport.DebugLog($"{(decision ? "[Ritual decision]" : "[Ritual]")} {status}");
     }
 
     private void ReportRitualPlan(string action, RitualSpendingPolicy.Observation observation, RitualSpendingPolicy.JoinedOffer[] offers, decimal? threshold)
@@ -46,7 +47,24 @@ public sealed partial class ClickAutomationPort
         if (!_settings.DebugMode.Value) return;
         var candidates = offers.AsValueEnumerable().Where(offer => offer.Server.State != RitualServerDataItemState.Deferred)
             .OrderByDescending(offer => offer.Item.Value).Select(offer => $"#{offer.Item.Version} {offer.Item.Value?.ToString("G29") ?? "?"} div/{offer.Server.Price}t");
-        ReportRitualStatus($"{action} | Page {observation.Page} | Tribute {observation.Balance} | Threshold {threshold:G29} div | Available: {string.Join(", ", candidates.ToArray())}");
+        ReportRitualStatus($"{action} | Page {observation.Page} | Tribute {observation.Balance} | Threshold {threshold:G29} div | Available: {string.Join(", ", candidates.ToArray())}", decision: true);
+    }
+
+    private void ReportRitualStock(RitualPriceOverlay.Frame frame, RitualSpendingPolicy.Observation observation,
+        RitualSpendingPolicy.JoinedOffer[] offers, decimal? threshold)
+    {
+        var key = (frame.Area, observation.Window, observation.Page, frame.Preferences, frame.Prices);
+        if (!_settings.DebugMode.Value || _ritualLoggedPage == key) return;
+        _ritualLoggedPage = key;
+        var items = frame.Offers.ToDictionary(offer => offer.Version);
+        var stock = offers.Select(offer =>
+        {
+            var item = items[offer.Item.Version];
+            return $"#{item.Version} {item.Name ?? item.Diagnostic?.Base ?? item.Diagnostic?.Metadata ?? "?"}: {item.Price?.ToString("G29") ?? "?"} div, {offer.Server.Price}t (base {offer.Server.BasePrice}), {offer.Server.State}"
+                + (frame.NeedsReview(item) ? $", review={item.Pause}" : item.ExcludeFromSpending ? ", excluded" : string.Empty)
+                + (item.Price is not > 0m ? $", {item.Diagnostic?.Reason ?? "no price"}" : string.Empty);
+        });
+        ReportRitualStatus($"Shop stock | Area {frame.Area} | Window 0x{observation.Window:X} | Page {observation.Page} (host {frame.Page}) | Server Tribute {observation.ServerBalance} | Threshold {threshold:G29} div | Purchase limit {frame.Preferences.RitualPurchaseLimit}t | Market {frame.Prices.Market?.Market} | {string.Join("; ", stock)}", decision: true);
     }
 
     private void ResetRitualState()
@@ -115,7 +133,7 @@ public sealed partial class ClickAutomationPort
                 if (_ritualConfirmedPage?.Area != area) _ritualConfirmedPage = null;
                 _ritualRerollCost = null;
                 _ritualVerifiedEmptyPage = null;
-                if (automatedClose) ReportRitualStatus("Favours closed | Verifying it stays closed");
+                if (automatedClose) ReportRitualStatus("Favours closed | Verifying it stays closed", decision: true);
             }
         }
         catch { }
@@ -135,8 +153,12 @@ public sealed partial class ClickAutomationPort
                     ReportRitualStatus("Reopened Favours: waiting for safe input with the click key held");
                 return;
             }
-            if (!inputAllowed && _ritualSession == null && _ritualReroll == null && _ritualPurchase == null && _ritualTributeOffer == null) return;
             if (!_settings.Pricing.RitualAutomationEnabled) return;
+            if (!inputAllowed && _ritualSession == null && _ritualReroll == null && _ritualPurchase == null && _ritualTributeOffer == null)
+            {
+                ReportRitualStatus("Waiting for safe click-key input or the configured action delay.");
+                return;
+            }
             RitualPriceOverlay.Frame? frame = RitualOverlay?.Current(_settings);
             if (frame?.Prices.Market == null) { ReportRitualStatus("Pricing snapshot unavailable"); return; }
             if (ReadRitualObservation(frame, out var offers, out string reason) is not { } observation)
@@ -179,7 +201,7 @@ public sealed partial class ClickAutomationPort
                 _ritualVerifiedEmptyPage = null;
                 _ritualPurchasedOffers = null;
                 observation = RememberRitualBalance(frame, observation);
-                if (_settings.DebugMode.Value) ReportRitualStatus($"Reroll: Confirmed | Page {observation.Page} | Tribute {observation.Balance}");
+                if (_settings.DebugMode.Value) ReportRitualStatus($"Reroll confirmed | Page {observation.Page} (host {frame.Page}) | Replacement stock verified {settled} | Tribute {observation.Balance}", decision: true);
             }
             if (_ritualSession != null && (_ritualSessionWindow != observation.Window || _ritualSessionPage != observation.Page || _ritualSessionArea != frame.Area))
             {
@@ -192,6 +214,7 @@ public sealed partial class ClickAutomationPort
                 _ritualPurchasedOffers = null;
             }
             decimal? threshold = PriceCurrencyMath.GoodValueThreshold(_settings.Pricing.RitualDeferAndBuy, _settings.Pricing, frame.Prices.Rates, true);
+            ReportRitualStock(frame, observation, offers, threshold);
             if (_ritualPurchase != null)
             {
                 bool delivered = false;
@@ -217,10 +240,12 @@ public sealed partial class ClickAutomationPort
                     if (_settings.DebugMode.Value)
                         ReportRitualStatus(result == RitualSpendingPolicy.Acknowledgement.Pending && observation.Balance != observation.ServerBalance
                             ? "Purchase: waiting for the Tribute display to settle."
-                            : $"Purchase: {result} | Tribute {observation.Balance} | Server Tribute {observation.ServerBalance} | Delivered {delivered}");
+                            : $"Purchase offer {_ritualPendingPurchaseOffer?.Version}: {result} | Tribute {observation.Balance} | Server Tribute {observation.ServerBalance} | Inventory readable {inventoryReadable} | Delivered {delivered}");
                     return;
                 }
                 if (_ritualPendingPurchaseOffer is { } purchased) (_ritualPurchasedOffers ??= [])[purchased.Version] = purchased;
+                if (_settings.DebugMode.Value)
+                    ReportRitualStatus($"Purchase confirmed for #{_ritualPendingPurchaseOffer?.Version} by {(delivered ? "inventory delivery" : "matching Tribute debit and offer removal")} | Page {observation.Page} | Server Tribute {observation.ServerBalance} | {Environment.TickCount64 - _ritualPurchaseSentAt} ms", decision: true);
                 if (_settings.Pricing.ShowRitualCurrencyMade && _ritualPendingPurchaseValue is > 0m and var value)
                 {
                     decimal previous = _ritualEarnings is { } earnings && earnings.Area == frame.Area ? earnings.Value : 0m;
@@ -229,8 +254,6 @@ public sealed partial class ClickAutomationPort
                 ResetRitualState();
                 observation = RememberRitualBalance(frame, observation);
                 if (offers.Length == 0) _ritualVerifiedEmptyPage = (frame.Area, observation.Window, observation.Page);
-                if (_settings.DebugMode.Value)
-                    ReportRitualStatus($"Purchase confirmed by {(delivered ? "inventory delivery" : "matching Tribute debit and offer removal")} | {Environment.TickCount64 - _ritualPurchaseSentAt} ms");
             }
             if (_settings.Pricing.RitualDeferAllTributeToKing)
             {
@@ -282,12 +305,13 @@ public sealed partial class ClickAutomationPort
                 _ritualSessionWindow = observation.Window;
                 _ritualSessionPage = observation.Page;
                 _ritualSession = initial;
-                ReportRitualPlan(observation.Deferring ? "Deferral plan from empty Defer mode" : "Deferral plan",
+                ReportRitualPlan($"Deferral plan | Already in Defer mode {observation.Deferring} | Effective purchase limit {purchaseLimit}t",
                     observation with { Balance = observation.Balance ?? observation.PendingBaseBalance }, offers, threshold);
             }
             RitualSpendingPolicy.DeferralSession session = _ritualSession;
             long now = Environment.TickCount64;
             bool confirmingDeferral = session.AwaitingConfirmation;
+            bool awaitingDeferralAction = session.HasPendingAction;
             RitualSpendingPolicy.DeferralCommand command = session.Next(observation, offers, inputAllowed, now);
             if (session.LastRejectedDeferral is int rejected
                 && offers.FirstOrDefault(offer => offer.Server.Version == rejected).Item is { Address: not 0 } rejectedItem)
@@ -295,10 +319,12 @@ public sealed partial class ClickAutomationPort
                 if (_ritualRejectedDeferrals is not { } known || (known.Area, known.Window, known.Page) != (frame.Area, observation.Window, observation.Page))
                     _ritualRejectedDeferrals = (frame.Area, observation.Window, observation.Page, []);
                 if (_ritualRejectedDeferrals.Value.Offers.Add((rejectedItem.Version, rejectedItem.Address)))
-                    ReportRitualStatus($"Offer {rejected}: deferral did not select it. Reconsidering for purchase.");
+                    ReportRitualStatus($"Page {observation.Page} | Offer {rejected}: deferral did not select it. Reconsidering for purchase. | Game status '{observation.Status}'", decision: true);
             }
             if (command.Step == RitualSpendingPolicy.DeferralStep.Complete)
             {
+                if (awaitingDeferralAction && _settings.DebugMode.Value)
+                    ReportRitualStatus($"Deferral {(confirmingDeferral ? "confirmed" : "cancelled")} | Page {observation.Page} | Server Tribute {observation.ServerBalance} | Protected offers {string.Join(", ", observation.Protected)}", decision: true);
                 if (confirmingDeferral)
                 {
                     observation = RememberRitualBalance(frame, observation);
@@ -319,7 +345,7 @@ public sealed partial class ClickAutomationPort
                 string fee = session.LastMeasuredFee is { } measured ? $" | Offer {measured.Version} fee: {measured.Cost} Tribute" : string.Empty;
                 string skipped = session.LastSkippedVersion is int skippedVersion ? $" | Last skipped offer: {skippedVersion}" : string.Empty;
                 string pending = command.Step is RitualSpendingPolicy.DeferralStep.Wait or RitualSpendingPolicy.DeferralStep.Blocked
-                    ? $" | Defer mode: {observation.Deferring} | Selected: {string.Join(", ", observation.Selection)} | Pending fee: {observation.PendingCost}" : string.Empty;
+                    ? $" | Defer mode: {observation.Deferring} | Selected: {string.Join(", ", observation.Selection)} | Pending fee: {observation.PendingCost} | Game status '{observation.Status}'" : string.Empty;
                 ReportRitualStatus($"Deferral: {command.Step}{fee}{skipped}{pending}");
             }
             bool itemClick = command.Step is RitualSpendingPolicy.DeferralStep.Select or RitualSpendingPolicy.DeferralStep.Deselect;
@@ -330,7 +356,12 @@ public sealed partial class ClickAutomationPort
             bool IsDeferConfirmation() => command.Step != RitualSpendingPolicy.DeferralStep.Confirm
                 || RitualSpendingPolicy.IsDeferralConfirmation(frame.Window.IsDeferring, frame.Window.PrimaryActionButton.GetChildAtIndex(0)?.TextNoTags);
             if (target is not { IsValid: true, IsVisible: true, Address: not 0 } || !LabelGeometry.TryGetElementRect(target, out RectangleF rect)
-                || rect.Width <= 0 || rect.Height <= 0 || !IsDeferConfirmation() || !ClickAutomationSupport.IsClickableInEitherSpace(rect.Center, "Ritual")) return;
+                || rect.Width <= 0 || rect.Height <= 0 || !IsDeferConfirmation() || !ClickAutomationSupport.IsClickableInEitherSpace(rect.Center, "Ritual"))
+            {
+                if (_settings.DebugMode.Value && command.Step is not (RitualSpendingPolicy.DeferralStep.Wait or RitualSpendingPolicy.DeferralStep.Blocked))
+                    ReportRitualStatus($"Deferral {command.Step}: control unavailable or obstructed | Page {observation.Page} | Offer {command.Version} | Visible {target?.IsVisible} | Button '{frame.Window.PrimaryActionButton?.GetChildAtIndex(0)?.TextNoTags}'");
+                return;
+            }
             long targetAddress = target.Address;
             bool Check()
             {
@@ -354,10 +385,13 @@ public sealed partial class ClickAutomationPort
             {
                 session.Sent(command, observation, offers, Environment.TickCount64);
                 if (_settings.DebugMode.Value)
-                    ReportRitualStatus(command.Step == RitualSpendingPolicy.DeferralStep.Confirm
-                        ? $"Deferral: clicked confirm | Fee {observation.PendingCost} Tribute | Selected: {string.Join(", ", observation.Selection)} | Tribute reserved for purchases: {session.ReservedPurchaseCost}"
-                        : $"Deferral: clicked {command.Step}{(itemClick ? $" offer {command.Version}" : string.Empty)}");
+                    ReportRitualStatus($"Page {observation.Page} | Deferral: clicked {command.Step}"
+                        + (itemClick ? $" offer {command.Version}" : command.Step == RitualSpendingPolicy.DeferralStep.Confirm
+                            ? $" | Fee {observation.PendingCost} Tribute | Selected: {string.Join(", ", observation.Selection)} | Tribute reserved for purchases: {session.ReservedPurchaseCost}"
+                            : string.Empty), decision: true);
             }
+            else if (_settings.DebugMode.Value)
+                ReportRitualStatus($"Deferral {command.Step}: input was guarded | Page {observation.Page} | Offer {command.Version} | Pending fee {observation.PendingCost}");
         }
         catch (Exception error) { ReportRitualStatus($"Read or input error: {error.GetType().Name}"); }
     }
@@ -369,7 +403,8 @@ public sealed partial class ClickAutomationPort
         if (_settings.DebugMode.Value)
             ReportRitualStatus(result == RitualSpendingPolicy.Acknowledgement.Pending && observation.Balance != observation.ServerBalance
                 ? "Offer Tribute: waiting for the Tribute display to settle."
-                : $"Offer Tribute: {result} | Tribute {observation.Balance} | Server Tribute {observation.ServerBalance}");
+                : $"Offer Tribute: {result} | Page {observation.Page} | Displayed Tribute {observation.DisplayedBalance} | Server Tribute {observation.ServerBalance}",
+                decision: result == RitualSpendingPolicy.Acknowledgement.Confirmed);
         if (result != RitualSpendingPolicy.Acknowledgement.Confirmed) return false;
         _ritualTributeOffer = null;
         return true;
@@ -516,7 +551,7 @@ public sealed partial class ClickAutomationPort
             _ritualTributeOffer.Begin(new(RitualSpendingPolicy.TransactionKind.OfferTribute, observation.Window, observation.Page,
                 balance, balance, 0, [], Environment.TickCount64 + 2000));
             if (_settings.DebugMode.Value)
-                ReportRitualStatus($"Offering {balance} {(offerAll ? "Tribute" : "leftover Tribute")} to the King | Reroll enabled {rerollEnabled} | Cost {KnownCost()} | Remaining {remaining}");
+                ReportRitualPlan($"Offering {balance} {(offerAll ? "Tribute" : "leftover Tribute")} to the King | Reroll enabled {rerollEnabled} | Cost {KnownCost()} | Remaining {remaining}", observation, offers, threshold);
             return;
         }
         if (finished)
@@ -525,7 +560,7 @@ public sealed partial class ClickAutomationPort
             _ritualClosing = new(area, observation.Window, balance, closingVersions, now + RitualCloseVerificationMs, now + RitualCloseRetryMs, false,
                 preferences, RequiresHiddenOfferingControl: awaitingOffer);
             if (_settings.DebugMode.Value)
-                ReportRitualStatus($"Closing completed Favours | Tribute {balance} | Offering control {offeringControl} | Reroll cost {KnownCost()} | Remaining rerolls {remaining}");
+                ReportRitualStatus($"Closing completed Favours | Page {observation.Page} | Tribute {balance} | Offering control {offeringControl} | Reroll cost {KnownCost()} | Remaining rerolls {remaining}", decision: true);
             return;
         }
         _ritualRerollPage = observation.Page;
@@ -587,7 +622,7 @@ public sealed partial class ClickAutomationPort
         {
             long now = Environment.TickCount64;
             _ritualClosing = closing with { Closed = false, Until = closing.Closed ? now + RitualCloseVerificationMs : closing.Until, RetryAt = now + RitualCloseRetryMs };
-            ReportRitualStatus(closing.Closed ? "Closed the reopened Favours window" : "Retried closing the still-visible Favours window");
+            ReportRitualStatus(closing.Closed ? "Closed the reopened Favours window" : "Retried closing the still-visible Favours window", decision: true);
         }
         else ReportRitualStatus("Close verification: Favours close input was guarded");
     }

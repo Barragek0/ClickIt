@@ -12,6 +12,7 @@ namespace ClickIt.Features.Observability
         private readonly DebugSnapshotChannel<RuntimeDebugLogSnapshot, string> _craftingLogChannel;
         private readonly DebugSnapshotChannel<RuntimeDebugLogSnapshot, string> _expeditionLogChannel;
         private readonly DebugSnapshotChannel<RuntimeDebugLogSnapshot, string> _ritualLogChannel;
+        private readonly DebugSnapshotChannel<RuntimeDebugLogSnapshot, string> _ritualDecisionChannel;
         private readonly DebugSnapshotChannel<UltimatumDebugSnapshot, UltimatumDebugEvent> _ultimatumDebugChannel;
         private readonly Lock _attemptLock = new();
         private readonly Queue<ClickDebugSnapshot[]> _recentAttempts = new();
@@ -39,6 +40,7 @@ namespace ClickIt.Features.Observability
             _craftingLogChannel = CreateLogChannel(40);
             _expeditionLogChannel = CreateLogChannel(80);
             _ritualLogChannel = CreateLogChannel(80);
+            _ritualDecisionChannel = CreateLogChannel(256, preserveOrder: true);
 
             _ultimatumDebugChannel = new DebugSnapshotChannel<UltimatumDebugSnapshot, UltimatumDebugEvent>(
                 UltimatumDebugSnapshot.Empty,
@@ -94,14 +96,16 @@ namespace ClickIt.Features.Observability
         internal IReadOnlyList<string> GetCraftingTrail() => _craftingLogChannel.GetTrail();
         internal IReadOnlyList<string> GetExpeditionTrail() => _expeditionLogChannel.GetTrail();
         internal IReadOnlyList<string> GetRitualTrail() => _ritualLogChannel.GetTrail();
+        internal IReadOnlyList<string> GetRitualDecisions() => _ritualDecisionChannel.GetTrail();
         internal void PublishCraftingLog(string message) => _craftingLogChannel.PublishEvent(message);
 
-        private static DebugSnapshotChannel<RuntimeDebugLogSnapshot, string> CreateLogChannel(int capacity)
+        private static DebugSnapshotChannel<RuntimeDebugLogSnapshot, string> CreateLogChannel(int capacity, bool preserveOrder = false)
             => new(RuntimeDebugLogSnapshot.Empty, capacity,
                 static (snapshot, sequence) => snapshot with { Sequence = sequence },
-                static snapshot => $"{snapshot.Sequence:00000} {snapshot.Message}",
+                preserveOrder ? static snapshot => $"{snapshot.Sequence:00000} [{snapshot.TimestampMs} ms] {snapshot.Message}"
+                    : static snapshot => $"{snapshot.Sequence:00000} {snapshot.Message}",
                 static message => new RuntimeDebugLogSnapshot(true, message, 0, Environment.TickCount64),
-                dedupKeyExtractor: static snapshot => snapshot.Message);
+                dedupKeyExtractor: preserveOrder ? null : static snapshot => snapshot.Message);
 
         public UltimatumDebugSnapshot GetLatestUltimatumDebug() => _ultimatumDebugChannel.GetLatest();
 
@@ -160,6 +164,7 @@ namespace ClickIt.Features.Observability
             _runtimeDebugLogChannel.PublishEvent(message);
             if (message.StartsWith("[Expedition", StringComparison.Ordinal)) _expeditionLogChannel.PublishEvent(message);
             if (message.StartsWith("[Ritual]", StringComparison.Ordinal)) _ritualLogChannel.PublishEvent(message);
+            if (message.StartsWith("[Ritual decision]", StringComparison.Ordinal)) _ritualDecisionChannel.PublishEvent(message);
         }
 
         private UltimatumDebugSnapshot BuildUltimatumSnapshotFromEvent(UltimatumDebugEvent debugEvent)

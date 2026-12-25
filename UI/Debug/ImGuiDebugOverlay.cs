@@ -101,7 +101,7 @@ internal sealed partial class ImGuiDebugOverlay(
             case DebugSection.Blight: RenderBlightSection(); break;
             case DebugSection.Delve: RenderDelveSection(); break;
             case DebugSection.Expedition: RenderMechanicSection("Expedition", _lastSnapshot?.Click.ExpeditionTrail); break;
-            case DebugSection.Ritual: RenderMechanicSection("Ritual", _lastSnapshot?.Click.RitualTrail, _lastSnapshot?.Click.RitualPricing); break;
+            case DebugSection.Ritual: RenderMechanicSection("Ritual", _lastSnapshot?.Click.RitualTrail, _lastSnapshot?.Click.RitualPricing, _lastSnapshot?.Click.RitualDecisions); break;
         }
     }
 
@@ -268,7 +268,7 @@ internal sealed partial class ImGuiDebugOverlay(
         }
     }
 
-    private static void RenderMechanicSection(string title, IReadOnlyList<string>? trail, IReadOnlyList<string>? pricing = null)
+    private static void RenderMechanicSection(string title, IReadOnlyList<string>? trail, IReadOnlyList<string>? pricing = null, IReadOnlyList<string>? decisions = null)
     {
         if (!ImGui.CollapsingHeader(title, ImGuiTreeNodeFlags.DefaultOpen)) return;
         if (pricing is { Count: > 0 })
@@ -276,8 +276,9 @@ internal sealed partial class ImGuiDebugOverlay(
             DrawLiteralColored(CHeader, "Pricing:");
             foreach (string line in pricing) DrawLiteralWrapped(line);
         }
-        if (trail is not { Count: > 0 }) DrawLiteralColored(CMuted, "No diagnostic events yet");
-        else RenderTrail("Recent events", trail);
+        if (decisions is { Count: > 0 }) RenderTrail("Decisions", decisions);
+        if (trail is not { Count: > 0 } && decisions is not { Count: > 0 }) DrawLiteralColored(CMuted, "No diagnostic events yet");
+        else if (trail != null) RenderTrail("Recent events", trail);
     }
 
     private static void DataRows(ReadOnlySpan<(string Label, string Value, Vector4 Color)> items)
@@ -1930,17 +1931,24 @@ internal sealed partial class ImGuiDebugOverlay(
         AppendReportSection(sb, "Blight", AppendBlight);
         AppendReportSection(sb, "Delve", AppendDelve);
         AppendReportSection(sb, "Expedition", output => AppendMechanic(output, "Expedition", _lastSnapshot?.Click.ExpeditionTrail));
-        AppendReportSection(sb, "Ritual", output => AppendMechanic(output, "Ritual", _lastSnapshot?.Click.RitualTrail, _lastSnapshot?.Click.RitualPricing));
+        AppendReportSection(sb, "Ritual", output => AppendMechanic(output, "Ritual", _lastSnapshot?.Click.RitualTrail,
+            _lastSnapshot?.Click.RitualPricing, _lastSnapshot?.Click.RitualDecisions));
 
         return sb.ToString();
     }
 
-    private static void AppendMechanic(StringBuilder sb, string title, IReadOnlyList<string>? trail, IReadOnlyList<string>? pricing = null)
+    private static void AppendMechanic(StringBuilder sb, string title, IReadOnlyList<string>? trail, IReadOnlyList<string>? pricing = null,
+        IReadOnlyList<string>? decisions = null)
     {
         sb.AppendLine($"--- {title} ---");
         if (pricing is { Count: > 0 }) foreach (string line in pricing) sb.AppendLine($"  {line}");
-        if (trail is not { Count: > 0 }) sb.AppendLine("  No diagnostic events yet");
-        else foreach (string line in trail) sb.AppendLine($"  {line}");
+        if (decisions is { Count: > 0 })
+        {
+            sb.AppendLine("  Decisions");
+            foreach (string line in decisions) sb.AppendLine($"  {line}");
+        }
+        if (trail is { Count: > 0 }) foreach (string line in trail) sb.AppendLine($"  {line}");
+        else if (decisions is not { Count: > 0 }) sb.AppendLine("  No diagnostic events yet");
         sb.AppendLine();
     }
 

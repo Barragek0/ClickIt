@@ -141,6 +141,8 @@ namespace ClickIt.Shared.Game
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.StoneAltarPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.PrecursorRelayPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.PrecursorBeaconPath, StringComparison.OrdinalIgnoreCase))
+                || (HostGame.IsPoE2 && path.EndsWith(MechanicIds.TemporalTetherPath, StringComparison.OrdinalIgnoreCase))
+                || (HostGame.IsPoE2 && path.EndsWith(MechanicIds.DraiochtHengestonePath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.RunicSealPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && path.Contains(MechanicIds.BallistaPath, StringComparison.OrdinalIgnoreCase))
                 || (HostGame.IsPoE2 && MechanicClassifier.IsCampaignStrongboxPath(path))

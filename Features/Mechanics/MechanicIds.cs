@@ -152,6 +152,10 @@ namespace ClickIt.Features.Mechanics
         public const string PrecursorRelayPath = "MiscellaneousObjects/AtlasPointDoodad";
         public const string PrecursorBeacon = "precursor-beacon";
         public const string PrecursorBeaconPath = "Endgame/TowerCompletion";
+        public const string TemporalTether = "temporal-tether";
+        public const string TemporalTetherPath = "MiscellaneousObjects/Endgame/AnomalyObjectMaraketh";
+        public const string DraiochtHengestone = "draiocht-hengestone";
+        public const string DraiochtHengestonePath = "MiscellaneousObjects/Endgame/AnomalyObjectEzomyte";
         public const string RunicSeal = "runic-seal";
         public const string RunicSealPath = "Objects/BossChainAnchor_";
         public const string Ballista = "ballista";

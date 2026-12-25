@@ -101,6 +101,8 @@ namespace ClickIt.Features.Mechanics
             (MechanicIds.SettlersCrimsonIron, MechanicIds.LostShipment),
             (MechanicIds.StoneAltar, MechanicIds.PrecursorRelay),
             (MechanicIds.StoneAltar, MechanicIds.PrecursorBeacon),
+            (MechanicIds.StoneAltar, MechanicIds.TemporalTether),
+            (MechanicIds.StoneAltar, MechanicIds.DraiochtHengestone),
             (MechanicIds.StoneAltar, MechanicIds.RunicSeal),
             (MechanicIds.StoneAltar, MechanicIds.Ballista),
             (MechanicIds.BasicChests, MechanicIds.SetAblaze),

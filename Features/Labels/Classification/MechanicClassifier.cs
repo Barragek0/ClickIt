@@ -269,6 +269,14 @@ namespace ClickIt.Features.Labels.Classification
                 return settings.ClickPrecursorBeacon ? MechanicIds.PrecursorBeacon : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.EndsWith(MechanicIds.TemporalTetherPath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickTemporalTether ? MechanicIds.TemporalTether : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
+                && path.EndsWith(MechanicIds.DraiochtHengestonePath, StringComparison.OrdinalIgnoreCase))
+                return settings.ClickDraiochtHengestone ? MechanicIds.DraiochtHengestone : null;
+
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem
                 && path.Contains(MechanicIds.RunicSealPath, StringComparison.OrdinalIgnoreCase))
                 return settings.ClickRunicSeal ? MechanicIds.RunicSeal : null;
 

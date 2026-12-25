@@ -43,6 +43,7 @@ namespace ClickIt.Features.Observability.TelemetryProjection
             {
                 ExpeditionTrail = clickAutomationSupport?.GetExpeditionTrail() ?? [],
                 RitualTrail = clickAutomationSupport?.GetRitualTrail() ?? [],
+                RitualDecisions = clickAutomationSupport?.GetRitualDecisions() ?? [],
 #if CLICKIT_POE2
                 RitualPricing = settings != null ? clickAutomationPort?.RitualOverlay?.GetPricingDiagnostics(settings) ?? [] : []
 #endif

@@ -21,6 +21,23 @@ namespace ClickIt.Tests.Features.Observability
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void RitualDecisionsKeepRepeatedActionsInOrderAfterPollingFillsTheRecentTrail()
+        {
+            var store = new ClickTelemetryStore(new ClickItSettings());
+            store.PublishRuntimeLog("[Ritual decision] First shop stock");
+            store.PublishRuntimeLog("[Ritual decision] Select offer 1");
+            store.PublishRuntimeLog("[Ritual decision] Select offer 1");
+            for (int i = 0; i < 200; i++) store.PublishRuntimeLog($"[Ritual] Poll {i}");
+            store.PublishRuntimeLog("[Ritual decision] Offer Tribute confirmed");
+
+            store.GetRitualDecisions().Select(line => line[line.IndexOf("[Ritual decision]", StringComparison.Ordinal)..])
+                .Should().Equal("[Ritual decision] First shop stock", "[Ritual decision] Select offer 1",
+                    "[Ritual decision] Select offer 1", "[Ritual decision] Offer Tribute confirmed");
+            store.GetRitualTrail().Should().HaveCount(80);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ClickTrail_FullActivationStillPreservesDispatchAndStart()
         {
             var store = new ClickTelemetryStore(new ClickItSettings());

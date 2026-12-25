@@ -1698,16 +1698,20 @@ namespace ClickIt.Tests.UI
         [TestMethod]
         [DataRow("Metadata/Terrain/MiscellaneousObjects/AtlasPointDoodad", MechanicIds.PrecursorRelay)]
         [DataRow("Metadata/Endgame/TowerCompletion", MechanicIds.PrecursorBeacon)]
+        [DataRow("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectMaraketh", MechanicIds.TemporalTether)]
+        [DataRow("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectEzomyte", MechanicIds.DraiochtHengestone)]
         [TestCategory("Regression")]
-        public void PrecursorInteractable_UsesItsOwnSettingAndMetadata(string path, string mechanicId)
+        public void MiscellaneousInteractable_UsesItsOwnSettingAndMetadata(string path, string mechanicId)
         {
             var settings = new ClickItSettings();
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == mechanicId);
+            entry.GroupId.Should().Be("miscellaneous");
             var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
             var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Monster);
             var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
             ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(mechanicId);
-            (mechanicId == MechanicIds.PrecursorRelay ? settings.ClickPrecursorRelay : settings.ClickPrecursorBeacon).Value = false;
+            entry.Node.Value = false;
             settings.ClickStoneAltar.Value = true;
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
         }
