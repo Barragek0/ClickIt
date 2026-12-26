@@ -598,6 +598,80 @@ public class RitualSpendingPolicyTests
 
     [TestMethod]
     [TestCategory("Regression")]
+    public void ConfirmedMultipleDeferralsAllowRoundingButRequireEveryProtectedOffer()
+    {
+        var confirm = new RitualSpendingPolicy.Transaction(RitualSpendingPolicy.TransactionKind.ConfirmDefer, 1, 5, 9354, 491, 0, [97, 98], 2000);
+        var result = new RitualSpendingPolicy.Observation(1, 5, true, false, false, 8862, null, [], [97, 98], [96], ServerBalance: 8862);
+        RitualSpendingPolicy.Observe(confirm, result, 100).Should().Be(RitualSpendingPolicy.Acknowledgement.Confirmed);
+        RitualSpendingPolicy.Observe(confirm, result with { Protected = [97] }, 100).Should().Be(RitualSpendingPolicy.Acknowledgement.Pending);
+        RitualSpendingPolicy.Observe(confirm, result with { ServerBalance = 8861 }, 100).Should().Be(RitualSpendingPolicy.Acknowledgement.Pending);
+        RitualSpendingPolicy.Observe(confirm, result with { ServerBalance = 8864 }, 100).Should().Be(RitualSpendingPolicy.Acknowledgement.Pending);
+        RitualSpendingPolicy.Observe(confirm with { Selection = [97] }, result, 100).Should().Be(RitualSpendingPolicy.Acknowledgement.Confirmed);
+        RitualSpendingPolicy.Observe(confirm with { Balance = 491 }, result with { ServerBalance = -1 }, 100).Should().Be(RitualSpendingPolicy.Acknowledgement.Pending);
+        var three = confirm with { Selection = [97, 98, 99] };
+        var threeResult = result with { Protected = [97, 98, 99], ServerBalance = 8861 };
+        RitualSpendingPolicy.Observe(three, threeResult, 100).Should().Be(RitualSpendingPolicy.Acknowledgement.Confirmed);
+        RitualSpendingPolicy.Observe(three, threeResult with { ServerBalance = 8860 }, 100).Should().Be(RitualSpendingPolicy.Acknowledgement.Pending);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ReportedDeferralsCompleteAndLeaveTheOtherOfferAvailableForPurchase()
+    {
+        RitualSpendingPolicy.JoinedOffer[] offers = [
+            new(new(97, 4.48m, 197), new(97, 5731, false, RitualServerDataItemState.DeferredBefore)),
+            new(new(98, 1m, 198), new(98, 14500, false, RitualServerDataItemState.Available)),
+            new(new(96, 0.07902m, 196), new(96, 1869, false, RitualServerDataItemState.DeferredBefore))];
+        var state = new RitualSpendingPolicy.Observation(1, 5, true, true, false, null, 0, [], [], [96, 97, 98],
+            ServerBalance: 9354, PendingBaseBalance: 9354);
+        var session = RitualSpendingPolicy.DeferralSession.Create(state, offers, 0.04072m, previewPurchases: true, purchaseLimit: 2000)!;
+        session.Sent(new(RitualSpendingPolicy.DeferralStep.Select, 97), state, offers, 1).Should().BeTrue();
+        state = state with { Selection = [97], PendingCost = 288 };
+        session.Sent(new(RitualSpendingPolicy.DeferralStep.Select, 98), state, offers, 2).Should().BeTrue();
+        state = state with { Selection = [97, 98], PendingCost = 491 };
+        session.Sent(new(RitualSpendingPolicy.DeferralStep.Select, 96), state, offers, 3).Should().BeTrue();
+        state = state with { Selection = [97, 98, 96], PendingCost = 569 };
+        session.Sent(new(RitualSpendingPolicy.DeferralStep.Deselect, 96), state, offers, 4).Should().BeTrue();
+        state = state with { Selection = [97, 98], PendingCost = 491 };
+        session.Sent(new(RitualSpendingPolicy.DeferralStep.Confirm), state, offers, 5).Should().BeTrue();
+        state = state with { Deferring = false, Selection = [], PendingCost = null, Protected = [97, 98], ServerBalance = 8862, Balance = 8862 };
+        session.Next(state, offers, true, 6).Step.Should().Be(RitualSpendingPolicy.DeferralStep.Complete);
+        offers[0] = offers[0] with { Server = offers[0].Server with { State = RitualServerDataItemState.Deferred, Price = 65535 } };
+        offers[1] = offers[1] with { Server = offers[1].Server with { State = RitualServerDataItemState.Deferred, Price = 65535 } };
+        RitualSpendingPolicy.ChoosePurchase(offers, 0.04072m, 8862, purchaseLimit: 2000).Id.Should().Be(96);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void FinalPageBuysReservedOmenAfterSingleDeferralCostsOneMoreThanPreview()
+    {
+        RitualSpendingPolicy.JoinedOffer[] offers = [
+            new(new(138, 4.48m, 138), new(138, 3269, false, RitualServerDataItemState.DeferredBefore)),
+            new(new(139, 1m, 139), new(139, 12758, false, RitualServerDataItemState.DeferredBefore))];
+        int? limit = RitualSpendingPolicy.PurchaseLimit(2000, true, 0, null, 5541);
+        limit.Should().Be(int.MaxValue);
+        var state = new RitualSpendingPolicy.Observation(1, 6, true, true, false, null, 0, [], [], [138, 139],
+            ServerBalance: 5541, PendingBaseBalance: 5541);
+        var session = RitualSpendingPolicy.DeferralSession.Create(state, offers, 0.04072m, previewPurchases: true, purchaseLimit: limit!.Value)!;
+        session.Sent(new(RitualSpendingPolicy.DeferralStep.Select, 138), state, offers, 1).Should().BeTrue();
+        state = state with { Selection = [138], PendingCost = 288 };
+        session.Sent(new(RitualSpendingPolicy.DeferralStep.Select, 139), state, offers, 2).Should().BeTrue();
+        state = state with { Selection = [138, 139], PendingCost = 491 };
+        session.Sent(new(RitualSpendingPolicy.DeferralStep.Deselect, 138), state, offers, 3).Should().BeTrue();
+        state = state with { Selection = [139], PendingCost = 203 };
+        session.Sent(new(RitualSpendingPolicy.DeferralStep.Confirm), state, offers, 4).Should().BeTrue();
+        state = state with { Deferring = false, Selection = [], PendingCost = null, Protected = [139], ServerBalance = 5337, Balance = 5337 };
+        session.Next(state, offers, true, 5).Step.Should().Be(RitualSpendingPolicy.DeferralStep.Complete);
+        offers[1] = offers[1] with { Server = offers[1].Server with { State = RitualServerDataItemState.Deferred, Price = 65535 } };
+        RitualSpendingPolicy.ChoosePurchase(offers, 0.04072m, 5337, purchaseLimit: limit.Value).Id.Should().Be(138);
+
+        var confirm = new RitualSpendingPolicy.Transaction(RitualSpendingPolicy.TransactionKind.ConfirmDefer, 1, 6, 5541, 203, 0, [139], 2000);
+        RitualSpendingPolicy.Observe(confirm, state with { Protected = [] }, 6).Should().Be(RitualSpendingPolicy.Acknowledgement.Pending);
+        RitualSpendingPolicy.Observe(confirm, state with { ServerBalance = 5336 }, 6).Should().Be(RitualSpendingPolicy.Acknowledgement.Pending);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void LastPurchaseCanEmptyTheShopWithoutMistakingAnUnloadedPageForAnEmptyOne()
     {
         RitualSpendingPolicy.ServerOffer stillAvailable = new(29, 412, false, RitualServerDataItemState.DeferredBefore);

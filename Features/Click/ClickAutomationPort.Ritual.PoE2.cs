@@ -348,6 +348,8 @@ public sealed partial class ClickAutomationPort
                 string skipped = session.LastSkippedVersion is int skippedVersion ? $" | Last skipped offer: {skippedVersion}" : string.Empty;
                 string pending = command.Step is RitualSpendingPolicy.DeferralStep.Wait or RitualSpendingPolicy.DeferralStep.Blocked
                     ? $" | Defer mode: {observation.Deferring} | Selected: {string.Join(", ", observation.Selection)} | Pending fee: {observation.PendingCost} | Game status '{observation.Status}'" : string.Empty;
+                if (confirmingDeferral)
+                    pending += $" | Displayed Tribute: {observation.DisplayedBalance} | Server Tribute: {observation.ServerBalance} | Protected: {string.Join(", ", observation.Protected)}";
                 ReportRitualStatus($"Deferral: {command.Step}{fee}{skipped}{pending}");
             }
             bool itemClick = command.Step is RitualSpendingPolicy.DeferralStep.Select or RitualSpendingPolicy.DeferralStep.Deselect;

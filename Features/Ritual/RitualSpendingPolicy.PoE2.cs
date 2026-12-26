@@ -434,7 +434,10 @@ internal static class RitualSpendingPolicy
                 && (observation.PendingBaseBalance == null || observation.PendingBaseBalance == transaction.Balance),
             TransactionKind.ConfirmDefer => samePage && !observation.Deferring && transaction.Selection.Length > 0
                 && observation.Selection.Length == 0 && transaction.Selection.All(observation.Protected.Contains)
-                && (observation.ServerBalance ?? observation.Balance) == transaction.Balance - transaction.Cost,
+                // The server has charged one more Tribute than the preview for both single and multiple offers.
+                && (observation.ServerBalance ?? observation.Balance) is int deferredBalance && deferredBalance >= 0
+                && deferredBalance <= transaction.Balance - transaction.Cost
+                && (long)transaction.Balance - transaction.Cost - deferredBalance <= SystemMath.Max(1, transaction.Selection.Length - 1),
             TransactionKind.CancelDefer => samePage && !observation.Deferring && transaction.Cost == 0
                 && transaction.Selection.Length == 0 && observation.Selection.Length == 0
                 && (observation.ServerBalance ?? observation.Balance) == transaction.Balance,
