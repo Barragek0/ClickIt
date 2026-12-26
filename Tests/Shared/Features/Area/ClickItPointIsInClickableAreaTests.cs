@@ -29,7 +29,7 @@ namespace ClickIt.Tests.Features.Area
 
         private static void SetAreaRectangles(AreaService svc, RectangleF full, RectangleF health, RectangleF mana, RectangleF buffs)
         {
-            svc.ApplyBlockedSnapshot(new AreaBlockedSnapshot
+            AreaBlockedSnapshotFixture.Publish(svc, new AreaBlockedSnapshot
             {
                 FullScreenRectangle = full,
                 HealthAndFlaskRectangle = health,

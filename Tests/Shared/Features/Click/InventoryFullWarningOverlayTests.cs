@@ -188,6 +188,34 @@ namespace ClickIt.Tests.Features.Click
             queue.GetPendingTextSnapshot().Should().Contain(warning);
         }
 
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(null, "Strongbox currency missing", "Strongbox currency missing")]
+        [DataRow("Harvest currency missing", "Strongbox currency missing", "Harvest currency missing")]
+        [DataRow("Harvest currency missing", null, "Harvest currency missing")]
+        public void Draw_PrioritizesHarvestWarningAndKeepsEssenceWarning(
+            string? harvestWarning, string? strongboxWarning, string expectedCraftingWarning)
+        {
+            const string essenceWarning = "Essence currency missing";
+            DeferredDrawQueue queue = new();
+            var overlay = new InventoryFullWarningOverlay(null, static () => InventoryDebugSnapshot.Empty, () => harvestWarning)
+            {
+                StrongboxCurrencyWarning = () => strongboxWarning,
+                EssenceCurrencyWarning = () => essenceWarning
+            };
+
+            overlay.Draw(CreateRenderContext(queue));
+
+            var text = queue.GetPendingTextSnapshot();
+            text.Should().Contain(expectedCraftingWarning).And.Contain(essenceWarning);
+            var items = queue.SnapshotPendingItems();
+            var crafting = items.Single(item => item.Text == expectedCraftingWarning && item.Color == Color.OrangeRed);
+            var essence = items.Single(item => item.Text == essenceWarning && item.Color == Color.OrangeRed);
+            essence.Center.Y.Should().Be(crafting.Center.Y + 32f);
+            if (harvestWarning != null && strongboxWarning != null)
+                text.Should().NotContain(strongboxWarning);
+        }
+
         [TestMethod]
         [TestCategory("Boundary")]
         public void Draw_WritesNothing_WhenNoProviderReportsAWarning()

@@ -88,52 +88,5 @@ namespace ClickIt.Features.Area.Runtime
             };
         }
 
-        internal void ApplySnapshot(AreaBlockedSnapshot snapshot)
-        {
-            BuffsWithoutRectangle = snapshot.BuffsWithoutRectangle;
-            DebuffsWithoutRectangle = snapshot.DebuffsWithoutRectangle;
-            NotificationsWithoutRectangle = snapshot.NotificationsWithoutRectangle;
-            QuestWithoutRectangle = snapshot.QuestWithoutRectangle;
-            QuestRootUnavailable = snapshot.QuestRootUnavailable;
-            BuffRootUnavailable = snapshot.BuffRootUnavailable;
-            NotificationRootUnavailable = snapshot.NotificationRootUnavailable;
-            GameUiRootUnavailable = snapshot.GameUiRootUnavailable;
-            NotificationChildrenWithoutRectangle = snapshot.NotificationChildrenWithoutRectangle;
-            ChatWithoutRectangle = snapshot.ChatWithoutRectangle;
-            XpWithoutRectangle = snapshot.XpWithoutRectangle;
-            MapWithoutRectangle = snapshot.MapWithoutRectangle;
-            RefreshFailed = snapshot.RefreshFailed;
-            ExpeditionControls = snapshot.ExpeditionControls;
-            LastBlockedUiRectanglesRefreshTimestampMs = snapshot.LastBlockedUiRectanglesRefreshTimestampMs;
-            LastBuffsAndDebuffsRectanglesRefreshTimestampMs = snapshot.LastBuffsAndDebuffsRectanglesRefreshTimestampMs;
-            FullScreenRectangle = snapshot.FullScreenRectangle;
-            HealthAndFlaskRectangle = snapshot.HealthAndFlaskRectangle;
-            ManaAndSkillsRectangle = snapshot.ManaAndSkillsRectangle;
-            HealthSquareRectangle = snapshot.HealthSquareRectangle;
-            FlaskRectangle = snapshot.FlaskRectangle;
-            FlaskTertiaryRectangle = snapshot.FlaskTertiaryRectangle;
-            SkillsRectangle = snapshot.SkillsRectangle;
-            SkillsTertiaryRectangle = snapshot.SkillsTertiaryRectangle;
-            ManaSquareRectangle = snapshot.ManaSquareRectangle;
-            BuffsRectangle = snapshot.BuffsRectangle;
-            DebuffsRectangle = snapshot.DebuffsRectangle;
-            BuffsAndDebuffsRectangle = snapshot.BuffsAndDebuffsRectangle;
-            NotificationChildRectangles.Clear();
-            NotificationChildRectangles.AddRange(snapshot.NotificationChildRectangles);
-            ChatPanelBlockedRectangle = snapshot.ChatPanelBlockedRectangle;
-            ChatInvisBlockedRectangle = snapshot.ChatInvisBlockedRectangle;
-            NotificationButtonsBlockedRectangle = snapshot.NotificationButtonsBlockedRectangle;
-            MapPanelBlockedRectangle = snapshot.MapPanelBlockedRectangle;
-            XpBarBlockedRectangle = snapshot.XpBarBlockedRectangle;
-            DelveBlockedRectangle = snapshot.DelveBlockedRectangle;
-
-            BuffsAndDebuffsRectangles.Clear();
-            BuffsAndDebuffsRectangles.AddRange(snapshot.BuffsAndDebuffsRectangles);
-
-            QuestTrackerBlockedRectangles.Clear();
-            QuestTrackerBlockedRectangles.AddRange(snapshot.QuestTrackerBlockedRectangles);
-            ButtonRectangles.Clear();
-            ButtonRectangles.AddRange(snapshot.ButtonRectangles);
-        }
     }
 }

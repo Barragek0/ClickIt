@@ -54,6 +54,102 @@ namespace ClickIt.Features.Labels.Classification
             new(MechanicIds.DelveFallbackWeapons, static (_, path) => path?.Contains("DelveChest", StringComparison.OrdinalIgnoreCase) == true && path.Contains("Weapon", StringComparison.OrdinalIgnoreCase)),
         ];
 
+        private readonly record struct PoE2PathRule(
+            string Fragment, Func<ClickSettings, bool> IsEnabled, string MechanicId = MechanicIds.BasicChests, bool MatchSuffix = false);
+
+        private static readonly PoE2PathRule[] CampaignRules1 =
+        [
+            new(MechanicIds.GrelwoodRunicSealPath, static settings => settings.ClickGrelwoodRunicSeal),
+            new(MechanicIds.TombOfTheConsortChestPath, static settings => settings.ClickTombOfTheConsortChest),
+            new(MechanicIds.CemeteryOfTheEternalsSarcophagusPath, static settings => settings.ClickCemeteryOfTheEternalsSarcophagus),
+            new(MechanicIds.OghamFarmlandsLuteBoxPath, static settings => settings.ClickOghamFarmlandsLuteBox),
+            new(MechanicIds.ManorRampartsBodyPath, static settings => settings.ClickManorRampartsBody),
+            new(MechanicIds.VastiriOutskirtsChestPath, static settings => settings.ClickVastiriOutskirtsChest),
+            new(MechanicIds.TraitorsPassageBellChestPath, static settings => settings.ClickTraitorsPassageBellChest),
+            new(MechanicIds.TitanGrottoSwordPath, static settings => settings.ClickTitanGrottoSword),
+            new(MechanicIds.DesharFallenDekharaPath, static settings => settings.ClickDesharFallenDekhara),
+            new(MechanicIds.SpiresOfDesharSistersPath, static settings => settings.ClickSpiresOfDesharSisters),
+        ];
+
+        private static readonly PoE2PathRule[] CampaignRules2 =
+        [
+            new(MechanicIds.SetAblazePath, static settings => settings.ClickSetAblaze, MechanicIds.SetAblaze),
+            new(MechanicIds.IsleOfKinFlayedSailerPath, static settings => settings.ClickIsleOfKinFlayedSailer),
+            new(MechanicIds.KedgeBayDeadMansChestPath, static settings => settings.ClickKedgeBayDeadMansChest),
+            new(MechanicIds.WhakapanuPetrifiedPiratePath, static settings => settings.ClickWhakapanuPetrifiedPirate),
+            new(MechanicIds.ShrikeIslandCorpseNestPath, static settings => settings.ClickShrikeIslandCorpseNest),
+            new(MechanicIds.ShrikeIslandImpaledKaruiPath, static settings => settings.ClickShrikeIslandImpaledKarui),
+            new(MechanicIds.SingingCavernsBeckoningClamPath, static settings => settings.ClickSingingCavernsBeckoningClam),
+            new(MechanicIds.HallsOfTheDeadTotemPath, static settings => settings.ClickHallsOfTheDeadTotem),
+        ];
+
+        private static readonly PoE2PathRule[] CampaignRules3 =
+        [
+            new(MechanicIds.ExcavationChestPath, static settings => settings.ClickExcavationChest),
+            new(MechanicIds.OriathHarbourChestPath, static settings => settings.ClickOriathHarbourChest),
+            new(MechanicIds.PlazaOfPatronsChestPath, static settings => settings.ClickPlazaOfPatronsChest),
+            new(MechanicIds.TheUndercroftChestsPath, static settings => settings.ClickTheUndercroftChests),
+        ];
+
+        private static readonly PoE2PathRule[] CampaignRules4 =
+        [
+            new(MechanicIds.SlumsOfTheopolisLandmarkChestPath, static settings => settings.ClickSlumsOfTheopolisChests),
+            new(MechanicIds.CisternsChestPath, static settings => settings.ClickCisternsChest),
+            new(MechanicIds.HallowedTombsPath, static settings => settings.ClickHallowedTombs),
+            new(MechanicIds.GardensOfCeciliaMazeChestsPath, static settings => settings.ClickGardensOfCeciliaMazeChests),
+            new(MechanicIds.FallenEstatesPath, static settings => settings.ClickFallenEstates),
+            new(MechanicIds.HighTemplarGemChestPath, static settings => settings.ClickHighTemplarGemChest),
+            new(MechanicIds.HighTemplarCurrencyPath, static settings => settings.ClickHighTemplarCurrency),
+        ];
+
+        private static readonly PoE2PathRule[] CampaignRules5 =
+        [
+            new(MechanicIds.LumeriusLootPath, static settings => settings.ClickLumeriusLoot),
+            new(MechanicIds.TheBeastLootPath, static settings => settings.ClickTheBeastLoot),
+            new(MechanicIds.ExpeditionEncounterPath, static settings => settings.ClickExpeditionShatterRemnants, MechanicIds.ExpeditionShatterRemnants),
+            new(MechanicIds.StoneAltarPath, static settings => settings.ClickStoneAltar, MechanicIds.StoneAltar),
+            new(MechanicIds.PrecursorRelayPath, static settings => settings.ClickPrecursorRelay, MechanicIds.PrecursorRelay),
+            new(MechanicIds.PrecursorBeaconPath, static settings => settings.ClickPrecursorBeacon, MechanicIds.PrecursorBeacon),
+            new(MechanicIds.TemporalTetherPath, static settings => settings.ClickTemporalTether, MechanicIds.TemporalTether, MatchSuffix: true),
+            new(MechanicIds.DraiochtHengestonePath, static settings => settings.ClickDraiochtHengestone, MechanicIds.DraiochtHengestone, MatchSuffix: true),
+            new(MechanicIds.RunicSealPath, static settings => settings.ClickRunicSeal, MechanicIds.RunicSeal),
+            new(MechanicIds.BallistaPath, static settings => settings.ClickBallista, MechanicIds.Ballista),
+        ];
+
+        private static readonly PoE2PathRule[] CampaignRules6 =
+        [
+            new(MechanicIds.AbandonedPrisonRiotArmamentsPath, static settings => settings.ClickAbandonedPrisonRiotArmaments),
+            new(MechanicIds.JourneysEndExplodingChestsPath, static settings => settings.ClickJourneysEndExplodingChests),
+            new(MechanicIds.IsleOfKinBeastPenPath, static settings => settings.ClickIsleOfKinBeastPen),
+            new(MechanicIds.IsleOfKinRhoaPenPath, static settings => settings.ClickIsleOfKinRhoaPen),
+        ];
+
+        private static readonly PoE2PathRule[] CampaignRules7 =
+        [
+            new(MechanicIds.UltimatumEntrancePedestalPath, static settings => settings.ClickUltimatumEntrancePedestal, MechanicIds.UltimatumEntrancePedestal),
+            new(MechanicIds.UltimatumCorruptionTrialPath, static settings => settings.ClickUltimatumCorruptionTrial, MechanicIds.UltimatumCorruptionTrial),
+            new(MechanicIds.UltimatumSoulCoresPath, static settings => settings.ClickUltimatumSoulCores, MechanicIds.UltimatumSoulCores),
+            new(MechanicIds.UltimatumTrialRewardsPath, static settings => settings.ClickUltimatumTrialRewards, MechanicIds.UltimatumTrialRewards),
+        ];
+
+        private static bool TryResolvePoE2PathRule(string path, ClickSettings settings, ReadOnlySpan<PoE2PathRule> rules, out string? mechanicId)
+        {
+            foreach (PoE2PathRule rule in rules)
+            {
+                bool matches = rule.MatchSuffix
+                    ? path.EndsWith(rule.Fragment, StringComparison.OrdinalIgnoreCase)
+                    : path.Contains(rule.Fragment, StringComparison.OrdinalIgnoreCase);
+                if (matches)
+                {
+                    mechanicId = rule.IsEnabled(settings) ? rule.MechanicId : null;
+                    return true;
+                }
+            }
+
+            mechanicId = null;
+            return false;
+        }
+
         internal static string? GetClickableMechanicId(
             LabelOnGround label,
             Entity item,
@@ -89,283 +185,110 @@ namespace ClickIt.Features.Labels.Classification
             if (type != EntityType.WorldItem && IsExpeditionStrongbox(path))
                 return null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.GrelwoodRunicSealPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickGrelwoodRunicSeal ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.TombOfTheConsortChestPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickTombOfTheConsortChest ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.CemeteryOfTheEternalsSarcophagusPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickCemeteryOfTheEternalsSarcophagus ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.OghamFarmlandsLuteBoxPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickOghamFarmlandsLuteBox ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.ManorRampartsBodyPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickManorRampartsBody ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.VastiriOutskirtsChestPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickVastiriOutskirtsChest ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.TraitorsPassageBellChestPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickTraitorsPassageBellChest ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.TitanGrottoSwordPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickTitanGrottoSword ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.DesharFallenDekharaPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickDesharFallenDekhara ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.SpiresOfDesharSistersPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickSpiresOfDesharSisters ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsTreasuryDoorPath(path))
-                return settings.ClickTreasuryDoors ? MechanicIds.TreasuryDoors : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.SetAblazePath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickSetAblaze ? MechanicIds.SetAblaze : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.IsleOfKinFlayedSailerPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickIsleOfKinFlayedSailer ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.KedgeBayDeadMansChestPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickKedgeBayDeadMansChest ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.WhakapanuPetrifiedPiratePath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickWhakapanuPetrifiedPirate ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.ShrikeIslandCorpseNestPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickShrikeIslandCorpseNest ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.ShrikeIslandImpaledKaruiPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickShrikeIslandImpaledKarui ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.SingingCavernsBeckoningClamPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickSingingCavernsBeckoningClam ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.HallsOfTheDeadTotemPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickHallsOfTheDeadTotem ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && IsArastasBellsPath(path))
-                return settings.ClickArastasBells ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.ExcavationChestPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickExcavationChest ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.OriathHarbourChestPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickOriathHarbourChest ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.PlazaOfPatronsChestPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickPlazaOfPatronsChest ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.TheUndercroftChestsPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickTheUndercroftChests ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type == EntityType.Chest
-                && (path.Contains(MechanicIds.SlumsOfTheopolisCisternChestPath, StringComparison.OrdinalIgnoreCase)
-                    || path.Contains(MechanicIds.HeartOfTheTribeChestPath, StringComparison.OrdinalIgnoreCase)))
+            if (HostGame.IsPoE2 && type != EntityType.WorldItem)
             {
-                int? areaLevel = null;
-                try { areaLevel = gameController?.Area?.CurrentArea?.RealLevel; }
-                catch { /* An unreadable area falls through to the ordinary chest rules. */ }
-                return GetChestMechanicIdFromConfiguredRules(
-                    settings.ClickBasicChests, settings.ClickLeagueChests, settings.ClickLeagueChestsOther,
-                    settings.EnabledLeagueChestSpecificIds, type, path, string.Empty,
-                    usePoE2ChestRarity: true, otherBasicChestEntity: item,
-                    clickOtherRareBasicChests: settings.ClickOtherRareBasicChests,
-                    clickOtherMagicBasicChests: settings.ClickOtherMagicBasicChests,
-                    clickOtherNormalBasicChests: settings.ClickOtherNormalBasicChests,
-                    areaLevel: areaLevel, clickSlumsOfTheopolisChests: settings.ClickSlumsOfTheopolisChests,
-                    clickHeartOfTheTribeChest: settings.ClickHeartOfTheTribeChest);
-            }
+                if (TryResolvePoE2PathRule(path, settings, CampaignRules1, out string? ruleResult1))
+                    return ruleResult1;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem && path.Contains(MechanicIds.SlumsOfTheopolisLandmarkChestPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickSlumsOfTheopolisChests ? MechanicIds.BasicChests : null;
+                if (IsTreasuryDoorPath(path))
+                    return settings.ClickTreasuryDoors ? MechanicIds.TreasuryDoors : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.CisternsChestPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickCisternsChest ? MechanicIds.BasicChests : null;
+                if (TryResolvePoE2PathRule(path, settings, CampaignRules2, out string? ruleResult2))
+                    return ruleResult2;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.HallowedTombsPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickHallowedTombs ? MechanicIds.BasicChests : null;
+                if (IsArastasBellsPath(path))
+                    return settings.ClickArastasBells ? MechanicIds.BasicChests : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.GardensOfCeciliaMazeChestsPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickGardensOfCeciliaMazeChests ? MechanicIds.BasicChests : null;
+                if (TryResolvePoE2PathRule(path, settings, CampaignRules3, out string? ruleResult3))
+                    return ruleResult3;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.FallenEstatesPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickFallenEstates ? MechanicIds.BasicChests : null;
+                if (type == EntityType.Chest
+                    && (path.Contains(MechanicIds.SlumsOfTheopolisCisternChestPath, StringComparison.OrdinalIgnoreCase)
+                        || path.Contains(MechanicIds.HeartOfTheTribeChestPath, StringComparison.OrdinalIgnoreCase)))
+                {
+                    int? areaLevel = null;
+                    try { areaLevel = gameController?.Area?.CurrentArea?.RealLevel; }
+                    catch { /* An unreadable area falls through to the ordinary chest rules. */ }
+                    return GetChestMechanicIdFromConfiguredRules(
+                        settings.ClickBasicChests, settings.ClickLeagueChests, settings.ClickLeagueChestsOther,
+                        settings.EnabledLeagueChestSpecificIds, type, path, string.Empty,
+                        usePoE2ChestRarity: true, otherBasicChestEntity: item,
+                        clickOtherRareBasicChests: settings.ClickOtherRareBasicChests,
+                        clickOtherMagicBasicChests: settings.ClickOtherMagicBasicChests,
+                        clickOtherNormalBasicChests: settings.ClickOtherNormalBasicChests,
+                        areaLevel: areaLevel, clickSlumsOfTheopolisChests: settings.ClickSlumsOfTheopolisChests,
+                        clickHeartOfTheTribeChest: settings.ClickHeartOfTheTribeChest);
+                }
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.HighTemplarGemChestPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickHighTemplarGemChest ? MechanicIds.BasicChests : null;
+                if (TryResolvePoE2PathRule(path, settings, CampaignRules4, out string? ruleResult4))
+                    return ruleResult4;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.HighTemplarCurrencyPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickHighTemplarCurrency ? MechanicIds.BasicChests : null;
+                if (IsCradleOfTheNineChestPath(path))
+                    return settings.ClickCradleOfTheNineChests ? MechanicIds.BasicChests : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsCradleOfTheNineChestPath(path))
-                return settings.ClickCradleOfTheNineChests ? MechanicIds.BasicChests : null;
+                if (path.Contains(MechanicIds.ProcessionHallPath, StringComparison.OrdinalIgnoreCase))
+                    return settings.ClickProcessionHall ? MechanicIds.BasicChests : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.ProcessionHallPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickProcessionHall ? MechanicIds.BasicChests : null;
+                if (IsNobleTerracesBellPath(path))
+                    return settings.ClickNobleTerracesBell ? MechanicIds.BasicChests : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && IsNobleTerracesBellPath(path))
-                return settings.ClickNobleTerracesBell ? MechanicIds.BasicChests : null;
+                if (IsSquareOfTheSaviourPath(path))
+                    return settings.ClickSquareOfTheSaviour ? MechanicIds.BasicChests : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && IsSquareOfTheSaviourPath(path))
-                return settings.ClickSquareOfTheSaviour ? MechanicIds.BasicChests : null;
+                if (TryResolvePoE2PathRule(path, settings, CampaignRules5, out string? ruleResult5))
+                    return ruleResult5;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.LumeriusLootPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickLumeriusLoot ? MechanicIds.BasicChests : null;
+                if (path.Contains(MechanicIds.SummoningCircleRunesPath, StringComparison.OrdinalIgnoreCase))
+                    return settings.ClickSummoningCircles && settings.ClickSummoningCircleRunes ? MechanicIds.SummoningCircles : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.TheBeastLootPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickTheBeastLoot ? MechanicIds.BasicChests : null;
+                if (path.Contains(MechanicIds.SummoningCirclesPath, StringComparison.OrdinalIgnoreCase))
+                    return settings.ClickSummoningCircles ? MechanicIds.SummoningCircles : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.ExpeditionEncounterPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickExpeditionShatterRemnants ? MechanicIds.ExpeditionShatterRemnants : null;
+                if (IsCampaignStrongboxPath(path))
+                    return !IsLockedChest(item)
+                        && AllowsCampaignStrongbox(path, settings.StrongboxClickMetadata ?? [], settings.StrongboxDontClickMetadata ?? [])
+                            ? MechanicIds.Strongboxes : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.StoneAltarPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickStoneAltar ? MechanicIds.StoneAltar : null;
+                if (IsAbandonedPrisonLeverPath(path))
+                    return settings.ClickAbandonedPrisonLever ? MechanicIds.BasicChests : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.PrecursorRelayPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickPrecursorRelay ? MechanicIds.PrecursorRelay : null;
+                if (TryResolvePoE2PathRule(path, settings, CampaignRules6, out string? ruleResult6))
+                    return ruleResult6;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.PrecursorBeaconPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickPrecursorBeacon ? MechanicIds.PrecursorBeacon : null;
+                if ((path.Contains(MechanicIds.AggoratExceptionalIdolPath, StringComparison.OrdinalIgnoreCase)
+                        || path.Contains(MechanicIds.AggoratElegantIdolPath, StringComparison.OrdinalIgnoreCase)
+                        || path.Contains(MechanicIds.AggoratExquisiteIdolPath, StringComparison.OrdinalIgnoreCase)))
+                    return settings.ClickAggoratExceptionalIdol ? MechanicIds.BasicChests : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.EndsWith(MechanicIds.TemporalTetherPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickTemporalTether ? MechanicIds.TemporalTether : null;
+                if (path.Contains(MechanicIds.UtzaalGoldenIdolPath, StringComparison.OrdinalIgnoreCase))
+                    return settings.ClickUtzaalGoldenIdol ? MechanicIds.BasicChests : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.EndsWith(MechanicIds.DraiochtHengestonePath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickDraiochtHengestone ? MechanicIds.DraiochtHengestone : null;
+                if (IsPoE2AdditionalLeverPath(path))
+                    return settings.ClickLevers ? MechanicIds.Levers : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.RunicSealPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickRunicSeal ? MechanicIds.RunicSeal : null;
+                if ((path.Contains("Doors/BrutalistDoor", StringComparison.OrdinalIgnoreCase)
+                        || path.Contains("Objects/DoorRandom", StringComparison.OrdinalIgnoreCase)
+                        || path.Contains("Objects/ChapelDoor", StringComparison.OrdinalIgnoreCase)))
+                    return settings.ClickDoors ? MechanicIds.Doors : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.BallistaPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickBallista ? MechanicIds.Ballista : null;
+                if (TryResolvePoE2PathRule(path, settings, CampaignRules7, out string? ruleResult7))
+                    return ruleResult7;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.SummoningCircleRunesPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickSummoningCircles && settings.ClickSummoningCircleRunes ? MechanicIds.SummoningCircles : null;
+                if (Constants.IsUltimatumInteractablePath(path))
+                    return settings.ClickInitialUltimatum ? MechanicIds.UltimatumInitialOverlay : null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.SummoningCirclesPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickSummoningCircles ? MechanicIds.SummoningCircles : null;
+                if (IsConquerorsGoldCoffersPath(path))
+                {
+                    if (DynamicAccess.TryGetComponent(item, out Chest? chest)
+                        && ((DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.IsOpened, out bool opened) && opened)
+                            || (DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.IsLocked, out bool locked) && locked)
+                            || (DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.OpenOnDamage, out bool openOnDamage) && openOnDamage)))
+                        return null;
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsCampaignStrongboxPath(path))
-                return !IsLockedChest(item)
-                    && AllowsCampaignStrongbox(path, settings.StrongboxClickMetadata ?? [], settings.StrongboxDontClickMetadata ?? [])
-                        ? MechanicIds.Strongboxes : null;
+                    return GetChestMechanicIdFromConfiguredRules(settings.ClickBasicChests, settings.ClickLeagueChests,
+                        settings.ClickLeagueChestsOther, settings.EnabledLeagueChestSpecificIds, type, path, string.Empty);
+                }
 
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && IsAbandonedPrisonLeverPath(path))
-                return settings.ClickAbandonedPrisonLever ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.AbandonedPrisonRiotArmamentsPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickAbandonedPrisonRiotArmaments ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.JourneysEndExplodingChestsPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickJourneysEndExplodingChests ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.IsleOfKinBeastPenPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickIsleOfKinBeastPen ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.IsleOfKinRhoaPenPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickIsleOfKinRhoaPen ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && (path.Contains(MechanicIds.AggoratExceptionalIdolPath, StringComparison.OrdinalIgnoreCase)
-                    || path.Contains(MechanicIds.AggoratElegantIdolPath, StringComparison.OrdinalIgnoreCase)
-                    || path.Contains(MechanicIds.AggoratExquisiteIdolPath, StringComparison.OrdinalIgnoreCase)))
-                return settings.ClickAggoratExceptionalIdol ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.UtzaalGoldenIdolPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickUtzaalGoldenIdol ? MechanicIds.BasicChests : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && IsPoE2AdditionalLeverPath(path))
-                return settings.ClickLevers ? MechanicIds.Levers : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && (path.Contains("Doors/BrutalistDoor", StringComparison.OrdinalIgnoreCase)
-                    || path.Contains("Objects/DoorRandom", StringComparison.OrdinalIgnoreCase)
-                    || path.Contains("Objects/ChapelDoor", StringComparison.OrdinalIgnoreCase)))
-                return settings.ClickDoors ? MechanicIds.Doors : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.UltimatumEntrancePedestalPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickUltimatumEntrancePedestal ? MechanicIds.UltimatumEntrancePedestal : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.UltimatumCorruptionTrialPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickUltimatumCorruptionTrial ? MechanicIds.UltimatumCorruptionTrial : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.UltimatumSoulCoresPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickUltimatumSoulCores ? MechanicIds.UltimatumSoulCores : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem
-                && path.Contains(MechanicIds.UltimatumTrialRewardsPath, StringComparison.OrdinalIgnoreCase))
-                return settings.ClickUltimatumTrialRewards ? MechanicIds.UltimatumTrialRewards : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem && Constants.IsUltimatumInteractablePath(path))
-                return settings.ClickInitialUltimatum ? MechanicIds.UltimatumInitialOverlay : null;
-
-            if (HostGame.IsPoE2 && type != EntityType.WorldItem && IsConquerorsGoldCoffersPath(path))
-            {
-                if (DynamicAccess.TryGetComponent(item, out Chest? chest)
-                    && ((DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.IsOpened, out bool opened) && opened)
-                        || (DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.IsLocked, out bool locked) && locked)
-                        || (DynamicAccess.TryReadBool(chest, DynamicAccessProfiles.OpenOnDamage, out bool openOnDamage) && openOnDamage)))
-                    return null;
-
-                return GetChestMechanicIdFromConfiguredRules(settings.ClickBasicChests, settings.ClickLeagueChests,
-                    settings.ClickLeagueChestsOther, settings.EnabledLeagueChestSpecificIds, type, path, string.Empty);
             }
 
             if (HostGame.IsPoE2 && IsSanctumBasicChestPath(path))

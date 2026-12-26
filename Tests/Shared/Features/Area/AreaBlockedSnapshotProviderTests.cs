@@ -5,17 +5,33 @@ namespace ClickIt.Tests.Features.Area
     {
         [TestMethod]
         [TestCategory("Regression")]
-        public void NotificationChildRectangles_AreCopiedBetweenStateAndSnapshot()
+        public void CreateSnapshot_CopiesCollectionsAndKeepsSeparateBuffRectangles()
         {
-            var state = new AreaBlockedState();
+            var state = new AreaBlockedState
+            {
+                BuffsRectangle = new RectangleF(1, 2, 3, 4),
+                DebuffsRectangle = new RectangleF(5, 6, 7, 8),
+                BuffsAndDebuffsRectangle = new RectangleF(1, 2, 3, 4),
+                LastBlockedUiRectanglesRefreshTimestampMs = 123,
+                LastBuffsAndDebuffsRectanglesRefreshTimestampMs = 456
+            };
             RectangleF first = new(10, 10, 30, 20);
             RectangleF second = new(50, 10, 30, 20);
             state.NotificationChildRectangles.AddRange([first, second]);
+            state.BuffsAndDebuffsRectangles.Add(first);
+            state.QuestTrackerBlockedRectangles.Add(second);
             AreaBlockedSnapshot snapshot = state.CreateSnapshot();
             state.NotificationChildRectangles.Clear();
+            state.BuffsAndDebuffsRectangles.Clear();
+            state.QuestTrackerBlockedRectangles.Clear();
             snapshot.NotificationChildRectangles.Should().Equal(first, second);
-            state.ApplySnapshot(snapshot);
-            state.NotificationChildRectangles.Should().Equal(first, second);
+            snapshot.BuffsAndDebuffsRectangles.Should().Equal(first);
+            snapshot.QuestTrackerBlockedRectangles.Should().Equal(second);
+            snapshot.BuffsRectangle.Should().Be(new RectangleF(1, 2, 3, 4));
+            snapshot.DebuffsRectangle.Should().Be(new RectangleF(5, 6, 7, 8));
+            snapshot.BuffsAndDebuffsRectangle.Should().Be(new RectangleF(1, 2, 3, 4));
+            snapshot.LastBlockedUiRectanglesRefreshTimestampMs.Should().Be(123);
+            snapshot.LastBuffsAndDebuffsRectanglesRefreshTimestampMs.Should().Be(456);
         }
 
         [TestMethod]
@@ -64,68 +80,6 @@ namespace ClickIt.Tests.Features.Area
             RectangleF replacement = new(15, 10, 25, 20);
             AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(state, replacement, null);
             state.BuffsAndDebuffsRectangles.Should().Equal(replacement);
-        }
-
-        [TestMethod]
-        public void ApplySnapshot_ReplacesExistingBlockedRectangleCollections()
-        {
-            var provider = new AreaBlockedSnapshotProvider();
-
-            provider.ApplySnapshot(new AreaBlockedSnapshot
-            {
-                BuffsAndDebuffsRectangles = [new RectangleF(1, 1, 10, 10)],
-                QuestTrackerBlockedRectangles = [new RectangleF(2, 2, 10, 10)]
-            });
-
-            provider.ApplySnapshot(new AreaBlockedSnapshot());
-            AreaBlockedSnapshot current = provider.CurrentSnapshot;
-
-            current.BuffsAndDebuffsRectangles.Should().BeEmpty();
-            current.QuestTrackerBlockedRectangles.Should().BeEmpty();
-        }
-
-        [TestMethod]
-        public void ApplySnapshot_PublishesCopiedCollections()
-        {
-            var provider = new AreaBlockedSnapshotProvider();
-            var buffs = new List<RectangleF> { new(10, 10, 20, 20) };
-            var quest = new List<RectangleF> { new(30, 30, 40, 40) };
-            RectangleF buffsRectangle = new(50, 50, 60, 60);
-            RectangleF debuffsRectangle = new(70, 70, 80, 80);
-
-            provider.ApplySnapshot(new AreaBlockedSnapshot
-            {
-                BuffsRectangle = buffsRectangle,
-                DebuffsRectangle = debuffsRectangle,
-                BuffsAndDebuffsRectangles = buffs,
-                QuestTrackerBlockedRectangles = quest
-            });
-
-            buffs.Clear();
-            quest.Clear();
-            AreaBlockedSnapshot current = provider.CurrentSnapshot;
-
-            current.BuffsRectangle.Should().Be(buffsRectangle);
-            current.DebuffsRectangle.Should().Be(debuffsRectangle);
-            current.BuffsAndDebuffsRectangles.Should().ContainSingle();
-            current.QuestTrackerBlockedRectangles.Should().ContainSingle();
-        }
-
-        [TestMethod]
-        public void ApplySnapshot_PublishesRefreshTimestamps()
-        {
-            var provider = new AreaBlockedSnapshotProvider();
-
-            provider.ApplySnapshot(new AreaBlockedSnapshot
-            {
-                LastBlockedUiRectanglesRefreshTimestampMs = 123,
-                LastBuffsAndDebuffsRectanglesRefreshTimestampMs = 456
-            });
-
-            AreaBlockedSnapshot current = provider.CurrentSnapshot;
-
-            current.LastBlockedUiRectanglesRefreshTimestampMs.Should().Be(123);
-            current.LastBuffsAndDebuffsRectanglesRefreshTimestampMs.Should().Be(456);
         }
 
         [TestMethod]
@@ -211,11 +165,10 @@ namespace ClickIt.Tests.Features.Area
             state.BuffsRectangle.Should().Be(buffs);
             var snapshot = state.CreateSnapshot();
             snapshot.BuffsRectangle.Should().Be(buffs);
-            var restored = new AreaBlockedState();
-            restored.ApplySnapshot(snapshot);
-            restored.BuffsAndDebuffsRectangles.Should().Equal(buffs, debuffs);
-            AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(restored, RectangleF.Empty, null);
-            restored.BuffsAndDebuffsRectangles.Should().Equal(debuffs);
+            snapshot.BuffsAndDebuffsRectangles.Should().Equal(buffs, debuffs);
+            AreaBlockedSnapshotProvider.ApplyKnownBuffAndDebuffRectangles(state, RectangleF.Empty, null);
+            state.BuffsAndDebuffsRectangles.Should().Equal(debuffs);
+            snapshot.BuffsAndDebuffsRectangles.Should().Equal(buffs, debuffs);
         }
 
         [TestMethod]
@@ -330,21 +283,22 @@ namespace ClickIt.Tests.Features.Area
             RectangleF existingChatRect = new(40, 220, 100, 40);
             RectangleF existingBuffRect = new(1, 2, 3, 4);
             RectangleF existingQuestRect = new(5, 6, 7, 8);
-            provider.ApplySnapshot(new AreaBlockedSnapshot
-            {
-                LastBlockedUiRectanglesRefreshTimestampMs = now,
-                LastBuffsAndDebuffsRectanglesRefreshTimestampMs = now,
-                ChatPanelBlockedRectangle = existingChatRect,
-                BuffsAndDebuffsRectangle = existingBuffRect,
-                BuffsAndDebuffsRectangles = [existingBuffRect],
-                QuestTrackerBlockedRectangles = [existingQuestRect]
-            });
-            GetBlockedState(provider).LastKnownAreaHash = 789;
+            AreaBlockedState state = GetBlockedState(provider);
+            state.LastBlockedUiRectanglesRefreshTimestampMs = now;
+            state.LastBuffsAndDebuffsRectanglesRefreshTimestampMs = now;
+            state.ChatPanelBlockedRectangle = existingChatRect;
+            state.BuffsAndDebuffsRectangle = existingBuffRect;
+            state.BuffsAndDebuffsRectangles.Add(existingBuffRect);
+            state.QuestTrackerBlockedRectangles.Add(existingQuestRect);
+            state.LastKnownAreaHash = 789;
+            AreaBlockedSnapshot original = state.CreateSnapshot();
+            AreaBlockedSnapshotFixture.Publish(provider, original);
             GameController gameController = CreateAreaGameController(new RectangleF(100, 200, 1200, 800), currentAreaHash: 789);
 
             provider.UpdateScreenAreas(gameController, blockedUiRefreshIntervalMs: 10_000, forceBlockedUiRefresh: false);
 
             AreaBlockedSnapshot snapshot = provider.CurrentSnapshot;
+            snapshot.Should().BeSameAs(original);
             snapshot.LastBlockedUiRectanglesRefreshTimestampMs.Should().Be(now);
             snapshot.LastBuffsAndDebuffsRectanglesRefreshTimestampMs.Should().Be(now);
             snapshot.ChatPanelBlockedRectangle.Should().Be(existingChatRect);

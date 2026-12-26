@@ -3,7 +3,6 @@ namespace ClickIt.Features.Blight;
 public sealed class BlightService
 {
     private readonly ClickItSettings _settings;
-    private readonly Func<Vector2, bool> _isPointInClickableArea;
     private readonly Func<RectangleF, bool>? _isMenuRegionClickable;
     private readonly BreakdownRecorder? _recordBreakdown;
     private readonly Action<long, double>? _recordExecutorStage;
@@ -27,14 +26,12 @@ public sealed class BlightService
 
     internal BlightService(
         ClickItSettings settings,
-        Func<Vector2, bool>? isPointInClickableArea = null,
         BreakdownRecorder? recordBreakdown = null,
         Action<long, double>? recordExecutorStage = null,
         Action<long, double>? recordEventStage = null,
         Func<RectangleF, bool>? isMenuRegionClickable = null)
     {
         _settings = settings;
-        _isPointInClickableArea = isPointInClickableArea ?? (static _ => true);
         _isMenuRegionClickable = isMenuRegionClickable;
         _recordBreakdown = recordBreakdown;
         _recordExecutorStage = recordExecutorStage;
@@ -54,7 +51,6 @@ public sealed class BlightService
     internal void DisposeForShutdown()
         => _cache.DisposeForShutdown();
 
-    internal bool IsPointInClickableArea(Vector2 point) => _isPointInClickableArea(point);
     internal bool IsMenuRegionClickable(RectangleF region) => _isMenuRegionClickable?.Invoke(region) == true;
     internal bool IsMenuPointClickable(Vector2 point)
         => IsMenuRegionClickable(new RectangleF(point.X - 0.5f, point.Y - 0.5f, 1f, 1f));

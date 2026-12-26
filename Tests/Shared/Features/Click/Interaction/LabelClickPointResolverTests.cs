@@ -244,6 +244,31 @@ namespace ClickIt.Tests.Features.Click.Interaction
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void TryCalculateClickPosition_FallsBackWhenJitteredPointIsNotClickable()
+        {
+            var resolver = new LabelClickPointResolver(new ClickItSettings());
+            RectangleF rect = new(10, 20, 80, 20);
+            int checks = 0;
+            Vector2 approved = default;
+            bool IsClickable(Vector2 point)
+            {
+                if (++checks != 1)
+                    return false;
+                approved = point;
+                return true;
+            }
+
+            bool success = resolver.TryCalculateClickPosition(
+                rect, EntityType.WorldItem, "Metadata/TestLabel", "Test Label", Vector2.Zero,
+                [], IsClickable, out Vector2 result, avoidOverlapsEnabled: false);
+
+            success.Should().BeTrue();
+            checks.Should().Be(2);
+            result.Should().Be(approved);
+        }
+
+        [TestMethod]
         public void TryCalculateClickPosition_ValueOverload_UsesOverlapResolution_WhenBlockingAreasExist()
         {
             var resolver = new LabelClickPointResolver(new ClickItSettings());

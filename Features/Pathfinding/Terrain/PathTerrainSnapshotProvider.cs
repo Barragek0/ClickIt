@@ -284,22 +284,6 @@ namespace ClickIt.Features.Pathfinding.Terrain
             return true;
         }
 
-        internal static bool[][] ConvertRawGridToWalkable(int[][] rawGrid)
-        {
-            bool[][] walkable = new bool[rawGrid.Length][];
-            for (int y = 0; y < rawGrid.Length; y++)
-            {
-                int[] source = rawGrid[y];
-                bool[] row = new bool[source.Length];
-                for (int x = 0; x < source.Length; x++)
-                    row[x] = source[x] > 0;
-
-                walkable[y] = row;
-            }
-
-            return walkable;
-        }
-
         internal static bool TryBuildWalkableGrid(object? rawPathData, bool[][]? existing, out bool[][] walkable, out int width, out int height)
         {
             walkable = [];

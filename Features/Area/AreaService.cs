@@ -82,9 +82,6 @@ namespace ClickIt.Features.Area
             }
         }
 
-        internal void ApplyBlockedSnapshot(AreaBlockedSnapshot snapshot)
-            => _blockedSnapshotProvider.ApplySnapshot(snapshot);
-
         public void UpdateScreenAreas(GameController gameController, bool forceBlockedUiRefresh = false)
             => _blockedSnapshotProvider.UpdateScreenAreas(gameController, ResolveBlockedUiRefreshIntervalMs(), forceBlockedUiRefresh);
 

@@ -23,7 +23,7 @@ namespace ClickIt.Tests.Core.Bootstrap
                 owner,
                 settings,
                 gameController,
-                static (areaService, _) => areaService.ApplyBlockedSnapshot(new AreaBlockedSnapshot
+                static (areaService, _) => AreaBlockedSnapshotFixture.Publish(areaService, new AreaBlockedSnapshot
                 {
                     FullScreenRectangle = new RectangleF(100f, 200f, 1280f, 720f),
                 }),

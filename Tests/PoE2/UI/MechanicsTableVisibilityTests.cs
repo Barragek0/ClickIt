@@ -1220,72 +1220,146 @@ namespace ClickIt.Tests.UI
             restored.ClickUtzaalGoldenIdol.Value.Should().BeTrue();
         }
 
-        [TestMethod]
+        [DataTestMethod]
         [TestCategory("Regression")]
-        public void IsleOfKinRhoaPen_UsesItsOwnActFourSetting()
+        [DataRow("Metadata/Objects/TreeOfSoulsNailStake", nameof(ClickItSettings.ClickGrelwoodRunicSeal), MechanicIds.BasicChests)]
+        [DataRow("Metadata/Chests/MausoleumChestTrapped", nameof(ClickItSettings.ClickTombOfTheConsortChest), MechanicIds.BasicChests)]
+        [DataRow("Metadata/1_7/Objects/Landmark_Chest", nameof(ClickItSettings.ClickCemeteryOfTheEternalsSarcophagus), MechanicIds.BasicChests)]
+        [DataRow("Metadata/QuestChests/Una/Lutebox", nameof(ClickItSettings.ClickOghamFarmlandsLuteBox), MechanicIds.BasicChests)]
+        [DataRow("Metadata/1_14/Objects/HangingBody", nameof(ClickItSettings.ClickManorRampartsBody), MechanicIds.BasicChests)]
+        [DataRow("Metadata/Chests/BurialChamberChestLandmark_02", nameof(ClickItSettings.ClickVastiriOutskirtsChest), MechanicIds.BasicChests)]
+        [DataRow("Metadata/Chests/TraitorsPassageChestLandmark", nameof(ClickItSettings.ClickTraitorsPassageBellChest), MechanicIds.BasicChests)]
+        [DataRow("Metadata/2_7/Objects/LandmarkSwordChest", nameof(ClickItSettings.ClickTitanGrottoSword), MechanicIds.BasicChests)]
+        [DataRow("Metadata/Chests/SpireCorpseChest", nameof(ClickItSettings.ClickDesharFallenDekhara), MechanicIds.BasicChests)]
+        [DataRow("Metadata/2_9_2/Objects/KinarhaActivator", nameof(ClickItSettings.ClickSpiresOfDesharSisters), MechanicIds.BasicChests)]
+        [DataRow("Metadata/Objects/BurningManEffigy", nameof(ClickItSettings.ClickSetAblaze), MechanicIds.SetAblaze)]
+        [DataRow("Metadata/IslandMap/IslandMapFragment01", nameof(ClickItSettings.ClickIsleOfKinFlayedSailer), MechanicIds.BasicChests)]
+        [DataRow("Metadata/IslandMap/IslandMapFragment02", nameof(ClickItSettings.ClickKedgeBayDeadMansChest), MechanicIds.BasicChests)]
+        [DataRow("Metadata/IslandMap/IslandMapFragment03", nameof(ClickItSettings.ClickWhakapanuPetrifiedPirate), MechanicIds.BasicChests)]
+        [DataRow("Metadata/IslandMap/IslandMapFragment04", nameof(ClickItSettings.ClickShrikeIslandCorpseNest), MechanicIds.BasicChests)]
+        [DataRow("Metadata/ShrikeIsland/ImpaledKaruiCorpse", nameof(ClickItSettings.ClickShrikeIslandImpaledKarui), MechanicIds.BasicChests)]
+        [DataRow("Metadata/4_3_2/Objects/SirenCaveShellChest", nameof(ClickItSettings.ClickSingingCavernsBeckoningClam), MechanicIds.BasicChests)]
+        [DataRow("Metadata/4_4_2/Objects/ArenaTotem", nameof(ClickItSettings.ClickHallsOfTheDeadTotem), MechanicIds.BasicChests)]
+        [DataRow("Metadata/PrecursorFloorChests/PrecursorLandmarkChest_02", nameof(ClickItSettings.ClickExcavationChest), MechanicIds.BasicChests)]
+        [DataRow("Metadata/Oriath/FaustusBoatLandmark", nameof(ClickItSettings.ClickOriathHarbourChest), MechanicIds.BasicChests)]
+        [DataRow("Metadata/Chests/OriathPlazaChest", nameof(ClickItSettings.ClickPlazaOfPatronsChest), MechanicIds.BasicChests)]
+        [DataRow("Metadata/5_12/Objects/LandmarkChest", nameof(ClickItSettings.ClickTheUndercroftChests), MechanicIds.BasicChests)]
+        [DataRow("Metadata/5_2/Objects/LandmarkChest", nameof(ClickItSettings.ClickSlumsOfTheopolisChests), MechanicIds.BasicChests)]
+        [DataRow("Metadata/5_3_1/Objects/StolenArtLandmarkChest", nameof(ClickItSettings.ClickCisternsChest), MechanicIds.BasicChests)]
+        [DataRow("Metadata/5_8_1/Objects/AmbushLandmarkChest", nameof(ClickItSettings.ClickHallowedTombs), MechanicIds.BasicChests)]
+        [DataRow("Metadata/5_9/Objects/Maze_Chest", nameof(ClickItSettings.ClickGardensOfCeciliaMazeChests), MechanicIds.BasicChests)]
+        [DataRow("Metadata/5_10/Objects/WineCellarLandmarkChest", nameof(ClickItSettings.ClickFallenEstates), MechanicIds.BasicChests)]
+        [DataRow("Metadata/5_11/Objects/GemCraftingDevice", nameof(ClickItSettings.ClickHighTemplarGemChest), MechanicIds.BasicChests)]
+        [DataRow("Metadata/5_11/Objects/CurrencyDisplay", nameof(ClickItSettings.ClickHighTemplarCurrency), MechanicIds.BasicChests)]
+        [DataRow("Metadata/Four_Act5/LumeriusLootCache", nameof(ClickItSettings.ClickLumeriusLoot), MechanicIds.BasicChests)]
+        [DataRow("Metadata/Four_Act6/BeastLootCache", nameof(ClickItSettings.ClickTheBeastLoot), MechanicIds.BasicChests)]
+        [DataRow("Metadata/Expedition2/Expedition2Encounter", nameof(ClickItSettings.ClickExpeditionShatterRemnants), MechanicIds.ExpeditionShatterRemnants)]
+        [DataRow("Metadata/Maps/Augury/Objects/DoorLever", nameof(ClickItSettings.ClickStoneAltar), MechanicIds.StoneAltar)]
+        [DataRow("Metadata/MiscellaneousObjects/AtlasPointDoodad", nameof(ClickItSettings.ClickPrecursorRelay), MechanicIds.PrecursorRelay)]
+        [DataRow("Metadata/Endgame/TowerCompletion", nameof(ClickItSettings.ClickPrecursorBeacon), MechanicIds.PrecursorBeacon)]
+        [DataRow("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectMaraketh", nameof(ClickItSettings.ClickTemporalTether), MechanicIds.TemporalTether)]
+        [DataRow("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectEzomyte", nameof(ClickItSettings.ClickDraiochtHengestone), MechanicIds.DraiochtHengestone)]
+        [DataRow("Metadata/Objects/BossChainAnchor_", nameof(ClickItSettings.ClickRunicSeal), MechanicIds.RunicSeal)]
+        [DataRow("Metadata/PrisonerBossArenaBallista", nameof(ClickItSettings.ClickBallista), MechanicIds.Ballista)]
+        [DataRow("Metadata/PrisonWeaponReack/ArmoryLandmarkWeaponRack", nameof(ClickItSettings.ClickAbandonedPrisonRiotArmaments), MechanicIds.BasicChests)]
+        [DataRow("Metadata/KedgeBayChests/ExplodingLandmarkChest", nameof(ClickItSettings.ClickJourneysEndExplodingChests), MechanicIds.BasicChests)]
+        [DataRow("Metadata/4_1_1/Objects/BeastEncounterGate", nameof(ClickItSettings.ClickIsleOfKinBeastPen), MechanicIds.BasicChests)]
+        [DataRow("Metadata/4_1_1/Objects/RhoaEncounterGate", nameof(ClickItSettings.ClickIsleOfKinRhoaPen), MechanicIds.BasicChests)]
+        [DataRow("Metadata/UltimatumEntrancePedestal", nameof(ClickItSettings.ClickUltimatumEntrancePedestal), MechanicIds.UltimatumEntrancePedestal)]
+        [DataRow("Metadata/SurvivalEncounter/SurvivalEncounterTimer", nameof(ClickItSettings.ClickUltimatumCorruptionTrial), MechanicIds.UltimatumCorruptionTrial)]
+        [DataRow("Metadata/SoulCoreEncounter/SoulCorePickup", nameof(ClickItSettings.ClickUltimatumSoulCores), MechanicIds.UltimatumSoulCores)]
+        [DataRow("Metadata/Objects/UltimatumRewardChest", nameof(ClickItSettings.ClickUltimatumTrialRewards), MechanicIds.UltimatumTrialRewards)]
+        public void CampaignClassifier_UsesEachHistoricalPathAndRespectsItsToggle(string path, string settingName, string expected)
         {
-            const string path = "Metadata/Terrain/4_1_1/Objects/RhoaEncounterGate";
             var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.IsleOfKinRhoaPen);
+            var node = (ToggleNode)typeof(ClickItSettings).GetProperty(settingName)!.GetValue(settings)!;
             var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Monster);
+            var entity = EntityProbeFactory.Create(path: path, type: EntityType.Monster);
             var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 4");
-            entry.Tooltip.Should().BeNullOrWhiteSpace();
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickIsleOfKinRhoaPen.Value = false;
-            factory.Create(null).ClickIsleOfKinRhoaPen.Should().BeFalse();
+            node.Value = true;
+
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(expected);
+            node.Value = false;
+            settings.ClickBasicChests.Value = true;
+            settings.ClickOtherRareBasicChests.Value = true;
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/4_1_2/Objects/RhoaEncounterGate").Should().BeFalse();
         }
 
-        [TestMethod]
+        [DataTestMethod]
         [TestCategory("Regression")]
-        public void IsleOfKinBeastPen_UsesItsOwnActFourSetting()
+        [DataRow(MechanicIds.GrelwoodRunicSeal, nameof(ClickItSettings.ClickGrelwoodRunicSeal), "Metadata/Terrain/Act1/Objects/TreeOfSoulsNailStake", "Metadata/Terrain/Act1/Objects/TreeOfSoulsOther", "Act 1", EntityType.Monster, null, null)]
+        [DataRow(MechanicIds.IsleOfKinRhoaPen, nameof(ClickItSettings.ClickIsleOfKinRhoaPen), "Metadata/Terrain/4_1_1/Objects/RhoaEncounterGate", "Metadata/Terrain/4_1_2/Objects/RhoaEncounterGate", "Act 4", EntityType.Monster, "", null)]
+        [DataRow(MechanicIds.IsleOfKinBeastPen, nameof(ClickItSettings.ClickIsleOfKinBeastPen), "Metadata/Terrain/4_1_1/Objects/BeastEncounterGate", "Metadata/Terrain/4_1_2/Objects/BeastEncounterGate", "Act 4", EntityType.Monster, "tier 4 support gem", null)]
+        [DataRow(MechanicIds.JourneysEndExplodingChests, nameof(ClickItSettings.ClickJourneysEndExplodingChests), "Metadata/Terrain/KedgeBayChests/ExplodingLandmarkChest", "Metadata/Terrain/KedgeBayChests/OtherChest", "Act 4", EntityType.Monster, null, null)]
+        [DataRow(MechanicIds.HallsOfTheDeadTotem, nameof(ClickItSettings.ClickHallsOfTheDeadTotem), "Metadata/Terrain/4_4_2/Objects/ArenaTotem", "Metadata/Terrain/4_4_1/Objects/ArenaTotem", "Act 4", EntityType.Monster, "two permanent buffs", null)]
+        [DataRow(MechanicIds.AbandonedPrisonRiotArmaments, nameof(ClickItSettings.ClickAbandonedPrisonRiotArmaments), "Metadata/Terrain/PrisonWeaponReack/ArmoryLandmarkWeaponRack", null, "Act 4", EntityType.Monster, null, "Abandoned Prison Weapon Racks")]
+        [DataRow(MechanicIds.SingingCavernsBeckoningClam, nameof(ClickItSettings.ClickSingingCavernsBeckoningClam), "Metadata/Terrain/4_3_2/Objects/SirenCaveShellChest", "Metadata/Terrain/4_3_1/Objects/SirenCaveShellChest", "Act 4", EntityType.Monster, "quest item", null)]
+        [DataRow(MechanicIds.WhakapanuPetrifiedPirate, nameof(ClickItSettings.ClickWhakapanuPetrifiedPirate), "Metadata/Terrain/IslandMap/IslandMapFragment03", null, "Act 4", EntityType.Monster, null, null)]
+        [DataRow(MechanicIds.KedgeBayDeadMansChest, nameof(ClickItSettings.ClickKedgeBayDeadMansChest), "Metadata/Terrain/IslandMap/IslandMapFragment02", null, "Act 4", EntityType.Monster, null, null)]
+        [DataRow(MechanicIds.IsleOfKinFlayedSailer, nameof(ClickItSettings.ClickIsleOfKinFlayedSailer), "Metadata/Terrain/IslandMap/IslandMapFragment01", null, "Act 4", EntityType.Monster, "quest", null)]
+        [DataRow(MechanicIds.ExcavationChest, nameof(ClickItSettings.ClickExcavationChest), "Metadata/Terrain/PrecursorFloorChests/PrecursorLandmarkChest_02", "Metadata/Terrain/PrecursorFloorChests/PrecursorLandmarkChest_01", "Act 4", EntityType.Chest, null, null)]
+        [DataRow(MechanicIds.OriathHarbourChest, nameof(ClickItSettings.ClickOriathHarbourChest), "Metadata/Terrain/Oriath/FaustusBoatLandmark", "Metadata/Terrain/Oriath/OtherBoat", "Act 5", EntityType.Chest, null, null)]
+        [DataRow(MechanicIds.HallowedTombs, nameof(ClickItSettings.ClickHallowedTombs), "Metadata/Terrain/5_8_1/Objects/AmbushLandmarkChest", "Metadata/Terrain/5_8_1/Objects/OtherChest", "Act 5", EntityType.Chest, null, null)]
+        [DataRow(MechanicIds.GardensOfCeciliaMazeChests, nameof(ClickItSettings.ClickGardensOfCeciliaMazeChests), "Metadata/Terrain/5_9/Objects/Maze_Chest", "Metadata/Terrain/5_9/Objects/OtherChest", "Act 5", EntityType.Chest, null, null)]
+        [DataRow(MechanicIds.FallenEstates, nameof(ClickItSettings.ClickFallenEstates), "Metadata/Terrain/5_10/Objects/WineCellarLandmarkChest", "Metadata/Terrain/5_10/Objects/OtherChest", "Act 5", EntityType.Chest, null, null)]
+        [DataRow(MechanicIds.HighTemplarGemChest, nameof(ClickItSettings.ClickHighTemplarGemChest), "Metadata/Terrain/5_11/Objects/GemCraftingDevice", "Metadata/Terrain/5_11/Objects/OtherDevice", "Act 5", EntityType.Chest, null, null)]
+        [DataRow(MechanicIds.HighTemplarCurrency, nameof(ClickItSettings.ClickHighTemplarCurrency), "Metadata/Terrain/5_11/Objects/CurrencyDisplay", "Metadata/Terrain/5_11/Objects/OtherDisplay", "Act 5", EntityType.Chest, null, null)]
+        [DataRow(MechanicIds.ProcessionHall, nameof(ClickItSettings.ClickProcessionHall), "Metadata/Terrain/5_14/Objects/CurrencyReliquary", "Metadata/Terrain/5_14/Objects/OtherReliquary", "Act 5", EntityType.Chest, null, null)]
+        [DataRow(MechanicIds.TheBeastLoot, nameof(ClickItSettings.ClickTheBeastLoot), "Metadata/Terrain/Four_Act6/BeastLootCache", null, "Act 6", EntityType.Chest, null, null)]
+        [DataRow(MechanicIds.LumeriusLoot, nameof(ClickItSettings.ClickLumeriusLoot), "Metadata/Terrain/Four_Act5/LumeriusLootCache", null, "Act 6", EntityType.Chest, null, null)]
+        public void NamedCampaignObject_UsesItsOwnSettingAndExactPath(
+            string id, string settingName, string path, string? rejectedPath, string act, EntityType type, string? tooltip, string? displayName)
         {
-            const string path = "Metadata/Terrain/4_1_1/Objects/BeastEncounterGate";
             var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.IsleOfKinBeastPen);
+            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == id);
+            var node = (ToggleNode)typeof(ClickItSettings).GetProperty(settingName)!.GetValue(settings)!;
             var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Monster);
+            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: type);
             var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+
             entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 4");
-            entry.Tooltip.Should().Contain("tier 4 support gem");
-            entry.Node.Value.Should().BeTrue();
+            entry.Subgroup.Should().Be(act);
+            entry.DefaultEnabled.Should().BeTrue();
+            entry.Node.Should().BeSameAs(node);
+            node.Value.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
+            if (tooltip == string.Empty) entry.Tooltip.Should().BeNullOrWhiteSpace();
+            else if (tooltip != null) entry.Tooltip.Should().Contain(tooltip);
+            if (displayName != null) entry.DisplayName.Should().Be(displayName);
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
             ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
+            if (rejectedPath != null) ClickableLabelPolicy.IsValidEntityPathCore(rejectedPath).Should().BeFalse();
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickIsleOfKinBeastPen.Value = false;
-            factory.Create(null).ClickIsleOfKinBeastPen.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/4_1_2/Objects/BeastEncounterGate").Should().BeFalse();
+            if (id == MechanicIds.GrelwoodRunicSeal)
+            {
+                var originalCase = EntityProbeFactory.Create(path: path, type: type);
+                MechanicClassifier.GetClickableMechanicId(label, originalCase, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
+            }
+            node.Value = false;
+            settings.ClickOtherRareBasicChests.Value = true;
+            var runtime = factory.Create(null);
+            typeof(ClickSettings).GetProperty(settingName)!.GetValue(runtime).Should().Be(false);
+            MechanicClassifier.GetClickableMechanicId(label, entity, runtime, null, null!, null!).Should().BeNull();
         }
 
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void JourneysEndExplodingChests_UseTheirOwnActFourSetting()
+        [DataTestMethod]
+        [DataRow(MechanicIds.GrelwoodRunicSealPath, MechanicIds.TombOfTheConsortChestPath, nameof(ClickItSettings.ClickGrelwoodRunicSeal), MechanicIds.BasicChests)]
+        [DataRow(MechanicIds.SetAblazePath, MechanicIds.IsleOfKinRhoaPenPath, nameof(ClickItSettings.ClickSetAblaze), MechanicIds.SetAblaze)]
+        public void NamedCampaignRules_UseFirstMatchedPathEvenWhenItsToggleIsOff(
+            string firstPath, string secondPath, string settingName, string firstResult)
         {
-            const string path = "Metadata/Terrain/KedgeBayChests/ExplodingLandmarkChest";
             var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.JourneysEndExplodingChests);
             var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Monster);
             var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 4");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickJourneysEndExplodingChests.Value = false;
-            factory.Create(null).ClickJourneysEndExplodingChests.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/KedgeBayChests/OtherChest").Should().BeFalse();
+            var both = EntityProbeFactory.Create(path: $"Metadata/{firstPath}/{secondPath}", type: EntityType.Monster);
+            var second = EntityProbeFactory.Create(path: $"Metadata/{secondPath}", type: EntityType.Monster);
+
+            MechanicClassifier.GetClickableMechanicId(label, both, factory.Create(null), null, null!, null!).Should().Be(firstResult);
+            var node = (ToggleNode)typeof(ClickItSettings).GetProperty(settingName)!.GetValue(settings)!;
+            node.Value = false;
+            MechanicClassifier.GetClickableMechanicId(label, both, factory.Create(null), null, null!, null!).Should().BeNull();
+            MechanicClassifier.GetClickableMechanicId(label, second, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
         }
 
         [TestMethod]
@@ -1340,28 +1414,6 @@ namespace ClickIt.Tests.UI
             settings.ClickBasicChests.Value = true;
             settings.ClickOtherRareBasicChests.Value = true;
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-        }
-
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void OriathHarbourChest_UsesItsOwnActFiveSetting()
-        {
-            const string path = "Metadata/Terrain/Oriath/FaustusBoatLandmark";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.OriathHarbourChest);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 5");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickOriathHarbourChest.Value = false;
-            factory.Create(null).ClickOriathHarbourChest.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Oriath/OtherBoat").Should().BeFalse();
         }
 
         [DataTestMethod]
@@ -1448,121 +1500,6 @@ namespace ClickIt.Tests.UI
             ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/5_3_1/Objects/OtherChest").Should().BeFalse();
         }
 
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void HallowedTombs_UsesItsOwnActFiveSetting()
-        {
-            const string path = "Metadata/Terrain/5_8_1/Objects/AmbushLandmarkChest";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.HallowedTombs);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 5");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickHallowedTombs.Value = false;
-            settings.ClickOtherRareBasicChests.Value = true;
-            factory.Create(null).ClickHallowedTombs.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/5_8_1/Objects/OtherChest").Should().BeFalse();
-        }
-
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void GardensOfCeciliaMazeChests_UseTheirOwnActFiveSetting()
-        {
-            const string path = "Metadata/Terrain/5_9/Objects/Maze_Chest";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.GardensOfCeciliaMazeChests);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 5");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickGardensOfCeciliaMazeChests.Value = false;
-            settings.ClickOtherRareBasicChests.Value = true;
-            factory.Create(null).ClickGardensOfCeciliaMazeChests.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/5_9/Objects/OtherChest").Should().BeFalse();
-        }
-
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void FallenEstates_UsesItsOwnActFiveSetting()
-        {
-            const string path = "Metadata/Terrain/5_10/Objects/WineCellarLandmarkChest";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.FallenEstates);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 5");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickFallenEstates.Value = false;
-            settings.ClickOtherRareBasicChests.Value = true;
-            factory.Create(null).ClickFallenEstates.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/5_10/Objects/OtherChest").Should().BeFalse();
-        }
-
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void HighTemplarGemChest_UsesItsOwnActFiveSetting()
-        {
-            const string path = "Metadata/Terrain/5_11/Objects/GemCraftingDevice";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.HighTemplarGemChest);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 5");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickHighTemplarGemChest.Value = false;
-            settings.ClickOtherRareBasicChests.Value = true;
-            factory.Create(null).ClickHighTemplarGemChest.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/5_11/Objects/OtherDevice").Should().BeFalse();
-        }
-
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void HighTemplarCurrency_UsesItsOwnActFiveSetting()
-        {
-            const string path = "Metadata/Terrain/5_11/Objects/CurrencyDisplay";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.HighTemplarCurrency);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 5");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickHighTemplarCurrency.Value = false;
-            settings.ClickOtherRareBasicChests.Value = true;
-            factory.Create(null).ClickHighTemplarCurrency.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/5_11/Objects/OtherDisplay").Should().BeFalse();
-        }
-
         [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow("Metadata/Terrain/5_13/Objects/OfficeChest")]
@@ -1585,51 +1522,6 @@ namespace ClickIt.Tests.UI
             factory.Create(null).ClickCradleOfTheNineChests.Should().BeFalse();
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
             ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/5_13/Objects/OtherChest").Should().BeFalse();
-        }
-
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void ProcessionHall_UsesItsOwnActFiveSetting()
-        {
-            const string path = "Metadata/Terrain/5_14/Objects/CurrencyReliquary";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.ProcessionHall);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 5");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickProcessionHall.Value = false;
-            settings.ClickOtherRareBasicChests.Value = true;
-            factory.Create(null).ClickProcessionHall.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/5_14/Objects/OtherReliquary").Should().BeFalse();
-        }
-
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void TheBeastLoot_UsesItsOwnActSixSetting()
-        {
-            const string path = "Metadata/Terrain/Four_Act6/BeastLootCache";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.TheBeastLoot);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 6");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickTheBeastLoot.Value = false;
-            settings.ClickOtherRareBasicChests.Value = true;
-            factory.Create(null).ClickTheBeastLoot.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
         }
 
         [TestMethod]
@@ -1711,6 +1603,17 @@ namespace ClickIt.Tests.UI
             var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
             ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(mechanicId);
+            if (mechanicId is MechanicIds.TemporalTether or MechanicIds.DraiochtHengestone)
+            {
+                string mixedCase = path.ToUpperInvariant();
+                var mixedEntity = EntityProbeFactory.Create(path: mixedCase, type: EntityType.Monster);
+                ClickableLabelPolicy.IsValidEntityPathCore(mixedCase).Should().BeTrue();
+                MechanicClassifier.GetClickableMechanicId(label, mixedEntity, factory.Create(null), null, null!, null!).Should().Be(mechanicId);
+                string extended = path + "/Other";
+                ClickableLabelPolicy.IsValidEntityPathCore(extended).Should().BeFalse();
+                var extendedEntity = EntityProbeFactory.Create(path: extended, type: EntityType.Monster);
+                MechanicClassifier.GetClickableMechanicId(label, extendedEntity, factory.Create(null), null, null!, null!).Should().BeNull();
+            }
             entry.Node.Value = false;
             settings.ClickStoneAltar.Value = true;
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
@@ -1762,28 +1665,6 @@ namespace ClickIt.Tests.UI
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
         }
 
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void LumeriusLoot_UsesItsOwnActSixSetting()
-        {
-            const string path = "Metadata/Terrain/Four_Act5/LumeriusLootCache";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.LumeriusLoot);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 6");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickLumeriusLoot.Value = false;
-            settings.ClickOtherRareBasicChests.Value = true;
-            factory.Create(null).ClickLumeriusLoot.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-        }
-
         [DataTestMethod]
         [DataRow("Metadata/Terrain/5_16/Objects/LanddmarkChest")]
         [DataRow("Metadata/Terrain/5_16/Objects/LandmarkChest")]
@@ -1832,28 +1713,6 @@ namespace ClickIt.Tests.UI
             ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/5_15/Objects/OtherBell").Should().BeFalse();
         }
 
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void ExcavationChest_UsesItsOwnActFourSetting()
-        {
-            const string path = "Metadata/Terrain/PrecursorFloorChests/PrecursorLandmarkChest_02";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.ExcavationChest);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Chest);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 4");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickExcavationChest.Value = false;
-            factory.Create(null).ClickExcavationChest.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/PrecursorFloorChests/PrecursorLandmarkChest_01").Should().BeFalse();
-        }
-
         [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow("Metadata/Terrain/4_8b/Objects/BellRegal")]
@@ -1875,29 +1734,6 @@ namespace ClickIt.Tests.UI
             factory.Create(null).ClickArastasBells.Should().BeFalse();
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
             ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/4_8a/Objects/BellRegal").Should().BeFalse();
-        }
-
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void HallsOfTheDeadTotem_UsesItsOwnActFourSetting()
-        {
-            const string path = "Metadata/Terrain/4_4_2/Objects/ArenaTotem";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.HallsOfTheDeadTotem);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Monster);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 4");
-            entry.Tooltip.Should().Contain("two permanent buffs");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickHallsOfTheDeadTotem.Value = false;
-            factory.Create(null).ClickHallsOfTheDeadTotem.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/4_4_1/Objects/ArenaTotem").Should().BeFalse();
         }
 
         [DataTestMethod]
@@ -1932,28 +1768,6 @@ namespace ClickIt.Tests.UI
             settings.StrongboxDontClickIds.Add(id);
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
         }
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void AbandonedPrisonWeaponRacks_UseTheirOwnActFourSetting()
-        {
-            const string path = "Metadata/Terrain/PrisonWeaponReack/ArmoryLandmarkWeaponRack";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.AbandonedPrisonRiotArmaments);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Monster);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.DisplayName.Should().Be("Abandoned Prison Weapon Racks");
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 4");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickAbandonedPrisonRiotArmaments.Value = false;
-            factory.Create(null).ClickAbandonedPrisonRiotArmaments.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-        }
-
         [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow("Metadata/Terrain/4_5_1/Objects/TortureLever")]
@@ -1980,50 +1794,6 @@ namespace ClickIt.Tests.UI
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
             MechanicClassifier.IsPoE2AdditionalLeverPath(path).Should().BeFalse();
             MechanicClassifier.IsAbandonedPrisonLeverPath("Metadata/Terrain/4_5_2/Objects/PrisonLever").Should().BeFalse();
-        }
-
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void SingingCavernsBeckoningClam_UsesItsOwnActFourSetting()
-        {
-            const string path = "Metadata/Terrain/4_3_2/Objects/SirenCaveShellChest";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.SingingCavernsBeckoningClam);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Monster);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 4");
-            entry.Tooltip.Should().Contain("quest item");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickSingingCavernsBeckoningClam.Value = false;
-            factory.Create(null).ClickSingingCavernsBeckoningClam.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/4_3_1/Objects/SirenCaveShellChest").Should().BeFalse();
-        }
-
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void WhakapanuPetrifiedPirate_UsesItsOwnActFourSetting()
-        {
-            const string path = "Metadata/Terrain/IslandMap/IslandMapFragment03";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.WhakapanuPetrifiedPirate);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Monster);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 4");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickWhakapanuPetrifiedPirate.Value = false;
-            factory.Create(null).ClickWhakapanuPetrifiedPirate.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
         }
 
         [TestMethod]
@@ -2248,30 +2018,6 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
-        public void GrelwoodRunicSeal_UsesItsOwnActOneSetting()
-        {
-            const string path = "Metadata/Terrain/Act1/Objects/TreeOfSoulsNailStake";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.GrelwoodRunicSeal);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path, type: EntityType.Monster);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 1");
-            entry.Node.Should().BeSameAs(settings.ClickGrelwoodRunicSeal);
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, true).Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().BeTrue();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Act1/Objects/TreeOfSoulsOther").Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickGrelwoodRunicSeal.Value = false;
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-        }
-
-        [TestMethod]
-        [TestCategory("Regression")]
         public void HeartOfTheTribeChest_UsesItsOwnActFourSetting()
         {
             var settings = new ClickItSettings();
@@ -2357,49 +2103,6 @@ namespace ClickIt.Tests.UI
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
             settings.ClickShrikeIslandCorpseNest.Value = false;
             settings.ClickWhakapanuPetrifiedPirate.Value = true;
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-        }
-
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void KedgeBayDeadMansChest_UsesItsOwnActFourSetting()
-        {
-            const string path = "Metadata/Terrain/IslandMap/IslandMapFragment02";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.KedgeBayDeadMansChest);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Monster);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 4");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickKedgeBayDeadMansChest.Value = false;
-            factory.Create(null).ClickKedgeBayDeadMansChest.Should().BeFalse();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
-        }
-
-        [TestMethod]
-        [TestCategory("Regression")]
-        public void IsleOfKinFlayedSailer_UsesItsOwnActFourSetting()
-        {
-            const string path = "Metadata/Terrain/IslandMap/IslandMapFragment01";
-            var settings = new ClickItSettings();
-            var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.IsleOfKinFlayedSailer);
-            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
-            var entity = EntityProbeFactory.Create(path: path.ToLowerInvariant(), type: EntityType.Monster);
-            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
-            entry.GroupId.Should().Be("basic-chests");
-            entry.Subgroup.Should().Be("Act 4");
-            entry.Tooltip.Should().Contain("quest");
-            entry.Node.Value.Should().BeTrue();
-            MechanicSettingsVisibility.IsVisible(entry, false).Should().BeFalse();
-            ClickableLabelPolicy.IsValidEntityPathCore(path.ToLowerInvariant()).Should().BeTrue();
-            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().Be(MechanicIds.BasicChests);
-            settings.ClickIsleOfKinFlayedSailer.Value = false;
-            factory.Create(null).ClickIsleOfKinFlayedSailer.Should().BeFalse();
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
         }
 

@@ -2,12 +2,6 @@ namespace ClickIt.Core.Bootstrap
 {
     internal static class PluginCompositionBootstrapper
     {
-        private readonly record struct CompositionRootParts(
-            CoreDomainServices Core,
-            RenderingDomainServices Rendering,
-            ClickAutomationPort ClickAutomationPort,
-            SettingsDomainServices SettingsDomain);
-
         internal static void InitializeCompositionRoot(PluginContext context, ClickIt owner, ClickItSettings settings)
         {
             ArgumentNullException.ThrowIfNull(context);
@@ -16,8 +10,28 @@ namespace ClickIt.Core.Bootstrap
 
             context.PrepareForComposition(() => owner.GameController, owner.GetEffectiveSettingsForLifecycle);
 
-            CompositionRootParts parts = AssembleCompositionParts(owner, settings);
-            PublishCompositionState(context, settings, parts);
+            GameController gameController = owner.GameController
+                ?? throw new InvalidOperationException("GameController is null during plugin initialization.");
+            CoreDomainServices core = CoreDomainAssembler.Assemble(owner, settings, gameController);
+            RenderingDomainServices rendering = RenderingDomainAssembler.Assemble(owner, settings, core);
+            ClickAutomationPort clickAutomationPort = ClickDomainAssembler.Assemble(owner, settings, gameController, core, rendering.AltarChoiceEvaluator);
+#if CLICKIT_POE2
+            RitualPriceOverlay ritual = new() { HasPendingStockAction = () => clickAutomationPort.HasPendingRitualStockAction };
+            clickAutomationPort.RitualOverlay = ritual;
+            rendering.OverlayRenderHost.Register(ritual);
+            ExpeditionPriceOverlay expedition = new();
+            clickAutomationPort.ExpeditionOverlay = expedition;
+            rendering.OverlayRenderHost.Register(expedition);
+            ExpeditionRouteOverlay expeditionRoute = new(expedition);
+            clickAutomationPort.ExpeditionRoute = expeditionRoute;
+            rendering.OverlayRenderHost.Register(expeditionRoute);
+#endif
+            rendering.OverlayRenderHost.Register(RenderingDomainAssembler.CreateUltimatumOverlay(clickAutomationPort));
+            rendering.InventoryFullWarningOverlay.EssenceCurrencyWarning = clickAutomationPort.GetEssenceCurrencyWarning;
+            if (HostGame.IsPoE2)
+                rendering.InventoryFullWarningOverlay.StrongboxCurrencyWarning = clickAutomationPort.GetStrongboxCurrencyWarning;
+            SettingsDomainServices settingsDomain = SettingsDomainAssembler.Assemble(owner);
+            PublishCompositionState(context, settings, core, rendering, clickAutomationPort, settingsDomain);
             context.Services.PricingRuntime = new PluginPricingRuntime(owner.ConfigDirectory);
             settings.TransientState.PricingSnapshot = context.Services.PricingRuntime.Cache.Capture;
             settings.TransientState.PricingStatus = context.Services.PricingRuntime.CaptureStatus;
@@ -41,13 +55,13 @@ namespace ClickIt.Core.Bootstrap
                 try
                 {
                     // Run after publishing the Blight callbacks and before the host starts the click coroutine.
-                    parts.ClickAutomationPort.PrepareForFirstUse();
+                    clickAutomationPort.PrepareForFirstUse();
                 }
                 catch (Exception ex)
                 {
-                    parts.Core.ErrorHandler.LogMessage($"Click startup preparation deferred ({ex.GetType().Name}).");
+                    core.ErrorHandler.LogMessage($"Click startup preparation deferred ({ex.GetType().Name}).");
                 }
-                parts.Core.PerformanceMonitor.ClickStartupPreparationMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                core.PerformanceMonitor.ClickStartupPreparationMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             }
         }
 
@@ -78,46 +92,19 @@ namespace ClickIt.Core.Bootstrap
             context.ClearPublishedCompositionState();
         }
 
-        private static CompositionRootParts AssembleCompositionParts(ClickIt owner, ClickItSettings settings)
+        private static void PublishCompositionState(
+            PluginContext context,
+            ClickItSettings settings,
+            CoreDomainServices core,
+            RenderingDomainServices rendering,
+            ClickAutomationPort clickAutomationPort,
+            SettingsDomainServices settingsDomain)
         {
-            GameController gameController = owner.GameController
-                ?? throw new InvalidOperationException("GameController is null during plugin initialization.");
-            CoreDomainServices core = CoreDomainAssembler.Assemble(owner, settings, gameController);
-            RenderingDomainServices rendering = RenderingDomainAssembler.Assemble(owner, settings, core);
-            ClickAutomationPort clickAutomationPort = ClickDomainAssembler.Assemble(owner, settings, gameController, core, rendering.AltarChoiceEvaluator);
-#if CLICKIT_POE2
-            RitualPriceOverlay ritual = new() { HasPendingStockAction = () => clickAutomationPort.HasPendingRitualStockAction };
-            clickAutomationPort.RitualOverlay = ritual;
-            rendering.OverlayRenderHost.Register(ritual);
-            ExpeditionPriceOverlay expedition = new();
-            clickAutomationPort.ExpeditionOverlay = expedition;
-            rendering.OverlayRenderHost.Register(expedition);
-            ExpeditionRouteOverlay expeditionRoute = new(expedition);
-            clickAutomationPort.ExpeditionRoute = expeditionRoute;
-            rendering.OverlayRenderHost.Register(expeditionRoute);
-#endif
-            rendering.OverlayRenderHost.Register(RenderingDomainAssembler.CreateUltimatumOverlay(clickAutomationPort));
-            rendering.InventoryFullWarningOverlay.EssenceCurrencyWarning = clickAutomationPort.GetEssenceCurrencyWarning;
-            if (HostGame.IsPoE2)
-                rendering.InventoryFullWarningOverlay.StrongboxCurrencyWarning = clickAutomationPort.GetStrongboxCurrencyWarning;
-            SettingsDomainServices settingsDomain = SettingsDomainAssembler.Assemble(owner);
-            return new CompositionRootParts(core, rendering, clickAutomationPort, settingsDomain);
-        }
-
-        private static void PublishCompositionState(PluginContext context, ClickItSettings settings, CompositionRootParts parts)
-        {
-            ApplyPorts(
-                context,
-                parts.Core,
-                parts.Rendering,
-                parts.ClickAutomationPort,
-                parts.SettingsDomain.AlertService);
-
-            SettingsDomainAssembler.WireActions(
-                settings,
-                parts.SettingsDomain.EffectiveSettings,
-                parts.SettingsDomain.AlertService,
-                context.ServiceRegistry);
+            PluginServices services = context.Services;
+            PublishCoreServices(services, core);
+            PublishClickServices(services, clickAutomationPort, settingsDomain.AlertService, core.WeightCalculator);
+            PublishRenderingState(context.Rendering, core, rendering);
+            SettingsDomainAssembler.WireActions(settings, settingsDomain.EffectiveSettings, settingsDomain.AlertService, context.ServiceRegistry);
         }
 
         private static void RegisterCompositionShutdownActions(PluginContext context)
@@ -133,20 +120,6 @@ namespace ClickIt.Core.Bootstrap
                 context.Runtime.SecondTimer));
             // Unhook the live GameController entity events so the disposed blight cache's handler (a per-entity path read) stops running on every EntityAdded after a reload.
             context.ServiceRegistry.Register(() => context.Services.BlightService?.DisposeForShutdown());
-        }
-
-        private static void ApplyPorts(
-            PluginContext context,
-            CoreDomainServices core,
-            RenderingDomainServices rendering,
-            ClickAutomationPort clickAutomationPort,
-            AlertService alertService)
-        {
-            PluginServices services = context.Services;
-
-            PublishCoreServices(services, core);
-            PublishClickServices(services, clickAutomationPort, alertService, core.WeightCalculator);
-            PublishRenderingState(context.Rendering, core, rendering);
         }
 
         private static void PublishCoreServices(PluginServices services, CoreDomainServices core)

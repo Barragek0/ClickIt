@@ -9,34 +9,34 @@ namespace ClickIt.Tests.Features.Area
         {
             var service = new AreaService();
             var full = new RectangleF(0, 0, 500, 500);
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot { FullScreenRectangle = full, BuffsWithoutRectangle = true });
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot { FullScreenRectangle = full, BuffsWithoutRectangle = true });
             service.PointIsInClickableArea(new Vector2(250, 250)).Should().Be(!HostGame.IsPoE2);
             service.IsClientRectangleClickable(null, new RectangleF(200, 200, 20, 20)).Should().Be(!HostGame.IsPoE2);
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot { FullScreenRectangle = full, QuestWithoutRectangle = true });
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot { FullScreenRectangle = full, QuestWithoutRectangle = true });
             service.PointIsInClickableArea(new Vector2(250, 250)).Should().Be(!HostGame.IsPoE2);
             service.IsClientRectangleClickable(null, new RectangleF(200, 200, 20, 20)).Should().Be(!HostGame.IsPoE2);
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot { FullScreenRectangle = full, BuffRootUnavailable = true });
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot { FullScreenRectangle = full, BuffRootUnavailable = true });
             service.PointIsInClickableArea(new Vector2(250, 250)).Should().Be(!HostGame.IsPoE2);
             service.BlockedUiReadFailure.Should().Be(HostGame.IsPoE2 ? "Buff and debuff UI unavailable" : null);
             service.IsClientRectangleClickable(null, new RectangleF(200, 200, 20, 20)).Should().Be(!HostGame.IsPoE2);
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot { FullScreenRectangle = full, QuestRootUnavailable = true });
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot { FullScreenRectangle = full, QuestRootUnavailable = true });
             service.PointIsInClickableArea(new Vector2(250, 250)).Should().Be(!HostGame.IsPoE2);
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot { FullScreenRectangle = full, NotificationRootUnavailable = true });
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot { FullScreenRectangle = full, NotificationRootUnavailable = true });
             service.IsClientRectangleClickable(null, new RectangleF(200, 200, 20, 20)).Should().Be(!HostGame.IsPoE2);
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot { FullScreenRectangle = full, GameUiRootUnavailable = true });
-            service.PointIsInClickableArea(new Vector2(250, 250)).Should().Be(!HostGame.IsPoE2);
-            service.IsClientRectangleClickable(null, new RectangleF(200, 200, 20, 20)).Should().Be(!HostGame.IsPoE2);
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot { FullScreenRectangle = full, RefreshFailed = true });
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot { FullScreenRectangle = full, GameUiRootUnavailable = true });
             service.PointIsInClickableArea(new Vector2(250, 250)).Should().Be(!HostGame.IsPoE2);
             service.IsClientRectangleClickable(null, new RectangleF(200, 200, 20, 20)).Should().Be(!HostGame.IsPoE2);
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot { FullScreenRectangle = full, ChatWithoutRectangle = true });
-            service.PointIsInClickableArea(new Vector2(250, 250)).Should().Be(!HostGame.IsPoE2);
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot { FullScreenRectangle = full, XpWithoutRectangle = true });
-            service.IsClientRectangleClickable(null, new RectangleF(200, 200, 20, 20)).Should().Be(!HostGame.IsPoE2);
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot { FullScreenRectangle = full, MapWithoutRectangle = true });
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot { FullScreenRectangle = full, RefreshFailed = true });
             service.PointIsInClickableArea(new Vector2(250, 250)).Should().Be(!HostGame.IsPoE2);
             service.IsClientRectangleClickable(null, new RectangleF(200, 200, 20, 20)).Should().Be(!HostGame.IsPoE2);
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot { FullScreenRectangle = full });
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot { FullScreenRectangle = full, ChatWithoutRectangle = true });
+            service.PointIsInClickableArea(new Vector2(250, 250)).Should().Be(!HostGame.IsPoE2);
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot { FullScreenRectangle = full, XpWithoutRectangle = true });
+            service.IsClientRectangleClickable(null, new RectangleF(200, 200, 20, 20)).Should().Be(!HostGame.IsPoE2);
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot { FullScreenRectangle = full, MapWithoutRectangle = true });
+            service.PointIsInClickableArea(new Vector2(250, 250)).Should().Be(!HostGame.IsPoE2);
+            service.IsClientRectangleClickable(null, new RectangleF(200, 200, 20, 20)).Should().Be(!HostGame.IsPoE2);
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot { FullScreenRectangle = full });
             service.BlockedUiReadFailure.Should().BeNull();
             service.PointIsInClickableArea(new Vector2(250, 250)).Should().BeTrue();
             service.IsClientRectangleClickable(null, new RectangleF(200, 200, 20, 20)).Should().BeTrue();
@@ -47,7 +47,7 @@ namespace ClickIt.Tests.Features.Area
         public void OuterRegions_ClipMirroredPoE2CornersForPointsAndPopups()
         {
             var service = new AreaService();
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot
             {
                 FullScreenRectangle = new RectangleF(0, 0, 500, 500),
                 FlaskTertiaryRectangle = new RectangleF(100, 100, 100, 100),
@@ -74,7 +74,7 @@ namespace ClickIt.Tests.Features.Area
         public void ExpeditionControls_BlockGroundClicksAndPopupRegionsOnlyOnPoE2()
         {
             var service = new AreaService();
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot
             {
                 FullScreenRectangle = new RectangleF(0, 0, 500, 500),
                 ExpeditionControls = (new RectangleF(50, 60, 80, 45), new RectangleF(130, 60, 20, 20), false)
@@ -90,7 +90,7 @@ namespace ClickIt.Tests.Features.Area
         public void PopupRegionRejectsObstructionBetweenClickableCorners()
         {
             var service = new AreaService();
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot
             {
                 FullScreenRectangle = new RectangleF(70, 90, 800, 600),
                 ButtonRectangles = [new RectangleF(190, 190, 20, 20)]
@@ -366,7 +366,7 @@ namespace ClickIt.Tests.Features.Area
         public void NotificationChildRectangles_BlockClicksAndUnreadableStateFailsClosedOnPoE2()
         {
             var service = new AreaService();
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot
             {
                 FullScreenRectangle = new RectangleF(0, 0, 400, 300),
                 NotificationChildRectangles = [new RectangleF(40, 50, 100, 40), new RectangleF(200, 60, 40, 40)]
@@ -374,7 +374,7 @@ namespace ClickIt.Tests.Features.Area
             service.PointIsInClickableArea(new Vector2(80, 60)).Should().BeFalse();
             service.PointIsInClickableArea(new Vector2(210, 70)).Should().BeFalse();
             service.PointIsInClickableArea(new Vector2(300, 60)).Should().BeTrue();
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot
             {
                 FullScreenRectangle = new RectangleF(0, 0, 400, 300),
                 NotificationChildrenWithoutRectangle = true
@@ -404,7 +404,7 @@ namespace ClickIt.Tests.Features.Area
         public void ChatInvisBlocksPointAndRectangleOnlyInPoE2()
         {
             var service = new AreaService();
-            service.ApplyBlockedSnapshot(new AreaBlockedSnapshot
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot
             {
                 FullScreenRectangle = new RectangleF(0, 0, 400, 300),
                 ChatInvisBlockedRectangle = new RectangleF(40, 220, 100, 40)
@@ -626,7 +626,7 @@ namespace ClickIt.Tests.Features.Area
             IReadOnlyList<RectangleF>? buffsAndDebuffsRectangles = null,
             IReadOnlyList<RectangleF>? questTrackerBlockedRectangles = null)
         {
-            svc.ApplyBlockedSnapshot(new AreaBlockedSnapshot
+            AreaBlockedSnapshotFixture.Publish(svc, new AreaBlockedSnapshot
             {
                 FullScreenRectangle = full,
                 HealthAndFlaskRectangle = health,

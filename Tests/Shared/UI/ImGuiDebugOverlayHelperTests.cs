@@ -242,7 +242,7 @@ public class ImGuiDebugOverlayHelperTests
     public void AppendStatus_ReportsUnreadableBlockedUiOnPoE2()
     {
         var area = new AreaService();
-        area.ApplyBlockedSnapshot(new AreaBlockedSnapshot { QuestRootUnavailable = true });
+        AreaBlockedSnapshotFixture.Publish(area, new AreaBlockedSnapshot { QuestRootUnavailable = true });
         var overlay = new ImGuiDebugOverlay(new ClickItSettings(), areaService: area);
         RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastSnapshot", DebugTelemetrySnapshot.Empty);
         RuntimeMemberAccessor.SetRequiredMember(overlay, "_lastBlockedUiReason", area.BlockedUiReadFailure);

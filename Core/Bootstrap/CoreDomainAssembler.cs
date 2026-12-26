@@ -78,7 +78,6 @@ namespace ClickIt.Core.Bootstrap
 
             BlightService? blightService = HostGame.IsPoE2 ? null : new(
                 settings,
-                point => areaService.PointIsInClickableArea(gameController, point),
                 (ReadOnlySpan<long> bytes, ReadOnlySpan<double> ms) => performanceMonitor.RecordBreakdown(ProcessingSection.Blight, bytes, ms),
                 (bytes, ms) => performanceMonitor.RecordBreakdownStage(ProcessingSection.Blight, PerformanceMonitor.BlightEventsStageIndex, bytes, ms),
                 (bytes, ms) => performanceMonitor.RecordBreakdownStage(ProcessingSection.Blight, PerformanceMonitor.BlightEventsStageIndex, bytes, ms),

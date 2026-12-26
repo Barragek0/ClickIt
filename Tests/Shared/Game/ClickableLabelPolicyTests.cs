@@ -196,6 +196,15 @@
         public void PoE2SimulacrumObjects_AreClickable(string path)
             => ClickableLabelPolicy.IsPathForClickableObject(path).Should().Be(HostGame.IsPoE2);
 
+        [DataTestMethod]
+        [DataRow("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectMaraketh")]
+        [DataRow("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectEzomyte")]
+        public void PoE2MiscellaneousPaths_RequireExactSuffix(string path)
+        {
+            ClickableLabelPolicy.IsValidEntityPathCore(path).Should().Be(HostGame.IsPoE2);
+            ClickableLabelPolicy.IsValidEntityPathCore(path + "/Other").Should().BeFalse();
+        }
+
         [TestMethod]
         public void IsBasicLabelValid_ReturnsTrue_WhenItemEntityIsValid()
         {

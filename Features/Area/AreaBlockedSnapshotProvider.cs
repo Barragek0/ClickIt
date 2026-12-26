@@ -15,15 +15,6 @@ namespace ClickIt.Features.Area
 
         internal AreaBlockedSnapshot CurrentSnapshot => Volatile.Read(ref _currentSnapshot);
 
-        internal void ApplySnapshot(AreaBlockedSnapshot snapshot)
-        {
-            using (LockManager.AcquireStatic(_syncLock))
-            {
-                _blockedState.ApplySnapshot(snapshot);
-                PublishCurrentSnapshot();
-            }
-        }
-
         internal void UpdateScreenAreas(GameController gameController, int blockedUiRefreshIntervalMs, bool forceBlockedUiRefresh = false)
         {
             using (LockManager.AcquireStatic(_syncLock))

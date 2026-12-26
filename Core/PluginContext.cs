@@ -94,13 +94,5 @@ namespace ClickIt
                 () => Services.CooldownSkillAutomationService,
                 () => Services.WhispersAutomationService));
 
-        internal void InitializeCompositionRoot(ClickIt owner, ClickItSettings settings)
-            => PluginCompositionBootstrapper.InitializeCompositionRoot(this, owner, settings);
-
-        internal void FinalizeCompositionRootForStartup(ClickIt owner, ClickItSettings settings)
-            => PluginCompositionBootstrapper.FinalizeCompositionRootForStartup(this, owner, settings);
-
-        internal void DisposeCompositionRoot()
-            => PluginCompositionBootstrapper.DisposeCompositionRoot(this);
     }
 }

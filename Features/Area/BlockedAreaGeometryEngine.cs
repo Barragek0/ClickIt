@@ -2,14 +2,6 @@ namespace ClickIt.Features.Area
 {
     internal static class BlockedAreaGeometryEngine
     {
-        internal static bool RectsDiffer(RectangleF a, RectangleF b, float eps)
-        {
-            return SystemMath.Abs(a.Width - b.Width) > eps
-                || SystemMath.Abs(a.Height - b.Height) > eps
-                || SystemMath.Abs(a.X - b.X) > eps
-                || SystemMath.Abs(a.Y - b.Y) > eps;
-        }
-
         internal static (RectangleF primarySquare, RectangleF secondaryCompanion) SplitBottomAnchoredRectangle(
             RectangleF source,
             float secondaryHeightRatio,

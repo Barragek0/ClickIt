@@ -37,9 +37,6 @@ namespace ClickIt.Features.Click.Runtime
         internal static float GetManualCursorDistanceSquaredInEitherSpace(Vector2 cursorAbsolute, Vector2 candidatePoint, Vector2 windowTopLeft)
             => CoordinateSpace.DistanceSquaredInEitherSpace(cursorAbsolute, candidatePoint, windowTopLeft);
 
-        internal static float GetManualCursorLabelHitScore(RectangleF rect, Vector2 cursorAbsolute, Vector2 windowTopLeft)
-            => GetManualCursorDistanceSquaredInEitherSpace(cursorAbsolute, rect.Center, windowTopLeft);
-
         internal static Vector2 GetCursorAbsolutePosition()
         {
             SystemDrawingPoint cursor = Mouse.GetCursorPosition();

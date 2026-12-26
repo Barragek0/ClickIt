@@ -8,7 +8,7 @@ namespace ClickIt.Core.Lifecycle
             ArgumentNullException.ThrowIfNull(settings);
 
             owner.State.Runtime.IsShuttingDown = false;
-            owner.State.InitializeCompositionRoot(owner, settings);
+            PluginCompositionBootstrapper.InitializeCompositionRoot(owner.State, owner, settings);
 
             ErrorHandler errorHandler = owner.State.Services.ErrorHandler
                 ?? throw new InvalidOperationException("ErrorHandler was not initialized by composition root.");
@@ -24,7 +24,7 @@ namespace ClickIt.Core.Lifecycle
                 errorHandler);
             coroutineManager.StartCoroutines(owner);
 
-            owner.State.FinalizeCompositionRootForStartup(owner, settings);
+            PluginCompositionBootstrapper.FinalizeCompositionRootForStartup(owner.State, owner, settings);
             owner.LifecycleButtonBindings.Subscribe(settings);
             return true;
         }
@@ -63,7 +63,7 @@ namespace ClickIt.Core.Lifecycle
             owner.State.Services.InventoryInteractionPolicy?.ClearForShutdown();
             owner.State.Services.AltarService?.ClearRuntimeCaches();
 
-            owner.State.DisposeCompositionRoot();
+            PluginCompositionBootstrapper.DisposeCompositionRoot(owner.State);
 
             DrainFinalizers();
         }

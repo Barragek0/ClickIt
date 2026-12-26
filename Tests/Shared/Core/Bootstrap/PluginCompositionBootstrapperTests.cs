@@ -81,52 +81,6 @@ namespace ClickIt.Tests.Core.Bootstrap
         }
 
         [TestMethod]
-        public void ApplyPorts_PublishesCurrentDirectServices_AndRenderingSlots()
-        {
-            var settings = new ClickItSettings();
-            var context = new PluginContext();
-            CoreDomainServices core = CreateCoreDomainServices(settings);
-            RenderingDomainServices rendering = CreateRenderingDomainServices();
-            ClickAutomationPort clickAutomationPort = CreateClickAutomationPort(settings, core);
-            AlertService alertService = CreateOpaque<AlertService>();
-
-            InvokeApplyPorts(context, core, rendering, clickAutomationPort, alertService);
-
-            context.Services.PerformanceMonitor.Should().BeSameAs(core.PerformanceMonitor);
-            context.Services.ErrorHandler.Should().BeSameAs(core.ErrorHandler);
-            context.Services.AreaService.Should().BeSameAs(core.AreaService);
-            context.Services.CachedLabels.Should().BeSameAs(core.CachedLabels);
-            context.Services.AltarService.Should().BeSameAs(core.AltarService);
-            context.Services.LabelFilterPort.Should().BeSameAs(core.LabelFilterPort);
-            context.Services.LabelDebugService.Should().BeSameAs(core.LabelDebugService);
-            context.Services.LazyModeBlockerService.Should().BeSameAs(core.LazyModeBlockerService);
-            context.Services.InventoryProbeService.Should().BeSameAs(core.InventoryProbeService);
-            context.Services.InventoryInteractionPolicy.Should().BeSameAs(core.InventoryInteractionPolicy);
-            context.Services.ClickAutomationPort.Should().BeSameAs(clickAutomationPort);
-            context.Services.ClickAutomationSupport.Should().BeSameAs(clickAutomationPort.ClickAutomationSupport);
-            context.Services.ShrineService.Should().BeSameAs(core.ShrineService);
-            context.Services.InputHandler.Should().BeSameAs(core.InputHandler);
-            context.Services.PathfindingService.Should().BeSameAs(core.PathfindingService);
-            context.Services.AlertService.Should().BeSameAs(alertService);
-            context.Services.WeightCalculator.Should().BeSameAs(core.WeightCalculator);
-            if (HostGame.IsPoE2)
-            {
-                clickAutomationPort.TryProgressBlightBuilding.Should().BeNull();
-                clickAutomationPort.GetBlightPathfindTarget.Should().BeNull();
-                clickAutomationPort.IsBlightEncounterActive.Should().BeNull();
-            }
-            else
-            {
-                clickAutomationPort.TryProgressBlightBuilding.Should().NotBeNull();
-                clickAutomationPort.GetBlightPathfindTarget.Should().NotBeNull();
-                clickAutomationPort.IsBlightEncounterActive.Should().NotBeNull();
-            }
-            context.Rendering.OverlayRenderHost.Should().BeSameAs(rendering.OverlayRenderHost);
-            context.Rendering.DelveRevealOverlay.Should().BeSameAs(rendering.DelveRevealOverlay);
-            context.Rendering.DeferredDrawQueue.Should().BeSameAs(core.DeferredDrawQueue);
-        }
-
-        [TestMethod]
         public void DisposeCompositionRoot_ClearsProviders_DebugTelemetry_AndPublishedSlots()
         {
             var settings = new ClickItSettings();
@@ -137,6 +91,10 @@ namespace ClickIt.Tests.Core.Bootstrap
             context.SetGameControllerProvider(() => gameController);
             context.SetSettingsProvider(() => settings);
             context.ServiceRegistry.Register(() => registryDisposed = true);
+            context.Services.PerformanceMonitor = new PerformanceMonitor(settings);
+            context.Services.AreaService = new AreaService();
+            context.Services.LabelFilterPort = CreateOpaque<LabelFilterPort>();
+            context.Services.ClickAutomationPort = CreateOpaque<ClickAutomationPort>();
             context.Services.ErrorHandler = new ErrorHandler(settings, static (_, _) => { }, static (_, _) => { });
             context.Services.PathfindingService = CreateOpaque<PathfindingService>();
             context.Services.AlertService = CreateOpaque<AlertService>();
@@ -148,6 +106,10 @@ namespace ClickIt.Tests.Core.Bootstrap
             PluginCompositionBootstrapper.DisposeCompositionRoot(context);
 
             registryDisposed.Should().BeTrue();
+            context.Services.PerformanceMonitor.Should().BeNull();
+            context.Services.AreaService.Should().BeNull();
+            context.Services.LabelFilterPort.Should().BeNull();
+            context.Services.ClickAutomationPort.Should().BeNull();
             context.Services.ErrorHandler.Should().BeNull();
             context.Services.PathfindingService.Should().BeNull();
             context.Services.AlertService.Should().BeNull();
@@ -253,7 +215,7 @@ namespace ClickIt.Tests.Core.Bootstrap
         }
 
         [TestMethod]
-        public void PublishCompositionState_PublishesPorts_AndRegistersSettingsHandlers()
+        public void PublishCompositionState_PublishesServicesAndBindsBothSettings()
         {
             var settings = new ClickItSettings();
             var effectiveSettings = new ClickItSettings();
@@ -262,17 +224,50 @@ namespace ClickIt.Tests.Core.Bootstrap
             RenderingDomainServices rendering = CreateRenderingDomainServices();
             ClickAutomationPort clickAutomationPort = CreateClickAutomationPort(settings, core);
             AlertService alertService = CreateAlertService(effectiveSettings);
-            object parts = CreateCompositionRootParts(core, rendering, clickAutomationPort, alertService, effectiveSettings);
+            SettingsDomainServices settingsDomain = new(alertService, effectiveSettings);
             int runtimeOpenHandlersBefore = GetHandlerCount(settings.OpenConfigDirectory);
             int runtimeReloadHandlersBefore = GetHandlerCount(settings.ReloadAlertSound);
             int effectiveOpenHandlersBefore = GetHandlerCount(effectiveSettings.OpenConfigDirectory);
             int effectiveReloadHandlersBefore = GetHandlerCount(effectiveSettings.ReloadAlertSound);
 
-            InvokePublishCompositionState(context, settings, parts);
+            MethodInfo publish = typeof(PluginCompositionBootstrapper).GetMethod("PublishCompositionState", BindingFlags.NonPublic | BindingFlags.Static)!;
+            publish.Invoke(null, [context, settings, core, rendering, clickAutomationPort, settingsDomain]);
 
+            context.Services.PerformanceMonitor.Should().BeSameAs(core.PerformanceMonitor);
+            context.Services.ErrorHandler.Should().BeSameAs(core.ErrorHandler);
+            context.Services.AreaService.Should().BeSameAs(core.AreaService);
+            context.Services.CachedLabels.Should().BeSameAs(core.CachedLabels);
+            context.Services.AltarService.Should().BeSameAs(core.AltarService);
+            context.Services.LabelFilterPort.Should().BeSameAs(core.LabelFilterPort);
+            context.Services.LabelDebugService.Should().BeSameAs(core.LabelDebugService);
+            context.Services.LazyModeBlockerService.Should().BeSameAs(core.LazyModeBlockerService);
+            context.Services.InventoryProbeService.Should().BeSameAs(core.InventoryProbeService);
+            context.Services.InventoryInteractionPolicy.Should().BeSameAs(core.InventoryInteractionPolicy);
             context.Services.ClickAutomationPort.Should().BeSameAs(clickAutomationPort);
+            context.Services.ClickAutomationSupport.Should().BeSameAs(clickAutomationPort.ClickAutomationSupport);
+            context.Services.ShrineService.Should().BeSameAs(core.ShrineService);
+            context.Services.InputHandler.Should().BeSameAs(core.InputHandler);
+            context.Services.PathfindingService.Should().BeSameAs(core.PathfindingService);
             context.Services.AlertService.Should().BeSameAs(alertService);
+            context.Services.WeightCalculator.Should().BeSameAs(core.WeightCalculator);
+            if (HostGame.IsPoE2)
+            {
+                clickAutomationPort.TryProgressBlightBuilding.Should().BeNull();
+                clickAutomationPort.IsBlightMenuRegionClickable.Should().BeNull();
+                clickAutomationPort.GetBlightPathfindTarget.Should().BeNull();
+                clickAutomationPort.IsBlightEncounterActive.Should().BeNull();
+            }
+            else
+            {
+                clickAutomationPort.TryProgressBlightBuilding.Should().NotBeNull();
+                clickAutomationPort.IsBlightMenuRegionClickable.Should().NotBeNull();
+                clickAutomationPort.GetBlightPathfindTarget.Should().NotBeNull();
+                clickAutomationPort.IsBlightEncounterActive.Should().NotBeNull();
+            }
             context.Rendering.OverlayRenderHost.Should().BeSameAs(rendering.OverlayRenderHost);
+            context.Rendering.DelveRevealOverlay.Should().BeSameAs(rendering.DelveRevealOverlay);
+            context.Rendering.DeferredDrawQueue.Should().BeSameAs(core.DeferredDrawQueue);
+
             GetHandlerCount(settings.OpenConfigDirectory).Should().Be(runtimeOpenHandlersBefore + 1);
             GetHandlerCount(settings.ReloadAlertSound).Should().Be(runtimeReloadHandlersBefore + 1);
             GetHandlerCount(effectiveSettings.OpenConfigDirectory).Should().Be(effectiveOpenHandlersBefore + 1);
@@ -318,39 +313,10 @@ namespace ClickIt.Tests.Core.Bootstrap
             ReadPrivateField<bool>(errorHandler, "_globalHandlersRegistered").Should().BeFalse();
         }
 
-        private static void InvokeApplyPorts(
-            PluginContext context,
-            CoreDomainServices core,
-            RenderingDomainServices rendering,
-            ClickAutomationPort clickAutomationPort,
-            AlertService alertService)
-        {
-            MethodInfo method = typeof(PluginCompositionBootstrapper).GetMethod("ApplyPorts", BindingFlags.NonPublic | BindingFlags.Static)!;
-            method.Invoke(null, [context, core, rendering, clickAutomationPort, alertService]);
-        }
-
-        private static void InvokePublishCompositionState(PluginContext context, ClickItSettings settings, object parts)
-        {
-            MethodInfo method = typeof(PluginCompositionBootstrapper).GetMethod("PublishCompositionState", BindingFlags.NonPublic | BindingFlags.Static)!;
-            method.Invoke(null, [context, settings, parts]);
-        }
-
         private static void InvokeRegisterCompositionShutdownActions(PluginContext context)
         {
             MethodInfo method = typeof(PluginCompositionBootstrapper).GetMethod("RegisterCompositionShutdownActions", BindingFlags.NonPublic | BindingFlags.Static)!;
             method.Invoke(null, [context]);
-        }
-
-        private static object CreateCompositionRootParts(
-            CoreDomainServices core,
-            RenderingDomainServices rendering,
-            ClickAutomationPort clickAutomationPort,
-            AlertService alertService,
-            ClickItSettings effectiveSettings)
-        {
-            SettingsDomainServices settingsDomain = new(alertService, effectiveSettings);
-            Type partsType = typeof(PluginCompositionBootstrapper).GetNestedType("CompositionRootParts", BindingFlags.NonPublic)!;
-            return Activator.CreateInstance(partsType, core, rendering, clickAutomationPort, settingsDomain)!;
         }
 
         private static AlertService CreateAlertService(ClickItSettings settings)

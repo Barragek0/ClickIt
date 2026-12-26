@@ -68,33 +68,6 @@ namespace ClickIt.Tests.Core
             state.Runtime.WorkFinished.Should().BeTrue();
         }
 
-        [TestMethod]
-        public void DisposeCompositionRoot_ClearsTrackedServiceReferences()
-        {
-            var state = new PluginContext
-            {
-                Services =
-                {
-                    PerformanceMonitor = new PerformanceMonitor(new ClickItSettings()),
-                    ErrorHandler = new ErrorHandler(new ClickItSettings(), static (_, _) => { }, static (_, _) => { }),
-                    AreaService = new AreaService(),
-                    LabelFilterPort = (LabelFilterPort)RuntimeHelpers.GetUninitializedObject(typeof(LabelFilterPort)),
-                    ClickAutomationPort = (ClickAutomationPort)RuntimeHelpers.GetUninitializedObject(typeof(ClickAutomationPort)),
-                    PathfindingService = (PathfindingService)RuntimeHelpers.GetUninitializedObject(typeof(PathfindingService)),
-                    AlertService = (AlertService)RuntimeHelpers.GetUninitializedObject(typeof(AlertService))
-                }
-            };
-
-            state.DisposeCompositionRoot();
-
-            state.Services.PerformanceMonitor.Should().BeNull();
-            state.Services.ErrorHandler.Should().BeNull();
-            state.Services.AreaService.Should().BeNull();
-            state.Services.LabelFilterPort.Should().BeNull();
-            state.Services.ClickAutomationPort.Should().BeNull();
-            state.Services.PathfindingService.Should().BeNull();
-            state.Services.AlertService.Should().BeNull();
-        }
 
         [TestMethod]
         public void GetDebugTelemetrySnapshot_WhenServicesUnavailable_ReturnsEmptyServiceSnapshots()
@@ -165,81 +138,6 @@ namespace ClickIt.Tests.Core
             reason.Should().BeEmpty();
         }
 
-        [TestMethod]
-        public void InitializeCompositionRoot_WhenGameControllerMissing_ResetsWarmStateBeforeThrowing()
-        {
-            var plugin = new ClickIt();
-            var settings = new ClickItSettings();
-            bool disposed = false;
 
-            plugin.State.ServiceRegistry.Register(() => disposed = true);
-            plugin.State.Runtime.IsShuttingDown = true;
-            plugin.State.FreezeDebugTelemetrySnapshot("startup-hold", 1000);
-
-            Action act = () => plugin.State.InitializeCompositionRoot(plugin, settings);
-
-            act.Should().Throw<InvalidOperationException>()
-                .WithMessage("*GameController is null during plugin initialization.*");
-            plugin.State.Runtime.IsShuttingDown.Should().BeFalse();
-            plugin.State.TryGetDebugTelemetryFreezeState(out long remainingMs, out string reason).Should().BeFalse();
-            remainingMs.Should().Be(0);
-            reason.Should().BeEmpty();
-
-            plugin.State.DisposeCompositionRoot();
-
-            disposed.Should().BeFalse();
-        }
-
-        [TestMethod]
-        public void FinalizeCompositionRootForStartup_NormalizesWeights_ReloadsAlertSound_AndStartsTimers()
-        {
-            var plugin = new ClickIt();
-            var settings = new ClickItSettings();
-            var performanceMonitor = new PerformanceMonitor(settings);
-            string divineKey = ClickItSettings.BuildCompositeKey(
-                ClickItSettings.AltarTypeMinion,
-                "#% chance to drop an additional Divine Orb");
-            string configDir = Path.Combine(Path.GetTempPath(), "clickit_bootstrap_" + Guid.NewGuid().ToString("N"));
-            string alertPath = Path.Combine(configDir, "alert.wav");
-
-            Directory.CreateDirectory(configDir);
-
-            try
-            {
-                File.WriteAllText(alertPath, "empty");
-                settings.ModAlerts.Remove(divineKey);
-                plugin.State.Services.PerformanceMonitor = performanceMonitor;
-                plugin.State.Services.AlertService = new AlertService(
-                    () => settings,
-                    () => settings,
-                    () => configDir,
-                    () => null,
-                    static (_, _) => { },
-                    static (_, _) => { });
-
-                plugin.State.FinalizeCompositionRootForStartup(plugin, settings);
-                Thread.Sleep(10);
-
-                settings.ModAlerts.Should().ContainKey(divineKey);
-                settings.ModAlerts[divineKey].Should().BeTrue();
-                plugin.State.Services.AlertService!.CurrentAlertSoundPath.Should().Be(HostGame.IsPoE2 ? null : alertPath);
-                plugin.State.Runtime.LastRenderTimer.IsRunning.Should().BeTrue();
-                plugin.State.Runtime.LastTickTimer.IsRunning.Should().BeTrue();
-                plugin.State.Runtime.Timer.IsRunning.Should().BeTrue();
-                plugin.State.Runtime.SecondTimer.IsRunning.Should().BeTrue();
-                performanceMonitor.ShouldTriggerMainTimerAction(0).Should().BeTrue();
-            }
-            finally
-            {
-                try
-                {
-                    Directory.Delete(configDir, true);
-                }
-                catch
-                {
-                    // Best effort temp cleanup for the test harness.
-                }
-            }
-        }
     }
 }
