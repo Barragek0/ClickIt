@@ -24,7 +24,8 @@ namespace ClickIt.Features.Click.Application
         Func<LabelOnGround, bool>? IsLabelVisibleFresh = null,
         Func<int>? GetAreaRevision = null,
         Action<long, long, int>? RecordSimulacrumChoice = null,
-        Func<LabelOnGround, bool>? IsCompletedSimulacrumChoice = null);
+        Func<LabelOnGround, bool>? IsCompletedSimulacrumChoice = null,
+        EssenceHelperBridge? EssenceHelper = null);
 
     internal sealed class ClickLabelInteractionService(ClickLabelInteractionServiceDependencies dependencies)
     {
@@ -152,7 +153,8 @@ namespace ClickIt.Features.Click.Application
         /// and the player is told rather than left wondering why nothing is being clicked.
         /// </summary>
         internal string? GetVaalOrbWarning()
-            => Environment.TickCount64 < Volatile.Read(ref _vaalOrbWarningUntil)
+            => EssenceHelperBridge.IsEnabled(_dependencies.Settings) ? _dependencies.EssenceHelper?.GetWarning()
+                : Environment.TickCount64 < Volatile.Read(ref _vaalOrbWarningUntil)
                 && EssenceService.HasCorruptionSelection(_dependencies.Settings)
                 ? "No Vaal Orbs to corrupt essences"
                 : null;
@@ -252,6 +254,10 @@ namespace ClickIt.Features.Click.Application
                 || !EssenceService.HasCorruptionSelection(_dependencies.Settings))
                 return false;
 
+            if (EssenceHelperBridge.IsEnabled(_dependencies.Settings))
+                return _dependencies.EssenceHelper?.TryHandle(label,
+                    (orb, texture, canStillClick) => ClickEssenceOrbByIcon(label, windowTopLeft, orb, texture, canStillClick, allowWhenHotkeyInactive)) != false;
+
             lock (_essenceCorruptionLock)
                 return TryCorruptEssenceLocked(label, windowTopLeft, allowWhenHotkeyInactive);
         }
@@ -293,6 +299,9 @@ namespace ClickIt.Features.Click.Application
             if (mechanicId == MechanicIds.Harvest && !_dependencies.Settings.ClickHarvest.Value)
                 return _dependencies.Settings.HarvestBossSeeds.Value
                     && MechanicClassifier.IsHarvestBossSeedPath(ResolveLabelItemPath(label, explicitPath: null));
+
+            if (mechanicId == MechanicIds.Essences && EssenceHelperBridge.IsEnabled(_dependencies.Settings))
+                return _dependencies.EssenceHelper?.CanSelect(label) == true;
 
             if (mechanicId != MechanicIds.Essences
                 || (_dependencies.Settings.ClickEssences.Value && !IsEssenceOpeningBlocked(label, mechanicId)))
@@ -475,6 +484,61 @@ namespace ClickIt.Features.Click.Application
         private bool TryClickVaalOrb(LabelOnGround label, Vector2 windowTopLeft, Func<bool> canStillClick, bool allowWhenHotkeyInactive)
             => TryClickLabelAction(label, windowTopLeft, LabelActionButtons.VaalOrb, alternateRowIndex: LabelActionButtons.EssenceAlternateRowIndex,
                 allowWhenHotkeyInactive: allowWhenHotkeyInactive, canStillClick: canStillClick) == LabelActionResult.Clicked;
+
+        /// <summary>
+        /// Clicks a PoE2 essence's orb button, found by its icon in the label's third child. Returns null once clicked,
+        /// otherwise why not.
+        /// </summary>
+        private string? ClickEssenceOrbByIcon(LabelOnGround label, Vector2 windowTopLeft, string orb, string texture,
+            Func<bool> canStillClick, bool allowWhenHotkeyInactive)
+        {
+            const int row = LabelActionButtons.EssenceAlternateRowIndex;
+            if (LabelActionButtons.ReadVisibleLabelRoot(label) is not { } root)
+                return "label is not visible";
+            if (LabelActionButtons.FindButtonByIcon(root, row, texture) is not Element { Address: not 0 } button)
+                return TryClickLabelAction(label, windowTopLeft, orb, rowIndex: row, allowWhenHotkeyInactive: allowWhenHotkeyInactive,
+                    canStillClick: canStillClick) == LabelActionResult.Clicked ? null : "button not found";
+            if (!TryGetActionButtonBounds(button, out RectangleF rect))
+                return "button has no position";
+
+            string path = ResolveLabelItemPath(label, explicitPath: null);
+            if (!LabelClickPointSearch.TryResolveVisibleClickablePoint(rect, rect.Center, [],
+                candidate => _dependencies.IsInsideWindowInEitherSpace(candidate + windowTopLeft)
+                    && _dependencies.IsClickableInEitherSpace(candidate + windowTopLeft, path), out Vector2 clientPoint))
+                return "button is covered or off screen";
+
+            long address = button.Address;
+            Func<bool>? labelStillVisible = CreateFinalLabelDispatchCheck(label);
+            string outcome = "input not allowed right now";
+            bool CanContinue() => canStillClick()
+                && (!allowWhenHotkeyInactive || _dependencies.CanDispatchManualInput?.Invoke() != false);
+            bool IsSameButton() => LabelActionButtons.FindButtonByIcon(LabelActionButtons.ReadVisibleLabelRoot(label), row, texture) is Element current
+                && current.Address == address && TryGetActionButtonBounds(current, out RectangleF bounds)
+                && LabelClickPointSearch.IsPointInsideRect(clientPoint, bounds);
+
+            bool sent = ExecuteInteraction(clientPoint + windowTopLeft, button, _dependencies.GameController, useHoldClick: false,
+                allowWhenHotkeyInactive: allowWhenHotkeyInactive,
+                canDispatchClick: CanContinue,
+                finalDispatchCheck: () => labelStillVisible?.Invoke() != false && IsSameButton(),
+                validateSettledHover: hover =>
+                {
+                    long deadline = Environment.TickCount64 + 120;
+                    while (!LabelActionButtons.IsHoverOnButton(hover, address))
+                    {
+                        outcome = "hover did not reach the button";
+                        if (Environment.TickCount64 >= deadline
+                            || GameInputSafety.ShouldBlockInput(_dependencies.GameController, _dependencies.Settings)
+                            || _dependencies.GameController.Window?.IsForeground() != true)
+                            return false;
+                        ClickPipelineTiming.Sleep(10);
+                        hover = _dependencies.GameController.IngameState?.UIHoverElement;
+                    }
+                    outcome = "button or advice changed during hover";
+                    return IsSameButton() && CanContinue();
+                });
+            LogLabelAction(() => $"[Essence] {orb} button at ({clientPoint.X:0},{clientPoint.Y:0}): {(sent ? "clicked" : outcome)}");
+            return sent ? null : outcome;
+        }
 
         private bool ShouldCorruptEssenceSecondTime(LabelOnGround label)
             => ShouldCorruptEssenceSecondTime(label, out _);
@@ -1009,7 +1073,9 @@ namespace ClickIt.Features.Click.Application
                 || MechanicIds.IsSimulacrumPath(ResolveLabelItemPath(label, explicitPath: null))))
                 return () => _dependencies.CanStartSimulacrumRound?.Invoke(label) == true;
             if (label != null && mechanicId == MechanicIds.Essences)
-                return () => _dependencies.Settings.ClickEssences.Value && !IsEssenceOpeningBlocked(label, mechanicId);
+                return () => _dependencies.Settings.ClickEssences.Value && !IsEssenceOpeningBlocked(label, mechanicId)
+                    && (!EssenceHelperBridge.IsEnabled(_dependencies.Settings)
+                        || _dependencies.EssenceHelper?.Read(label).Step == EssenceHelperBridge.Step.Open);
             if (label != null && mechanicId == MechanicIds.Harvest)
             {
                 bool bossSeed = MechanicClassifier.IsHarvestBossSeedPath(ResolveLabelItemPath(label, explicitPath: null));

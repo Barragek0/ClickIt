@@ -120,7 +120,8 @@ namespace ClickIt.Features.Click
             IsLabelVisibleFresh: GroundLabelEntityAddresses.IsVisibleLabelFresh,
             GetAreaRevision: static () => EntityEventHub.Instance.AreaRevision,
             RecordSimulacrumChoice: (label, entity, area) => ChestLootSettlement.RecordSimulacrumChoice(label, entity, area),
-            IsCompletedSimulacrumChoice: label => ChestLootSettlement.IsCompletedSimulacrumChoice(label)));
+            IsCompletedSimulacrumChoice: label => ChestLootSettlement.IsCompletedSimulacrumChoice(label),
+            EssenceHelper: new EssenceHelperBridge(_settings, () => _gameController.PluginBridge)));
 
         private ChestLootSettlementTracker ChestLootSettlement => field ??= new(new ChestLootSettlementTrackerDependencies(
             _settings,

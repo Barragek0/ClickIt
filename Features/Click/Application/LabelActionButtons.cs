@@ -9,6 +9,7 @@ internal static class LabelActionButtons
     internal const string OrbOfAlchemy = "Orb of Alchemy";
     internal const string ChaosOrb = "Chaos Orb";
     internal const string VaalOrb = "Vaal Orb";
+    internal const string ExaltedOrb = "Exalted Orb";
 
     internal static int CountButtons(object? labelRoot, int rowIndex, bool nested = true)
         => DynamicAccess.TryReadInt(GetActionRow(labelRoot, rowIndex, nested), static element => element.ChildCount, out int count)
@@ -34,6 +35,25 @@ internal static class LabelActionButtons
                 buttonIndex = i;
                 return button;
             }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The button whose icon, its first child, has this texture. Unlike a tooltip, the icon is readable without hovering.
+    /// The button may be flagged invisible while it is drawn, so the caller must confirm it by hovering.
+    /// </summary>
+    internal static object? FindButtonByIcon(object? labelRoot, int rowIndex, string texture)
+    {
+        int count = CountButtons(labelRoot, rowIndex);
+        for (int i = 0; i < count; i++)
+        {
+            if (ReadButtonElement(labelRoot, rowIndex, i) is { } button
+                && DynamicAccess.TryGetChildAtIndex(button, 0, out object? icon)
+                && DynamicAccess.TryReadString(icon, static element => element.TextureName, out string name)
+                && name.EndsWith(texture, StringComparison.OrdinalIgnoreCase))
+                return button;
         }
 
         return null;

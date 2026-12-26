@@ -509,7 +509,7 @@ namespace ClickIt.UI.Settings.Panels
 
             bool essence = rowId == MechanicIds.Essences;
             int column = essence && !_settings.ClickEssences.Value ? 1 : 0;
-            if (essence || rowId == MechanicIds.Items)
+            if (essence ? !EssenceHelperBridge.IsEnabled(_settings) : rowId == MechanicIds.Items)
                 DrawSharedPriceThreshold(essence, column);
 
             ImGui.TableNextRow();
