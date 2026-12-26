@@ -6,11 +6,6 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
     private const int ModifierUpdateTimeoutMs = 200;
     private const int InventoryRetryDelayMs = 250;
     private const int WarningHoldMs = 3_000;
-    private const int PlayerStationaryDurationMs = 120;
-    private const int PlayerStationaryMaxSampleGapMs = 250;
-
-    /// <summary>Maximum grid movement accepted while validating a crafting click.</summary>
-    private const float PlayerStillThreshold = 0.05f;
 
     private readonly object _sync = new();
     private readonly Dictionary<long, PendingUpgrade> _pending = [];
@@ -18,11 +13,10 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
     private long _areaHash = long.MinValue;
     private long _inventoryRetryAt;
     private long _nextModifierDiagnosticAt;
-    private PlayerStationaryObservation _playerStationaryObservation;
+    private LabelCraftingMovementGuard _movementGuard;
     private CurrencyWarning? _warning;
 
     internal enum UpgradeStep { Wait, Open, Identify, Scour, Alchemy, Chaos }
-    internal readonly record struct PlayerStationaryObservation(NumericsVector2? Anchor, long Since, long LastSampleAt);
 
     private readonly record struct PendingUpgrade(UpgradeStep LastClick, long CheckAfter, int? WisdomBefore, bool StartedNormal);
     private readonly record struct PendingReroll(UpgradeStep LastClick, long CheckAfter, string? PreviousText, int? CurrencyBefore);
@@ -71,12 +65,12 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
             && DynamicAccess.TryReadString(harvestItem, DynamicAccessProfiles.Path, out string harvestPath)
             && MechanicClassifier.IsHarvestBossSeedPath(harvestPath))
         {
-            _playerStationaryObservation = default;
+            _movementGuard = default;
             return !settings.HarvestBossSeeds.Value;
         }
         if (!settings.ClickHarvest.Value)
         {
-            _playerStationaryObservation = default;
+            _movementGuard = default;
             return true;
         }
 
@@ -84,21 +78,21 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
             _rerolls.Clear();
         if (!settings.HarvestIdentifyScourAlchMagic.Value && !settings.HarvestAlchNormal.Value && !settings.HarvestRerollTargetMods.Value)
         {
-            _playerStationaryObservation = default;
+            _movementGuard = default;
             Volatile.Write(ref _warning, null);
             return false;
         }
 
         if (!AreaUiSnapshotReader.TryReadCurrentAreaHash(gameController, out long areaHash))
         {
-            _playerStationaryObservation = default;
+            _movementGuard = default;
             interaction.LogLabelAction(() => "[Harvest] Waiting for the current area hash");
             return true;
         }
 
         if (!TryReadTree(label, out Entity? tree, out MonsterRarity rarity))
         {
-            _playerStationaryObservation = default;
+            _movementGuard = default;
             interaction.LogLabelAction(() => $"[Harvest] Cannot read a valid tree and rarity: {ClickLabelSelectionMath.DescribeLabel(label)}");
             return true;
         }
@@ -109,7 +103,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
             _pending.Clear();
             _rerolls.Clear();
             _inventoryRetryAt = 0;
-            _playerStationaryObservation = default;
+            _movementGuard = default;
             Volatile.Write(ref _warning, null);
         }
 
@@ -178,7 +172,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
         }
 
         Volatile.Write(ref _warning, null);
-        if (!IsPlayerStationaryForCrafting(gameController))
+        if (_movementGuard.ReadStationaryPosition(gameController) is not { } playerBaseline)
             return true;
 
         ClickLabelInteractionService.LabelActionResult result = SendAction(step);
@@ -199,14 +193,10 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
                 UpgradeStep.Alchemy => LabelActionButtons.OrbOfAlchemy,
                 _ => throw new InvalidOperationException($"Unexpected Harvest currency step: {action}"),
             };
-            NumericsVector2? playerBaseline = ReadPlayerGridPos(gameController);
-            if (playerBaseline == null)
-                return ClickLabelInteractionService.LabelActionResult.Unavailable;
-
             return interaction.TryClickLabelAction(label, windowTopLeft, tooltipName,
                 allowWhenHotkeyInactive: allowWhenHotkeyInactive,
                 canStillClick: () => IsUpgradeEnabled(startedNormal)
-                    && IsPlayerStillAt(ReadPlayerGridPos(gameController), playerBaseline)
+                    && LabelCraftingMovementGuard.IsPlayerStillAt(LabelCraftingMovementGuard.ReadPlayerGridPos(gameController), playerBaseline)
                     && AreaUiSnapshotReader.TryReadCurrentAreaHash(gameController, out long currentArea)
                     && currentArea == areaHash
                     && TryReadTree(label, out Entity? currentTree, out MonsterRarity currentRarity)
@@ -310,11 +300,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
         }
         Volatile.Write(ref _warning, null);
 
-        if (!IsPlayerStationaryForCrafting(gameController))
-            return true;
-
-        NumericsVector2? playerBaseline = ReadPlayerGridPos(gameController);
-        if (playerBaseline == null)
+        if (_movementGuard.ReadStationaryPosition(gameController) is not { } playerBaseline)
             return true;
 
         string name = next == UpgradeStep.Identify ? LabelActionButtons.ScrollOfWisdom
@@ -322,7 +308,7 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
             : next == UpgradeStep.Scour ? LabelActionButtons.OrbOfScouring : LabelActionButtons.OrbOfAlchemy;
         var result = interaction.TryClickLabelAction(label, windowTopLeft, name, allowWhenHotkeyInactive: allowWhenHotkeyInactive,
             canStillClick: () => IsRerollEnabled(settings)
-                && IsPlayerStillAt(ReadPlayerGridPos(gameController), playerBaseline)
+                && LabelCraftingMovementGuard.IsPlayerStillAt(LabelCraftingMovementGuard.ReadPlayerGridPos(gameController), playerBaseline)
                 && AreaUiSnapshotReader.TryReadCurrentAreaHash(gameController, out long currentArea) && currentArea == areaHash
                 && TryReadTree(label, out Entity? currentTree, out MonsterRarity currentRarity)
                 && currentTree.Id == treeId && currentRarity == rarity
@@ -342,69 +328,6 @@ internal sealed class HarvestEncounterUpgrade(ClickItSettings settings, Inventor
         => !string.IsNullOrWhiteSpace(current)
             && (!string.Equals(previous, current, StringComparison.Ordinal)
                 || now >= checkAfter + ModifierUpdateTimeoutMs - LabelUpdateDelayMs);
-
-    /// <summary>
-    /// The player's grid position, or null when it cannot be read. Null is treated as "not still" by
-    /// <see cref="IsPlayerStillAt"/>, so an unreadable boundary never grants a click.
-    /// </summary>
-    internal static NumericsVector2? ReadPlayerGridPos(GameController? gameController)
-    {
-        try
-        {
-            if (gameController?.Player == null)
-                return null;
-
-            NumericsVector2 position = gameController.Player.GetClickItGridPosition();
-            return float.IsFinite(position.X) && float.IsFinite(position.Y) ? position : null;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private bool IsPlayerStationaryForCrafting(GameController gameController)
-    {
-        long now = Environment.TickCount64;
-        _playerStationaryObservation = ObservePlayerPosition(
-            _playerStationaryObservation, ReadPlayerGridPos(gameController), now);
-        return IsPlayerStationary(_playerStationaryObservation, now);
-    }
-
-    internal static PlayerStationaryObservation ObservePlayerPosition(
-        PlayerStationaryObservation previous, NumericsVector2? current, long now)
-    {
-        if (current is not { } position
-            || previous.Anchor is not { } anchor
-            || now < previous.LastSampleAt
-            || now - previous.LastSampleAt > PlayerStationaryMaxSampleGapMs
-            || !IsPlayerStillAt(position, anchor))
-            return current is { } next ? new PlayerStationaryObservation(next, now, now) : default;
-
-        return previous with { LastSampleAt = now };
-    }
-
-    internal static bool IsPlayerStationary(PlayerStationaryObservation observation, long now)
-        => observation.Anchor != null
-            && now >= observation.Since
-            && now - observation.Since >= PlayerStationaryDurationMs
-            && now >= observation.LastSampleAt
-            && now - observation.LastSampleAt <= PlayerStationaryMaxSampleGapMs;
-
-    /// <summary>
-    /// Whether the player still stands where <paramref name="baseline"/> was sampled, within
-    /// <see cref="PlayerStillThreshold"/>.
-    ///
-    /// The harvest tree's reroll icons are drawn under the tree and move with the camera, so a click resolved while the
-    /// character is walking lands wherever the icon used to be - on the tree itself. This is a pure comparison: the
-    /// caller samples the baseline once per tick and re-asks as often as it likes, so the answer cannot drift just
-    /// because it was asked again.
-    /// </summary>
-    internal static bool IsPlayerStillAt(NumericsVector2? current, NumericsVector2? baseline)
-        => current is { } now
-            && baseline is { } then
-            && MathF.Abs(now.X - then.X) <= PlayerStillThreshold
-            && MathF.Abs(now.Y - then.Y) <= PlayerStillThreshold;
 
     private static string DescribeAndTargets(IReadOnlyCollection<string>? targets)
         => targets is { Count: > 0 }

@@ -5,6 +5,20 @@ public class LabelActionButtonsTests
 {
     [TestMethod]
     [TestCategory("Regression")]
+    public void StrongboxSnapshotReadsVisibleTextWithoutCurrencyRowsOrHoverTooltips()
+    {
+        var modifiers = new Node { TextNoTags = "Guarded by Monsters\r\nCorrupted" };
+        var hidden = new Node { TextNoTags = "Unidentified", IsVisible = false };
+        var root = new Node(new Node(modifiers, hidden), Button("Orb of Alchemy"), Button("Exalted Orb"))
+        {
+            TextNoTags = "Large Strongbox",
+            Tooltip = Button("Tooltip-only text")
+        };
+        StrongboxRolling.ReadLabelText(root).Should().Be("\nLarge Strongbox\nGuarded by Monsters\nCorrupted\n");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void HarvestIdentification_ReadsTheParentTextRatherThanModifierChild()
     {
         var unidentified = new Node(new Node(), new Node(new Node(), new Node(), new Node(),

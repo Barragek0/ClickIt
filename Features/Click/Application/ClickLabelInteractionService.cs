@@ -496,7 +496,7 @@ namespace ClickIt.Features.Click.Application
             return _recrystallisationDetector.IsActive(ingameData);
         }
 
-        internal enum LabelActionResult { Clicked, NoMatch, Unavailable, Blocked, Rejected }
+        internal enum LabelActionResult { Clicked, NoMatch, Unavailable, Blocked, Rejected, TargetBlocked }
 
         // A tooltip can be empty until the cursor enters its icon. Use the guarded
         // dispatcher to move and settle the cursor, and only authorize input on a match.
@@ -511,7 +511,8 @@ namespace ClickIt.Features.Click.Application
             string path = ResolveLabelItemPath(label, explicitPath: null);
             long searchDeadline = Environment.TickCount64 + 1_000;
             LabelActionResult result = TryLayouts(rowIndex);
-            if (result is not (LabelActionResult.Clicked or LabelActionResult.Rejected) && alternateRowIndex is { } alternate)
+            if (result is not (LabelActionResult.Clicked or LabelActionResult.Rejected or LabelActionResult.TargetBlocked)
+                && alternateRowIndex is { } alternate)
                 result = PreferResult(result, TryLayouts(alternate));
 
             if (result != LabelActionResult.Clicked)
@@ -526,7 +527,8 @@ namespace ClickIt.Features.Click.Application
             return result;
 
             static LabelActionResult PreferResult(LabelActionResult first, LabelActionResult second)
-                => second is LabelActionResult.Clicked or LabelActionResult.Rejected or LabelActionResult.Blocked || first == LabelActionResult.NoMatch
+                => second is LabelActionResult.Clicked or LabelActionResult.Rejected or LabelActionResult.Blocked or LabelActionResult.TargetBlocked
+                    || first == LabelActionResult.NoMatch
                     ? second : first;
 
             LabelActionResult TryLayouts(int row)
@@ -540,7 +542,7 @@ namespace ClickIt.Features.Click.Application
             {
                 int count = LabelActionButtons.CountButtons(root, row, nested);
                 int preferred = -1;
-                if (strongbox && count > 1)
+                if (strongbox && count > 0)
                     LabelActionButtons.FindButton(root, row, tooltipName, out preferred, nested);
                 bool unreadable = false, sawTitle = false;
                 bool blocked = false;
@@ -551,7 +553,11 @@ namespace ClickIt.Features.Click.Application
 
                     int index = preferred < 0 ? i : (preferred + i) % count;
                     if (LabelActionButtons.ReadVisibleButton(root, row, index, nested) is not Element { Address: not 0 } button)
+                    {
+                        if (index == preferred)
+                            return LabelActionResult.Rejected;
                         continue;
+                    }
 
                     if (strongbox && tooltipName == LabelActionButtons.ScrollOfWisdom
                         && LabelActionButtons.ReadTitle(button) is { } title && !LabelActionButtons.MatchesTitle(title, tooltipName))
@@ -562,6 +568,8 @@ namespace ClickIt.Features.Click.Application
 
                     if (!TryGetActionButtonBounds(button, out RectangleF rect))
                     {
+                        if (index == preferred)
+                            return LabelActionResult.Rejected;
                         unreadable = true;
                         continue;
                     }
@@ -570,6 +578,8 @@ namespace ClickIt.Features.Click.Application
                         candidate => _dependencies.IsInsideWindowInEitherSpace(candidate + windowTopLeft)
                             && _dependencies.IsClickableInEitherSpace(candidate + windowTopLeft, path), out Vector2 clientPoint))
                     {
+                        if (index == preferred)
+                            return LabelActionResult.TargetBlocked;
                         blocked = true;
                         continue;
                     }
@@ -615,11 +625,15 @@ namespace ClickIt.Features.Click.Application
                                     continue;
                                 }
                                 if (LabelActionButtons.ReadVisibleButton(LabelActionButtons.ReadVisibleLabelRoot(label), row, index, nested)
-                                        is not Element current || current.Address != address
-                                    || !TryGetActionButtonBounds(current, out RectangleF currentRect)
-                                    || !LabelClickPointSearch.IsPointInsideRect(point - windowTopLeft, currentRect))
+                                        is not Element current || current.Address != address)
                                 {
-                                    outcome = "icon moved or changed";
+                                    outcome = "icon changed during hover";
+                                    return false;
+                                }
+                                if (!TryGetActionButtonBounds(current, out RectangleF currentRect)
+                                    || !LabelClickPointSearch.IsPointInsideRect(clientPoint, currentRect))
+                                {
+                                    outcome = "icon bounds changed during hover";
                                     return false;
                                 }
 
@@ -692,12 +706,15 @@ namespace ClickIt.Features.Click.Application
 
                     // An expected button that failed validation must not be replaced
                     // with a different action.
-                    if (LabelActionButtons.MatchesTitle(observedTitle, tooltipName))
+                    if (LabelActionButtons.MatchesTitle(observedTitle, tooltipName) || index == preferred && observedTitle == null)
                         return LabelActionResult.Rejected;
                     sawTitle |= observedTitle != null;
                     unreadable |= observedTitle == null;
                 }
 
+                if (strongbox && preferred < 0 && (blocked || unreadable)
+                    && LabelActionButtons.FindButton(LabelActionButtons.ReadVisibleLabelRoot(label), row, tooltipName, out _, nested) != null)
+                    return LabelActionResult.Rejected;
                 return blocked ? LabelActionResult.Blocked : unreadable || !sawTitle ? LabelActionResult.Unavailable : LabelActionResult.NoMatch;
             }
         }
