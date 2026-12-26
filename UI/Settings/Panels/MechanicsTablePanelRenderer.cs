@@ -683,7 +683,7 @@ namespace ClickIt.UI.Settings.Panels
                         preferences = preferences with
                         {
                             RitualGoodValue = PricingThresholdEditor.DrawGoodValue("Good Item Value",
-                            preferences.RitualGoodValue, preferences, _settings.UiState.RitualGoodValueEdit,
+                            preferences.RitualGoodValue, _settings.UiState.RitualGoodValueEdit,
                             "Items below this value remain red to orange. More valuable items progress towards green.\nSelecting Chaos or Exalted also sets the display currency for prices below 1 Divine.")
                         };
                         ImGui.Unindent();
@@ -696,7 +696,7 @@ namespace ClickIt.UI.Settings.Panels
                     {
                         ImGui.Indent();
                         var (deferAndBuy, deferAndBuyEnabled) = PricingThresholdEditor.DrawRitualThreshold("Defer & Buy Items Worth More than",
-                            preferences.RitualDeferAndBuy, preferences.RitualDeferAndBuy.Enabled, preferences, _settings.UiState.RitualDeferAndBuyEdit,
+                            preferences.RitualDeferAndBuy, preferences.RitualDeferAndBuy.Enabled, _settings.UiState.RitualDeferAndBuyEdit,
                             "Hold the click key in Favours after completing all altars.\nOnly favours with a confirmed market price above this value qualify.\nBuy when Tribute covers the purchase and the other qualifying rewards.\nWith an affordable reroll available, defer favours above the Tribute cutoff below.");
                         if (deferAndBuy.Enabled != deferAndBuyEnabled)
                             deferAndBuy = deferAndBuy with { Enabled = deferAndBuyEnabled };
@@ -734,7 +734,7 @@ namespace ClickIt.UI.Settings.Panels
                     }
                     ImGui.BeginDisabled(!preferences.RitualAutomationEnabled);
                     var (reviewValue, pauseForHighValue) = PricingThresholdEditor.DrawRitualThreshold("Pause for Items Worth at Least",
-                        preferences.RitualReviewValue, preferences.RitualPauseForHighValueItems, preferences, _settings.UiState.RitualReviewValueEdit,
+                        preferences.RitualReviewValue, preferences.RitualPauseForHighValueItems, _settings.UiState.RitualReviewValueEdit,
                         "Pause for manual review when a favour reaches this value.\nMageblood, Temporalis, Mirror of Kalandra and Headhunter always pause automation.",
                         PricingPreferences.MaximumRitualReviewValue);
                     preferences = preferences with { RitualReviewValue = reviewValue, RitualPauseForHighValueItems = pauseForHighValue };
@@ -791,7 +791,7 @@ namespace ClickIt.UI.Settings.Panels
                         ImGui.Indent();
                         PricingPreferences preferences = _settings.Pricing;
                         PricingThresholdSettings good = PricingThresholdEditor.DrawGoodValue("Good Remnant Value",
-                            preferences.ExpeditionGoodValue, preferences, _settings.UiState.ExpeditionGoodValueEdit);
+                            preferences.ExpeditionGoodValue, _settings.UiState.ExpeditionGoodValueEdit);
                         if (good != preferences.ExpeditionGoodValue)
                             _settings.Pricing = preferences with { ExpeditionGoodValue = good };
                         ImGui.Unindent();

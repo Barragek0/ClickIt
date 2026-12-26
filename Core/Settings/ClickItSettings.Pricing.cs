@@ -9,11 +9,11 @@ public sealed record PricingThresholdSettings
     public decimal ChaosAmount { get; init; } = 1m;
     public decimal DivineAmount { get; init; } = 1m;
 
-    internal PricingThresholdSettings Normalize(decimal maximumDivines = 10m)
+    internal PricingThresholdSettings Normalize(string fallbackUnit, decimal maximumDivines = 10m)
     {
         return this with
         {
-            Unit = Unit is "exalted" or "chaos" or "divine" or "lower" ? Unit : "automatic",
+            Unit = Unit is "exalted" or "chaos" or "divine" ? Unit : fallbackUnit,
             ExaltedAmount = SystemMath.Max(0m, ExaltedAmount),
             ChaosAmount = SystemMath.Max(0m, ChaosAmount),
             DivineAmount = SystemMath.Clamp(DivineAmount, 0m, maximumDivines)
@@ -27,14 +27,20 @@ public sealed record PricingPreferences
     internal const int MinimumRitualPurchaseLimit = 500;
     internal const int MaximumRitualPurchaseLimit = 5000;
     internal const decimal MaximumRitualReviewValue = 10000000m;
+    private static string DefaultItemGoodUnit => HostGame.IsPoE2 ? "chaos" : "exalted";
     private static PricingThresholdSettings CreateDefaultPickup() => new() { Unit = "exalted" };
     private static PricingThresholdSettings CreateDefaultEssence() => new() { Enabled = !HostGame.IsPoE2, Unit = "chaos", ShowPriceOverlay = HostGame.IsPoE2 };
-    private static PricingThresholdSettings CreateDefaultItemGoodValue() => new() { Unit = HostGame.IsPoE2 ? "chaos" : "exalted" };
+    private static PricingThresholdSettings CreateDefaultItemGoodValue() => new() { Unit = DefaultItemGoodUnit };
     private static PricingThresholdSettings CreateDefaultRitualValue(bool enabled = false) => new() { Enabled = enabled, Unit = "exalted", ExaltedAmount = 10m };
 
     public string PoE1Source { get; init; } = "poe.ninja";
     public string PoE2Source { get; init; } = "poe.ninja";
-    public string PoE2Structure { get; init; } = "exalted-divine";
+    private string? _legacyPoE2Structure;
+
+    [JsonProperty("PoE2Structure")]
+    private string? LegacyPoE2Structure { set => _legacyPoE2Structure = value; }
+
+    private string LegacyThresholdUnit => HostGame.IsPoE2 && _legacyPoE2Structure == "chaos-divine" ? "chaos" : "exalted";
     public PricingThresholdSettings Pickup { get; init; } = CreateDefaultPickup();
     public PricingThresholdSettings Essence { get; init; } = CreateDefaultEssence();
     public PricingThresholdSettings ItemGoodValue { get; init; } = CreateDefaultItemGoodValue();
@@ -76,15 +82,15 @@ public sealed record PricingPreferences
     {
         PoE1Source = PoE1Source is "poe.watch" or "poe.ninja" ? PoE1Source : "poe.ninja",
         PoE2Source = PoE2Source is "poe.watch" or "poe.ninja" or "poe2scout" ? PoE2Source : "poe.ninja",
-        PoE2Structure = PoE2Structure == "chaos-divine" ? "chaos-divine" : "exalted-divine",
-        Pickup = (Pickup ?? CreateDefaultPickup()).Normalize(),
-        Essence = (Essence ?? CreateDefaultEssence()).Normalize(),
-        ItemGoodValue = (ItemGoodValue ?? CreateDefaultItemGoodValue()).Normalize(),
-        EssenceGoodValue = (EssenceGoodValue ?? new PricingThresholdSettings { Unit = "chaos" }).Normalize(),
-        ExpeditionGoodValue = (ExpeditionGoodValue ?? new PricingThresholdSettings { Unit = "chaos" }).Normalize(),
-        RitualGoodValue = (RitualGoodValue ?? CreateDefaultRitualValue()).Normalize(),
-        RitualDeferAndBuy = (RitualDeferAndBuy ?? CreateDefaultRitualValue(HostGame.IsPoE2)).Normalize(),
-        RitualReviewValue = (RitualReviewValue ?? new() { Unit = "divine", DivineAmount = 20m }).Normalize(MaximumRitualReviewValue),
+        _legacyPoE2Structure = null,
+        Pickup = (Pickup ?? CreateDefaultPickup()).Normalize(LegacyThresholdUnit),
+        Essence = (Essence ?? CreateDefaultEssence()).Normalize(LegacyThresholdUnit),
+        ItemGoodValue = (ItemGoodValue ?? CreateDefaultItemGoodValue()).Normalize(DefaultItemGoodUnit),
+        EssenceGoodValue = (EssenceGoodValue ?? new PricingThresholdSettings { Unit = "chaos" }).Normalize("chaos"),
+        ExpeditionGoodValue = (ExpeditionGoodValue ?? new PricingThresholdSettings { Unit = "chaos" }).Normalize("chaos"),
+        RitualGoodValue = (RitualGoodValue ?? CreateDefaultRitualValue()).Normalize("exalted"),
+        RitualDeferAndBuy = (RitualDeferAndBuy ?? CreateDefaultRitualValue(HostGame.IsPoE2)).Normalize(LegacyThresholdUnit),
+        RitualReviewValue = (RitualReviewValue ?? new() { Unit = "divine", DivineAmount = 20m }).Normalize(LegacyThresholdUnit, MaximumRitualReviewValue),
         RitualActionDelayMs = SystemMath.Clamp(RitualActionDelayMs, 0, MaximumRitualDelayMs),
         RitualPurchaseLimit = SystemMath.Clamp(RitualPurchaseLimit, MinimumRitualPurchaseLimit, MaximumRitualPurchaseLimit)
     };

@@ -107,7 +107,7 @@ internal sealed class GroundPriceOverlay : IOverlay
             catch (OverflowException) { total = null; }
             prices[i] = new(row, CreatePrice(preferences, market.Rates, value, essence: true));
         }
-        PriceText totalPrice = CreatePrice(preferences, market.Rates, total, essence: true, total: true);
+        PriceText totalPrice = CreatePrice(preferences, market.Rates, total, essence: true);
         return new(label, root.Address, totalPrice, new(prices, ReadCraftingButtons(root)));
     }
 
@@ -180,17 +180,14 @@ internal sealed class GroundPriceOverlay : IOverlay
     private static void DrawPrice(DeferredDrawQueue queue, PriceText price, RectangleF label)
         => queue.EnqueueRightAlignedTextBox(price.Text, label, price.Color, textScale: 2f, clipAgainstPriceWindows: true);
 
-    private static PriceText CreatePrice(PricingPreferences preferences, PriceRates rates, decimal? value,
-        bool essence, bool total = false)
+    private static PriceText CreatePrice(PricingPreferences preferences, PriceRates rates, decimal? value, bool essence)
     {
-        PricingThresholdSettings threshold = essence ? preferences.Essence : preferences.Pickup;
-        PriceCurrency unit = PriceCurrencyMath.ThresholdCurrency(threshold, preferences, HostGame.IsPoE2);
         PricingThresholdSettings colorThreshold = essence ? preferences.EssenceGoodValue : preferences.ItemGoodValue;
-        string text = essence ? PriceCurrencyMath.FormatEssenceAmount(value, rates, total, preferences, HostGame.IsPoE2)
-            : value is decimal divines && PriceCurrencyMath.FromDivines(divines, unit, rates) is decimal priced
-                ? PriceCurrencyMath.FormatAmount(priced) : "?";
-        Color color = text != "?" && value is decimal amount
-            ? PriceCurrencyMath.GoodValueColor(amount, colorThreshold, preferences, rates, HostGame.IsPoE2) : Color.White;
-        return new(text, color);
+        PriceCurrency unit = essence ? PriceCurrencyMath.LowerCurrency(colorThreshold, PriceCurrency.Chaos)
+            : PriceCurrencyMath.ItemCurrency(preferences, HostGame.IsPoE2);
+        string? text = PriceCurrencyMath.FormatPrice(value, rates, unit, includeLowerUnit: essence);
+        Color color = text != null && value is decimal amount
+            ? PriceCurrencyMath.GoodValueColor(amount, colorThreshold, rates) : Color.White;
+        return new(text ?? "?", color);
     }
 }

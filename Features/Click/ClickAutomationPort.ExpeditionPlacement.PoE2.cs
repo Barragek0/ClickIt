@@ -136,8 +136,7 @@ public sealed partial class ClickAutomationPort
                 && live.Grid == next.Grid && live.Site.Site.Placed.SequenceEqual(next.Site.Site.Placed);
         }
 
-        if (PriceCurrencyMath.GoodValueThreshold(next.Site.Remnants.Preferences.ExpeditionGoodValue,
-            next.Site.Remnants.Preferences, next.Site.Remnants.Market.Rates, true) is not decimal threshold)
+        if (PriceCurrencyMath.GoodValueThreshold(next.Site.Remnants.Preferences.ExpeditionGoodValue, next.Site.Remnants.Market.Rates) is not decimal threshold)
             return YieldExpeditionPlacement(next.Site.Site, active, Current);
         float blast = next.Site.Range.Blast;
         var expected = next.Site.Remnants.Remnants.Where(remnant => NeedsLandingVerification(next.Site, remnant, next.Grid, threshold)).ToArray();

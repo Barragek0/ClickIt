@@ -125,7 +125,7 @@ public sealed partial class ClickAutomationPort
             if (closed || _ritualSessionArea != area)
             {
                 if (closed && _settings.Pricing.ShowRitualCurrencyMade && _ritualEarnings is { } earnings && earnings.Area == area)
-                    RitualOverlay?.ShowEarnings(area, earnings.Value, earnings.Rates);
+                    RitualOverlay?.ShowEarnings(area, earnings.Value, earnings.Rates, _settings.Pricing);
                 _ritualEarnings = null;
                 ResetRitualState();
                 _ritualSettledBalance = null;
@@ -213,7 +213,7 @@ public sealed partial class ClickAutomationPort
                 ResetRitualState();
                 _ritualPurchasedOffers = null;
             }
-            decimal? threshold = PriceCurrencyMath.GoodValueThreshold(_settings.Pricing.RitualDeferAndBuy, _settings.Pricing, frame.Prices.Rates, true);
+            decimal? threshold = PriceCurrencyMath.GoodValueThreshold(_settings.Pricing.RitualDeferAndBuy, frame.Prices.Rates);
             ReportRitualStock(frame, observation, offers, threshold);
             if (_ritualPurchase != null)
             {

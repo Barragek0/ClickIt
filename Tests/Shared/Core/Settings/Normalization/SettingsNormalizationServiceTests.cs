@@ -41,7 +41,6 @@ namespace ClickIt.Tests.Core.Settings.Normalization
             settings.Pricing = settings.Pricing with
             {
                 PoE1Source = "poe2scout",
-                PoE2Structure = "chaos-divine",
                 ExpeditionPlanValuableRoute = true,
                 RitualPurchaseLimit = 3500,
                 ExpeditionGoodValue = new PricingThresholdSettings { Unit = "chaos", ChaosAmount = 2.5m },
@@ -54,7 +53,6 @@ namespace ClickIt.Tests.Core.Settings.Normalization
             new SettingsNormalizationService().Apply(restored);
 
             restored.Pricing.PoE1Source.Should().Be("poe.ninja");
-            restored.Pricing.PoE2Structure.Should().Be("chaos-divine");
             restored.Pricing.ExpeditionPlanValuableRoute.Should().BeTrue();
             restored.Pricing.RitualPurchaseLimit.Should().Be(3500);
             restored.ClickExpeditionPathfindToRemnants.Value.Should().BeTrue();
@@ -91,6 +89,33 @@ namespace ClickIt.Tests.Core.Settings.Normalization
             fresh.Pricing.Essence.Enabled.Should().Be(!HostGame.IsPoE2);
             fresh.Pricing.Essence.Unit.Should().Be("chaos");
             fresh.Pricing.ExpeditionGoodValue.ChaosAmount.Should().Be(1m);
+        }
+
+        [DataTestMethod]
+        [TestCategory("Settings")]
+        [DataRow("automatic")]
+        [DataRow("lower")]
+        public void LegacyCurrencyStructurePreservesImplicitSpendingThresholds(string unit)
+        {
+            var settings = JsonConvert.DeserializeObject<ClickItSettings>($$$"""
+                {"Pricing":{"PoE2Structure":"chaos-divine","Pickup":{"Unit":"{{{unit}}}","ChaosAmount":7,"ExaltedAmount":50},
+                  "Essence":{"Unit":"{{{unit}}}"},"RitualDeferAndBuy":{"Unit":"{{{unit}}}"},"RitualReviewValue":{"Unit":"{{{unit}}}"},
+                  "ItemGoodValue":{"Unit":"divine"},"EssenceGoodValue":{"Unit":"exalted"}}
+                }
+                """)!;
+            new SettingsNormalizationService().Apply(settings);
+
+            string expected = HostGame.IsPoE2 ? "chaos" : "exalted";
+            settings.Pricing.Pickup.Unit.Should().Be(expected);
+            settings.Pricing.Pickup.ChaosAmount.Should().Be(7m);
+            settings.Pricing.Pickup.ExaltedAmount.Should().Be(50m);
+            settings.Pricing.Essence.Unit.Should().Be(expected);
+            settings.Pricing.RitualDeferAndBuy.Unit.Should().Be(expected);
+            settings.Pricing.RitualReviewValue.Unit.Should().Be(expected);
+            settings.Pricing.ItemGoodValue.Unit.Should().Be("divine");
+            settings.Pricing.EssenceGoodValue.Unit.Should().Be("exalted");
+            JsonConvert.SerializeObject(settings).Should().NotContain("PoE2Structure");
+            settings.Pricing.Normalize().Should().Be(settings.Pricing);
         }
 
         [DataTestMethod]

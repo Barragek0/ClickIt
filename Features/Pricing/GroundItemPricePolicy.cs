@@ -45,7 +45,7 @@ internal static class GroundItemPricePolicy
         PricingHost host = isPoE2 ? PricingHost.PoE2 : PricingHost.PoE1;
         if (!preferences.MatchesMarket(snapshot.Market, host))
             return PricingDecision.Unavailable;
-        PriceCurrency currency = PriceCurrencyMath.ThresholdCurrency(threshold, preferences, isPoE2);
+        PriceCurrency currency = PriceCurrencyMath.ThresholdCurrency(threshold);
         decimal amount = PriceCurrencyMath.ThresholdAmount(threshold, currency);
         decimal? quote = Quote(snapshot, facts.Value);
         return PricingThresholdPolicy.Evaluate(true, quote, amount, currency, snapshot.Rates, requireGreater: true);

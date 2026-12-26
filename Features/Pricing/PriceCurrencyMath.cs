@@ -33,38 +33,32 @@ internal static class PriceCurrencyMath
             (int)decimal.Round(from.G + (to.G - from.G) * t), (int)decimal.Round(from.B + (to.B - from.B) * t));
     }
 
-    internal static Color GoodValueColor(decimal value, PricingThresholdSettings goodValue,
-        PricingPreferences preferences, PriceRates rates, bool isPoE2)
+    internal static Color GoodValueColor(decimal value, PricingThresholdSettings goodValue, PriceRates rates)
     {
-        decimal? target = GoodValueThreshold(goodValue, preferences, rates, isPoE2);
+        decimal? target = GoodValueThreshold(goodValue, rates);
         return target.HasValue ? Gradient(value, target.Value / 10m, target.Value) : Color.White;
     }
 
-    internal static decimal? GoodValueThreshold(PricingThresholdSettings goodValue,
-        PricingPreferences preferences, PriceRates rates, bool isPoE2)
+    internal static decimal? GoodValueThreshold(PricingThresholdSettings goodValue, PriceRates rates)
     {
-        PriceCurrency unit = ThresholdCurrency(goodValue, preferences, isPoE2);
+        PriceCurrency unit = ThresholdCurrency(goodValue);
         return ToDivines(ThresholdAmount(goodValue, unit), unit, rates);
     }
 
-    public static PriceCurrency LowerCurrency(string structure, bool isPoE2)
-        => isPoE2 && structure == "chaos-divine" ? PriceCurrency.Chaos : PriceCurrency.Exalted;
-
-    internal static string OverlayStructure(PricingThresholdSettings goodValue, string fallback) => goodValue.Unit switch
+    internal static PriceCurrency LowerCurrency(PricingThresholdSettings goodValue, PriceCurrency fallback) => goodValue.Unit switch
     {
-        "exalted" => "exalted-divine",
-        "chaos" => "chaos-divine",
+        "exalted" => PriceCurrency.Exalted,
+        "chaos" => PriceCurrency.Chaos,
         _ => fallback
     };
 
-    public static PriceCurrency ThresholdCurrency(PricingThresholdSettings threshold, PricingPreferences preferences, bool isPoE2)
-        => threshold.Unit switch
-        {
-            "exalted" => PriceCurrency.Exalted,
-            "chaos" => PriceCurrency.Chaos,
-            "divine" => PriceCurrency.Divine,
-            _ => LowerCurrency(preferences.PoE2Structure, isPoE2)
-        };
+    internal static PriceCurrency ItemCurrency(PricingPreferences preferences, bool isPoE2)
+        => LowerCurrency(preferences.ItemGoodValue, isPoE2 ? PriceCurrency.Chaos : PriceCurrency.Exalted);
+
+    internal static PriceCurrency DisplayCurrency(decimal value, PriceCurrency lower) => value >= 1m ? PriceCurrency.Divine : lower;
+
+    public static PriceCurrency ThresholdCurrency(PricingThresholdSettings threshold)
+        => threshold.Unit == "divine" ? PriceCurrency.Divine : LowerCurrency(threshold, PriceCurrency.Exalted);
 
     public static decimal ThresholdAmount(PricingThresholdSettings threshold, PriceCurrency currency) => currency switch
     {
@@ -73,31 +67,19 @@ internal static class PriceCurrencyMath
         _ => threshold.ExaltedAmount
     };
 
-    public static string FormatPrice(decimal? divine, PriceRates rates, string structure, bool isPoe2)
+    internal static string? FormatPrice(decimal? divine, PriceRates rates, PriceCurrency lower, bool includeLowerUnit = true)
     {
         if (divine is not > 0)
-            return "Unavailable";
-        if (divine > 1m)
-            return FormatAmount(divine.Value, "div");
-        PriceCurrency lower = LowerCurrency(structure, isPoe2);
-        decimal? amount = FromDivines(divine.Value, lower, rates);
-        return amount.HasValue ? FormatAmount(amount.Value, lower == PriceCurrency.Chaos ? "c" : "ex") : "Unavailable";
+            return null;
+        PriceCurrency unit = DisplayCurrency(divine.Value, lower);
+        string? suffix = unit == PriceCurrency.Divine ? "div" : !includeLowerUnit ? null : unit == PriceCurrency.Chaos ? "c" : "ex";
+        return FromDivines(divine.Value, unit, rates) is decimal amount ? FormatAmount(amount, suffix) : null;
     }
 
     internal static string FormatAmount(decimal amount, string? unit = null)
     {
         string number = amount > 0 && amount < 0.01m ? "<0.01" : $"{amount:0.##}";
         return unit == null ? number : $"{number} {unit}";
-    }
-
-    internal static string FormatEssenceAmount(decimal? valueInDivines, PriceRates rates, bool total, PricingPreferences preferences, bool isPoE2)
-    {
-        if (valueInDivines is not decimal value)
-            return "?";
-        if (total && value > 1m)
-            return FormatAmount(value, "div");
-        PriceCurrency unit = isPoE2 ? LowerCurrency(OverlayStructure(preferences.EssenceGoodValue, "chaos-divine"), true) : PriceCurrency.Chaos;
-        return FromDivines(value, unit, rates) is decimal amount ? FormatAmount(amount, unit == PriceCurrency.Exalted ? "ex" : "c") : "?";
     }
 
     public static string? FormatChaosToExaltedRate(PriceRates rates)

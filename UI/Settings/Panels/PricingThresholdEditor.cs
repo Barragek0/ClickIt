@@ -34,7 +34,7 @@ internal static class PricingThresholdEditor
         if (showOverlay)
         {
             ImGui.Indent();
-            good = DrawGoodValue(essence ? "Good Essence Value" : "Good Item Value", good, preferences,
+            good = DrawGoodValue(essence ? "Good Essence Value" : "Good Item Value", good,
                 essence ? settings.UiState.EssenceGoodValueEdit : settings.UiState.ItemGoodValueEdit);
             ImGui.Unindent();
         }
@@ -43,7 +43,7 @@ internal static class PricingThresholdEditor
         if (ImGui.Checkbox(label, ref enabled))
             threshold = threshold with { Enabled = enabled };
 
-        threshold = DrawAmount(settings, preferences, threshold, state, tooltip, isGoodValue: false);
+        threshold = DrawAmount(settings, threshold, state, tooltip, isGoodValue: false);
         ImGui.PopID();
 
         PricingPreferences updated = essence ? preferences with { Essence = threshold, EssenceGoodValue = good }
@@ -53,7 +53,7 @@ internal static class PricingThresholdEditor
     }
 
     internal static PricingThresholdSettings DrawGoodValue(string label, PricingThresholdSettings value,
-        PricingPreferences preferences, EditState state, string? tooltip = null, decimal maximumDivines = 10m)
+        EditState state, string? tooltip = null, decimal maximumDivines = 10m)
     {
         ImGui.PushID(label);
         float labelWidth = SystemMath.Max(ImGui.CalcTextSize("Good Item Value").X,
@@ -61,30 +61,30 @@ internal static class PricingThresholdEditor
         float amountSpacing = labelWidth - ImGui.CalcTextSize(label).X + ImGui.GetStyle().ItemSpacing.X;
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(label);
-        PricingThresholdSettings result = DrawAmount(null, preferences, value, state,
-            tooltip ?? "Prices at or above this value are green. Prices at or below one tenth are red.", isGoodValue: true,
+        PricingThresholdSettings result = DrawAmount(null, value, state,
+            tooltip ?? "Prices at or above this value are green. Prices at or below one tenth are red.\nSelect Chaos or Exalted to set the display unit below 1 Divine.", isGoodValue: true,
             amountSpacing: SystemMath.Max(ImGui.GetStyle().ItemSpacing.X, amountSpacing), maximumDivines: maximumDivines);
         ImGui.PopID();
         return result;
     }
 
     internal static (PricingThresholdSettings Value, bool Enabled) DrawRitualThreshold(string label, PricingThresholdSettings value,
-        bool enabled, PricingPreferences preferences, EditState state, string tooltip, decimal maximumDivines = 10m)
+        bool enabled, EditState state, string tooltip, decimal maximumDivines = 10m)
     {
         ImGui.PushID(label);
         ImGui.Checkbox(label, ref enabled);
-        value = DrawAmount(null, preferences, value, state, tooltip, isGoodValue: true, maximumDivines: maximumDivines);
+        value = DrawAmount(null, value, state, tooltip, isGoodValue: true, maximumDivines: maximumDivines);
         ImGui.PopID();
         return (value, enabled);
     }
 
-    private static PricingThresholdSettings DrawAmount(ClickItSettings? settings, PricingPreferences preferences,
+    private static PricingThresholdSettings DrawAmount(ClickItSettings? settings,
         PricingThresholdSettings threshold, EditState state, string tooltip, bool isGoodValue, float? amountSpacing = null, decimal maximumDivines = 10m)
     {
         bool isPoE2 = HostGame.IsPoE2;
-        PriceCurrency unit = PriceCurrencyMath.ThresholdCurrency(threshold, preferences, isPoE2);
-        PricingSnapshot? snapshot = settings?.TransientState.PricingSnapshot?.Invoke()
-            .GetSelectedSnapshot(preferences, isPoE2 ? PricingHost.PoE2 : PricingHost.PoE1);
+        PriceCurrency unit = PriceCurrencyMath.ThresholdCurrency(threshold);
+        PricingSnapshot? snapshot = settings == null ? null : settings.TransientState.PricingSnapshot?.Invoke()
+            .GetSelectedSnapshot(settings.Pricing, isPoE2 ? PricingHost.PoE2 : PricingHost.PoE1);
         decimal? maximum = isGoodValue ? unit == PriceCurrency.Divine ? maximumDivines : 10000000m
             : PriceCurrencyMath.EffectiveMaximum(unit, snapshot?.Rates ?? default);
         decimal saved = PriceCurrencyMath.ThresholdAmount(threshold, unit);

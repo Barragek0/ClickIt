@@ -20,10 +20,10 @@ internal static class LabelActionButtons
             ? root
             : null;
 
-    internal static object? FindButton(object? labelRoot, int rowIndex, string tooltipName, out int buttonIndex)
+    internal static object? FindButton(object? labelRoot, int rowIndex, string tooltipName, out int buttonIndex, bool nested = true)
     {
         buttonIndex = -1;
-        object? row = GetActionRow(labelRoot, rowIndex);
+        object? row = GetActionRow(labelRoot, rowIndex, nested);
         if (!DynamicAccess.TryReadInt(row, static element => element.ChildCount, out int count) || count is <= 0 or > 64)
             return null;
 

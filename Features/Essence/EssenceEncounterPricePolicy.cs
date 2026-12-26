@@ -26,7 +26,7 @@ internal static class EssenceEncounterPricePolicy
             catch (OverflowException) { return PricingDecision.Unavailable; }
         }
 
-        PriceCurrency currency = PriceCurrencyMath.ThresholdCurrency(threshold, preferences, isPoE2);
+        PriceCurrency currency = PriceCurrencyMath.ThresholdCurrency(threshold);
         decimal amount = PriceCurrencyMath.ThresholdAmount(threshold, currency);
         return PricingThresholdPolicy.Evaluate(true, total, amount, currency, snapshot.Rates, requireGreater: false);
     }

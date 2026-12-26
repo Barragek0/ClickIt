@@ -249,7 +249,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                         ? $"{(offer.Quantity > 1 ? $"{offer.Quantity}x " : string.Empty)}{offer.Name}  {FormatPrice(offer.Price, market!.Rates, preferences)}"
                         : "Skill Reward";
                     Color color = best is { } priced
-                        ? PriceCurrencyMath.GoodValueColor(priced.Price, preferences.ExpeditionGoodValue, preferences, market!.Rates, true) : Color.Red;
+                        ? PriceCurrencyMath.GoodValueColor(priced.Price, preferences.ExpeditionGoodValue, market!.Rates) : Color.Red;
                     entries.Add(new(label, element.Address, entity, entity.Address, entity.Id, shape, best, hasSelection, text, color));
                 }
                 catch
@@ -303,7 +303,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
                     }
                     string text = best is { } offer ? FormatPrice(offer.Price, market.Rates, preferences) : string.Empty;
                     Color color = best is { } priced
-                        ? PriceCurrencyMath.GoodValueColor(priced.Price, preferences.ExpeditionGoodValue, preferences, market.Rates, true) : Color.Red;
+                        ? PriceCurrencyMath.GoodValueColor(priced.Price, preferences.ExpeditionGoodValue, market.Rates) : Color.Red;
                     entries.Add(new(entity, entity.Address, entity.Id, grid, shape, best, selected, HasVisibleMapIcon(entity), text, color));
                 }
                 catch
@@ -450,11 +450,8 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
 
     internal static bool IsMapIconVisible(bool? visible, bool? hidden) => visible == true && hidden == false;
 
-    internal static string FormatPrice(decimal price, PriceRates rates, string structure)
-        => price >= 1m ? PriceCurrencyMath.FormatAmount(price, "div") : PriceCurrencyMath.FormatPrice(price, rates, structure, true);
-
     internal static string FormatPrice(decimal price, PriceRates rates, PricingPreferences preferences)
-        => FormatPrice(price, rates, PriceCurrencyMath.OverlayStructure(preferences.ExpeditionGoodValue, preferences.PoE2Structure));
+        => PriceCurrencyMath.FormatPrice(price, rates, PriceCurrencyMath.LowerCurrency(preferences.ExpeditionGoodValue, PriceCurrency.Chaos)) ?? "?";
 
     internal GroundFrame? CaptureGround(ClickItSettings settings)
     {
@@ -532,8 +529,7 @@ internal sealed class ExpeditionPriceOverlay : IOverlay
     {
         if (cancellation.IsCancellationRequested)
             return null;
-        decimal? threshold = PriceCurrencyMath.GoodValueThreshold(capture.Remnants.Preferences.ExpeditionGoodValue,
-            capture.Remnants.Preferences, capture.Remnants.Market.Rates, true);
+        decimal? threshold = PriceCurrencyMath.GoodValueThreshold(capture.Remnants.Preferences.ExpeditionGoodValue, capture.Remnants.Market.Rates);
         if (!threshold.HasValue)
             return null;
         var targets = capture.Remnants.Remnants.Where(remnant => remnant.Offer.HasValue && BelongsToSite(remnant.Grid, capture.Site.Grid, capture.Sites))

@@ -65,13 +65,15 @@ public class RitualPriceOverlayTests
 
     [TestMethod]
     [TestCategory("Regression")]
-    public void CurrencySummaryFormatsExaltedAndDivineTotals()
+    public void CurrencySummaryUsesGoodItemValueCurrencyBelowOneDivine()
     {
         var rates = new PriceRates(200m, 20m);
-        RitualPriceOverlay.FormatEarnings(0.05m, rates).Should().Be("+10 ex");
-        RitualPriceOverlay.FormatEarnings(1m, rates).Should().Be("+1 div");
-        RitualPriceOverlay.FormatEarnings(4m, rates).Should().Be("+4 div");
-        RitualPriceOverlay.FormatEarnings(0m, rates).Should().BeNull();
+        var preferences = new PricingPreferences();
+        var chaos = preferences with { RitualGoodValue = new() { Unit = "chaos" } };
+        RitualPriceOverlay.FormatEarnings(0.05m, rates, preferences).Should().Be("+10 ex");
+        RitualPriceOverlay.FormatEarnings(0.05m, rates, chaos).Should().Be("+1 c");
+        RitualPriceOverlay.FormatEarnings(1m, rates, chaos).Should().Be("+1 div");
+        RitualPriceOverlay.FormatEarnings(0m, rates, preferences).Should().BeNull();
     }
 
     [DataTestMethod]
@@ -91,7 +93,6 @@ public class RitualPriceOverlayTests
         var rates = new PriceRates(200m, 20m);
         var preferences = new PricingPreferences
         {
-            PoE2Structure = "chaos-divine",
             RitualGoodValue = new() { Unit = "exalted", ExaltedAmount = 5m },
             RitualDeferAndBuy = new() { Unit = "chaos" }
         };
@@ -101,10 +102,10 @@ public class RitualPriceOverlayTests
         RitualPriceOverlay.FormatPrice(1m, rates, preferences).Should().Be("1 d");
         RitualPriceOverlay.FormatPrice(5.59m, rates, preferences).Should().Be("5.5 d");
         RitualPriceOverlay.FormatPrice(0.0001m, rates, preferences).Should().Be("<0.1");
-        RitualPriceOverlay.FormatPrice(0.025m, rates, preferences with { PoE2Structure = "exalted-divine", RitualGoodValue = new() { Unit = "chaos" } })
+        RitualPriceOverlay.FormatPrice(0.025m, rates, preferences with { RitualGoodValue = new() { Unit = "chaos" } })
             .Should().Be("0.5");
         RitualPriceOverlay.FormatPrice(0.025m, rates, preferences with { RitualGoodValue = new() { Unit = "divine" } })
-            .Should().Be("0.5");
+            .Should().Be("5");
     }
 
     [TestMethod]

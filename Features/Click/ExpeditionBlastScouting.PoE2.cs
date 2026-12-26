@@ -25,7 +25,7 @@ internal sealed class ExpeditionBlastScouting
 
     private void ObserveCore(ExpeditionPriceOverlay.RouteSite site, ExpeditionPriceOverlay.SiteFrame frame)
     {
-        decimal? threshold = PriceCurrencyMath.GoodValueThreshold(frame.Preferences.ExpeditionGoodValue, frame.Preferences, frame.Market.Rates, true);
+        decimal? threshold = PriceCurrencyMath.GoodValueThreshold(frame.Preferences.ExpeditionGoodValue, frame.Market.Rates);
         if (!frame.AllTrackedRead || frame.RetainedReseed <= 0 || !threshold.HasValue || frame.Area != site.Remnants.Area
             || frame.Preferences != site.Remnants.Preferences || !ReferenceEquals(frame.Market, site.Remnants.Market))
         {

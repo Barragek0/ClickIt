@@ -502,7 +502,7 @@ namespace ClickIt.Features.Click.Application
         // dispatcher to move and settle the cursor, and only authorize input on a match.
         internal LabelActionResult TryClickLabelAction(LabelOnGround label, Vector2 windowTopLeft, string tooltipName,
             int rowIndex = LabelActionButtons.DefaultRowIndex, int? alternateRowIndex = null,
-            bool allowWhenHotkeyInactive = false, Func<bool>? canStillClick = null, bool tryDirectRow = false)
+            bool allowWhenHotkeyInactive = false, Func<bool>? canStillClick = null, bool strongbox = false)
         {
             Func<bool>? labelStillVisible = CreateFinalLabelDispatchCheck(label);
             bool CanContinue() => canStillClick?.Invoke() != false
@@ -532,22 +532,33 @@ namespace ClickIt.Features.Click.Application
             LabelActionResult TryLayouts(int row)
             {
                 var nested = TryRow(row, nested: true);
-                return tryDirectRow && nested is (LabelActionResult.Unavailable or LabelActionResult.Blocked)
+                return strongbox && nested is (LabelActionResult.Unavailable or LabelActionResult.Blocked)
                     ? PreferResult(nested, TryRow(row, nested: false)) : nested;
             }
 
             LabelActionResult TryRow(int row, bool nested)
             {
                 int count = LabelActionButtons.CountButtons(root, row, nested);
+                int preferred = -1;
+                if (strongbox && count > 1)
+                    LabelActionButtons.FindButton(root, row, tooltipName, out preferred, nested);
                 bool unreadable = false, sawTitle = false;
                 bool blocked = false;
-                for (int index = 0; index < count; index++)
+                for (int i = 0; i < count; i++)
                 {
                     if (Environment.TickCount64 >= searchDeadline || !CanContinue())
                         return LabelActionResult.Unavailable;
 
+                    int index = preferred < 0 ? i : (preferred + i) % count;
                     if (LabelActionButtons.ReadVisibleButton(root, row, index, nested) is not Element { Address: not 0 } button)
                         continue;
+
+                    if (strongbox && tooltipName == LabelActionButtons.ScrollOfWisdom
+                        && LabelActionButtons.ReadTitle(button) is { } title && !LabelActionButtons.MatchesTitle(title, tooltipName))
+                    {
+                        sawTitle = true;
+                        continue;
+                    }
 
                     if (!TryGetActionButtonBounds(button, out RectangleF rect))
                     {
@@ -628,8 +639,8 @@ namespace ClickIt.Features.Click.Application
                                 }
                                 if (Environment.TickCount64 >= deadline)
                                 {
-                                    SystemDrawingPoint cursor = Mouse.GetCursorPosition();
-                                    if (!retriedHover && !Mouse.DisableNativeInput && Environment.TickCount64 + 200 < searchDeadline
+                                    SystemDrawingPoint cursor = strongbox ? default : Mouse.GetCursorPosition();
+                                    if (!strongbox && !retriedHover && !Mouse.DisableNativeInput && Environment.TickCount64 + 200 < searchDeadline
                                         && !GameInputSafety.ShouldBlockInput(_dependencies.GameController, _dependencies.Settings)
                                         && LabelClickPointSearch.IsPointInsideRect(new Vector2(cursor.X, cursor.Y) - windowTopLeft, currentRect)
                                         && CanContinue()

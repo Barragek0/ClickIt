@@ -10,7 +10,7 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
     private static readonly string[] PoE1Sources = ["poe.ninja", "poe.watch"];
     private static readonly string[] PoE2Sources = ["poe.ninja", "poe.watch", "poe2scout"];
 
-    private (PricingTableIndex Index, PriceRates Rates, string Structure, float FontSize, float FramePadding)? _measuredTable;
+    private (PricingTableIndex Index, PriceRates Rates, PriceCurrency Unit, float FontSize, float FramePadding)? _measuredTable;
     private NumericsVector3 _columnWidths;
 
     public void Draw()
@@ -33,20 +33,7 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
         }
 
         if (isPoE2)
-        {
             SettingsUiRenderHelpers.DrawInlineTooltip("Ritual prefers this price source and checks other sources for missing prices in the same league.\nFor example, unique prices may come from poe.ninja or poe2scout when poe.watch has no quote.");
-            string structure = preferences.PoE2Structure == "chaos-divine" ? "Chaos / Divine" : "Exalted / Divine";
-            if (BeginCompactCombo("Currency Structure", structure, "Exalted / Divine"))
-            {
-                if (ImGui.Selectable("Exalted / Divine", structure == "Exalted / Divine", ImGuiSelectableFlags.None, NumericsVector2.Zero))
-                    next = next with { PoE2Structure = "exalted-divine" };
-                if (ImGui.Selectable("Chaos / Divine", structure == "Chaos / Divine", ImGuiSelectableFlags.None, NumericsVector2.Zero))
-                    next = next with { PoE2Structure = "chaos-divine" };
-                ImGui.EndCombo();
-            }
-        }
-        else
-            ImGui.TextColored(Muted, "Exalted / Divine");
 
         ImGui.Spacing();
         DrawMarket(context, preferences, host);
@@ -101,7 +88,7 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
         else if (!snapshot.Rates.ExaltedPerDivine.HasValue)
             ImGui.TextColored(Muted, " ");
         ImGui.Spacing();
-        DrawPriceTable(snapshot, preferences.PoE2Structure);
+        DrawPriceTable(snapshot, PriceCurrencyMath.ItemCurrency(preferences, host == PricingHost.PoE2));
     }
 
     private static bool BeginCompactCombo(string label, string value, string widthText)
@@ -115,7 +102,7 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
 
     private static float TableHeight() => ImGui.GetTextLineHeightWithSpacing() * 15;
 
-    private unsafe void DrawPriceTable(PricingSnapshot snapshot, string structure)
+    private unsafe void DrawPriceTable(PricingSnapshot snapshot, PriceCurrency unit)
     {
         if (snapshot.TableIndex is not { } index)
             return;
@@ -128,7 +115,7 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
         ImGui.TextColored(Muted, exchangeOnly ? $"{rows.Length:N0} exchange entries" : $"{rows.Length:N0} entries");
 
         var style = ImGui.GetStyle();
-        NumericsVector3 widths = MeasureColumns(index, snapshot.Rates, structure, style.FramePadding.X);
+        NumericsVector3 widths = MeasureColumns(index, snapshot.Rates, unit, style.FramePadding.X);
         float contentWidth = widths.X + widths.Y + widths.Z + 6 * style.CellPadding.X + 4;
         float outerWidth = SystemMath.Min(contentWidth + style.ScrollbarSize, SystemMath.Max(1, ImGui.GetContentRegionAvail().X));
         ImGuiTableFlags flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersOuter | ImGuiTableFlags.BordersInnerV |
@@ -153,7 +140,7 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
             clipper.Begin(rows.Length);
             while (clipper.Step())
                 for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
-                    DrawPriceRow(rows[state.PricingSortDescending ? rows.Length - 1 - i : i], index, snapshot.Rates, structure);
+                    DrawPriceRow(rows[state.PricingSortDescending ? rows.Length - 1 - i : i], index, snapshot.Rates, unit);
         }
         finally
         {
@@ -162,9 +149,9 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
         }
     }
 
-    private NumericsVector3 MeasureColumns(PricingTableIndex index, PriceRates rates, string structure, float padding)
+    private NumericsVector3 MeasureColumns(PricingTableIndex index, PriceRates rates, PriceCurrency unit, float padding)
     {
-        var key = (index, rates, structure, ImGui.GetFontSize(), padding);
+        var key = (index, rates, unit, ImGui.GetFontSize(), padding);
         if (_measuredTable == key)
             return _columnWidths;
 
@@ -177,14 +164,13 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
             category = SystemMath.Max(category, ImGui.CalcTextSize(name).X);
         foreach (decimal? quote in index.Prices)
         {
-            string text = FormatPrice(quote, rates, structure, HostGame.IsPoE2);
-            price = SystemMath.Max(price, ImGui.CalcTextSize(text == "Unavailable" ? "-" : text).X);
+            price = SystemMath.Max(price, ImGui.CalcTextSize(PriceCurrencyMath.FormatPrice(quote, rates, unit) ?? "-").X);
         }
         _measuredTable = key;
         return _columnWidths = new(item, category, price);
     }
 
-    private static void DrawPriceRow(PricingDisplayRow row, PricingTableIndex index, PriceRates rates, string structure)
+    private static void DrawPriceRow(PricingDisplayRow row, PricingTableIndex index, PriceRates rates, PriceCurrency unit)
     {
         ImGui.TableNextRow(ImGuiTableRowFlags.None);
         ImGui.TableNextColumn();
@@ -194,8 +180,8 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
         ImGui.TableNextColumn();
         ImGui.TextColored(Muted, index.GetCategoryLabel(row.Category));
         ImGui.TableNextColumn();
-        string price = FormatPrice(row.DivinePrice, rates, structure, HostGame.IsPoE2);
-        ImGui.TextColored(price == "Unavailable" ? Muted : row.DivinePrice > 1m ? Gold : Ready, price == "Unavailable" ? "-" : price);
+        string? price = PriceCurrencyMath.FormatPrice(row.DivinePrice, rates, unit);
+        ImGui.TextColored(price == null ? Muted : row.DivinePrice >= 1m ? Gold : Ready, price ?? "-");
     }
     internal static string GetStatus(DateTimeOffset fetchedAt, DateTimeOffset now, string? error)
     {
@@ -216,6 +202,4 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
         return true;
     }
 
-    internal static string FormatPrice(decimal? divine, PriceRates rates, string structure, bool isPoE2)
-        => PriceCurrencyMath.FormatPrice(divine, rates, structure, isPoE2);
 }

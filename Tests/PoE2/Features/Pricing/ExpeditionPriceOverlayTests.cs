@@ -371,14 +371,11 @@ public class ExpeditionPriceOverlayTests
     public void PriceUsesDivinesAtOneAndPreservesConfiguredLowerCurrency()
     {
         var rates = new PriceRates(200m, 100m);
-        ExpeditionPriceOverlay.FormatPrice(1m, rates, "chaos-divine").Should().Be("1 div");
-        ExpeditionPriceOverlay.FormatPrice(1.5m, rates, "chaos-divine").Should().Be("1.5 div");
-        ExpeditionPriceOverlay.FormatPrice(0.5m, rates, "chaos-divine").Should().Be("50 c");
-        ExpeditionPriceOverlay.FormatPrice(0.5m, rates, "exalted-divine").Should().Be("100 ex");
-        var preferences = new PricingPreferences { PoE2Structure = "chaos-divine", ExpeditionGoodValue = new() { Unit = "exalted" } };
+        var preferences = new PricingPreferences { ExpeditionGoodValue = new() { Unit = "exalted" } };
         ExpeditionPriceOverlay.FormatPrice(0.5m, rates, preferences).Should().Be("100 ex");
         ExpeditionPriceOverlay.FormatPrice(1m, rates, preferences).Should().Be("1 div");
-        ExpeditionPriceOverlay.FormatPrice(0.5m, rates, preferences with { PoE2Structure = "exalted-divine", ExpeditionGoodValue = new() { Unit = "chaos" } })
+        ExpeditionPriceOverlay.FormatPrice(1.5m, rates, preferences).Should().Be("1.5 div");
+        ExpeditionPriceOverlay.FormatPrice(0.5m, rates, preferences with { ExpeditionGoodValue = new() { Unit = "chaos" } })
             .Should().Be("50 c");
     }
 

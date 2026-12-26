@@ -88,21 +88,24 @@ public class LabelActionButtonsTests
         LabelActionButtons.FindButton(root, 1, LabelActionButtons.ScrollOfWisdom, out _).Should().BeSameAs(button);
     }
 
-    [TestMethod]
-    public void FindsTheRequestedIconAmongOtherCurrencyButtons()
+    [DataTestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void FindsTheRequestedIconAmongOtherCurrencyButtons(bool nested)
     {
         var alteration = Button("Orb of Alteration");
         var wisdom = Button(" Scroll of Wisdom ");
         var scouring = Button("Orb of Scouring");
         var alchemy = Button("Orb of Alchemy");
-        var root = new Node(new Node(), new Node(new Node(alteration, wisdom, scouring, alchemy)));
+        var row = new Node(alteration, wisdom, scouring, alchemy);
+        var root = new Node(new Node(), nested ? new Node(row) : row);
 
-        LabelActionButtons.FindButton(root, 1, LabelActionButtons.ScrollOfWisdom, out int index)
+        LabelActionButtons.FindButton(root, 1, LabelActionButtons.ScrollOfWisdom, out int index, nested)
             .Should().BeSameAs(wisdom);
         index.Should().Be(1);
-        LabelActionButtons.FindButton(root, 1, LabelActionButtons.OrbOfScouring, out _)
+        LabelActionButtons.FindButton(root, 1, LabelActionButtons.OrbOfScouring, out _, nested)
             .Should().BeSameAs(scouring);
-        LabelActionButtons.FindButton(root, 1, LabelActionButtons.OrbOfAlchemy, out _)
+        LabelActionButtons.FindButton(root, 1, LabelActionButtons.OrbOfAlchemy, out _, nested)
             .Should().BeSameAs(alchemy);
     }
 

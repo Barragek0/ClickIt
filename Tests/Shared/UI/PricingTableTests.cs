@@ -44,12 +44,15 @@ public class PricingTableTests
 
     [TestMethod]
     [TestCategory("Boundary")]
-    public void PriceFormattingUsesLowerUnitAtOneDivine()
+    public void TablePricesUseTheItemCurrencyUntilOneDivine()
     {
         var rates = new PriceRates(100m, 20m);
-        PricingPanelRenderer.FormatPrice(1m, rates, "chaos-divine", true).Should().Be("20 c");
-        PricingPanelRenderer.FormatPrice(1.1m, rates, "chaos-divine", true).Should().Be("1.1 div");
-        PricingPanelRenderer.FormatPrice(0.000001m, rates, "exalted-divine", true).Should().Be("<0.01 ex");
-        PricingPanelRenderer.FormatPrice(0.5m, new PriceRates(null, null), "exalted-divine", false).Should().Be("Unavailable");
+        var preferences = new PricingPreferences { ItemGoodValue = new() { Unit = "chaos" } };
+        var chaos = PriceCurrencyMath.ItemCurrency(preferences, isPoE2: true);
+        var exalted = PriceCurrencyMath.ItemCurrency(preferences with { ItemGoodValue = new() { Unit = "exalted" } }, isPoE2: true);
+        PriceCurrencyMath.FormatPrice(0.5m, rates, chaos).Should().Be("10 c");
+        PriceCurrencyMath.FormatPrice(1m, rates, chaos).Should().Be("1 div");
+        PriceCurrencyMath.FormatPrice(0.000001m, rates, exalted).Should().Be("<0.01 ex");
+        PriceCurrencyMath.FormatPrice(0.5m, default, exalted).Should().BeNull();
     }
 }

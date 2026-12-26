@@ -518,8 +518,7 @@ internal static class ExpeditionRemnantAutomationPolicy
 
     internal static bool IsCoveredValuable(ExpeditionPriceOverlay.RouteSite site, ExpeditionPriceOverlay.SiteRemnant remnant)
     {
-        decimal? threshold = PriceCurrencyMath.GoodValueThreshold(site.Remnants.Preferences.ExpeditionGoodValue,
-            site.Remnants.Preferences, site.Remnants.Market.Rates, true);
+        decimal? threshold = PriceCurrencyMath.GoodValueThreshold(site.Remnants.Preferences.ExpeditionGoodValue, site.Remnants.Market.Rates);
         if (!threshold.HasValue || remnant.HasSelection || remnant.Offer is not { } offer || offer.Price <= 0m
             || offer.Price < threshold.Value || site.Site.Placed.IsEmpty)
             return false;

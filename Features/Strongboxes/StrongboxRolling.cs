@@ -128,7 +128,7 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
                     && (settings.GetStrongboxCurrencies(typeId) & currency.Kind) != 0 && IsUnopened(item)
                     && ReadRarity(item) != MonsterRarity.Unique
                     && interaction.IsTrackedLabelStillEligible(label, MechanicIds.Strongboxes, allLabels: null),
-                tryDirectRow: true);
+                strongbox: true);
             if (result == ClickLabelInteractionService.LabelActionResult.Clicked)
             {
                 bool exalt = currency.Kind == StrongboxCurrency.Exalted;

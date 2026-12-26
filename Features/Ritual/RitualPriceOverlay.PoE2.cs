@@ -77,16 +77,14 @@ internal sealed class RitualPriceOverlay : IOverlay
     public bool IsEnabled(ClickItSettings settings) => settings.Pricing.RitualShowPriceOverlay
         || settings.Pricing.ShowRitualCurrencyMade || settings.Pricing.RitualAutomationEnabled;
 
-    internal void ShowEarnings(int area, decimal value, PriceRates rates)
+    internal void ShowEarnings(int area, decimal value, PriceRates rates, PricingPreferences preferences)
     {
-        if (FormatEarnings(value, rates) is { } text)
+        if (FormatEarnings(value, rates, preferences) is { } text)
             _earnings.Replace(new(area, Environment.TickCount64, text));
     }
 
-    internal static string? FormatEarnings(decimal value, PriceRates rates)
-        => value >= 1m ? $"+{PriceCurrencyMath.FormatAmount(value, "div")}"
-            : value > 0m && PriceCurrencyMath.FromDivines(value, PriceCurrency.Exalted, rates) is decimal exalted
-                ? $"+{PriceCurrencyMath.FormatAmount(exalted, "ex")}" : null;
+    internal static string? FormatEarnings(decimal value, PriceRates rates, PricingPreferences preferences)
+        => PriceCurrencyMath.FormatPrice(value, rates, LowerCurrency(preferences)) is { } text ? $"+{text}" : null;
 
     internal static int EarningsAlpha(long elapsed)
         => elapsed is < 0 or >= 4000 ? 0 : elapsed <= 3000 ? 255 : (int)((4000 - elapsed) * 255 / 1000);
@@ -143,8 +141,8 @@ internal sealed class RitualPriceOverlay : IOverlay
             string? league = sources.Market?.Market.League;
             bool pauseForHighValue = preferences.RitualPauseForHighValueItems;
             decimal? reviewValue = pauseForHighValue
-                ? PriceCurrencyMath.GoodValueThreshold(preferences.RitualReviewValue, preferences, sources.Rates, true) : null;
-            decimal? spendingValue = PriceCurrencyMath.GoodValueThreshold(preferences.RitualDeferAndBuy, preferences, sources.Rates, true);
+                ? PriceCurrencyMath.GoodValueThreshold(preferences.RitualReviewValue, sources.Rates) : null;
+            decimal? spendingValue = PriceCurrencyMath.GoodValueThreshold(preferences.RitualDeferAndBuy, sources.Rates);
             RectangleF debugViewport = default;
             if (debug) try { viewportValid = LabelGeometry.TryGetElementRectOnScreen(window.InventoryElement, ctx.WindowArea, out debugViewport); } catch { }
             foreach (NormalInventoryItem element in items)
@@ -277,15 +275,15 @@ internal sealed class RitualPriceOverlay : IOverlay
 
     internal static string FormatPrice(decimal price, PriceRates rates, PricingPreferences preferences)
     {
-        PriceCurrency unit = price >= 1m ? PriceCurrency.Divine : PriceCurrencyMath.LowerCurrency(DisplayStructure(preferences), true);
+        PriceCurrency unit = PriceCurrencyMath.DisplayCurrency(price, LowerCurrency(preferences));
         decimal? amount = PriceCurrencyMath.FromDivines(price, unit, rates);
         if (amount is not decimal value) return "?";
         return value is > 0m and < 0.1m ? "<0.1"
             : $"{decimal.Round(value, 1, MidpointRounding.ToZero):0.#}{(unit == PriceCurrency.Divine ? " d" : string.Empty)}";
     }
 
-    private static string DisplayStructure(PricingPreferences preferences)
-        => PriceCurrencyMath.OverlayStructure(preferences.RitualGoodValue, preferences.PoE2Structure);
+    private static PriceCurrency LowerCurrency(PricingPreferences preferences)
+        => PriceCurrencyMath.LowerCurrency(preferences.RitualGoodValue, PriceCurrency.Exalted);
 
     internal static string UniquePriceFailure(Dictionary<(string Name, string Base), decimal?> prices, string? name, string? baseName,
         bool? corrupted, bool identified, string? art, bool artworkIndexAvailable, string? league = null)
@@ -329,7 +327,7 @@ internal sealed class RitualPriceOverlay : IOverlay
         foreach (Offer offer in frame.Offers)
         {
             if (offer.Diagnostic is not { } d) { lines.Add($"Version {offer.Version}: diagnostic data unavailable"); continue; }
-            string price = offer.Price is decimal value ? ExpeditionPriceOverlay.FormatPrice(value, frame.Prices.Rates, DisplayStructure(frame.Preferences)) : "?";
+            string price = PriceCurrencyMath.FormatPrice(offer.Price, frame.Prices.Rates, LowerCurrency(frame.Preferences)) ?? "?";
             lines.Add($"Version {offer.Version} item=0x{offer.ItemAddress:X} base={d.Base ?? "?"} unique={d.Unique ?? "?"} rawUnique={d.RawUnique ?? "?"} rarity={d.Rarity?.ToString() ?? "?"} identified={d.Identified?.ToString() ?? "?"} corrupted={d.Corrupted?.ToString() ?? "?"} price={price} ({d.Reason}) | Review={offer.Pause} | Spending excluded={offer.ExcludeFromSpending}");
             lines.Add($"  metadata={d.Metadata ?? "?"}; artwork={d.Artwork ?? "?"}; key={d.Facts?.Key.ToString() ?? "?"}; quantity={d.Facts?.Quantity.ToString() ?? "?"}; insideViewport={d.InsideViewport?.ToString() ?? "?"}; visibleInViewport={d.VisibleInViewport?.ToString() ?? "?"}");
             lines.Add($"  itemRect={d.ItemRect?.ToString() ?? "?"}; viewport={d.Viewport?.ToString() ?? "?"}");
@@ -553,7 +551,7 @@ internal sealed class RitualPriceOverlay : IOverlay
             if (Current(ctx.Settings) is not { } frame) return;
             if (!frame.Window.IsValid || !frame.Window.IsVisible || frame.Window.Address != frame.WindowAddress
                 || !LabelGeometry.TryGetElementRectOnScreen(frame.Window.InventoryElement, ctx.WindowArea, out RectangleF bounds)) return;
-            decimal? good = PriceCurrencyMath.GoodValueThreshold(frame.Preferences.RitualGoodValue, frame.Preferences, frame.Prices.Rates, true);
+            decimal? good = PriceCurrencyMath.GoodValueThreshold(frame.Preferences.RitualGoodValue, frame.Prices.Rates);
             Offer warning = default;
             foreach (Offer offer in frame.Offers)
             {
@@ -571,14 +569,14 @@ internal sealed class RitualPriceOverlay : IOverlay
             if (warning.Pause is not (RitualSpendingPolicy.Review.None or RitualSpendingPolicy.Review.UnmatchedPrice))
             {
                 var threshold = frame.Preferences.RitualReviewValue;
-                var unit = PriceCurrencyMath.ThresholdCurrency(threshold, frame.Preferences, true);
+                var unit = PriceCurrencyMath.ThresholdCurrency(threshold);
                 string amount = PriceCurrencyMath.FormatAmount(PriceCurrencyMath.ThresholdAmount(threshold, unit),
                     unit == PriceCurrency.Divine ? "div" : unit == PriceCurrency.Chaos ? "c" : "ex");
                 string reason = warning.Pause switch
                 {
                     RitualSpendingPolicy.Review.HighValue => $"Item worth {amount} or more",
                     RitualSpendingPolicy.Review.ProtectedName when frame.Preferences.RitualPauseForHighValueItems
-                        && warning.Price >= PriceCurrencyMath.GoodValueThreshold(threshold, frame.Preferences, frame.Prices.Rates, true)
+                        && warning.Price >= PriceCurrencyMath.GoodValueThreshold(threshold, frame.Prices.Rates)
                         => $"Protected item worth {amount} or more: {warning.Name}",
                     RitualSpendingPolicy.Review.ProtectedName => $"Protected item: {warning.Name}",
                     RitualSpendingPolicy.Review.VariablePrice => "Variable unique price. Review manually.",

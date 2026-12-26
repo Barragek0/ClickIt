@@ -173,7 +173,7 @@ internal sealed class ExpeditionRouteOverlay(ExpeditionPriceOverlay prices) : IO
         {
             if (prices.CaptureSite(settings) is not { AllTrackedRead: true } remnants || remnants.Area != frame.Site.Remnants.Area
                 || remnants.Preferences != frame.Site.Remnants.Preferences || !ReferenceEquals(remnants.Market, frame.Site.Remnants.Market)
-                || PriceCurrencyMath.GoodValueThreshold(remnants.Preferences.ExpeditionGoodValue, remnants.Preferences, remnants.Market.Rates, true) is not decimal threshold)
+                || PriceCurrencyMath.GoodValueThreshold(remnants.Preferences.ExpeditionGoodValue, remnants.Market.Rates) is not decimal threshold)
                 return null;
             var info = controller.IngameState.IngameUi.ExpeditionDetonatorElement?.Info;
             var before = frame.Site.Site;
