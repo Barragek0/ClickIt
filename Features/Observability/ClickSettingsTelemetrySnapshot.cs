@@ -30,8 +30,13 @@ namespace ClickIt.Features.Observability
                 $"Chest:bC={F(settings.PauseAfterOpeningBasicChests.Value)} aN={F(settings.AllowNearbyMechanicsWhileWaitingForChestDropsToSettle.Value)} nD={settings.AllowNearbyMechanicsWhileWaitingForChestDropsToSettleDistance.Value}"
             });
 
+            string timing = $"Humanise Mouse Movement={F(settings.HumaniseMouseMovement.Value)}  "
+                + $"Randomise Click Timing={F(settings.RandomiseClickTiming.Value)} (max {settings.RandomClickDelayMs.Value} ms)";
+            if (HostGame.IsPoE2)
+                timing += $"  Delay after Each Ritual Action={settings.Pricing.RitualActionDelayMs} ms";
+
             return new ClickSettingsTelemetrySnapshot(
-                SummaryLines: [line1, line2],
+                SummaryLines: [line1, line2, timing],
                 InitialUltimatumClickEnabled: settings.IsInitialUltimatumClickEnabled(),
                 OtherUltimatumClickEnabled: settings.IsOtherUltimatumClickEnabled());
         }

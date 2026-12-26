@@ -242,10 +242,11 @@ namespace ClickIt.Tests.Core.Runtime
 
             DebugTelemetrySnapshot snapshot = service.GetSnapshot();
 
-            snapshot.Click.Settings.SummaryLines.Should().HaveCount(2);
+            snapshot.Click.Settings.SummaryLines.Should().HaveCount(3);
             snapshot.Click.Settings.SummaryLines[0].Should().Contain("HT=T");
             snapshot.Click.Settings.SummaryLines[0].Should().Contain("search=viewport");
             snapshot.Click.Settings.SummaryLines[0].Should().Contain("f=222ms");
+            snapshot.Click.Settings.SummaryLines[2].Should().Contain("Humanise Mouse Movement=T").And.Contain("Randomise Click Timing=T");
             snapshot.Click.Settings.InitialUltimatumClickEnabled.Should().BeTrue();
             snapshot.Click.Settings.OtherUltimatumClickEnabled.Should().BeFalse();
 

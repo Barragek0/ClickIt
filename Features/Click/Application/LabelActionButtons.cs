@@ -64,6 +64,10 @@ internal static class LabelActionButtons
         => string.Equals(observed, expected, StringComparison.OrdinalIgnoreCase)
             || expected == ScrollOfWisdom && string.Equals(observed, "Wisdom Scroll", StringComparison.OrdinalIgnoreCase);
 
+    internal static bool ShouldSkipStrongboxButton(object button, string expected, string? previousCurrency)
+        => ReadTitle(button) is { } title && !MatchesTitle(title, expected)
+            && (previousCurrency == null || !MatchesTitle(title, previousCurrency));
+
     private static bool Matches(object? button, string tooltipName)
         => DynamicAccess.TryReadBool(button, DynamicAccessProfiles.IsVisible, out bool visible) && visible
             && GetTooltipTitle(button) is { } title

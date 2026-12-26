@@ -20,9 +20,10 @@ internal static class PerformanceTableRows
 
     internal static bool TryGetClickPhaseTiming(int index, BreakdownStageSnapshot stage, out TimingMetricsSnapshot timing)
     {
-        // Activation-to-step measures time waiting for the scheduler, outside coroutine execution.
+        // Activation is outside the coroutine. The elapsed input stages include waits already shown under Sleep.
         timing = default;
-        if (index == PerformanceMonitor.ClickActivationStageIndex || stage.Time.MaxMs <= 0)
+        if (index is PerformanceMonitor.ClickActivationStageIndex or PerformanceMonitor.ClickCursorMoveStageIndex or PerformanceMonitor.ClickHoverStageIndex
+            || stage.Time.MaxMs <= 0)
             return false;
 
         timing = new TimingMetricsSnapshot(stage.Time.LastMs, stage.Time.AvgMs, stage.Time.MaxMs,

@@ -70,6 +70,8 @@ namespace ClickIt.Shared.Diagnostics
         internal const int ClickActivationStageIndex = 13;
         internal const int ClickDispatchStageIndex = 14;
         internal const int ClickDebugStageIndex = 15;
+        internal const int ClickCursorMoveStageIndex = 16;
+        internal const int ClickHoverStageIndex = 17;
         private readonly Lock _slowClickLock = new();
         private readonly Queue<string> _slowClicks = new();
         private Queue<string>? _benchmarkSlowClicks;
@@ -136,7 +138,7 @@ namespace ClickIt.Shared.Diagnostics
             [ProcessingSection.Strongbox] = new BreakdownStageStore(trackTiming: true, "Metadata", "Resolve", "Scan"),
             [ProcessingSection.Click] = new BreakdownStageStore(trackTiming: true, "Context", "MechanicScan", "LabelScan", "Rank",
                 "Resolve", "Input", "Post", "Traversal", "Mechanic", "Blight", "Special labels", "After click",
-                "Readiness", "Activation to step", "Dispatch", "Click debug"),
+                "Readiness", "Activation to step", "Dispatch", "Click debug", "Cursor movement (elapsed)", "Hover check (elapsed)"),
         };
 
         private readonly Stopwatch _mainTimer = new();

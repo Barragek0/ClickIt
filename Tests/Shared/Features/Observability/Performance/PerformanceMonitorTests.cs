@@ -757,7 +757,7 @@ namespace ClickIt.Tests.Features.Observability.Performance
 
             PerformanceMetricsSnapshot snapshot = monitor.GetDebugSnapshot();
             BreakdownStats stats = snapshot.Breakdowns![ProcessingSection.Click];
-            stats.Stages.Should().HaveCount(16);
+            stats.Stages.Should().HaveCount(18);
             stats.Stages[0].Name.Should().Be("Context");
             stats.Stages[1].Name.Should().Be("MechanicScan");
             stats.Stages[1].Allocation.AvgBytesPerRun.Should().Be(1024);
@@ -776,6 +776,8 @@ namespace ClickIt.Tests.Features.Observability.Performance
             stats.Stages[PerformanceMonitor.ClickTraversalStageIndex].Name.Should().Be("Traversal");
             stats.Stages[PerformanceMonitor.ClickActivationStageIndex].Name.Should().Be("Activation to step");
             stats.Stages[PerformanceMonitor.ClickDispatchStageIndex].Name.Should().Be("Dispatch");
+            stats.Stages[PerformanceMonitor.ClickCursorMoveStageIndex].Name.Should().Be("Cursor movement (elapsed)");
+            stats.Stages[PerformanceMonitor.ClickHoverStageIndex].Name.Should().Be("Hover check (elapsed)");
         }
 
         [TestMethod]

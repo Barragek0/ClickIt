@@ -641,7 +641,8 @@ internal sealed partial class ImGuiDebugOverlay(
             RenderRunStageTimingRow("  Rank", alloc.RankTime, targetMs);
             RenderRunStageTimingRow("  Execute", alloc.ExecuteTime, targetMs);
             RenderClickFineStagesTiming(perf, targetMs, PerformanceMonitor.ClickResolveStageIndex, PerformanceMonitor.ClickInputStageIndex,
-                PerformanceMonitor.ClickDispatchStageIndex, PerformanceMonitor.ClickTraversalStageIndex, PerformanceMonitor.ClickMechanicActionStageIndex,
+                PerformanceMonitor.ClickCursorMoveStageIndex, PerformanceMonitor.ClickHoverStageIndex, PerformanceMonitor.ClickDispatchStageIndex,
+                PerformanceMonitor.ClickTraversalStageIndex, PerformanceMonitor.ClickMechanicActionStageIndex,
                 PerformanceMonitor.ClickBlightActionStageIndex, PerformanceMonitor.ClickSpecialLabelStageIndex,
                 PerformanceMonitor.ClickAftermathStageIndex, PerformanceMonitor.ClickDebugStageIndex);
             RenderRunStageTimingRow("  Post", alloc.PostTime, targetMs);
@@ -2182,7 +2183,8 @@ internal sealed partial class ImGuiDebugOverlay(
         AppendClickTimingLine(sb, "      Rank", click.RankTime);
         AppendClickTimingLine(sb, "      Execute", click.ExecuteTime);
         AppendClickFineStageTimingLines(sb, perf, PerformanceMonitor.ClickResolveStageIndex, PerformanceMonitor.ClickInputStageIndex,
-            PerformanceMonitor.ClickDispatchStageIndex, PerformanceMonitor.ClickTraversalStageIndex, PerformanceMonitor.ClickMechanicActionStageIndex,
+            PerformanceMonitor.ClickCursorMoveStageIndex, PerformanceMonitor.ClickHoverStageIndex, PerformanceMonitor.ClickDispatchStageIndex,
+            PerformanceMonitor.ClickTraversalStageIndex, PerformanceMonitor.ClickMechanicActionStageIndex,
             PerformanceMonitor.ClickBlightActionStageIndex, PerformanceMonitor.ClickSpecialLabelStageIndex,
             PerformanceMonitor.ClickAftermathStageIndex, PerformanceMonitor.ClickDebugStageIndex);
         AppendClickTimingLine(sb, "      Post", click.PostTime);

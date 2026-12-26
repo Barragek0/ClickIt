@@ -502,7 +502,8 @@ namespace ClickIt.Features.Click.Application
         // dispatcher to move and settle the cursor, and only authorize input on a match.
         internal LabelActionResult TryClickLabelAction(LabelOnGround label, Vector2 windowTopLeft, string tooltipName,
             int rowIndex = LabelActionButtons.DefaultRowIndex, int? alternateRowIndex = null,
-            bool allowWhenHotkeyInactive = false, Func<bool>? canStillClick = null, bool strongbox = false)
+            bool allowWhenHotkeyInactive = false, Func<bool>? canStillClick = null, bool strongbox = false,
+            bool verifiedIconsOnly = false, string? previousCurrencyTitle = null)
         {
             Func<bool>? labelStillVisible = CreateFinalLabelDispatchCheck(label);
             bool CanContinue() => canStillClick?.Invoke() != false
@@ -544,9 +545,11 @@ namespace ClickIt.Features.Click.Application
                 int preferred = -1;
                 if (strongbox && count > 0)
                     LabelActionButtons.FindButton(root, row, tooltipName, out preferred, nested);
+                if (verifiedIconsOnly && preferred < 0)
+                    return LabelActionResult.Unavailable;
                 bool unreadable = false, sawTitle = false;
                 bool blocked = false;
-                for (int i = 0; i < count; i++)
+                for (int i = 0; i < (verifiedIconsOnly ? 1 : count); i++)
                 {
                     if (Environment.TickCount64 >= searchDeadline || !CanContinue())
                         return LabelActionResult.Unavailable;
@@ -559,8 +562,7 @@ namespace ClickIt.Features.Click.Application
                         continue;
                     }
 
-                    if (strongbox && tooltipName == LabelActionButtons.ScrollOfWisdom
-                        && LabelActionButtons.ReadTitle(button) is { } title && !LabelActionButtons.MatchesTitle(title, tooltipName))
+                    if (strongbox && LabelActionButtons.ShouldSkipStrongboxButton(button, tooltipName, previousCurrencyTitle))
                     {
                         sawTitle = true;
                         continue;
@@ -594,6 +596,7 @@ namespace ClickIt.Features.Click.Application
                         finalDispatchCheck: () => labelStillVisible?.Invoke() != false
                             && LabelActionButtons.ReadVisibleButton(LabelActionButtons.ReadVisibleLabelRoot(label), row, index, nested) is Element liveButton
                             && liveButton.Address == address && TryGetActionButtonBounds(liveButton, out RectangleF bounds)
+                            && (!strongbox || LabelActionButtons.MatchesTitle(LabelActionButtons.ReadTitle(liveButton), tooltipName))
                             && LabelClickPointSearch.IsPointInsideRect(clientPoint, bounds),
                         validateSettledHover: hover =>
                         {
@@ -638,18 +641,19 @@ namespace ClickIt.Features.Click.Application
                                 }
 
                                 observedTitle = LabelActionButtons.ReadTitle(current);
-                                if (observedTitle != null)
+                                if (LabelActionButtons.MatchesTitle(observedTitle, tooltipName))
                                 {
-                                    if (!LabelActionButtons.MatchesTitle(observedTitle, tooltipName))
-                                    {
-                                        outcome = "different currency";
-                                        return false;
-                                    }
                                     outcome = "matching title, input guard rejected";
                                     SystemDrawingPoint cursor = Mouse.GetCursorPosition();
                                     return LabelClickPointSearch.IsPointInsideRect(new Vector2(cursor.X, cursor.Y) - windowTopLeft, currentRect)
                                         && _dependencies.IsClickableInEitherSpace(point, path)
                                         && CanContinue();
+                                }
+                                if (observedTitle != null && (previousCurrencyTitle == null
+                                    || !LabelActionButtons.MatchesTitle(observedTitle, previousCurrencyTitle) || Environment.TickCount64 >= deadline))
+                                {
+                                    outcome = "different currency";
+                                    return false;
                                 }
                                 if (Environment.TickCount64 >= deadline)
                                 {

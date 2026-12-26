@@ -192,6 +192,30 @@ namespace ClickIt.Tests.Features.Click.Interaction
             sent.Should().BeFalse();
         }
 
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ClickChecksEligibilityBeforeHoverAndAgainInsideDispatch()
+        {
+            var settings = new ClickItSettings();
+            settings.HumaniseMouseMovement.Value = false;
+            settings.RandomiseClickTiming.Value = false;
+            settings.DebugMode.Value = true;
+            var monitor = new PerformanceMonitor(settings);
+            bool insideDispatch = false;
+            List<bool> checkLocations = [];
+            var executor = new InteractionExecutor(settings, monitor, () => true,
+                _ => new RectangleF(-32768, -32768, 65536, 65536),
+                dispatchInput: action => { insideDispatch = true; action(); return true; });
+
+            executor.PerformClick(new Vector2(50, 50), gameController: UnpausedInputController.Create(), avoidCursorMove: true,
+                canDispatchClick: () => { checkLocations.Add(insideDispatch); return !insideDispatch; }).Should().BeFalse();
+
+            checkLocations.Should().Equal(false, true);
+            var stages = monitor.GetBreakdownStats()[ProcessingSection.Click].Stages;
+            stages[PerformanceMonitor.ClickHoverStageIndex].Time.MaxMs.Should().BePositive();
+            stages[PerformanceMonitor.ClickCursorMoveStageIndex].Time.MaxMs.Should().Be(0d);
+        }
+
         [DataTestMethod]
         [DataRow(false)]
         [DataRow(true)]

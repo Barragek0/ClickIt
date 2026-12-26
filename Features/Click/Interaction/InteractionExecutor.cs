@@ -86,13 +86,6 @@ namespace ClickIt.Features.Click.Interaction
             if (IsPausedInputBlocked(gameController, allowWhenPaused))
                 return false;
 
-            if (canDispatchClick?.Invoke() == false)
-            {
-                RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
-                swTotal.Stop();
-                return false;
-            }
-
             Func<bool>? dispatchCheck = validateSettledHover == null && expectedElement != null
                 ? () => canDispatchClick?.Invoke() != false && IsExpectedHoverCurrent(expectedElement, gameController, forceUiHoverVerification) && finalDispatchCheck?.Invoke() != false
                 : finalDispatchCheck == null ? canDispatchClick : () => canDispatchClick?.Invoke() != false && finalDispatchCheck();
@@ -361,10 +354,16 @@ namespace ClickIt.Features.Click.Interaction
                     swTotal.Stop();
                     return false;
                 }
-                if (!TryMoveCursor(executionPosition, gameController, allowWhenPaused, allowWhenDisabled: false, allowWhenHotkeyInactive))
+                long moveStart = _settings.DebugMode.Value ? Stopwatch.GetTimestamp() : 0;
+                bool moved = TryMoveCursor(executionPosition, gameController, allowWhenPaused, allowWhenDisabled: false, allowWhenHotkeyInactive);
+                if (moveStart != 0)
+                    _performanceMonitor.RecordBreakdownStage(ProcessingSection.Click, PerformanceMonitor.ClickCursorMoveStageIndex,
+                        0, StopwatchMath.ElapsedMs(moveStart));
+                if (!moved)
                     return false;
             }
 
+            long hoverStart = _settings.DebugMode.Value ? Stopwatch.GetTimestamp() : 0;
             int randomDelayMs = GetExtraClickDelayMs(_settings, Random.Shared);
             int settleMs = _settings?.LazyMode?.Value == true ? _settings.LazyModeUIHoverSleep.Value : 10;
             int hoverDelayMs = validateSettledHover == null ? settleMs : SystemMath.Max(settleMs, 60);
@@ -375,7 +374,7 @@ namespace ClickIt.Features.Click.Interaction
             if (IsPausedInputBlocked(gameController, allowWhenPaused))
             {
                 swTotal.Stop();
-                return false;
+                return FinishHover(false);
             }
 
             Element? uiHover;
@@ -393,16 +392,16 @@ namespace ClickIt.Features.Click.Interaction
                     {
                         RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
                         swTotal.Stop();
-                        return false;
+                        return FinishHover(false);
                     }
                 }
                 catch
                 {
                     RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
                     swTotal.Stop();
-                    return false;
+                    return FinishHover(false);
                 }
-                return true;
+                return FinishHover(true);
             }
 
             object? rawHover = null;
@@ -414,7 +413,7 @@ namespace ClickIt.Features.Click.Interaction
             {
                 RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
                 swTotal.Stop();
-                return false;
+                return FinishHover(false);
             }
             uiHover = gameController == null ? null : rawHover as Element;
             bool lazyModeEnabled = _settings?.LazyMode?.Value == true;
@@ -427,20 +426,28 @@ namespace ClickIt.Features.Click.Interaction
                 _errorHandler?.LogMessage(true, true, hoverMismatchMessage, 5);
                 RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
                 swTotal.Stop();
-                return false;
+                return FinishHover(false);
             }
 
             if (ShouldSkipClickWhenNotLazyAndHotkeyInactive(lazyModeEnabled, _isClickHotkeyActive(), allowWhenHotkeyInactive))
             {
                 RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
                 swTotal.Stop();
-                return false;
+                return FinishHover(false);
             }
 
             if (logExpectedElementMissing && expectedAddress == 0)
                 _errorHandler?.LogMessage(true, true, "InteractionExecutor: UIHover verification skipped - expectedElement is null", 5);
 
-            return true;
+            return FinishHover(true);
+
+            bool FinishHover(bool ready)
+            {
+                if (hoverStart != 0)
+                    _performanceMonitor.RecordBreakdownStage(ProcessingSection.Click, PerformanceMonitor.ClickHoverStageIndex,
+                        0, StopwatchMath.ElapsedMs(hoverStart));
+                return ready;
+            }
         }
 
         private bool TryConsumeLazyModeLimiter()

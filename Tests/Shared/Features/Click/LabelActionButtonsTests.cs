@@ -55,6 +55,37 @@ public class LabelActionButtonsTests
         LabelActionButtons.ReadVisibleButton(root, 1, 0).Should().BeSameAs(icon);
     }
 
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow("Exalted Orb", "Vaal Orb", null, true)]
+    [DataRow("Vaal Orb", "Vaal Orb", "Exalted Orb", false)]
+    [DataRow("Wisdom Scroll", "Scroll of Wisdom", null, false)]
+    [DataRow(null, "Vaal Orb", "Exalted Orb", false)]
+    [DataRow("Regal Orb", "Exalted Orb", "Regal Orb", false)]
+    [DataRow("Regal Orb", "Exalted Orb", "Scroll of Wisdom", true)]
+    public void StrongboxProbesAllowThePreviousCurrencyWhileItsTooltipRefreshes(string? title, string expected, string? previous, bool skipped)
+    {
+        var icon = title == null ? new Node { Tooltip = new Node() } : Button(title);
+        LabelActionButtons.ShouldSkipStrongboxButton(icon, expected, previous).Should().Be(skipped);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void AReusedStrongboxSlotMustShowExaltedBeforeItMatches()
+    {
+        const string regal = "Regal Orb", exalted = "Exalted Orb";
+        var icon = Button(regal);
+        var root = new Node(new Node(), new Node(new Node(icon)));
+
+        LabelActionButtons.ShouldSkipStrongboxButton(icon, exalted, regal).Should().BeFalse();
+        LabelActionButtons.ReadButton(root, 1, 0, exalted).Should().BeNull();
+
+        icon.Tooltip = Button(exalted).Tooltip;
+
+        LabelActionButtons.ReadButton(root, 1, 0, exalted).Should().BeSameAs(icon);
+        LabelActionButtons.ReadButton(root, 1, 0, regal).Should().BeNull();
+    }
+
     [TestMethod]
     [TestCategory("Regression")]
     public void ADirectCurrencyRowUsesTheVisibleIconAndRecognizesEitherWisdomTitle()

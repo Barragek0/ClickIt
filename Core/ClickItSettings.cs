@@ -762,8 +762,8 @@ namespace ClickIt
         internal StrongboxCurrency GetStrongboxCurrencies(string typeId)
         {
             lock (StrongboxFilterSync)
-                return StrongboxCurrencyPermissions?.GetValueOrDefault(typeId, StrongboxRolling.DefaultCurrencies(typeId))
-                    ?? StrongboxRolling.DefaultCurrencies(typeId);
+                return (StrongboxCurrencyPermissions?.GetValueOrDefault(typeId, StrongboxRolling.DefaultCurrencies(typeId))
+                    ?? StrongboxRolling.DefaultCurrencies(typeId)) & StrongboxCurrency.All;
         }
 
         [Menu("Settings", 1, 121)]
