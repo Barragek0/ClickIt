@@ -330,9 +330,28 @@ namespace ClickIt.Features.Labels.Application
             IEnumerable<Entity?> entities,
             NearbyMonsterRestrictionSettings restrictionSettings)
         {
+#if CLICKIT_POE2
+            NearbyMonsterCounts counts = CountNearbyMonsters(entities, restrictionSettings, static entity => !IsSealedInMonolith(entity));
+#else
             NearbyMonsterCounts counts = CountNearbyMonsters(entities, restrictionSettings);
+#endif
             return FinalizeNearbyMonsterRestriction(restrictionSettings, counts);
         }
+
+#if CLICKIT_POE2
+        /// <summary>
+        /// An essence monster still sealed in its monolith cannot act, so it is treated as hidden. The stat drops to 0 on
+        /// the same entity once it is released. Unreadable stats keep the monster counted.
+        /// </summary>
+        private static bool IsSealedInMonolith(Entity entity)
+        {
+            try { return IsSealedInMonolith(entity.Stats); }
+            catch { return false; }
+        }
+
+        internal static bool IsSealedInMonolith(IReadOnlyDictionary<GameStat, int>? stats)
+            => stats != null && stats.TryGetValue(GameStat.MonsterInsideMonolith, out int inside) && inside != 0;
+#endif
 
         private static LazyModeRestrictionResult EvaluateNearbyMonsterRestrictionResult(
             IEnumerable<NearbyMonsterCandidate> candidates,

@@ -678,6 +678,8 @@ namespace ClickIt
         [SettingsBackendOnly]
         public int PoE2EquipmentFilterVersion { get; set; }
 
+        [IgnoreMenu]
+        public ToggleNode UseEssenceHelperBridge { get; set; } = new ToggleNode(false);
         [Menu("Corrupt All Essences", "Overrides the essence table and attempts to corrupt every eligible essence encounter.", 1, 118)]
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode CorruptAllEssences { get; set; } = new ToggleNode(false);

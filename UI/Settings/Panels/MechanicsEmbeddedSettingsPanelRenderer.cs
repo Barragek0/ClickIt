@@ -48,6 +48,18 @@ namespace ClickIt.UI.Settings.Panels
 
             else if (string.Equals(entryId, MechanicIds.Essences, StringComparison.OrdinalIgnoreCase))
             {
+                if (HostGame.IsPoE2)
+                    SettingsUiRenderHelpers.DrawToggleNodeControl(
+                        "Use EssenceHelper bridge##EssenceUseEssenceHelperBridge",
+                        _settings.UseEssenceHelperBridge,
+                        "Let the EssenceHelper plugin decide whether to use an Exalted Orb, use a Vaal Orb, or open each essence.\n\nReplaces ClickIt's own essence price and corruption settings while enabled. Requires EssenceHelper to be enabled and running; essences it cannot advise on are left alone.",
+                        GetSettingTextColor(_settings.UseEssenceHelperBridge.Value));
+                if (EssenceHelperBridge.IsEnabled(_settings))
+                {
+                    ImGui.Unindent();
+                    return;
+                }
+
                 if (!HostGame.IsPoE2)
                     SettingsUiRenderHelpers.DrawToggleNodeControl(
                         "Only Corrupt when there are No Deafening##EssenceSkipIfDeafening",

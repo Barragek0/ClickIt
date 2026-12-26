@@ -138,6 +138,23 @@ public class LabelActionButtonsTests
     }
 
     [TestMethod]
+    [TestCategory("Regression")]
+    public void EssenceOrbs_AreFoundByIconWithoutATooltipOrVisibleFlag()
+    {
+        // The PoE2 essence label: name, essence text, then a section whose first child holds the orb buttons.
+        Node Icon(string name) => new(new Node { TextureName = $"Art/2DItems/Currency/{name}.dds", IsVisible = false }) { IsVisible = false };
+        var exalted = Icon("CurrencyAddModToRare");
+        var vaal = Icon("CurrencyVaal");
+        var text = new Node(new Node(new Node { Text = "Haste Aura" }, new Node { Text = "Greater Essence of Battle" }));
+        var root = new Node(new Node(), text, new Node(new Node(exalted, vaal)));
+
+        LabelActionButtons.FindButtonByIcon(root, 2, "/CurrencyAddModToRare.dds").Should().BeSameAs(exalted);
+        LabelActionButtons.FindButtonByIcon(root, 2, "/CurrencyVaal.dds").Should().BeSameAs(vaal);
+        LabelActionButtons.FindButtonByIcon(root, 2, "/CurrencyRerollRare.dds").Should().BeNull();
+        LabelActionButtons.FindButtonByIcon(root, 1, "/CurrencyVaal.dds").Should().BeNull();
+    }
+
+    [TestMethod]
     public void RereadingChosenSlotRejectsChangedTooltip()
     {
         var button = Button("Orb of Alchemy");
@@ -158,6 +175,7 @@ public class LabelActionButtonsTests
         public Node? Tooltip { get; set; }
         public string? Text { get; init; }
         public string? TextNoTags { get; init; }
+        public string? TextureName { get; init; }
         public int ChildCount => children.Length;
         public Node? GetChildAtIndex(int index) => (uint)index < (uint)children.Length ? children[index] : null;
     }
