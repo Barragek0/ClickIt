@@ -43,6 +43,22 @@ public class LabelActionButtonsTests
 
     [TestMethod]
     [TestCategory("Regression")]
+    public void ADirectCurrencyRowUsesTheVisibleIconAndRecognizesEitherWisdomTitle()
+    {
+        var wisdom = Button("Wisdom Scroll");
+        var row = new Node(wisdom, new Node { IsVisible = false });
+        var root = new Node(new Node(), row);
+
+        LabelActionButtons.CountButtons(root, 1).Should().Be(0);
+        LabelActionButtons.CountButtons(root, 1, nested: false).Should().Be(2);
+        LabelActionButtons.ReadVisibleButton(root, 1, 0, nested: false).Should().BeSameAs(wisdom);
+        LabelActionButtons.ReadVisibleButton(root, 1, 1, nested: false).Should().BeNull();
+        LabelActionButtons.MatchesTitle(LabelActionButtons.ReadTitle(wisdom), LabelActionButtons.ScrollOfWisdom).Should().BeTrue();
+        LabelActionButtons.MatchesTitle("Greater Regal Orb", "Regal Orb").Should().BeFalse();
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void DescribeRow_ReportsWhereTooltipTitleIsUnavailable()
     {
         var icon = new Node { Tooltip = new Node() };
