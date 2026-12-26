@@ -38,6 +38,19 @@ namespace ClickIt.Tests.Features.Observability
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void RitualDecisionHistoryKeepsAThousandOrderedReadsAndRemainsBounded()
+        {
+            var store = new ClickTelemetryStore(new ClickItSettings());
+            for (int i = 0; i < 1100; i++) store.PublishRuntimeLog($"[Ritual decision] Stock read {i}");
+
+            var trail = store.GetRitualDecisions();
+            trail.Should().HaveCount(1024);
+            trail[0].Should().EndWith("Stock read 76");
+            trail[^1].Should().EndWith("Stock read 1099");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void ClickTrail_FullActivationStillPreservesDispatchAndStart()
         {
             var store = new ClickTelemetryStore(new ClickItSettings());

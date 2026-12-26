@@ -50,7 +50,8 @@ internal sealed class RitualPriceOverlay : IOverlay
         Vector2 Position, PriceDiagnostic? Diagnostic = null, bool IgnoreMissingPrice = false,
         RitualSpendingPolicy.Review Pause = RitualSpendingPolicy.Review.None, bool ExcludeFromSpending = false, string? Name = null);
     internal sealed record Frame(int Area, long At, int? Page, PricingPreferences Preferences, Sources Prices,
-        RitualWindow Window, long WindowAddress, Offer[] Offers, bool Complete, decimal Minimum, decimal Maximum, HashSet<int>? DeferredReviews = null)
+        RitualWindow Window, long WindowAddress, Offer[] Offers, bool Complete, decimal Minimum, decimal Maximum, HashSet<int>? DeferredReviews = null,
+        long FullReadAt = 0)
     {
         internal bool NeedsReview(Offer offer) => offer.Pause != RitualSpendingPolicy.Review.None && DeferredReviews?.Contains(offer.Version) != true;
     }
@@ -242,7 +243,7 @@ internal sealed class RitualPriceOverlay : IOverlay
             _windowOpen = complete;
             Offer[] captured = offers.ToArray();
             _frame.Replace(new(area, _lastFullRefresh, page, preferences, sources, window, window.Address, captured, complete,
-                max == 0m ? 0m : min, max, ReadDeferredReviews(captured)));
+                max == 0m ? 0m : min, max, ReadDeferredReviews(captured), _lastFullRefresh));
         }
         catch
         {

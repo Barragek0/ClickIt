@@ -67,6 +67,15 @@ public sealed partial class ClickAutomationPort
         ReportRitualStatus($"Shop stock | Area {frame.Area} | Window 0x{observation.Window:X} | Page {observation.Page} (host {frame.Page}) | Server Tribute {observation.ServerBalance} | Threshold {threshold:G29} div | Purchase limit {frame.Preferences.RitualPurchaseLimit}t | Market {frame.Prices.Market?.Market} | {string.Join("; ", stock)}", decision: true);
     }
 
+    private void ReportRitualRerollRead(string stage, RitualPriceOverlay.Frame frame, RitualSpendingPolicy.Observation observation,
+        RitualSpendingPolicy.JoinedOffer[] offers)
+    {
+        if (!_settings.DebugMode.Value) return;
+        var ui = frame.Offers.Select(item => $"#{item.Version} {item.Name ?? item.Diagnostic?.Base ?? "?"}={item.Price?.ToString("G29") ?? "?"}div/0x{item.ItemAddress:X}");
+        var server = offers.Select(offer => $"#{offer.Server.Version}:{offer.Server.State}/{offer.Server.Price}t{(offer.Server.Selected ? "/selected" : "")}");
+        ReportRitualStatus($"Reroll {stage} | Area {frame.Area} | Window 0x{frame.WindowAddress:X} | Page {observation.Page} (host {frame.Page}) | Frame {frame.At} ms | Full price read {frame.FullReadAt} ms | First matching read {_ritualRerollOffersAt} ms | Sent {_ritualRerollSentAt} ms | Server Tribute {observation.ServerBalance} | UI ({frame.Offers.Length}): {string.Join("; ", ui)} | Matched server ({offers.Length}): {string.Join("; ", server)} | Protected: {string.Join(", ", observation.Protected)}", decision: true);
+    }
+
     private void ResetRitualState()
     {
         _ritualSession = null;
@@ -160,9 +169,18 @@ public sealed partial class ClickAutomationPort
                 return;
             }
             RitualPriceOverlay.Frame? frame = RitualOverlay?.Current(_settings);
-            if (frame?.Prices.Market == null) { _ritualRerollOffers = null; ReportRitualStatus("Pricing snapshot unavailable"); return; }
+            if (frame?.Prices.Market == null)
+            {
+                if (_ritualReroll != null && _ritualStatus != "Pricing snapshot unavailable")
+                    ReportRitualStatus("Reroll read rejected | Pricing snapshot unavailable", decision: true);
+                _ritualRerollOffers = null;
+                ReportRitualStatus("Pricing snapshot unavailable");
+                return;
+            }
             if (ReadRitualObservation(frame, out var offers, out string reason) is not { } observation)
             {
+                if (_ritualReroll != null && _ritualStatus != reason)
+                    ReportRitualStatus($"Reroll read rejected | {reason}", decision: true);
                 _ritualRerollOffers = null;
                 ReportRitualStatus(reason);
                 return;
@@ -185,7 +203,11 @@ public sealed partial class ClickAutomationPort
                     settled = RitualSpendingPolicy.SettledRerollOffers(_ritualRerollSentAt, _ritualRerollOffersAt,
                         _ritualRerollOffers, frame.At, offers);
                     if (_ritualRerollOffers == null || !_ritualRerollOffers.SequenceEqual(offers))
-                    { _ritualRerollOffers = offers; _ritualRerollOffersAt = frame.At; }
+                    {
+                        _ritualRerollOffers = offers;
+                        _ritualRerollOffersAt = frame.At;
+                        ReportRitualRerollRead("replacement changed", frame, observation, offers);
+                    }
                 }
                 else _ritualRerollOffers = null;
                 // For a free reroll the host counter and Tribute can both remain unchanged.
@@ -197,6 +219,7 @@ public sealed partial class ClickAutomationPort
                         ReportRitualStatus($"Reroll: {result} | Host page {frame.Page} | Replacement stock verified {settled} | Server Tribute {observation.ServerBalance}");
                     return;
                 }
+                ReportRitualRerollRead("replacement settled", frame, observation, offers);
                 ResetRitualState();
                 _ritualConfirmedPage = (frame.Area, observation.Window, observation.Page);
                 _ritualRerollCost = null;
@@ -521,11 +544,16 @@ public sealed partial class ClickAutomationPort
         }
 
         long address = button.Address;
+        (RitualPriceOverlay.Frame Frame, RitualSpendingPolicy.Observation Observation, RitualSpendingPolicy.JoinedOffer[] Offers)? checkedStock = null;
         RitualSpendingPolicy.Observation? ReadCurrent()
-            => RitualOverlay?.Current(_settings) is { } priced && priced.WindowAddress == observation.Window && priced.Area == area
-                && priced.Prices == frame.Prices && ReadRitualObservation(priced, out var freshOffers, out _) is { } fresh
-                && !RitualSpendingPolicy.BlocksInput(freshOffers) && CanFinish(freshOffers)
-                && (!offerAll || fresh.HasSettledTributeDisplay) ? fresh : null;
+        {
+            if (RitualOverlay?.Current(_settings) is not { } priced || priced.WindowAddress != observation.Window || priced.Area != area
+                || priced.Prices != frame.Prices || ReadRitualObservation(priced, out var freshOffers, out _) is not { } fresh
+                || RitualSpendingPolicy.BlocksInput(freshOffers) || !CanFinish(freshOffers) || offerAll && !fresh.HasSettledTributeDisplay)
+                return null;
+            if (_settings.DebugMode.Value && !finished) checkedStock = (priced, fresh, freshOffers);
+            return fresh;
+        }
         bool Check()
             => _settings.Pricing == preferences && EntityEventHub.Instance.AreaRevision == area
                 && _gameController.IngameState?.IngameUi?.RitualWindow is { IsValid: true, IsVisible: true } current
@@ -573,6 +601,7 @@ public sealed partial class ClickAutomationPort
         _ritualReroll = new();
         _ritualReroll.Begin(new(RitualSpendingPolicy.TransactionKind.Reroll, observation.Window, observation.Page, balance,
             cost!.Value, 0, [], _ritualRerollSentAt + 2000));
+        if (checkedStock is { } checkedRead) ReportRitualRerollRead("dispatch checked", checkedRead.Frame, checkedRead.Observation, checkedRead.Offers);
         ReportRitualPlan($"Reroll: clicked | Expected page {observation.Page + 1} | Listed cost {cost.Value} Tribute", observation, offers, threshold);
     }
 
@@ -759,7 +788,15 @@ public sealed partial class ClickAutomationPort
             || hostPage != state.RerollsPerformed || !frame.Complete || !frame.Window.IsValid || !frame.Window.IsVisible
             || frame.Window.Items is not { Count: <= 512 } visibleItems || !RitualPriceOverlay.MatchesStock(visibleItems, frame.Offers)
             || frame.Window.Address != frame.WindowAddress)
+        {
+            if (_settings.DebugMode.Value && _ritualReroll != null)
+            {
+                var live = frame.Window.Items;
+                var stock = server.RitualState?.Items;
+                reason += $" | Frame page {frame.Page} | Host page {server.RitualState?.RerollsPerformed} | Complete {frame.Complete} | Window valid {frame.Window.IsValid} visible {frame.Window.IsVisible} | Frame UI: {string.Join(", ", frame.Offers.Select(offer => offer.Version))} | Live UI ({live?.Count}): {(live == null ? "unavailable" : string.Join(", ", live.Take(512).Select(item => item?.ItemVersion.ToString() ?? "?")))} | Server ({stock?.Count}): {(stock == null ? "unavailable" : string.Join(", ", stock.Take(512).Select(item => item == null ? "?" : $"{item.Version}:{item.State}/{item.Price}")))}";
+            }
             return null;
+        }
 
         var serverOffers = items.Select(offer => new RitualSpendingPolicy.ServerOffer(offer.Version, offer.Price, offer.IsSelected, offer.State, offer.BasePrice)).ToArray();
         int page = RitualPage(frame.Area, frame.WindowAddress, hostPage);
@@ -773,7 +810,7 @@ public sealed partial class ClickAutomationPort
         if (joined == null)
         {
             if (_settings.DebugMode.Value)
-                reason = $"Ritual offers could not be matched on page {page} | UI versions: {string.Join(", ", frame.Offers.Select(offer => offer.Version).Take(24))} | Server: {string.Join(", ", serverOffers.Take(24).Select(offer => $"{offer.Version}:{offer.State}/{offer.Price}"))}";
+                reason = $"Ritual offers could not be matched on page {page} | UI versions: {string.Join(", ", frame.Offers.Select(offer => offer.Version))} | Server: {string.Join(", ", serverOffers.Select(offer => $"{offer.Version}:{offer.State}/{offer.Price}"))}";
             return null;
         }
         offers = joined;

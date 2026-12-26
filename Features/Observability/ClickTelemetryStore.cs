@@ -40,7 +40,7 @@ namespace ClickIt.Features.Observability
             _craftingLogChannel = CreateLogChannel(40);
             _expeditionLogChannel = CreateLogChannel(80);
             _ritualLogChannel = CreateLogChannel(80);
-            _ritualDecisionChannel = CreateLogChannel(256, preserveOrder: true);
+            _ritualDecisionChannel = CreateLogChannel(1024, preserveOrder: true);
 
             _ultimatumDebugChannel = new DebugSnapshotChannel<UltimatumDebugSnapshot, UltimatumDebugEvent>(
                 UltimatumDebugSnapshot.Empty,
