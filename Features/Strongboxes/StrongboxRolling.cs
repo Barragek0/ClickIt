@@ -204,7 +204,8 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
         return currency switch
         {
             StrongboxCurrency.Wisdom => facts.Identified == true || spent,
-            StrongboxCurrency.Alchemy or StrongboxCurrency.Regal => facts.Rarity == MonsterRarity.Rare || facts.Modifiers > modsBefore || spent,
+            StrongboxCurrency.Alchemy or StrongboxCurrency.Regal => facts.Modifiers is > 0
+                && (facts.Modifiers > modsBefore || modsBefore == null && facts.Rarity == MonsterRarity.Rare),
             StrongboxCurrency.Exalted => facts.Modifiers > modsBefore,
             StrongboxCurrency.Vaal => facts.Corrupted || spent,
             _ => false

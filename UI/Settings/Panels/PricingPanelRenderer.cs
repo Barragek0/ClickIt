@@ -33,7 +33,7 @@ internal sealed class PricingPanelRenderer(ClickItSettings settings)
         }
 
         if (isPoE2)
-            SettingsUiRenderHelpers.DrawInlineTooltip("Ritual prefers this price source and checks other sources for missing prices in the same league.\nFor example, unique prices may come from poe.ninja or poe2scout when poe.watch has no quote.");
+            SettingsUiRenderHelpers.DrawInlineTooltip("All mechanics prefer this price source and only check other sources for missing prices in the same league.\nFor example, unique prices may come from poe.ninja or poe2scout when poe.watch has no price for the item.");
 
         ImGui.Spacing();
         DrawMarket(context, preferences, host);
