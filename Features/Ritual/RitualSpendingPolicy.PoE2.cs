@@ -447,6 +447,7 @@ internal static class RitualSpendingPolicy
                     || transaction.Cost > 0 && observation.Balance == transaction.Balance - transaction.Cost && observation.ServerBalance == observation.Balance),
             TransactionKind.Reroll => observation.Page == transaction.Page + 1 && !observation.Deferring
                 && observation.Selection.Length == 0 && ((observation.ServerBalance ?? observation.Balance) == transaction.Balance - transaction.Cost
+                    || transaction.Cost > 1 && (observation.ServerBalance ?? observation.Balance) == transaction.Balance - transaction.Cost + 1
                     || observation.Balance == transaction.Balance && observation.ServerBalance == transaction.Balance),
             TransactionKind.OfferTribute => samePage && !observation.Deferring && observation.Selection.Length == 0
                 && transaction.Balance > 0 && transaction.Cost == transaction.Balance && observation.Balance == 0 && observation.ServerBalance == 0,

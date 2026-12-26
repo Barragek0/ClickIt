@@ -178,6 +178,32 @@ public class RitualSpendingPolicyTests
         RitualSpendingPolicy.CanReroll(complete, 0.05m, 1000, true, 0).Should().BeFalse();
     }
 
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ReportedRerollAcceptsOneLessTributeOnlyAfterReplacementStockSettles()
+    {
+        HashSet<int> original = [2, 3];
+        RitualSpendingPolicy.JoinedOffer[] replacement = [
+            new(new(20, 1m, 120), new(20, 1000, false, RitualServerDataItemState.Available))];
+        var gate = new RitualSpendingPolicy.PendingAction();
+        gate.Begin(new(RitualSpendingPolicy.TransactionKind.Reroll, 1, 0, 19334, 280, 0, [], 2000)).Should().BeTrue();
+        var state = new RitualSpendingPolicy.Observation(1, 1, true, false, false, 19334, null, [], [], [20], ServerBalance: 19055);
+        RitualSpendingPolicy.ReplacedRerollOffers(original, replacement).Should().BeTrue();
+        bool settled = RitualSpendingPolicy.SettledRerollOffers(100, 101, replacement, 200, replacement);
+        gate.Update(state with { Page = RitualSpendingPolicy.RerollAcknowledgementPage(0, 1, settled) }, 1900)
+            .Should().Be(RitualSpendingPolicy.Acknowledgement.Pending);
+        gate.Update(state with { Page = 0 }, 2000).Should().Be(RitualSpendingPolicy.Acknowledgement.TimedOut);
+        settled = RitualSpendingPolicy.SettledRerollOffers(100, 101, replacement, 201, replacement);
+        gate.Update(state with { Page = RitualSpendingPolicy.RerollAcknowledgementPage(0, 1, settled), ServerBalance = 19056 }, 2100)
+            .Should().Be(RitualSpendingPolicy.Acknowledgement.TimedOut);
+        gate.Update(state with { Page = RitualSpendingPolicy.RerollAcknowledgementPage(0, 1, settled) }, 2200)
+            .Should().Be(RitualSpendingPolicy.Acknowledgement.Confirmed);
+        RitualSpendingPolicy.ChoosePurchase(replacement, 0.05m, 19055).Id.Should().Be(20);
+        var oneCost = new RitualSpendingPolicy.Transaction(RitualSpendingPolicy.TransactionKind.Reroll, 1, 0, 100, 1, 0, [], 2000);
+        RitualSpendingPolicy.Observe(oneCost, state with { ServerBalance = 100, Balance = null }, 1000)
+            .Should().Be(RitualSpendingPolicy.Acknowledgement.Pending);
+    }
+
     [DataTestMethod]
     [TestCategory("Regression")]
     [DataRow("Reroll to receive new Favours.\nThis can only be done once per area.\nCost: 1,000 Tribute", 1000)]
