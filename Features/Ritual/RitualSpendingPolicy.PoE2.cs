@@ -113,7 +113,7 @@ internal static class RitualSpendingPolicy
         => quantity > 0 && before >= 0 && after == (long)before + quantity;
 
     internal static bool SettledRerollOffers(long sentAt, long previousAt, JoinedOffer[]? previous, long currentAt, JoinedOffer[] current)
-        => previousAt > sentAt && currentAt > previousAt && previous != null && previous.SequenceEqual(current);
+        => previousAt > sentAt && currentAt - previousAt >= 100 && previous != null && previous.SequenceEqual(current);
 
     internal static bool ReplacedRerollOffers(IReadOnlySet<int> original, JoinedOffer[] current)
         => current.Length > 0 && !current.AsValueEnumerable().Any(offer => original.Contains(offer.Server.Version));

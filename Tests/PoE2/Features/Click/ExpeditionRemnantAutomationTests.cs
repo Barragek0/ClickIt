@@ -63,6 +63,60 @@ public class ExpeditionRemnantAutomationTests
         ExpeditionRemnantAutomationPolicy.CanOpenReward(chosen, autoChoose, offer).Should().Be(opens);
     }
 
+    [DataTestMethod]
+    [TestCategory("Boundary")]
+    [DataRow(false, null, true)]
+    [DataRow(false, 99, true)]
+    [DataRow(true, null, false)]
+    [DataRow(true, 0, false)]
+    [DataRow(true, 99, false)]
+    [DataRow(true, 100, false)]
+    [DataRow(true, 101, true)]
+    public void GoodValueFilterRequiresAPriceAboveTheThreshold(bool enabled, int? priceUnits, bool expected)
+    {
+        var preferences = new PricingPreferences { ExpeditionGoodValue = new() { Unit = "chaos", ChaosAmount = 1m } };
+        decimal? price = priceUnits / 10000m;
+        ExpeditionRemnantAutomationPolicy.MeetsGoodValue(price, enabled, preferences, new PriceRates(20m, 100m))
+            .Should().Be(expected);
+    }
+
+    [DataTestMethod]
+    [TestCategory("Boundary")]
+    [DataRow("chaos", 0.01, 0.0101)]
+    [DataRow("exalted", 0.05, 0.0501)]
+    [DataRow("divine", 1.0, 1.0001)]
+    public void GoodValueFilterUsesTheSelectedCurrency(string unit, double threshold, double above)
+    {
+        var preferences = new PricingPreferences
+        {
+            ExpeditionGoodValue = new() { Unit = unit, ChaosAmount = 1m, ExaltedAmount = 1m, DivineAmount = 1m }
+        };
+        var rates = new PriceRates(20m, 100m);
+        ExpeditionRemnantAutomationPolicy.MeetsGoodValue((decimal)threshold, true, preferences, rates).Should().BeFalse();
+        ExpeditionRemnantAutomationPolicy.MeetsGoodValue((decimal)above, true, preferences, rates).Should().BeTrue();
+        ExpeditionRemnantAutomationPolicy.MeetsGoodValue((decimal)above, true, preferences, null).Should().BeFalse();
+        if (unit == "chaos")
+            ExpeditionRemnantAutomationPolicy.MeetsGoodValue((decimal)above, true, preferences, new PriceRates(20m, null)).Should().BeFalse();
+    }
+
+    [TestMethod]
+    [TestCategory("Settings")]
+    public void OnlyAboveGoodValueUsesEnabledParentActions()
+    {
+        var settings = new ClickItSettings();
+        settings.ClickExpeditionRemnants.Value = true;
+        settings.ClickExpeditionMostValuableRemnantOption.Value = true;
+        ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(settings).Should().BeFalse();
+        settings.ExpeditionOptionGoodValueOnly.Value = true;
+        ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(settings).Should().BeTrue();
+        settings.ClickExpeditionMostValuableRemnantOption.Value = false;
+        ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(settings).Should().BeFalse();
+        settings.ExpeditionRemnantsGoodValueOnly.Value = true;
+        ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(settings).Should().BeTrue();
+        settings.ClickExpeditionRemnants.Value = false;
+        ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(settings).Should().BeFalse();
+    }
+
     [TestMethod]
     [TestCategory("Regression")]
     public void ANewClickHoldClearsPlacementFailureAndExhaustedAimProbes()

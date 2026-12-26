@@ -5,6 +5,33 @@ using global::ClickIt.Features.Pricing;
 [TestClass]
 public class ExpeditionBlastScoutingTests
 {
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ThresholdEqualRewardDoesNotBlockDetonationWhenGoodValueOnlyIsEnabled()
+    {
+        var preferences = new PricingPreferences();
+        var market = new PricingSnapshot(new(PricingHost.PoE2, PricingProvider.PoeNinja, "Test"), DateTimeOffset.UtcNow,
+            new PriceRates(20m, 100m), System.Collections.Frozen.FrozenDictionary<MarketItemKey, decimal>.Empty, []);
+        var remnant = new ExpeditionPriceOverlay.SiteRemnant(null!, 5, 6, new(120, 100), default,
+            new("reward", "Test", 1, 0.01m), false, true, "", Color.Green);
+        var frame = new ExpeditionPriceOverlay.SiteFrame(1, 1000, preferences, market, true, [remnant], new(100, 100), 1);
+        var detonator = new ExpeditionPriceOverlay.Detonator(7, new(50, 100), 4, [new(100, 100)]);
+        var site = new ExpeditionPriceOverlay.RouteSite(frame, detonator, null!, null!, 8, new(30, 90), [detonator.Grid]);
+        var settings = new ClickItSettings();
+        var scouting = new ExpeditionBlastScouting();
+
+        ExpeditionRemnantAutomationPolicy.ShouldSelectCovered(site, remnant, settings).Should().BeTrue();
+        settings.ExpeditionRemnantsGoodValueOnly.Value = true;
+        ExpeditionRemnantAutomationPolicy.ShouldSelectCovered(site, remnant, settings).Should().BeFalse();
+        scouting.Observe(site, frame, onlyAbove: true);
+        scouting.Observe(site, frame with { At = 1100 }, onlyAbove: true);
+        scouting.Complete(site, frame, onlyAbove: true).Should().BeTrue();
+        scouting.Complete(site, frame, onlyAbove: false).Should().BeFalse();
+        scouting.Observe(site, frame with { At = 1200 }, onlyAbove: false);
+        scouting.Complete(site, frame, onlyAbove: false).Should().BeFalse();
+        scouting.NextUnchecked(site).Should().Be(detonator.Placed[0]);
+    }
+
     [DataTestMethod]
     [TestCategory("Scenario")]
     [DataRow(0)]
@@ -82,6 +109,7 @@ public class ExpeditionBlastScoutingTests
     [DataRow("different chain", false)]
     [DataRow("different prices", false)]
     [DataRow("different threshold", false)]
+    [DataRow("different filter", false)]
     [DataRow("unselected reward", false)]
     [TestCategory("Regression")]
     [DoNotParallelize]
@@ -127,8 +155,9 @@ public class ExpeditionBlastScoutingTests
             }
             site = site with { Remnants = reloaded };
             var restarted = new ExpeditionBlastScouting();
-            restarted.Observe(site, reloaded);
-            restarted.Complete(site, reloaded).Should().Be(complete);
+            bool onlyAbove = change == "different filter";
+            restarted.Observe(site, reloaded, onlyAbove);
+            restarted.Complete(site, reloaded, onlyAbove).Should().Be(complete);
             restarted.NextUnchecked(site).Should().Be(change == "unselected reward" ? site.Site.Placed[0] : null);
         }
         finally

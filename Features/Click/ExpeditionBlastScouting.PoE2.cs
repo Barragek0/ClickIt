@@ -15,15 +15,16 @@ internal sealed class ExpeditionBlastScouting
     private PricingSnapshot? _market;
     private float _radius;
     private bool _sawValuable;
+    private bool _onlyAbove;
     private string? _checkpointKey;
 
-    internal void Observe(ExpeditionPriceOverlay.RouteSite site, ExpeditionPriceOverlay.SiteFrame frame)
+    internal void Observe(ExpeditionPriceOverlay.RouteSite site, ExpeditionPriceOverlay.SiteFrame frame, bool onlyAbove = false)
     {
         lock (_gate)
-            ObserveCore(site, frame);
+            ObserveCore(site, frame, onlyAbove);
     }
 
-    private void ObserveCore(ExpeditionPriceOverlay.RouteSite site, ExpeditionPriceOverlay.SiteFrame frame)
+    private void ObserveCore(ExpeditionPriceOverlay.RouteSite site, ExpeditionPriceOverlay.SiteFrame frame, bool onlyAbove)
     {
         decimal? threshold = PriceCurrencyMath.GoodValueThreshold(frame.Preferences.ExpeditionGoodValue, frame.Market.Rates);
         if (!frame.AllTrackedRead || frame.RetainedReseed <= 0 || !threshold.HasValue || frame.Area != site.Remnants.Area
@@ -33,14 +34,15 @@ internal sealed class ExpeditionBlastScouting
             return;
         }
         if (_area != frame.Area || _detonator != site.Site.Grid || _preferences != frame.Preferences
-            || !ReferenceEquals(_market, frame.Market) || _radius != site.Range.Blast)
+            || !ReferenceEquals(_market, frame.Market) || _radius != site.Range.Blast || _onlyAbove != onlyAbove)
         {
             _checked.Clear();
             _nearSince.Clear();
             (_area, _detonator, _preferences, _market, _radius, _sawValuable) =
                 (frame.Area, site.Site.Grid, frame.Preferences, frame.Market, site.Range.Blast, false);
+            _onlyAbove = onlyAbove;
             _checkpointKey = site.AreaHash > 0 && site.DataAddress > 0
-                ? FormattableString.Invariant($"{site.AreaHash}:{site.DataAddress}:{_detonator.X}:{_detonator.Y}:{_radius:R}:{threshold.Value}:{frame.Market.Market.Provider}:{frame.Market.FetchedAt.UtcTicks}:{frame.Market.Market.League}")
+                ? FormattableString.Invariant($"{site.AreaHash}:{site.DataAddress}:{_detonator.X}:{_detonator.Y}:{_radius:R}:{threshold.Value}:{onlyAbove}:{frame.Market.Market.Provider}:{frame.Market.FetchedAt.UtcTicks}:{frame.Market.Market.League}")
                 : null;
             if (_checkpointKey != null
                 && AppDomain.CurrentDomain.GetData(CheckpointSlot) is ValueTuple<string, Vector2[], Vector2[], Vector2[], bool> saved
@@ -68,7 +70,7 @@ internal sealed class ExpeditionBlastScouting
                     || Vector2.DistanceSquared(point, remnant.Grid) > radiusSquared)
                     continue;
                 _sawValuable = true;
-                unselected |= !remnant.HasSelection;
+                unselected |= !remnant.HasSelection && (!onlyAbove || offer.Price > threshold.Value);
             }
             if (unselected)
                 changed |= _checked.Remove(point);
@@ -93,13 +95,13 @@ internal sealed class ExpeditionBlastScouting
             && Vector2.DistanceSquared(point, observer) <= reach * reach;
     }
 
-    internal bool Complete(ExpeditionPriceOverlay.RouteSite site, ExpeditionPriceOverlay.SiteFrame frame)
+    internal bool Complete(ExpeditionPriceOverlay.RouteSite site, ExpeditionPriceOverlay.SiteFrame frame, bool onlyAbove = false)
     {
         lock (_gate)
             return frame.AllTrackedRead && frame.RetainedReseed > 0 && frame.Area == _area && frame.Area == site.Remnants.Area
                 && site.Site.Grid == _detonator && frame.Preferences == _preferences && frame.Preferences == site.Remnants.Preferences
                 && ReferenceEquals(frame.Market, _market) && ReferenceEquals(frame.Market, site.Remnants.Market)
-                && site.Range.Blast == _radius && _sawValuable
+                && site.Range.Blast == _radius && _onlyAbove == onlyAbove && _sawValuable
                 && !site.Site.Placed.IsEmpty && site.Site.Placed.All(_checked.Contains);
     }
 

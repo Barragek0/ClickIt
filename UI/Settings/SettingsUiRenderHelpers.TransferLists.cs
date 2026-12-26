@@ -98,14 +98,30 @@ namespace ClickIt.UI.Settings
             return (min, right);
         }
 
-        internal static bool DrawTransferListRow(string listId, string key, string displayText, bool moveToPrimaryList, Vector4 textColor, string? tooltip = null, float rightInset = 0f)
+        internal static bool DrawTransferListRow(string listId, string key, string displayText, bool moveToPrimaryList, Vector4 textColor, string? tooltip = null, float rightInset = 0f,
+            ToggleNode? goodValueOnly = null, string? goodValueTooltip = null)
         {
             const float arrowWidth = 28f;
+            if (moveToPrimaryList)
+                goodValueOnly = null;
             bool hasTooltip = !string.IsNullOrWhiteSpace(tooltip);
             float rowStart = ImGui.GetCursorPosX();
+            float inlineWidth = goodValueOnly == null ? 0f : ImGui.GetFrameHeight()
+                + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize("Good Value Only").X;
             (float rowWidth, float arrowOffset) = CalculateTransferRowLayout(
                 ImGui.GetContentRegionAvail().X, rightInset, arrowWidth, ImGui.GetStyle().ItemSpacing.X,
-                ImGui.CalcTextSize(displayText).X, hasTooltip ? ImGui.CalcTextSize("(?)").X : 0f, hasTooltip);
+                ImGui.CalcTextSize(displayText).X, hasTooltip ? ImGui.CalcTextSize("(?)").X : 0f, hasTooltip, inlineWidth);
+
+            void DrawGoodValueOnly()
+            {
+                if (goodValueOnly == null) return;
+                ImGui.SameLine();
+                bool enabled = goodValueOnly.Value;
+                if (ImGui.Checkbox($"Good Value Only##{listId}_{key}", ref enabled))
+                    goodValueOnly.Value = enabled;
+                if (goodValueTooltip != null && ImGui.IsItemHovered())
+                    ImGui.SetTooltip(goodValueTooltip);
+            }
 
             if (moveToPrimaryList)
             {
@@ -121,16 +137,18 @@ namespace ClickIt.UI.Settings
             DrawTransferListSelectable(listId, key, displayText, rowWidth, textColor);
             if (hasTooltip)
                 DrawInlineTooltip(tooltip!);
+            DrawGoodValueOnly();
             ImGui.SameLine();
             ImGui.SetCursorPosX(rowStart + arrowOffset);
             return ImGui.Button($"->##Move_{listId}_{key}", new NumericsVector2(arrowWidth, 0));
         }
 
         internal static (float LabelWidth, float ArrowOffset) CalculateTransferRowLayout(
-            float availableWidth, float rightInset, float arrowWidth, float spacing, float textWidth, float tooltipWidth, bool hasTooltip)
+            float availableWidth, float rightInset, float arrowWidth, float spacing, float textWidth, float tooltipWidth, bool hasTooltip, float inlineWidth = 0f)
         {
             float arrowOffset = SystemMath.Max(0f, availableWidth - rightInset - arrowWidth);
-            float labelBudget = SystemMath.Max(1f, arrowOffset - spacing - (hasTooltip ? tooltipWidth + spacing : 0f));
+            float labelBudget = SystemMath.Max(1f, arrowOffset - spacing - (hasTooltip ? tooltipWidth + spacing : 0f)
+                - (inlineWidth > 0f ? inlineWidth + spacing : 0f));
             return (hasTooltip ? SystemMath.Min(labelBudget, SystemMath.Max(1f, textWidth)) : labelBudget, arrowOffset);
         }
 

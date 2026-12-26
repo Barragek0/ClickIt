@@ -127,6 +127,28 @@ namespace ClickIt.Tests.Core.Settings.Normalization
 
         [TestMethod]
         [TestCategory("Settings")]
+        public void ExpeditionGoodValueFiltersDefaultOffAndPersistIndependently()
+        {
+            var settings = new ClickItSettings();
+            settings.ExpeditionRemnantsGoodValueOnly.Value.Should().BeFalse();
+            settings.ExpeditionOptionGoodValueOnly.Value.Should().BeFalse();
+            settings.ExpeditionRemnantsGoodValueOnly.Value = true;
+
+            var restored = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(settings))!;
+            new SettingsNormalizationService().Apply(restored);
+            restored.ExpeditionRemnantsGoodValueOnly.Value.Should().BeTrue();
+            restored.ExpeditionOptionGoodValueOnly.Value.Should().BeFalse();
+
+            restored.ExpeditionRemnantsGoodValueOnly.Value = false;
+            restored.ExpeditionOptionGoodValueOnly.Value = true;
+            restored = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(restored))!;
+            new SettingsNormalizationService().Apply(restored);
+            restored.ExpeditionRemnantsGoodValueOnly.Value.Should().BeFalse();
+            restored.ExpeditionOptionGoodValueOnly.Value.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [TestCategory("Settings")]
         public void ExplicitDisabledExpeditionAndOverlayChoicesSurviveTheNewDefaults()
         {
             var settings = new ClickItSettings();

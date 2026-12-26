@@ -160,9 +160,10 @@ public sealed partial class ClickAutomationPort
                 return;
             }
             RitualPriceOverlay.Frame? frame = RitualOverlay?.Current(_settings);
-            if (frame?.Prices.Market == null) { ReportRitualStatus("Pricing snapshot unavailable"); return; }
+            if (frame?.Prices.Market == null) { _ritualRerollOffers = null; ReportRitualStatus("Pricing snapshot unavailable"); return; }
             if (ReadRitualObservation(frame, out var offers, out string reason) is not { } observation)
             {
+                _ritualRerollOffers = null;
                 ReportRitualStatus(reason);
                 return;
             }
@@ -183,7 +184,8 @@ public sealed partial class ClickAutomationPort
                 {
                     settled = RitualSpendingPolicy.SettledRerollOffers(_ritualRerollSentAt, _ritualRerollOffersAt,
                         _ritualRerollOffers, frame.At, offers);
-                    if (frame.At > _ritualRerollOffersAt) { _ritualRerollOffers = offers; _ritualRerollOffersAt = frame.At; }
+                    if (_ritualRerollOffers == null || !_ritualRerollOffers.SequenceEqual(offers))
+                    { _ritualRerollOffers = offers; _ritualRerollOffersAt = frame.At; }
                 }
                 else _ritualRerollOffers = null;
                 // For a free reroll the host counter and Tribute can both remain unchanged.
@@ -753,6 +755,7 @@ public sealed partial class ClickAutomationPort
         reason = "Ritual window or offer sources incomplete";
         if (server.RitualState is not { Items: { Count: <= 512 } items } state || frame.Page is not int hostPage
             || hostPage != state.RerollsPerformed || !frame.Complete || !frame.Window.IsValid || !frame.Window.IsVisible
+            || frame.Window.Items is not { Count: <= 512 } visibleItems || !RitualPriceOverlay.MatchesStock(visibleItems, frame.Offers)
             || frame.Window.Address != frame.WindowAddress)
             return null;
 
@@ -787,7 +790,9 @@ public sealed partial class ClickAutomationPort
                 ? "Deferral: waiting for the pending fee after selection" : "Ritual Tribute or mode unreadable";
             reason = $"{detail} on page {page} | Label: '{text}'";
         }
-        if (observation == null || state.RerollsPerformed != hostPage || !ReferenceEquals(RitualOverlay?.Current(_settings)?.Offers, frame.Offers)) return null;
+        if (observation == null || state.RerollsPerformed != hostPage
+            || frame.Window.Items is not { Count: <= 512 } currentItems || !RitualPriceOverlay.MatchesStock(currentItems, frame.Offers)
+            || !ReferenceEquals(RitualOverlay?.Current(_settings)?.Offers, frame.Offers)) return null;
         return observation.Value with
         {
             Balance = trustSettledBalance && !observation.Value.Deferring ? serverBalance : observation.Value.Balance,

@@ -157,7 +157,25 @@ public class RitualSpendingPolicyTests
         RitualSpendingPolicy.SettledRerollOffers(100, 101, first, 101, same).Should().BeFalse();
         RitualSpendingPolicy.SettledRerollOffers(100, 101, first, 102, changed).Should().BeFalse();
         RitualSpendingPolicy.SettledRerollOffers(100, 101, null, 102, same).Should().BeFalse();
-        RitualSpendingPolicy.SettledRerollOffers(100, 101, first, 102, same).Should().BeTrue();
+        RitualSpendingPolicy.SettledRerollOffers(100, 101, first, 200, same).Should().BeFalse();
+        RitualSpendingPolicy.SettledRerollOffers(100, 101, first, 201, same).Should().BeTrue();
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void RerollWaitsForChangedStockAndProcessesPricedOffersAlongsideUnpricedItems()
+    {
+        RitualSpendingPolicy.JoinedOffer unpriced = new(new(21, null, 121, IgnoreMissingPrice: true),
+            new(21, 100, false, RitualServerDataItemState.Available));
+        RitualSpendingPolicy.JoinedOffer valuable = new(new(22, 1m, 122),
+            new(22, 300, false, RitualServerDataItemState.Available));
+        RitualSpendingPolicy.JoinedOffer[] partial = [unpriced];
+        RitualSpendingPolicy.JoinedOffer[] complete = [unpriced, valuable];
+        RitualSpendingPolicy.SettledRerollOffers(100, 101, partial, 201, complete).Should().BeFalse();
+        RitualSpendingPolicy.SettledRerollOffers(100, 201, complete, 250, complete).Should().BeFalse();
+        RitualSpendingPolicy.SettledRerollOffers(100, 201, complete, 301, complete).Should().BeTrue();
+        RitualSpendingPolicy.ChoosePurchase(complete, 0.05m, 1000).Id.Should().Be(22);
+        RitualSpendingPolicy.CanReroll(complete, 0.05m, 1000, true, 0).Should().BeFalse();
     }
 
     [DataTestMethod]

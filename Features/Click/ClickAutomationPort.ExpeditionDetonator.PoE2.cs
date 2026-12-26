@@ -65,7 +65,7 @@ public sealed partial class ClickAutomationPort
         {
             if (ExpeditionRoute.CaptureSite(_settings, _gameController) is { } site
                 && ExpeditionOverlay?.CaptureSite(_settings) is { } frame && StableExpeditionFrame(frame))
-                _expeditionScouting.Observe(site, frame);
+                _expeditionScouting.Observe(site, frame, ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(_settings));
         }
         catch { }
     }
@@ -83,8 +83,8 @@ public sealed partial class ClickAutomationPort
                 return DetonationDecision("Waiting for a settled remnant snapshot.");
             if (_expeditionPlacement != null || _expeditionPlacementBlocked == (site.Remnants.Area, site.Site.Address))
                 return DetonationDecision("Waiting for explosive placement confirmation or a fresh click-key hold.");
-            _expeditionScouting.Observe(site, frame);
-            if (site.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.IsCoveredValuable(site, remnant)))
+            _expeditionScouting.Observe(site, frame, ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(_settings));
+            if (site.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.ShouldSelectCovered(site, remnant, _settings)))
                 return DetonationDecision("Waiting for a covered valuable reward to be selected.");
 
             bool Published()
@@ -101,7 +101,7 @@ public sealed partial class ClickAutomationPort
                 DetonationDecision("Exiting explosive placement mode before returning to the detonator.");
                 return YieldExpeditionPlacement(site.Site, active, Published);
             }
-            if (!_expeditionScouting.Complete(site, frame))
+            if (!_expeditionScouting.Complete(site, frame, ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(_settings)))
             {
                 if (_expeditionScouting.NextUnchecked(site) is not { } point)
                     return DetonationDecision("No unchecked blast with evidence of a valuable reward at this site.");
@@ -124,8 +124,8 @@ public sealed partial class ClickAutomationPort
             bool StillTravel()
                 => Published() && ReadExpeditionPlacementMode(site.Site) == false
                     && overlay.CaptureSite(_settings) is { } current && StableExpeditionFrame(current)
-                    && _expeditionScouting.Complete(site, current)
-                    && !current.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.IsCoveredValuable(site, remnant));
+                    && _expeditionScouting.Complete(site, current, ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(_settings))
+                    && !current.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.ShouldSelectCovered(site, remnant, _settings));
             Entity? detonator = FindExpeditionDetonator(site.Site.Grid);
             if (detonator == null)
             {
@@ -144,10 +144,10 @@ public sealed partial class ClickAutomationPort
                     || live.Site.Grid != site.Site.Grid || !live.Site.Placed.SequenceEqual(site.Site.Placed)
                     || overlay.CaptureSite(_settings) is not { } current || !StableExpeditionFrame(current))
                     return false;
-                _expeditionScouting.Observe(live, current);
-                return _expeditionScouting.Complete(live, current)
+                _expeditionScouting.Observe(live, current, ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(_settings));
+                return _expeditionScouting.Complete(live, current, ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(_settings))
                     && ReadExpeditionPlacementMode(live.Site) == false
-                    && !live.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.IsCoveredValuable(live, remnant))
+                    && !live.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.ShouldSelectCovered(live, remnant, _settings))
                     && StableExpeditionFrame(current);
             }
             RectangleF window = GameWindowRectResolver.Resolve(_gameController);

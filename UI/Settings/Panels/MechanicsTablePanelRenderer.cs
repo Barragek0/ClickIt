@@ -926,7 +926,9 @@ namespace ClickIt.UI.Settings.Panels
             {
                 if (SettingsUiRenderHelpers.DrawTransferListRow(listId, entry.Id, entry.DisplayName, moveToClick,
                     moveToClick ? SettingsUiPalette.BlacklistTextColor : SettingsUiPalette.WhitelistTextColor, entry.Tooltip,
-                    moveToClick ? ImGui.GetStyle().IndentSpacing : 0f))
+                    moveToClick ? ImGui.GetStyle().IndentSpacing : 0f,
+                    HostGame.IsPoE2 && entry.Id == MechanicIds.ExpeditionRemnants ? _settings.ExpeditionRemnantsGoodValueOnly : null,
+                    "Only click or pathfind to remnants whose best reward exceeds Good Remnant Value. Unpriced rewards and missing exchange rates are skipped."))
                     entry.Node.Value = moveToClick;
                 if (!moveToClick && HostGame.IsPoE2 && entry.Id == MechanicIds.UltimatumInitialOverlay && entry.Node.Value)
                 {
@@ -961,7 +963,7 @@ namespace ClickIt.UI.Settings.Panels
             return null;
         }
 
-        private static void DrawDependentAction(string groupId, DependentAction? child, bool enabled, bool moveToClick)
+        private void DrawDependentAction(string groupId, DependentAction? child, bool enabled, bool moveToClick)
         {
             if (child == null || enabled == moveToClick)
                 return;
@@ -970,7 +972,9 @@ namespace ClickIt.UI.Settings.Panels
             if (SettingsUiRenderHelpers.DrawTransferListRow($"{groupId}_{(moveToClick ? DontClickMechanicsListId : ClickMechanicsListId)}",
                 child.Id, child.Label, moveToClick,
                 moveToClick ? SettingsUiPalette.BlacklistTextColor : SettingsUiPalette.WhitelistTextColor, child.Tooltip,
-                moveToClick ? ImGui.GetStyle().IndentSpacing : 0f))
+                moveToClick ? ImGui.GetStyle().IndentSpacing : 0f,
+                HostGame.IsPoE2 && child.Id == "expedition-most-valuable-remnant-option" ? _settings.ExpeditionOptionGoodValueOnly : null,
+                "Only choose a reward when its price exceeds Good Remnant Value. Unpriced rewards and missing exchange rates are skipped."))
                 child.Node.Value = moveToClick;
             ImGui.EndDisabled();
             if (!child.Available)

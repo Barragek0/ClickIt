@@ -336,7 +336,7 @@ public sealed partial class ClickAutomationPort
             || !_settings.ClickExpeditionDetonator.Value
                 && ExpeditionRoute?.CaptureCompletedSite(_settings, _gameController) is { } site
                 && site.Site.Grid == committed.Grid && (!_settings.ClickExpeditionRemnants.Value
-                    || !site.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.IsCoveredValuable(site, remnant))))
+                    || !site.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.ShouldSelectCovered(site, remnant, _settings))))
             _expeditionCommitted = null;
     }
 

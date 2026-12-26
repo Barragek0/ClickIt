@@ -209,7 +209,11 @@ namespace ClickIt
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickExpeditionRemnants { get; set; } = new ToggleNode(HostGame.IsPoE2);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ExpeditionRemnantsGoodValueOnly { get; set; } = new ToggleNode(false);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickExpeditionMostValuableRemnantOption { get; set; } = new ToggleNode(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ExpeditionOptionGoodValueOnly { get; set; } = new ToggleNode(false);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickExpeditionPathfindToRemnants { get; set; } = new ToggleNode(HostGame.IsPoE2);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]

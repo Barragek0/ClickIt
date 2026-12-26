@@ -32,6 +32,15 @@ namespace ClickIt.Tests.UI
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void TransferRows_ReserveRoomForInlineGoodValueControl()
+        {
+            var layout = SettingsUiRenderHelpers.CalculateTransferRowLayout(400f, 20f, 28f, 8f, 500f, 18f, true, 100f);
+            layout.ArrowOffset.Should().Be(352f);
+            layout.LabelWidth.Should().Be(210f);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void Bootstrap_WiresUltimatumPriorityRendererForCurrentHost()
         {
             var nodes = SettingsUiBootstrapper.CreateScreenNodes(new ClickItSettings());

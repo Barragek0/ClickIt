@@ -259,7 +259,7 @@ internal sealed class RitualPriceOverlay : IOverlay
         return new(context.GetSelectedSnapshot(preferences, PricingHost.PoE2), fallback.First, fallback.Second);
     }
 
-    private static bool MatchesStock(IReadOnlyList<NormalInventoryItem> items, Offer[] offers)
+    internal static bool MatchesStock(IReadOnlyList<NormalInventoryItem> items, Offer[] offers)
     {
         if (items.Count != offers.Length) return false;
         for (int i = 0; i < offers.Length; i++)

@@ -89,12 +89,13 @@ public sealed partial class ClickAutomationPort
             ExpeditionPriceOverlay.GroundFrame? ground = overlay.CaptureGround(_settings);
             bool routeMode = _settings.Pricing.ExpeditionPlanValuableRoute;
             bool autoChoose = _settings.ClickExpeditionMostValuableRemnantOption.Value;
+            bool goodOnly = _settings.ExpeditionRemnantsGoodValueOnly.Value;
             ExpeditionPriceOverlay.RouteSite? routeSite = routeMode ? ExpeditionRoute?.CaptureCompletedSite(_settings, _gameController) : null;
             if (routeSite != null && !CanUseExpeditionSite(routeSite.Site.Grid))
                 routeSite = null;
             if (routeSite != null && ReadExpeditionPlacementMode(routeSite.Site) != false)
             {
-                if (routeSite.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.IsCoveredValuable(routeSite, remnant)))
+                if (routeSite.Remnants.Remnants.Any(remnant => ExpeditionRemnantAutomationPolicy.ShouldSelectCovered(routeSite, remnant, _settings)))
                 {
                     _offscreenPathing?.StopKeyboardMovement();
                     ToggleExpeditionPlacement(() => ExpeditionEnabled() && ExpeditionRoute?.CaptureSite(_settings, _gameController) == routeSite,
@@ -114,7 +115,8 @@ public sealed partial class ClickAutomationPort
             {
                 var remnant = ground.Remnants[i];
                 if (_expeditionRetryAfter.TryGetValue((remnant.EntityAddress, remnant.EntityId), out long retryAt) && now < retryAt
-                    || !ExpeditionRemnantAutomationPolicy.CanOpenReward(remnant.HasSelection, autoChoose, remnant.Offer))
+                    || !ExpeditionRemnantAutomationPolicy.CanOpenReward(remnant.HasSelection, autoChoose, remnant.Offer)
+                    || !ExpeditionRemnantAutomationPolicy.MeetsGoodValue(remnant.Offer?.Price, goodOnly, ground.Preferences, ground.Market?.Rates))
                     continue;
                 try
                 {
@@ -147,6 +149,7 @@ public sealed partial class ClickAutomationPort
                     {
                         if (!ExpeditionEnabled() || _settings.Pricing.ExpeditionPlanValuableRoute != routeMode
                             || _settings.ClickExpeditionMostValuableRemnantOption.Value != autoChoose
+                            || _settings.ExpeditionRemnantsGoodValueOnly.Value != goodOnly
                             || _expeditionPlacement != null
                             || EntityEventHub.Instance.AreaRevision != ground.Area
                             || !GroundLabelEntityAddresses.IsVisibleLabelFresh(remnant.Label)
@@ -224,6 +227,7 @@ public sealed partial class ClickAutomationPort
         if (!_settings.ClickExpeditionPathfindToRemnants.Value || overlay.CaptureSite(_settings) is not { } frame)
             return false;
         bool autoChoose = _settings.ClickExpeditionMostValuableRemnantOption.Value;
+        bool goodOnly = _settings.ExpeditionRemnantsGoodValueOnly.Value;
         var player = _gameController.Player;
         if (player?.IsValid != true) return false;
         Vector2 playerGrid = player.GridPos;
@@ -236,6 +240,7 @@ public sealed partial class ClickAutomationPort
                 if (remnant.Loaded && labelled?.Contains((remnant.Address, remnant.EntityId)) == true
                     || _expeditionRetryAfter.TryGetValue((remnant.Address, remnant.EntityId), out long retryAt) && now < retryAt
                     || !ExpeditionRemnantAutomationPolicy.CanOpenReward(remnant.HasSelection, autoChoose, remnant.Offer)
+                    || !ExpeditionRemnantAutomationPolicy.MeetsGoodValue(remnant.Offer?.Price, goodOnly, frame.Preferences, frame.Market.Rates)
                     || !ShouldPreferExpeditionTarget(Vector2.Distance(playerGrid, remnant.Grid), context, candidates, walking: true))
                     continue;
                 bool covered = site != null && ExpeditionRemnantAutomationPolicy.IsCoveredValuable(site, remnant);
@@ -247,6 +252,7 @@ public sealed partial class ClickAutomationPort
                 {
                     if (!ExpeditionEnabled() || !_settings.ClickExpeditionPathfindToRemnants.Value
                         || _settings.ClickExpeditionMostValuableRemnantOption.Value != autoChoose || _expeditionPlacement != null
+                        || _settings.ExpeditionRemnantsGoodValueOnly.Value != goodOnly
                         || _gameController.IngameState.IngameUi.Expedition2Window.IsVisible
                         || overlay.CaptureSite(_settings) is not { } current || current.Area != frame.Area
                         || !ReferenceEquals(current.Market, frame.Market)
@@ -395,6 +401,8 @@ public sealed partial class ClickAutomationPort
     {
         return frame != null && frame.Area == pending.Area && frame.WindowAddress == pending.WindowAddress
             && frame.BestIndex >= 0 && frame.BestIndex < frame.Rows.Length && frame.Rows[frame.BestIndex].Price is > 0m
+            && ExpeditionRemnantAutomationPolicy.MeetsGoodValue(frame.Rows[frame.BestIndex].Price,
+                _settings.ExpeditionOptionGoodValueOnly.Value, frame.Preferences, frame.Market.Rates)
             && ReadMatchingExpeditionOptions(frame, _gameController.IngameState.IngameUi.Expedition2Window) is { } options
             && (pending.Entity == null || pending.Entity.IsValid && pending.Entity.Address == pending.Address && pending.Entity.Id == pending.EntityId
                 && ExpeditionRemnantOfferReader.MatchesOpenWindow(pending.Entity, options)
@@ -482,6 +490,18 @@ public sealed partial class ClickAutomationPort
 
 internal static class ExpeditionRemnantAutomationPolicy
 {
+    internal static bool OnlyAboveGoodValue(ClickItSettings settings)
+        => settings.ClickExpeditionRemnants.Value && (settings.ExpeditionRemnantsGoodValueOnly.Value
+            || settings.ClickExpeditionMostValuableRemnantOption.Value && settings.ExpeditionOptionGoodValueOnly.Value);
+
+    internal static bool MeetsGoodValue(decimal? price, bool enabled, PricingPreferences preferences, PriceRates? rates)
+        => !enabled || price is > 0m && rates is { } current
+            && PriceCurrencyMath.GoodValueThreshold(preferences.ExpeditionGoodValue, current) is decimal threshold && price > threshold;
+
+    internal static bool ShouldSelectCovered(ExpeditionPriceOverlay.RouteSite site, ExpeditionPriceOverlay.SiteRemnant remnant, ClickItSettings settings)
+        => IsCoveredValuable(site, remnant)
+            && MeetsGoodValue(remnant.Offer?.Price, OnlyAboveGoodValue(settings), site.Remnants.Preferences, site.Remnants.Market.Rates);
+
     internal sealed record SiteEvidence(bool Grand, IReadOnlyList<Vector2> Detonators, IReadOnlyList<Vector2> Markers)
     {
         // Match AutoExpedition's conservative bounds for a regular site and its nearby dig markers.
