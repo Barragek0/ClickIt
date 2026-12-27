@@ -11,8 +11,8 @@ namespace ClickIt.Tests.Features.Essence
                 "Screaming Essence of Greed", "Shrieking Essence of Greed", "Deafening Essence of Greed");
             ClickItSettings.PoE2EssenceAllNames.Take(4).Should().Equal(
                 "Lesser Essence of Abrasion", "Essence of Abrasion", "Greater Essence of Abrasion", "Perfect Essence of Abrasion");
-            ClickItSettings.PoE2EssenceTableNames.Take(3).Should().Equal(
-                "Essence of Abrasion", "Greater Essence of Abrasion", "Perfect Essence of Abrasion");
+            ClickItSettings.PoE2EssenceTableNames.Take(2).Should().Equal(
+                "Greater Essence of Abrasion", "Perfect Essence of Abrasion");
         }
 
         [TestMethod]
@@ -117,7 +117,7 @@ namespace ClickIt.Tests.Features.Essence
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
-            allConfigured.Should().HaveCount(HostGame.IsPoE2 ? 57 : 60);
+            allConfigured.Should().HaveCount(HostGame.IsPoE2 ? 38 : 60);
         }
 
         [TestMethod]

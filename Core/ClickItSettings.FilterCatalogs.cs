@@ -144,7 +144,7 @@ namespace ClickIt
         internal static readonly string[] PoE2EssenceTableNames =
             PoE2EssenceSuffixes.AsValueEnumerable().SelectMany(static suffix => new[]
             {
-                $"Essence of {suffix}", $"Greater Essence of {suffix}", $"Perfect Essence of {suffix}"
+                $"Greater Essence of {suffix}", $"Perfect Essence of {suffix}"
             }).ToArray();
 
         // Editable Forbidden Rites snapshot: favour inexpensive essences and protect valuable ones.

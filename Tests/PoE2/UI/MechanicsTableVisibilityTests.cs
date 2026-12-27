@@ -2784,11 +2784,12 @@ namespace ClickIt.Tests.UI
             settings.EssenceDontCorruptNames.Remove("Essence of Flames");
             settings.EssenceCorruptNames.Add("Screaming Essence of Misery");
 
-            EssenceService.IsSelectedForCorruption(settings, new ElementAdapterStub("Essence of Flames")).Should().BeTrue();
+            EssenceService.IsSelectedForCorruption(settings, new ElementAdapterStub("Essence of Flames")).Should().BeFalse();
             EssenceService.IsSelectedForCorruption(settings, new ElementAdapterStub("Greater Essence of Flames")).Should().BeFalse();
             EssenceService.IsSelectedForCorruption(settings, new ElementAdapterStub("Lesser Essence of Flames")).Should().BeFalse();
             EssenceService.IsSelectedForCorruption(settings, new ElementAdapterStub("Perfect Essence of Flames")).Should().BeFalse();
             settings.EssenceCorruptNames.Should().Contain("Screaming Essence of Misery");
+            settings.EssenceCorruptNames.Should().Contain("Essence of Flames");
             settings.GetCorruptEssenceNames().Should().NotContain("Screaming Essence of Misery");
             EssenceService.IsBlockedBySafeguard(settings, new ElementAdapterStub("Essence of the Abyss")).Should().BeTrue();
         }
@@ -2865,6 +2866,9 @@ namespace ClickIt.Tests.UI
         public void LesserEssences_RemainLootButAreNotCorruptionChoices()
         {
             ClickItSettings.PoE2EssenceTableNames.Should().NotContain(name => name.StartsWith("Lesser ", StringComparison.OrdinalIgnoreCase));
+            ClickItSettings.PoE2EssenceTableNames.Should().OnlyContain(name =>
+                name.StartsWith("Greater Essence of ", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("Perfect Essence of ", StringComparison.OrdinalIgnoreCase));
             var settings = new ClickItSettings();
             IReadOnlyList<string> click = settings.GetItemTypeWhitelistMetadataIdentifiers();
             MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier("Metadata/Items/Currency/CurrencyLesserEssenceLife", string.Empty, click).Should().BeTrue();
