@@ -178,7 +178,7 @@ namespace ClickIt
             new("armourer", "Armourer (armour)", ["all:StrongBoxes|Armory"], PoE2MetadataIdentifiers: ["all:StrongBoxes|Armourer|Strongbox"]),
             new("artisan", "Artisan (quality currency)", ["all:StrongBoxes|Artisan"], ItemCategoryCatalog.Game.PoE1),
             new("blacksmith", "Blacksmith (weapons)", ["all:StrongBoxes|Arsenal"], PoE2MetadataIdentifiers: ["all:StrongBoxes|Martial|Strongbox"]),
-            new("cartographer", "Cartographer (maps)", ["all:StrongBoxes|Cartographer"], PoE2DisplayName: "Cartographer (waystones and tablets)", PoE2MetadataIdentifiers: ["all:StrongBoxes|Cartographer|Strongbox"]),
+            new("cartographer", "Cartographer (maps)", ["all:StrongBoxes|Cartographer"], PoE2DisplayName: "Cartographer (waystones and tablets)", PoE2MetadataIdentifiers: ["all:StrongBoxes|Map|Strongbox"]),
             new("diviner", "Diviner (divination cards)", ["all:StrongBoxes|Divination"], ItemCategoryCatalog.Game.PoE1),
             new("gemcutter", "Gemcutter (gems)", ["all:StrongBoxes|Gemcutter"], ItemCategoryCatalog.Game.PoE1),
             new("jeweller", "Jeweller (jewellery)", ["all:StrongBoxes|Jeweller"], PoE2MetadataIdentifiers: ["all:StrongBoxes|Jeweller|Strongbox"]),

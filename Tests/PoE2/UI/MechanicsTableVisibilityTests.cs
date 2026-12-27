@@ -384,6 +384,19 @@ namespace ClickIt.Tests.UI
 
         [DataTestMethod]
         [TestCategory("Regression")]
+        [DataRow("StrongBoxes/MapStrongbox", true)]
+        [DataRow("Metadata/Chests/StrongBoxes/MapStrongbox", true)]
+        [DataRow("Metadata/Chests/StrongBoxes/MapStrongboxExpedition", false)]
+        public void CartographerStrongbox_UsesObservedPoE2Metadata(string path, bool expected)
+        {
+            var settings = new ClickItSettings { StrongboxClickIds = ["cartographer"] };
+            IReadOnlyList<string> click = settings.GetStrongboxClickMetadataIdentifiers();
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, click).Should().Be(expected);
+            StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, click, [], false).Should().Be(expected);
+        }
+
+        [DataTestMethod]
+        [TestCategory("Regression")]
         [DataRow("StrongBoxes/CasterStrongbox")]
         [DataRow("Metadata/Chests/StrongBoxes/CasterStrongboxHigh")]
         public void ArcaneStrongbox_UsesObservedPoE2Metadata(string path)
