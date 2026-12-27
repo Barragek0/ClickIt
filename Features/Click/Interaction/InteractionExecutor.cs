@@ -574,7 +574,8 @@ namespace ClickIt.Features.Click.Interaction
             if (!window.Contains(start.X, start.Y))
                 return TryDispatchCursorMove(position, gameController, allowWhenPaused, allowWhenDisabled);
 
-            var path = MouseMovementPath.Create(start, destination, window, Mouse.GetPointerSpeed(), Random.Shared.NextSingle() * 2f - 1f);
+            var path = MouseMovementPath.Create(start, destination, window, Mouse.GetPointerSpeed(), Random.Shared.NextSingle() * 2f - 1f,
+                _settings.HumaniseMouseSpeedPercent.Value);
             long started = Stopwatch.GetTimestamp();
             double elapsedMs = 0;
             while (elapsedMs < path.DurationMs)

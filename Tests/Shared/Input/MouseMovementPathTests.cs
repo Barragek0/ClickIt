@@ -40,5 +40,22 @@ namespace ClickIt.Tests.Shared.Input
             }
             MouseMovementPath.Create(start, start, window, pointerSpeed: 10, bend: 1f).DurationMs.Should().Be(0);
         }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void Movement_SpeedMultiplierPreservesDefaultAndHalvesDurationAtTwo()
+        {
+            var window = new RectangleF(0, 0, 4000, 2000);
+            var start = new Vector2(10, 10);
+
+            var normal = MouseMovementPath.Create(start, new Vector2(110, 10), window, 10, 0);
+            var fast = MouseMovementPath.Create(start, new Vector2(110, 10), window, 10, 0, 200);
+            normal.DurationMs.Should().Be(60);
+            fast.DurationMs.Should().Be(30);
+            MouseMovementPath.Create(start, new Vector2(110, 10), window, 10, 0, 150).DurationMs.Should().Be(40);
+            MouseMovementPath.Create(start, new Vector2(3990, 10), window, 10, 0, 200).DurationMs.Should().Be(110);
+            MouseMovementPath.Create(start, new Vector2(110, 10), window, 10, 0, 0).DurationMs.Should().Be(60);
+            MouseMovementPath.Create(start, new Vector2(110, 10), window, 10, 0, 300).DurationMs.Should().Be(30);
+        }
     }
 }

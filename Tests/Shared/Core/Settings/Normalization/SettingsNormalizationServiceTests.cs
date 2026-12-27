@@ -217,6 +217,22 @@ namespace ClickIt.Tests.Core.Settings.Normalization
             settings.ClickFrequencyTarget.Value.Should().Be(expected);
         }
 
+        [DataTestMethod]
+        [DataRow(0, 100)]
+        [DataRow(150, 150)]
+        [DataRow(250, 200)]
+        [TestCategory("Settings")]
+        public void HumanisedMovementSpeed_PersistsAndNormalizes(int saved, int expected)
+        {
+            var settings = new ClickItSettings { HumaniseMouseSpeedPercent = new(saved, 0, 300) };
+            var restored = JsonConvert.DeserializeObject<ClickItSettings>(JsonConvert.SerializeObject(settings))!;
+
+            new SettingsNormalizationService().Apply(restored);
+
+            restored.HumaniseMouseSpeedPercent.Value.Should().Be(expected);
+            JsonConvert.DeserializeObject<ClickItSettings>("{}")!.HumaniseMouseSpeedPercent.Value.Should().Be(100);
+        }
+
         [TestMethod]
         public void SanitizeLazyModeNearbyMonsterCount_ClampsToRange()
         {

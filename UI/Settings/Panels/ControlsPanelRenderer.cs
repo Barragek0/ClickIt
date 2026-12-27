@@ -33,6 +33,12 @@ namespace ClickIt.UI.Settings.Panels
                 SettingsUiRenderHelpers.DrawDistancePreviewButton(_settings, "ClickSearchRadius");
                 SettingsUiRenderHelpers.DrawToggleNodeControl("Humanise Mouse Movement##ControlsHumaniseMouseMovement", _settings.HumaniseMouseMovement,
                     "Moves the cursor to ClickIt's target along a shallow curve with smooth acceleration and deceleration. The pace follows your Windows pointer-speed setting. Manual Cursor Target Mode still leaves the cursor in place.");
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(200f);
+                float movementSpeed = _settings.HumaniseMouseSpeedPercent.Value / 100f;
+                if (ImGui.SliderFloat("##ControlsHumaniseMouseSpeed", ref movementSpeed, 1f, 2f, "%.2fx"))
+                    _settings.HumaniseMouseSpeedPercent.Value = (int)SystemMath.Round(movementSpeed * 100f);
+                SettingsUiRenderHelpers.DrawInlineTooltip("Controls the speed of humanised mouse movement. 2x moves twice as fast as 1x.");
                 bool randomiseClickTiming = _settings.RandomiseClickTiming.Value;
                 if (ImGui.Checkbox("Randomise Click Timing##ControlsRandomiseClickTiming", ref randomiseClickTiming))
                     _settings.RandomiseClickTiming.Value = randomiseClickTiming;

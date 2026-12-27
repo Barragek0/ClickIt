@@ -3,7 +3,7 @@ namespace ClickIt.Shared.Input
     internal readonly record struct MouseMovementPath(
         Vector2 Start, Vector2 FirstControl, Vector2 SecondControl, Vector2 Destination, int DurationMs)
     {
-        internal static MouseMovementPath Create(Vector2 start, Vector2 destination, RectangleF window, int pointerSpeed, float bend)
+        internal static MouseMovementPath Create(Vector2 start, Vector2 destination, RectangleF window, int pointerSpeed, float bend, int speedPercent = 100)
         {
             Vector2 travel = destination - start;
             float distance = travel.Length();
@@ -18,6 +18,7 @@ namespace ClickIt.Shared.Input
             Vector2 second = Vector2.Clamp(destination - travel / 3f + curve, minimum, maximum);
             float speedScale = MathF.Sqrt(SystemMath.Clamp(pointerSpeed, 1, 20) / 10f);
             int duration = (int)SystemMath.Clamp((15f + 45f * MathF.Log2(1f + distance / 100f)) / speedScale, 12f, 220f);
+            duration = duration * 100 / SystemMath.Clamp(speedPercent, 100, 200);
             return new(start, first, second, destination, duration);
         }
 
