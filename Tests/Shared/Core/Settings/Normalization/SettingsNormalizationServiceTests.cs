@@ -218,7 +218,9 @@ namespace ClickIt.Tests.Core.Settings.Normalization
         }
 
         [DataTestMethod]
-        [DataRow(0, 100)]
+        [DataRow(0, 50)]
+        [DataRow(50, 50)]
+        [DataRow(75, 75)]
         [DataRow(150, 150)]
         [DataRow(250, 200)]
         [TestCategory("Settings")]

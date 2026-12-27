@@ -38,7 +38,7 @@ namespace ClickIt
         public ToggleNode HumaniseMouseMovement { get; set; } = new ToggleNode(true);
 
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
-        public RangeNode<int> HumaniseMouseSpeedPercent { get; set; } = new(100, 100, 200);
+        public RangeNode<int> HumaniseMouseSpeedPercent { get; set; } = new(100, 50, 200);
 
         [IgnoreMenu]
         public ToggleNode RandomiseClickTiming { get; set; } = new ToggleNode(true);

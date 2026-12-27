@@ -54,8 +54,24 @@ namespace ClickIt.Tests.Shared.Input
             fast.DurationMs.Should().Be(30);
             MouseMovementPath.Create(start, new Vector2(110, 10), window, 10, 0, 150).DurationMs.Should().Be(40);
             MouseMovementPath.Create(start, new Vector2(3990, 10), window, 10, 0, 200).DurationMs.Should().Be(110);
-            MouseMovementPath.Create(start, new Vector2(110, 10), window, 10, 0, 0).DurationMs.Should().Be(60);
+            MouseMovementPath.Create(start, new Vector2(110, 10), window, 10, 0, 50).DurationMs.Should().Be(120);
+            MouseMovementPath.Create(start, new Vector2(110, 10), window, 10, 0, 0).DurationMs.Should().Be(120);
             MouseMovementPath.Create(start, new Vector2(110, 10), window, 10, 0, 300).DurationMs.Should().Be(30);
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void Movement_TwoTimesSpeedNeverRoundsBelowHalfTheDefaultDuration()
+        {
+            var window = new RectangleF(0, 0, 4000, 2000);
+            var start = new Vector2(10, 10);
+            for (int distance = 4; distance < 1500; distance++)
+            {
+                var target = start + new Vector2(distance, 0);
+                int normal = MouseMovementPath.Create(start, target, window, 10, 0).DurationMs;
+                int fast = MouseMovementPath.Create(start, target, window, 10, 0, 200).DurationMs;
+                (fast * 2).Should().BeGreaterThanOrEqualTo(normal);
+            }
         }
     }
 }

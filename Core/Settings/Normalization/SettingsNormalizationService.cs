@@ -12,7 +12,7 @@ namespace ClickIt.Core.Settings.Normalization
             ArgumentNullException.ThrowIfNull(settings);
             settings.Pricing = (settings.Pricing ?? new()).Normalize();
             settings.ClickFrequencyTarget.Value = SystemMath.Max(80, settings.ClickFrequencyTarget.Value);
-            settings.HumaniseMouseSpeedPercent.Value = SystemMath.Clamp(settings.HumaniseMouseSpeedPercent.Value, 100, 200);
+            settings.HumaniseMouseSpeedPercent.Value = SystemMath.Clamp(settings.HumaniseMouseSpeedPercent.Value, 50, 200);
             settings.RandomClickDelayMs.Value = SystemMath.Clamp(settings.RandomClickDelayMs.Value,
                 ClickItSettings.RandomClickDelayMinMs, ClickItSettings.RandomClickDelayMaxMs);
             EnsureLazyModeNearbyMonsterFiltersInitialized(settings);

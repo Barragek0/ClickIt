@@ -36,7 +36,7 @@ namespace ClickIt.UI.Settings.Panels
                 ImGui.SameLine();
                 ImGui.SetNextItemWidth(200f);
                 float movementSpeed = _settings.HumaniseMouseSpeedPercent.Value / 100f;
-                if (ImGui.SliderFloat("##ControlsHumaniseMouseSpeed", ref movementSpeed, 1f, 2f, "%.2fx"))
+                if (ImGui.SliderFloat("##ControlsHumaniseMouseSpeed", ref movementSpeed, 0.5f, 2f, "%.2fx"))
                     _settings.HumaniseMouseSpeedPercent.Value = (int)SystemMath.Round(movementSpeed * 100f);
                 SettingsUiRenderHelpers.DrawInlineTooltip("Controls the speed of humanised mouse movement. 2x moves twice as fast as 1x.");
                 bool randomiseClickTiming = _settings.RandomiseClickTiming.Value;
