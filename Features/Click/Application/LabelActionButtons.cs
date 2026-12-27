@@ -40,25 +40,6 @@ internal static class LabelActionButtons
         return null;
     }
 
-    /// <summary>
-    /// The button whose icon, its first child, has this texture. Unlike a tooltip, the icon is readable without hovering.
-    /// The button may be flagged invisible while it is drawn, so the caller must confirm it by hovering.
-    /// </summary>
-    internal static object? FindButtonByIcon(object? labelRoot, int rowIndex, string texture)
-    {
-        int count = CountButtons(labelRoot, rowIndex);
-        for (int i = 0; i < count; i++)
-        {
-            if (ReadButtonElement(labelRoot, rowIndex, i) is { } button
-                && DynamicAccess.TryGetChildAtIndex(button, 0, out object? icon)
-                && DynamicAccess.TryReadString(icon, static element => element.TextureName, out string name)
-                && name.EndsWith(texture, StringComparison.OrdinalIgnoreCase))
-                return button;
-        }
-
-        return null;
-    }
-
     internal static object? ReadButton(object? labelRoot, int rowIndex, int buttonIndex, string tooltipName)
         => ReadVisibleButton(labelRoot, rowIndex, buttonIndex) is { } button && Matches(button, tooltipName) ? button : null;
 

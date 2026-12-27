@@ -132,6 +132,8 @@ namespace ClickIt.Features.Click
                 CanDispatchManualInput,
                 controller => controller != null && inputHandler.CanClickForRitualWindow(controller, restricted: false, EntityHelpers.IsRitualActive(controller)));
             _mechanicPriorityContextProvider = new MechanicPriorityContextProvider(settings, new MechanicPrioritySnapshotService());
+            EssenceHelper = new EssenceHelperBridge(settings, () => _gameController.PluginBridge,
+                () => EssenceHelperBridge.IsPluginEnabled(dependencies.PluginManager), GetActiveClickDelayMs, ClickAutomationSupport.CraftingLog);
             _autoAuguryFatesClickService = HostGame.IsPoE2 ? null : new AutoAuguryFatesClickService(settings, dependencies.PluginManager,
                 _gameController, ClickAutomationSupport.IsClickableInEitherSpace,
                 (position, validateSettledHover, controlClick, allowWhenPaused) =>
@@ -323,6 +325,14 @@ namespace ClickIt.Features.Click
 
             return UltimatumAutomation?.TryProbeHoverDuringClick(allowWhenPaused, CanProbe) == true;
         }
+
+        internal EssenceHelperBridge EssenceHelper { get; }
+
+        internal void UpdateEssenceHelperBridge() => EssenceHelper?.Update();
+
+        private int GetActiveClickDelayMs()
+            => _settings.LazyMode.Value && !PluginClickRuntimeStateEvaluator.ResolveLazyModeDisableActive(_settings, _inputHandler)
+                ? _settings.LazyModeClickLimiting.Value : _settings.ClickFrequencyTarget.Value;
 
         internal bool IsAutoAuguryPluginAvailable()
             => _autoAuguryFatesClickService?.IsPluginAvailable == true;

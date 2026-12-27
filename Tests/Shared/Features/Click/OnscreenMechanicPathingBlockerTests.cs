@@ -3,6 +3,23 @@ namespace ClickIt.Tests.Features.Click
     [TestClass]
     public class OnscreenMechanicPathingBlockerTests
     {
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        [TestCategory("Regression")]
+        public void WalkingPauses_OnlyWhileAnEssenceIsWaiting(bool waiting)
+        {
+            var settings = new ClickItSettings { PrioritizeOnscreenClickableMechanicsOverPathfinding = new ToggleNode(false) };
+            var blocker = new OnscreenMechanicPathingBlocker(new OnscreenMechanicPathingBlockerDependencies(
+                settings,
+                ClickTestServiceFactory.CreateAltarAutomationService(settings),
+                new StubVisibleMechanicSelectionSource(hasClickableShrine: false, hasLostShipment: false, hasSettlers: false),
+                ClickTestDebugPublisherFactory.Create(() => false, static _ => { }),
+                IsEssenceWaiting: () => waiting));
+
+            blocker.ShouldAvoidOffscreenPathfindingBecauseOnscreenMechanicIsClickable().Should().Be(waiting);
+        }
+
         [TestMethod]
         public void ShouldAvoidOffscreenPathfindingBecauseOnscreenMechanicIsClickable_PublishesStage_WhenVisibleMechanicBlocks()
         {

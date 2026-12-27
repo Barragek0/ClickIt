@@ -121,7 +121,7 @@ namespace ClickIt.Features.Click
             GetAreaRevision: static () => EntityEventHub.Instance.AreaRevision,
             RecordSimulacrumChoice: (label, entity, area) => ChestLootSettlement.RecordSimulacrumChoice(label, entity, area),
             IsCompletedSimulacrumChoice: label => ChestLootSettlement.IsCompletedSimulacrumChoice(label),
-            EssenceHelper: new EssenceHelperBridge(_settings, () => _gameController.PluginBridge)));
+            EssenceHelper: EssenceHelper));
 
         private ChestLootSettlementTracker ChestLootSettlement => field ??= new(new ChestLootSettlementTrackerDependencies(
             _settings,
@@ -168,7 +168,8 @@ namespace ClickIt.Features.Click
             _settings,
             AltarAutomation,
             VisibleMechanics,
-            ClickDebugPublisher));
+            ClickDebugPublisher,
+            IsEssenceWaiting: () => EssenceHelper.IsWaiting));
 
         private OffscreenTraversalTargetResolver OffscreenTraversalTargets => field ??= new(new OffscreenTraversalTargetResolverDependencies(
             _settings,

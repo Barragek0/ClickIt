@@ -680,6 +680,16 @@ namespace ClickIt
 
         [IgnoreMenu]
         public ToggleNode UseEssenceHelperBridge { get; set; } = new ToggleNode(false);
+        // These replace ClickIt's own essence settings, which keep their values, while the EssenceHelper bridge is on.
+        [IgnoreMenu]
+        public ToggleNode EssenceHelperExalt { get; set; } = new ToggleNode(true);
+        [IgnoreMenu]
+        public ToggleNode EssenceHelperCorrupt { get; set; } = new ToggleNode(true);
+        [IgnoreMenu]
+        public ToggleNode EssenceHelperRelease { get; set; } = new ToggleNode(true);
+        // Who draws the prices: 0 = EssenceHelper, 1 = ClickIt.
+        [IgnoreMenu]
+        public RangeNode<int> EssenceHelperOverlay { get; set; } = new RangeNode<int>(0, 0, 1);
         [Menu("Corrupt All Essences", "Overrides the essence table and attempts to corrupt every eligible essence encounter.", 1, 118)]
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode CorruptAllEssences { get; set; } = new ToggleNode(false);

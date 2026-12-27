@@ -4,7 +4,8 @@ namespace ClickIt.Features.Click.Selection
         ClickItSettings Settings,
         AltarAutomationService? AltarAutomation,
         IVisibleMechanicQueryPort VisibleMechanics,
-        ClickDebugPublicationService ClickDebugPublisher);
+        ClickDebugPublicationService ClickDebugPublisher,
+        Func<bool>? IsEssenceWaiting = null);
 
     internal sealed class OnscreenMechanicPathingBlocker(OnscreenMechanicPathingBlockerDependencies dependencies)
     {
@@ -12,6 +13,13 @@ namespace ClickIt.Features.Click.Selection
 
         internal bool ShouldAvoidOffscreenPathfindingBecauseOnscreenMechanicIsClickable()
         {
+            // An orb was just used on it, or its next step is being calculated. Walking away would leave it half done.
+            if (_dependencies.IsEssenceWaiting?.Invoke() == true)
+            {
+                _dependencies.ClickDebugPublisher.PublishClickFlowDebugStage("OffscreenPathingBlocked", "EssenceHelper says to wait at an essence");
+                return true;
+            }
+
             bool prioritizeOnscreen = _dependencies.Settings.PrioritizeOnscreenClickableMechanicsOverPathfinding?.Value == true;
             bool shouldEvaluateOnscreenMechanicChecks = OffscreenPathingMath.ShouldEvaluateOnscreenMechanicChecks(
                 prioritizeOnscreen,

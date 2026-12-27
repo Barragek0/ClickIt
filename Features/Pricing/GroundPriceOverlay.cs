@@ -22,9 +22,9 @@ internal sealed class GroundPriceOverlay : IOverlay
     public bool IsEnabled(ClickItSettings settings)
         => settings.Pricing.Pickup.ShowPriceOverlay || ShowsEssences(settings);
 
-    // EssenceHelper draws its own essence prices.
     private static bool ShowsEssences(ClickItSettings settings)
-        => settings.Pricing.Essence.ShowPriceOverlay && !EssenceHelperBridge.IsEnabled(settings);
+        => EssenceHelperBridge.IsEnabled(settings) ? EssenceHelperBridge.ShowsClickItPrices(settings)
+            : settings.Pricing.Essence.ShowPriceOverlay;
 
     public void Refresh(OverlayRefreshContext ctx)
     {
