@@ -387,12 +387,12 @@ namespace ClickIt.Tests.UI
         [DataRow("StrongBoxes/MapStrongbox", true)]
         [DataRow("Metadata/Chests/StrongBoxes/MapStrongbox", true)]
         [DataRow("Metadata/Chests/StrongBoxes/MapStrongboxExpedition", false)]
-        public void CartographerStrongbox_UsesObservedPoE2Metadata(string path, bool expected)
+        public void CartographerStrongbox_MatchesMapMetadataButExcludesExpeditionFromOverlay(string path, bool clickable)
         {
             var settings = new ClickItSettings { StrongboxClickIds = ["cartographer"] };
             IReadOnlyList<string> click = settings.GetStrongboxClickMetadataIdentifiers();
-            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, click).Should().Be(expected);
-            StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, click, [], false).Should().Be(expected);
+            MetadataIdentifierRuleSet.ContainsAnyMetadataIdentifier(path, string.Empty, click).Should().BeTrue();
+            StrongboxOverlay.IsStrongboxClickableBySettings(path, string.Empty, click, [], false).Should().Be(clickable);
         }
 
         [DataTestMethod]
