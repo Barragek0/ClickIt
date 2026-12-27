@@ -173,6 +173,17 @@ public class ExpeditionRemnantAutomationTests
 
     [TestMethod]
     [TestCategory("Boundary")]
+    public void PlacementRequiresAReadableHighlightedRemnant()
+    {
+        ExpeditionPlacementPolicy.RemnantHighlighted(null).Should().BeFalse();
+        ExpeditionPlacementPolicy.RemnantHighlighted([new PoEMemoryComponents.StateMachineState("glow_epk", 0)]).Should().BeFalse();
+        ExpeditionPlacementPolicy.RemnantHighlighted([new PoEMemoryComponents.StateMachineState("in_range", 1)]).Should().BeFalse();
+        ExpeditionPlacementPolicy.RemnantHighlighted([new PoEMemoryComponents.StateMachineState("glow_epk", 1)]).Should().BeTrue();
+        ExpeditionPlacementPolicy.RemnantHighlighted([new PoEMemoryComponents.StateMachineState("in_placing_range", 1)]).Should().BeTrue();
+    }
+
+    [TestMethod]
+    [TestCategory("Boundary")]
     public void ExplosiveLandingCanShiftWhenTheGameAllowsItAndEveryPlannedRewardRemainsCovered()
     {
         var target = new NumericsVector2(100, 200);

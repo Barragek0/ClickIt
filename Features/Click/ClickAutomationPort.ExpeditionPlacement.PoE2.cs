@@ -206,9 +206,11 @@ public sealed partial class ClickAutomationPort
             || !CanAimAt(screen = ProjectAim(aimCell)));
         RectangleF gameWindow = GameWindowRectResolver.Resolve(_gameController);
         string failure = "The placement cursor, UI or route changed before dispatch.";
+        bool waitingForHighlight = false;
         Vector2 accepted = default;
         bool CheckLanding()
         {
+            waitingForHighlight = false;
             if (ReadExpeditionPlacementMode(next.Site.Site) != true || FindExpeditionIndicator() is not { } indicator)
             {
                 failure = "Waiting for the game's placement indicator.";
@@ -226,8 +228,11 @@ public sealed partial class ClickAutomationPort
             else if (!IndicatorAllowsLanding(indicator))
                 failure = $"The game reports a blocked or unreadable indicator at {landing}."
                     + (next.Site.PlacementVolumes.IsDefault ? " The site's no-placement volumes could not be read." : "");
-            else if (!ExpectedExpeditionRemnantsLit(expected, out Vector2 missed))
-                failure = $"Landing {cell} does not highlight the expected remnant at {missed}.";
+            else if (!ExpectedExpeditionRemnantsLit(expected, out string reason))
+            {
+                waitingForHighlight = true;
+                failure = $"Landing {cell}: {reason}";
+            }
             else
             {
                 accepted = cell;
@@ -250,8 +255,22 @@ public sealed partial class ClickAutomationPort
                 + $"parent 0x{hovered.Parent?.Address ?? 0:X}, label hover 0x{state.UIHoverElement?.Address ?? 0:X}.";
             return false;
         }
+        bool WaitForLanding()
+        {
+            long deadline = Environment.TickCount64 + 150;
+            do
+            {
+                if (!Current() || !WorldHover())
+                    return false;
+                if (CheckLanding())
+                    return true;
+                if (!waitingForHighlight || Environment.TickCount64 >= deadline)
+                    return false;
+                ClickPipelineTiming.Sleep(10);
+            } while (true);
+        }
         if (LockedInteractionDispatcher.PerformClick(screen + new Vector2(gameWindow.X, gameWindow.Y), null, _gameController,
-            validateSettledHover: _ => WorldHover(), canDispatchClick: () => Current() && ReadExpeditionPlacementMode(next.Site.Site) == true,
+            validateSettledHover: _ => WaitForLanding(), canDispatchClick: () => Current() && ReadExpeditionPlacementMode(next.Site.Site) == true,
             finalDispatchCheck: () => CheckLanding() && WorldHover()))
         {
             _expeditionPlacement = new(area, next.Site.Site.Address, next.Site.Site.Grid, next.Site.Site.Placed, accepted);
@@ -445,22 +464,28 @@ public sealed partial class ClickAutomationPort
         catch { return null; }
     }
 
-    private static bool ExpectedExpeditionRemnantsLit(ExpeditionPriceOverlay.SiteRemnant[] expected, out Vector2 missed)
+    private static bool ExpectedExpeditionRemnantsLit(ExpeditionPriceOverlay.SiteRemnant[] expected, out string reason)
     {
-        missed = default;
+        reason = string.Empty;
         foreach (var remnant in expected)
         {
-            missed = remnant.Grid;
             try
             {
                 if (!remnant.Loaded || !remnant.Entity.IsValid || remnant.Entity.Address != remnant.Address || remnant.Entity.Id != remnant.EntityId
                     || remnant.Entity.GridPos != remnant.Grid)
+                {
+                    reason = $"Remnant {remnant.EntityId} at {remnant.Grid} is unloaded or changed identity or position.";
                     return false;
+                }
                 var states = remnant.Entity.GetComponent<StateMachine>()?.States;
-                if (states == null || !states.Any(state => state != null && (state.Name == "in_placing_range" || state.Name == "glow_epk") && state.Value == 1))
+                if (!ExpeditionPlacementPolicy.RemnantHighlighted(states))
+                {
+                    reason = $"Remnant {remnant.EntityId} at {remnant.Grid} has no confirmed highlight (states: "
+                        + (states == null ? "unreadable" : string.Join(", ", states.Where(state => state != null).Select(state => $"{state.Name}={state.Value}"))) + ").";
                     return false;
+                }
             }
-            catch { return false; }
+            catch { reason = $"Remnant {remnant.EntityId} at {remnant.Grid} could not be read."; return false; }
         }
         return true;
     }
@@ -496,6 +521,9 @@ public sealed partial class ClickAutomationPort
 internal static class ExpeditionPlacementPolicy
 {
     internal const int CoverageProbeCount = 17;
+    internal static bool RemnantHighlighted(IList<StateMachineState>? states)
+        => states != null && states.AsValueEnumerable().Any(state => state != null
+            && (state.Name == "in_placing_range" || state.Name == "glow_epk") && state.Value == 1);
     internal enum Step { Toggle, ApproachChain, WalkToPlacement, Aim }
 
     internal static Step NextStep(bool placementActive, bool canAim, bool withinRange)
