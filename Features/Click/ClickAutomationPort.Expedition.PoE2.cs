@@ -5,7 +5,7 @@ public sealed partial class ClickAutomationPort
     internal ExpeditionPriceOverlay? ExpeditionOverlay { get; set; }
     internal ExpeditionRouteOverlay? ExpeditionRoute { get; set; }
 
-    private sealed class ExpeditionPending(int area, long started, Entity? entity = null, string recipeId = "", decimal price = 0m, bool standalone = false)
+    private sealed class ExpeditionPending(int area, long started, Entity? entity = null, string recipeId = "", decimal price = 0m)
     {
         internal Entity? Entity { get; } = entity;
         internal long Address { get; } = entity?.Address ?? 0;
@@ -13,7 +13,6 @@ public sealed partial class ClickAutomationPort
         internal int Area { get; } = area;
         internal string RecipeId { get; } = recipeId;
         internal decimal Price { get; } = price;
-        internal bool Standalone { get; } = standalone;
         internal long Started { get; } = started;
         internal long WindowAddress;
         internal long LastScrollAt;
@@ -197,7 +196,7 @@ public sealed partial class ClickAutomationPort
                         validateSettledHover: hovered => IsInsideElement(hovered, button), canDispatchClick: Check,
                         finalDispatchCheck: () => IsInsideElement(_gameController.IngameState.UIHoverElement, button)))
                     {
-                        _expeditionPending = new(ground.Area, now, remnant.Entity, offer?.RecipeId ?? string.Empty, offer?.Price ?? 0m, candidate.Standalone);
+                        _expeditionPending = new(ground.Area, now, remnant.Entity, offer?.RecipeId ?? string.Empty, offer?.Price ?? 0m);
                         if (routeSite != null && !candidate.Standalone)
                             _expeditionCommitted = (ground.Area, routeSite.Site.Grid);
                         return true;
@@ -281,7 +280,7 @@ public sealed partial class ClickAutomationPort
 
     private bool TryChooseExpeditionOption(ExpeditionPriceOverlay overlay, ExpeditionPending pending, long now)
     {
-        if (!CanChooseExpeditionOption(pending))
+        if (!CanChooseExpeditionOption())
             return true;
         ExpeditionPriceOverlay.Frame? frame = overlay.CaptureWindow(_settings);
         if (!MatchesExpeditionWindow(frame, pending))
@@ -293,7 +292,7 @@ public sealed partial class ClickAutomationPort
         RectangleF windowRect = GameWindowRectResolver.Resolve(_gameController);
         Vector2 offset = new(windowRect.X, windowRect.Y);
         ExpeditionPriceOverlay.Frame? ReadCurrentChoice()
-            => CanChooseExpeditionOption(pending) && overlay.CaptureWindow(_settings) is { } fresh
+            => CanChooseExpeditionOption() && overlay.CaptureWindow(_settings) is { } fresh
                 && ExpeditionRemnantAutomationPolicy.SameWindow(frame, fresh) && MatchesExpeditionWindow(fresh, pending) ? fresh : null;
         int scrollDelta = ExpeditionRemnantAutomationPolicy.ScrollDelta(rect, view);
         if (scrollDelta != 0)
@@ -345,13 +344,8 @@ public sealed partial class ClickAutomationPort
         return true;
     }
 
-    private bool CanChooseExpeditionOption(ExpeditionPending pending)
-        => ExpeditionEnabled() && _settings.ClickExpeditionMostValuableRemnantOption.Value
-            && (pending.Entity == null || !_settings.Pricing.ExpeditionPlanValuableRoute
-            || pending.Standalone && ReadExpeditionSiteEvidence()?.IsStandalone(pending.Entity.GridPos) == true
-            || ExpeditionRoute?.CaptureSite(_settings, _gameController) is { } site
-                && IsInPlacedBlast(site, pending.Entity)
-                && ExpeditionRemnantAutomationPolicy.IsCoveredValuable(site, pending.Address, pending.EntityId, pending.RecipeId, pending.Price));
+    private bool CanChooseExpeditionOption()
+        => ExpeditionEnabled() && _settings.ClickExpeditionMostValuableRemnantOption.Value;
 
     private ExpeditionRemnantAutomationPolicy.SiteEvidence? ReadExpeditionSiteEvidence()
     {
@@ -401,8 +395,6 @@ public sealed partial class ClickAutomationPort
     {
         return frame != null && frame.Area == pending.Area && frame.WindowAddress == pending.WindowAddress
             && frame.BestIndex >= 0 && frame.BestIndex < frame.Rows.Length && frame.Rows[frame.BestIndex].Price is > 0m
-            && ExpeditionRemnantAutomationPolicy.MeetsGoodValue(frame.Rows[frame.BestIndex].Price,
-                _settings.ExpeditionOptionGoodValueOnly.Value, frame.Preferences, frame.Market.Rates)
             && ReadMatchingExpeditionOptions(frame, _gameController.IngameState.IngameUi.Expedition2Window) is { } options
             && (pending.Entity == null || pending.Entity.IsValid && pending.Entity.Address == pending.Address && pending.Entity.Id == pending.EntityId
                 && ExpeditionRemnantOfferReader.MatchesOpenWindow(pending.Entity, options)
@@ -491,8 +483,7 @@ public sealed partial class ClickAutomationPort
 internal static class ExpeditionRemnantAutomationPolicy
 {
     internal static bool OnlyAboveGoodValue(ClickItSettings settings)
-        => settings.ClickExpeditionRemnants.Value && (settings.ExpeditionRemnantsGoodValueOnly.Value
-            || settings.ClickExpeditionMostValuableRemnantOption.Value && settings.ExpeditionOptionGoodValueOnly.Value);
+        => settings.ClickExpeditionRemnants.Value && settings.ExpeditionRemnantsGoodValueOnly.Value;
 
     internal static bool MeetsGoodValue(decimal? price, bool enabled, PricingPreferences preferences, PriceRates? rates)
         => !enabled || price is > 0m && rates is { } current

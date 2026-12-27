@@ -101,15 +101,11 @@ public class ExpeditionRemnantAutomationTests
 
     [TestMethod]
     [TestCategory("Settings")]
-    public void OnlyAboveGoodValueUsesEnabledParentActions()
+    public void RemnantThresholdIgnoresTheOldOptionSetting()
     {
         var settings = new ClickItSettings();
         settings.ClickExpeditionRemnants.Value = true;
-        settings.ClickExpeditionMostValuableRemnantOption.Value = true;
-        ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(settings).Should().BeFalse();
         settings.ExpeditionOptionGoodValueOnly.Value = true;
-        ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(settings).Should().BeTrue();
-        settings.ClickExpeditionMostValuableRemnantOption.Value = false;
         ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(settings).Should().BeFalse();
         settings.ExpeditionRemnantsGoodValueOnly.Value = true;
         ExpeditionRemnantAutomationPolicy.OnlyAboveGoodValue(settings).Should().BeTrue();

@@ -972,9 +972,7 @@ namespace ClickIt.UI.Settings.Panels
             if (SettingsUiRenderHelpers.DrawTransferListRow($"{groupId}_{(moveToClick ? DontClickMechanicsListId : ClickMechanicsListId)}",
                 child.Id, child.Label, moveToClick,
                 moveToClick ? SettingsUiPalette.BlacklistTextColor : SettingsUiPalette.WhitelistTextColor, child.Tooltip,
-                moveToClick ? ImGui.GetStyle().IndentSpacing : 0f,
-                HostGame.IsPoE2 && child.Id == "expedition-most-valuable-remnant-option" ? _settings.ExpeditionOptionGoodValueOnly : null,
-                "Only choose a reward when its price exceeds Good Remnant Value. Unpriced rewards and missing exchange rates are skipped."))
+                moveToClick ? ImGui.GetStyle().IndentSpacing : 0f))
                 child.Node.Value = moveToClick;
             ImGui.EndDisabled();
             if (!child.Available)

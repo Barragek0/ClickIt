@@ -20,6 +20,7 @@ public class ExpeditionBlastScoutingTests
         var settings = new ClickItSettings();
         var scouting = new ExpeditionBlastScouting();
 
+        settings.ExpeditionOptionGoodValueOnly.Value = true;
         ExpeditionRemnantAutomationPolicy.ShouldSelectCovered(site, remnant, settings).Should().BeTrue();
         settings.ExpeditionRemnantsGoodValueOnly.Value = true;
         ExpeditionRemnantAutomationPolicy.ShouldSelectCovered(site, remnant, settings).Should().BeFalse();

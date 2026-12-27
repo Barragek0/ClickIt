@@ -212,7 +212,8 @@ namespace ClickIt
         public ToggleNode ExpeditionRemnantsGoodValueOnly { get; set; } = new ToggleNode(false);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickExpeditionMostValuableRemnantOption { get; set; } = new ToggleNode(true);
-        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        // Retain the old saved value for compatibility; it no longer affects reward selection.
+        [IgnoreMenu]
         public ToggleNode ExpeditionOptionGoodValueOnly { get; set; } = new ToggleNode(false);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickExpeditionPathfindToRemnants { get; set; } = new ToggleNode(HostGame.IsPoE2);
