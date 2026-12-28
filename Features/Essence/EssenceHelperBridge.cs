@@ -6,7 +6,8 @@ namespace ClickIt.Features.Essence;
 /// While it is off, ClickIt's own essence settings apply and nothing here has any effect.
 /// </summary>
 internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginBridge?> getPluginBridge,
-    Func<bool?>? isPluginEnabled = null, Func<int>? getClickDelayMs = null, Action<Func<string>>? log = null, Func<long>? clock = null)
+    Func<bool?>? isPluginEnabled = null, Func<int>? getClickDelayMs = null, Action<Func<string>>? log = null, Func<long>? clock = null,
+    Func<int>? getAreaRevision = null)
 {
     /// <summary>Unknown is an answer this version of ClickIt does not know. It is left alone like Leave, but reported as such.</summary>
     internal enum Step { Unavailable, NotSeen, Wait, Leave, Unknown, Open, Exalt, Corrupt }
@@ -39,6 +40,7 @@ internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginB
     internal const int PassOverMs = 3_000;
     private const int HoldGapMs = 1_000;
     private const int WarningHoldMs = 3_000;
+    private const string UnconfirmedOrbReason = "Orb click could not be confirmed. Check this monolith manually.";
 
     /// <summary>Longer than the slowest click interval, so that a waiting essence is asked about again before this runs out.</summary>
     private const int WaitingHoldMs = 1_500;
@@ -50,6 +52,9 @@ internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginB
     private long _heldAt;
     private long _passedOverId;
     private long _passedOverUntil;
+    private readonly HashSet<long> _unconfirmedOrbs = [];
+    private int _unconfirmedArea;
+    private int _orbRevision;
     private long _waitingId;
     private long _waitingUntil;
     private string? _warning;
@@ -58,6 +63,11 @@ internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginB
     private long _nextCheckAt;
     private long? _lostSince;
     private bool _blocksPrices;
+
+    private int AreaRevision => getAreaRevision?.Invoke() ?? EntityEventHub.Instance.AreaRevision;
+
+    // An odd revision means a click is being attempted. Any change invalidates pre-click overlay advice.
+    internal int OrbRevision => Volatile.Read(ref _orbRevision);
 
     internal static bool IsEnabled(ClickItSettings settings)
         => HostGame.IsPoE2 && settings.UseEssenceHelperBridge?.Value == true;
@@ -175,6 +185,9 @@ internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginB
 
     internal Advice Read(long id)
     {
+        lock (_lock)
+            if (_unconfirmedArea == AreaRevision && _unconfirmedOrbs.Contains(id))
+                return new(Step.Leave, UnconfirmedOrbReason);
         if (!TryConnect(out Methods methods, out string problem))
             return new(Step.Unavailable, problem);
         try
@@ -266,18 +279,30 @@ internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginB
                         return true;
                 }
                 string orb = step == Step.Exalt ? LabelActionButtons.ExaltedOrb : LabelActionButtons.VaalOrb;
-                if (clickOrb(orb, () => CanStillTake(id, step)))
+                int area = AreaRevision;
+                Interlocked.Increment(ref _orbRevision);
+                try
                 {
-                    lock (_lock)
-                        _heldId = 0;
-                    if (!ReportClick(id, step))
+                    if (clickOrb(orb, () => area == AreaRevision && CanStillTake(id, step)))
                     {
-                        // Its next advice may not know about this orb, so give the game time to show what the orb did.
-                        PassOver(id);
-                        Log(id, $"EssenceHelper did not note the {orb} click, leaving the essence alone for {PassOverMs} ms");
+                        bool needsReview = area == AreaRevision && !ReportClick(id, step);
+                        lock (_lock)
+                        {
+                            _heldId = 0;
+                            if (needsReview && area == AreaRevision)
+                            {
+                                if (_unconfirmedArea != area)
+                                    _unconfirmedOrbs.Clear();
+                                _unconfirmedArea = area;
+                                _unconfirmedOrbs.Add(id);
+                            }
+                        }
+                        if (needsReview)
+                            Warn(id, new(Step.Leave, UnconfirmedOrbReason));
+                        return true;
                     }
-                    return true;
                 }
+                finally { Interlocked.Increment(ref _orbRevision); }
                 reason = $"could not click the {orb}";
                 break;
         }

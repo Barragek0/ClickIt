@@ -2,6 +2,8 @@ namespace ClickIt.Shared.Game
 {
     internal static class ClickableLabelPolicy
     {
+        internal const string EssenceImprisonmentText = "The monster is imprisoned by powerful Essences.";
+
         internal static bool IsValidEntityTypeCore(EntityType type, string? path, bool chestOpenOnDamage)
         {
             string resolvedPath = path ?? string.Empty;
@@ -198,7 +200,7 @@ namespace ClickIt.Shared.Game
 
         public static bool HasEssenceImprisonmentText(LabelOnGround label)
             => LabelElementSearch.TryGetLabelAdapter(label, out IElementAdapter? adapter)
-                && LabelElementSearch.GetElementByStringCore(adapter, "The monster is imprisoned by powerful Essences.") != null;
+                && LabelElementSearch.GetElementByStringCore(adapter, EssenceImprisonmentText) != null;
 
         public static bool IsLabelElementValid(LabelOnGround label)
         {

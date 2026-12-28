@@ -1,6 +1,6 @@
 namespace ClickIt.Features.Pricing;
 
-internal sealed class GroundPriceOverlay : IOverlay
+internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : IOverlay
 {
     private const float EssenceRowGap = 4f;
     private const float EssenceTotalGapY = 6f;
@@ -8,9 +8,10 @@ internal sealed class GroundPriceOverlay : IOverlay
     private const int EssenceTotalOutline = 2;
     private readonly record struct PriceText(string Text, Color Color);
     private readonly record struct EssencePrice(EssenceEncounterLabelReader.Row Row, PriceText Price);
-    private sealed record EssenceDetails(EssencePrice[] Rows, Element[] CraftingButtons);
+    private readonly record struct ProfitLine(Element Anchor, string Prefix, string Amount);
+    private sealed record EssenceDetails(EssencePrice[] Rows, Element[] CraftingButtons, ProfitLine? ExpectedProfit);
     private readonly record struct PricedLabel(LabelOnGround Label, long ElementAddress, PriceText Price, EssenceDetails? Essences = null);
-    private sealed record Frame(int Area, long At, PricingPreferences Preferences, PricingSnapshot Market, PricedLabel[] Prices);
+    private sealed record Frame(int Area, long At, PricingPreferences Preferences, PricingSnapshot? Market, int OrbRevision, PricedLabel[] Prices);
     private readonly OverlaySnapshot<Frame> _frame = new();
 
     public string Name => "Ground prices";
@@ -36,13 +37,16 @@ internal sealed class GroundPriceOverlay : IOverlay
         PricingPreferences preferences = ctx.Settings.Pricing;
         PricingHost host = HostGame.IsPoE2 ? PricingHost.PoE2 : PricingHost.PoE1;
         PricingSnapshot? market = ctx.Settings.TransientState.PricingSnapshot?.Invoke().GetSelectedSnapshot(preferences, host);
-        if (market == null || ctx.Labels == null)
+        bool showProfit = bridge != null && EssenceHelperBridge.ShowsClickItPrices(ctx.Settings);
+        if ((market == null && !showProfit) || ctx.Labels == null)
         {
             _frame.Replace(null!);
             return;
         }
 
         int area = EntityEventHub.Instance.AreaRevision;
+        int orbRevision = bridge?.OrbRevision ?? 0;
+        bool showEssences = ShowsEssences(ctx.Settings);
         List<PricedLabel> prices = [];
         for (int i = 0; i < ctx.Labels.Count; i++)
         {
@@ -50,7 +54,7 @@ internal sealed class GroundPriceOverlay : IOverlay
             if (!DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item) || item == null)
                 continue;
             bool worldItem = item.Type == EntityType.WorldItem;
-            if (!(worldItem ? preferences.Pickup.ShowPriceOverlay : ShowsEssences(ctx.Settings))
+            if (!(worldItem ? market != null && preferences.Pickup.ShowPriceOverlay : showEssences)
                 || GetVisibleElement(label) is not { } element
                 || !LabelGeometry.TryGetElementRectOnScreen(element, ctx.WindowArea, out _))
                 continue;
@@ -58,36 +62,54 @@ internal sealed class GroundPriceOverlay : IOverlay
             if (worldItem)
             {
                 if (WorldItemPriceFactReader.Read(item, HostGame.IsPoE2) is { } facts
-                    && GroundItemPricePolicy.Quote(market, facts) is decimal price)
+                    && market != null && GroundItemPricePolicy.Quote(market, facts) is decimal price)
                     prices.Add(new(label, element.Address, CreatePrice(preferences, market.Rates, price, essence: false)));
             }
-            else if (EssenceEncounterLabelReader.ReadRows(element) is { } rows)
+            else
             {
-                prices.Add(CreateEssencePrices(label, element, preferences, market, rows));
+                ProfitLine? profit = showProfit && orbRevision % 2 == 0 && bridge != null
+                    && DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string path)
+                    && path.StartsWith("Metadata/MiscellaneousObjects/Monolith", StringComparison.Ordinal)
+                    && FormatExpectedProfit(bridge.Read(label)) is { } text
+                    && LabelElementSearch.GetElementByString(element, ClickableLabelPolicy.EssenceImprisonmentText) is { Address: not 0 } anchor
+                    && anchor.Address != element.Address
+                        ? new(anchor, text.Prefix, text.Amount) : null;
+                if (market != null && EssenceEncounterLabelReader.ReadRows(element) is { } rows)
+                    prices.Add(CreateEssencePrices(label, element, preferences, market, rows, profit));
+                else if (profit != null)
+                    prices.Add(new(label, element.Address, default, new([], [], profit)));
             }
         }
 
-        _frame.Replace(new(area, Environment.TickCount64, preferences, market, prices.ToArray()));
+        _frame.Replace(new(area, Environment.TickCount64, preferences, market, orbRevision, prices.ToArray()));
     }
 
     public void Draw(OverlayRenderContext ctx)
     {
         Frame? frame = _frame.Current;
         if (frame == null || frame.Area != EntityEventHub.Instance.AreaRevision || Environment.TickCount64 - frame.At > 250
-            || frame.Preferences != ctx.Settings.Pricing
-            || !ReferenceEquals(frame.Market, ctx.Settings.TransientState.PricingSnapshot?.Invoke().Snapshot))
+            || frame.Preferences != ctx.Settings.Pricing)
             return;
 
         // Quote discovery is throttled. Read only the cached labels' geometry at draw cadence.
         bool hideItemPrices = ctx.DrawQueue.PriceOcclusion?.HideAll == true;
+        bool drawMarketPrices = frame.Market != null && ReferenceEquals(frame.Market, ctx.Settings.TransientState.PricingSnapshot?.Invoke().Snapshot);
+        bool drawEssences = ShowsEssences(ctx.Settings);
         foreach (PricedLabel entry in frame.Prices)
         {
-            if (hideItemPrices && entry.Essences == null || GetVisibleElement(entry.Label) is not { } element || element.Address != entry.ElementAddress
+            if ((entry.Essences == null ? hideItemPrices || !drawMarketPrices : !drawEssences)
+                || GetVisibleElement(entry.Label) is not { } element || element.Address != entry.ElementAddress
                 || !LabelGeometry.TryGetElementRectOnScreen(element, ctx.WindowArea, out RectangleF rect))
                 continue;
 
             if (entry.Essences is { } essences)
-                DrawEssencePrices(ctx, entry.Price, element, rect, essences);
+            {
+                if (drawMarketPrices)
+                    DrawEssencePrices(ctx, entry.Price, element, rect, essences);
+                if (EssenceHelperBridge.ShowsClickItPrices(ctx.Settings) && frame.OrbRevision == bridge?.OrbRevision
+                    && essences.ExpectedProfit is { } profit)
+                    DrawExpectedProfit(ctx, profit);
+            }
             else
                 DrawPrice(ctx.DrawQueue, entry.Price, rect);
         }
@@ -99,7 +121,7 @@ internal sealed class GroundPriceOverlay : IOverlay
             && raw is Element { Address: not 0, IsValid: true } element ? element : null;
 
     private static PricedLabel CreateEssencePrices(LabelOnGround label, Element root, PricingPreferences preferences,
-        PricingSnapshot market, IReadOnlyList<EssenceEncounterLabelReader.Row> rows)
+        PricingSnapshot market, IReadOnlyList<EssenceEncounterLabelReader.Row> rows, ProfitLine? expectedProfit)
     {
         decimal? total = 0m;
         var prices = new EssencePrice[rows.Count];
@@ -112,7 +134,39 @@ internal sealed class GroundPriceOverlay : IOverlay
             prices[i] = new(row, CreatePrice(preferences, market.Rates, value, essence: true));
         }
         PriceText totalPrice = CreatePrice(preferences, market.Rates, total, essence: true);
-        return new(label, root.Address, totalPrice, new(prices, ReadCraftingButtons(root)));
+        return new(label, root.Address, totalPrice, new(prices, ReadCraftingButtons(root), expectedProfit));
+    }
+
+    internal static (string Prefix, string Amount)? FormatExpectedProfit(EssenceHelperBridge.Advice advice)
+    {
+        if (advice.ExpectedProfit is not { } profit || !double.IsFinite(profit))
+            return null;
+        return advice.Step switch
+        {
+            EssenceHelperBridge.Step.Exalt => ("Estimated Profit from using Exalt:", $"{profit:0.##} ex"),
+            EssenceHelperBridge.Step.Corrupt => ("Estimated Profit from using Vaal:", $"{profit:0.##} ex"),
+            _ => null
+        };
+    }
+
+    private static void DrawExpectedProfit(OverlayRenderContext ctx, ProfitLine line)
+    {
+        if (ctx.Graphics is not { } graphics || !line.Anchor.IsValid || !line.Anchor.IsVisible
+            || !LabelGeometry.TryGetElementRectOnScreen(line.Anchor, ctx.WindowArea, out RectangleF bounds)
+            || bounds.Width <= 4f || ctx.DrawQueue.PriceOcclusion?.Covers(bounds) == true)
+            return;
+
+        using var normalScale = graphics.SetTextScale(1f);
+        NumericsVector2 prefix = graphics.MeasureText(line.Prefix), amount = graphics.MeasureText(line.Amount);
+        float width = prefix.X + EssenceRowGap + amount.X, height = MathF.Max(prefix.Y, amount.Y);
+        if (prefix.X <= 0f || amount.X <= 0f || height <= 0f)
+            return;
+        float scale = MathF.Min(1f, MathF.Min((bounds.Width - 4f) / width, bounds.Height / height));
+        var start = new NumericsVector2(bounds.Center.X - width * scale / 2f, bounds.Center.Y - height * scale / 2f);
+        graphics.DrawBox(new NumericsVector2(bounds.Left, bounds.Top), new NumericsVector2(bounds.Right, bounds.Bottom), Color.Black);
+        using var textScale = graphics.SetTextScale(scale);
+        graphics.DrawText(line.Prefix, start, Color.White, FontAlign.Left);
+        graphics.DrawText(line.Amount, start + new NumericsVector2((prefix.X + EssenceRowGap) * scale, 0), Color.LimeGreen, FontAlign.Left);
     }
 
     private static Element[] ReadCraftingButtons(Element root)

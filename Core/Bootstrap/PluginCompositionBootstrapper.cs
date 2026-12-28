@@ -15,6 +15,7 @@ namespace ClickIt.Core.Bootstrap
             CoreDomainServices core = CoreDomainAssembler.Assemble(owner, settings, gameController);
             RenderingDomainServices rendering = RenderingDomainAssembler.Assemble(owner, settings, core);
             ClickAutomationPort clickAutomationPort = ClickDomainAssembler.Assemble(owner, settings, gameController, core, rendering.AltarChoiceEvaluator);
+            rendering.OverlayRenderHost.Register(new GroundPriceOverlay(clickAutomationPort.EssenceHelper));
 #if CLICKIT_POE2
             RitualPriceOverlay ritual = new() { HasPendingStockAction = () => clickAutomationPort.HasPendingRitualStockAction };
             clickAutomationPort.RitualOverlay = ritual;

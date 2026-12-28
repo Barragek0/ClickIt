@@ -977,7 +977,7 @@ namespace ClickIt.Features.Labels.Classification
             if (!clickEssences)
                 return false;
 
-            return LabelContainsText(label, "The monster is imprisoned by powerful Essences.");
+            return ClickableLabelPolicy.HasEssenceImprisonmentText(label);
         }
 
         internal static string? GetRitualMechanicId(bool clickRitualInitiate, bool clickRitualCompleted, string path, LabelOnGround label)

@@ -21,16 +21,18 @@ public sealed class EssenceHelperBridgeTests
         public bool? Running { get; set; } = true;
         public int ClickDelayMs { get; set; } = 80;
         public long Now { get; set; } = 100_000;
+        public int Area { get; set; }
+        public long OtherId { get; set; }
         public EssenceHelperBridge Bridge { get; }
 
         public Harness(string? missing = null, int version = EssenceHelperBridge.InterfaceVersion)
         {
             Settings.UseEssenceHelperBridge.Value = true;
-            Bridge = new EssenceHelperBridge(Settings, () => Plugins, () => Running, () => ClickDelayMs, message => Logged.Add(message()), () => Now);
+            Bridge = new EssenceHelperBridge(Settings, () => Plugins, () => Running, () => ClickDelayMs, message => Logged.Add(message()), () => Now, () => Area);
             if (missing != "InterfaceVersion")
                 Plugins.SaveMethod("EssenceHelper.InterfaceVersion", () => version);
             if (missing != "GetAction")
-                Plugins.SaveMethod("EssenceHelper.GetAction", (long id) => id == Id ? Answer : ("NotSeen", "", null));
+                Plugins.SaveMethod("EssenceHelper.GetAction", (long id) => id == Id || id == OtherId ? Answer : ("NotSeen", "", null));
             if (missing != "OrbClicked")
                 Plugins.SaveMethod("EssenceHelper.OrbClicked", (long id, string action, int? clickTimeout, int? giveUp, int? maxFailed) =>
                 {
@@ -216,15 +218,24 @@ public sealed class EssenceHelperBridgeTests
 
     [TestMethod]
     [TestCategory("Regression")]
-    public void AClickThatIsNotNoted_LeavesTheEssenceAloneForAWhile()
+    public void UnconfirmedOrbClicks_LeaveEachMonolithForManualReviewUntilAreaChange()
     {
-        var harness = new Harness { Answer = ("Exalt", "", 1), NotesClicks = false };
+        var harness = new Harness { Answer = ("Exalt", "", 1), NotesClicks = false, OtherId = Id + 1 };
         harness.Handle().Should().BeTrue();
+        harness.Bridge.TryHandle(harness.OtherId, (_, canClick) => canClick()).Should().BeTrue();
+        harness.Now += EssenceHelperBridge.PassOverMs + 1;
         harness.CanSelect().Should().BeFalse();
         harness.Handle().Should().BeTrue();
         harness.Clicked.Should().HaveCount(1, "a second orb could be wasted");
-        harness.Now += EssenceHelperBridge.PassOverMs;
+        harness.Reported.Should().HaveCount(2);
+        harness.Bridge.CanSelect(harness.OtherId, () => true).Should().BeFalse();
+        harness.Bridge.Read(Id).ExpectedProfit.Should().BeNull();
+
+        harness.Answer = ("Open", "", null);
+        harness.Handle().Should().BeTrue("unconfirmed monoliths must not fall through to opening");
+        harness.Area++;
         harness.CanSelect().Should().BeTrue();
+        harness.Handle().Should().BeFalse();
     }
 
     [TestMethod]
@@ -316,6 +327,22 @@ public sealed class EssenceHelperBridgeTests
         harness.Bridge.Read(Id).ExpectedProfit.Should().Be(12.5);
         harness.Answer = ("Wait", "", 12.5);
         harness.Bridge.Read(Id).ExpectedProfit.Should().BeNull();
+    }
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow("Exalt", 12d, "Exalt", "12 ex")]
+    [DataRow("Corrupt", -3d, "Vaal", "-3 ex")]
+    public void ExpectedProfit_UsesTheAdvisedOrbAndRequiresNoExchangeRate(string action, double value, string orb, string amount)
+    {
+        var harness = new Harness { Answer = (action, "", value) };
+        GroundPriceOverlay.FormatExpectedProfit(harness.Bridge.Read(Id)).Should().Be(($"Estimated Profit from using {orb}:", amount));
+        harness.Answer = (action, "", double.NaN);
+        GroundPriceOverlay.FormatExpectedProfit(harness.Bridge.Read(Id)).Should().BeNull();
+        harness.Answer = ("Open", "", value);
+        GroundPriceOverlay.FormatExpectedProfit(harness.Bridge.Read(Id)).Should().BeNull();
+        harness.Answer = (action, "", null);
+        GroundPriceOverlay.FormatExpectedProfit(harness.Bridge.Read(Id)).Should().BeNull();
     }
 
     [TestMethod]

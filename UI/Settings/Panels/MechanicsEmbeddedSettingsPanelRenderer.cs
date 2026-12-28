@@ -314,7 +314,7 @@ namespace ClickIt.UI.Settings.Panels
                 GetSettingTextColor(_settings.UseEssenceHelperBridge.Value));
             ImGui.EndDisabled();
             if (!available)
-                ImGui.TextDisabled("Requires EssenceHelper to be enabled and running.");
+                ImGui.TextDisabled("Requires EssenceHelper to be enabled and running. You can download it via PluginUpdater.");
             if (!EssenceHelperBridge.IsEnabled(_settings))
                 return;
 
