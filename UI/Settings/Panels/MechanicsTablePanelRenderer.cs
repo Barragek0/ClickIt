@@ -8,6 +8,9 @@ namespace ClickIt.UI.Settings.Panels
         private readonly MechanicsEmbeddedSettingsPanelRenderer _embeddedSettingsPanelRenderer = embeddedSettingsPanelRenderer;
         private IReadOnlyList<MechanicToggleTableEntry>? _cachedEntries;
         private IReadOnlyList<MechanicToggleTableEntry>? _visibleEntries;
+        // Read once per draw, so that the table keeps one shape while it is being drawn.
+        private bool _essenceHelperRows;
+        private bool _visibleEntriesHaveEssenceHelperRows;
         private NumericsVector2 _basicChestOutlineMin;
         private NumericsVector2 _basicChestOutlineMax;
         private readonly List<float> _basicChestSeparators = [];
@@ -46,6 +49,24 @@ namespace ClickIt.UI.Settings.Panels
             new("altars", "Altars")
         ];
 
+        // Essences is a plain row, except while the EssenceHelper bridge replaces it with one row per action.
+        private static readonly MechanicToggleGroupEntry[] MechanicToggleGroupsWithEssences =
+            [new(MechanicIds.Essences, "Essences"), .. MechanicToggleGroups];
+
+        private static MechanicToggleGroupEntry[] GetMechanicGroups(IReadOnlyList<MechanicToggleTableEntry> entries)
+            => entries.Any(static entry => entry.GroupId == MechanicIds.Essences)
+                ? MechanicToggleGroupsWithEssences : MechanicToggleGroups;
+
+        private static MechanicToggleTableEntry[] CreateEssenceHelperEntries(ClickItSettings settings) =>
+        [
+            new("essence-helper-exalt", "Exalt Monolith", settings.EssenceHelperExalt, MechanicIds.Essences, true,
+                Tooltip: "Use an Exalted Orb when EssenceHelper says so. When this is off, those essences are left to you.\n\nTo never get this advice, turn on Corrupt only in EssenceHelper."),
+            new("essence-helper-corrupt", "Vaal Monolith", settings.EssenceHelperCorrupt, MechanicIds.Essences, true,
+                Tooltip: "Use a Vaal Orb when EssenceHelper says so. When this is off, those essences are left to you."),
+            new("essence-helper-release", "Release Monster", settings.EssenceHelperRelease, MechanicIds.Essences, true,
+                Tooltip: "Release the monster once EssenceHelper says no orb is worth using. When this is off, those essences are left to you.")
+        ];
+
         public void Draw()
         {
             if (_pendingExpandedMechanicsRowId != null)
@@ -53,6 +74,7 @@ namespace ClickIt.UI.Settings.Panels
                 _settings.UiState.ExpandedMechanicsTableRowId = _pendingExpandedMechanicsRowId;
                 _pendingExpandedMechanicsRowId = null;
             }
+            UpdateEssenceHelperRows();
             SettingsUiRenderHelpers.DrawInstructionText("Table rows with [v] next to them can be clicked to open submenus.");
 
             ImGui.Spacing();
@@ -86,7 +108,7 @@ namespace ClickIt.UI.Settings.Panels
                 IReadOnlyList<MechanicToggleTableEntry> entries = GetVisibleEntries();
                 bool anchorClick = _settings.UiState.ExpandedMechanicsTableRowId.StartsWith(ClickMechanicsListId + ":", StringComparison.Ordinal);
                 MechanicsLayoutRow marker = new(sharedRowId!, IsMechanicGroup(sharedRowId!));
-                if (marker.Id == MechanicIds.Essences)
+                if (marker.Id == MechanicIds.Essences && !marker.IsGroup)
                 {
                     _sharedLayoutAnchorRowId = null;
                     var entry = entries.AsValueEnumerable().First(entry => entry.Id == marker.Id);
@@ -125,6 +147,16 @@ namespace ClickIt.UI.Settings.Panels
                 foreach (float y in _basicChestSeparators)
                     ImGui.GetWindowDrawList().AddLine(new NumericsVector2(_basicChestOutlineMin.X, y), new NumericsVector2(_basicChestOutlineMax.X, y), ImGui.GetColorU32(ImGuiCol.TableBorderStrong));
             }
+        }
+
+        private void UpdateEssenceHelperRows()
+        {
+            bool enabled = EssenceHelperBridge.IsEnabled(_settings);
+            // The group can be expanded from either column. The plain row is in only one of them.
+            if (_essenceHelperRows && !enabled && GetSharedFilterRowId() == MechanicIds.Essences)
+                _settings.UiState.ExpandedMechanicsTableRowId = SettingsUiRenderHelpers.BuildExpandedRowKey(
+                    _settings.ClickEssences.Value ? ClickMechanicsListId : DontClickMechanicsListId, MechanicIds.Essences);
+            _essenceHelperRows = enabled;
         }
 
         private void ApplyPendingTransfer()
@@ -222,10 +254,14 @@ namespace ClickIt.UI.Settings.Panels
         private IReadOnlyList<MechanicToggleTableEntry> GetVisibleEntries()
         {
             IReadOnlyList<MechanicToggleTableEntry> entries = _settings.GetMechanicTableEntries();
-            if (!ReferenceEquals(entries, _cachedEntries))
+            if (!ReferenceEquals(entries, _cachedEntries) || _visibleEntriesHaveEssenceHelperRows != _essenceHelperRows)
             {
                 _cachedEntries = entries;
-                _visibleEntries = entries.AsValueEnumerable().Where(static entry => MechanicSettingsVisibility.IsVisible(entry, MechanicSettingsVisibility.IsPoE2)).ToArray();
+                _visibleEntriesHaveEssenceHelperRows = _essenceHelperRows;
+                MechanicToggleTableEntry[] visible = entries.AsValueEnumerable().Where(static entry => MechanicSettingsVisibility.IsVisible(entry, MechanicSettingsVisibility.IsPoE2)).ToArray();
+                _visibleEntries = _essenceHelperRows
+                    ? [.. visible.Where(static entry => entry.Id != MechanicIds.Essences), .. CreateEssenceHelperEntries(_settings)]
+                    : visible;
             }
             return _visibleEntries!;
         }
@@ -277,7 +313,7 @@ namespace ClickIt.UI.Settings.Panels
         {
             bool hasEntries = false;
 
-            foreach (MechanicToggleGroupEntry group in MechanicToggleGroups)
+            foreach (MechanicToggleGroupEntry group in GetMechanicGroups(entries))
             {
                 if (rows is not null && !rows.Contains(new MechanicsLayoutRow(group.Id, true)))
                     continue;
@@ -322,7 +358,7 @@ namespace ClickIt.UI.Settings.Panels
                 if (string.IsNullOrEmpty(entry.GroupId) && (new MechanicsLayoutRow(entry.Id, false) == marker || ShouldRenderStandaloneEntry(entry, moveToClick)))
                     rows.Add(new MechanicsLayoutRow(entry.Id, false));
 
-            foreach (MechanicToggleGroupEntry group in MechanicToggleGroups)
+            foreach (MechanicToggleGroupEntry group in GetMechanicGroups(entries))
                 if (new MechanicsLayoutRow(group.Id, true) == marker || ClickItSettings.ShouldRenderMechanicGroup(group, entries, moveToClick, _settings.UiState.MechanicsSearchFilter))
                     rows.Add(new MechanicsLayoutRow(group.Id, true));
             return rows;
@@ -449,12 +485,12 @@ namespace ClickIt.UI.Settings.Panels
             return IsSharedExpandedRow(rowId) ? rowId : null;
         }
 
-        private static bool IsMechanicGroup(string rowId)
-            => MechanicToggleGroups.AsValueEnumerable().Any(group => group.Id == rowId);
+        private bool IsMechanicGroup(string rowId)
+            => GetMechanicGroups(GetVisibleEntries()).AsValueEnumerable().Any(group => group.Id == rowId);
 
         internal static bool IsSharedFilterVisible(IReadOnlyList<MechanicToggleTableEntry> entries, string rowId, string filter)
         {
-            MechanicToggleGroupEntry? group = MechanicToggleGroups.AsValueEnumerable().FirstOrDefault(item => item.Id == rowId);
+            MechanicToggleGroupEntry? group = GetMechanicGroups(entries).AsValueEnumerable().FirstOrDefault(item => item.Id == rowId);
             if (group is not null)
                 return ClickItSettings.ShouldRenderMechanicGroup(group, entries, false, filter)
                     || ClickItSettings.ShouldRenderMechanicGroup(group, entries, true, filter);
@@ -558,7 +594,7 @@ namespace ClickIt.UI.Settings.Panels
         private void DrawMechanicActionTable(string groupId)
         {
             IReadOnlyList<MechanicToggleTableEntry> entries = GetVisibleEntries();
-            var group = MechanicToggleGroups.AsValueEnumerable().First(entry => entry.Id == groupId);
+            var group = GetMechanicGroups(entries).AsValueEnumerable().First(entry => entry.Id == groupId);
             List<MechanicToggleTableEntry> groupEntries = CollectMechanicGroupEntries(entries, groupId);
             bool basic = groupId == "basic-chests";
             bool league = groupId == "league-chests";
@@ -574,6 +610,8 @@ namespace ClickIt.UI.Settings.Panels
             if (ImGui.TableSetColumnIndex(0))
             {
                 ImGui.Indent();
+                if (groupId == MechanicIds.Essences)
+                    _embeddedSettingsPanelRenderer.DrawEssenceHelperSettings();
                 if (basic)
                     DrawChestFilterControls(groupId, ref _settings.UiState.BasicChestSearchFilter);
                 else if (league)
@@ -1033,7 +1071,7 @@ namespace ClickIt.UI.Settings.Panels
 
             string listId = expandedKey[..separatorIndex];
             string rowId = expandedKey[(separatorIndex + 1)..];
-            if (rowId != MechanicIds.Essences)
+            if (rowId != MechanicIds.Essences || _essenceHelperRows)
                 return (0.5f, 0.5f);
 
             if (string.Equals(listId, ClickMechanicsListId, StringComparison.Ordinal))
@@ -1049,7 +1087,7 @@ namespace ClickIt.UI.Settings.Panels
             => string.Equals(_settings.UiState.ExpandedMechanicsTableRowId, SettingsUiRenderHelpers.BuildExpandedRowKey(listId, rowId), StringComparison.Ordinal)
                 || (IsSharedExpandedRow(rowId) && _settings.UiState.ExpandedMechanicsTableRowId.EndsWith(":" + rowId, StringComparison.Ordinal));
 
-        private static bool IsSharedExpandedRow(string rowId)
+        private bool IsSharedExpandedRow(string rowId)
             => HasMechanicEntrySubmenu(rowId) || IsMechanicGroup(rowId);
 
         private void ToggleExpandedMechanicTableRow(string listId, string rowId)

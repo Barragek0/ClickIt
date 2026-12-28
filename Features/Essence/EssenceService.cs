@@ -13,6 +13,8 @@ namespace ClickIt.Features.Essence
 
         internal static bool HasCorruptionSelection(ClickItSettings settings)
         {
+            if (EssenceHelperBridge.IsEnabled(settings))
+                return true;
             if (settings.CorruptAllEssences.Value)
                 return true;
             lock (settings.EssenceFilterSync)

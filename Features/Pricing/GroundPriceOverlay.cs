@@ -20,7 +20,11 @@ internal sealed class GroundPriceOverlay : IOverlay
     public ProcessingSection ProcessingSection => ProcessingSection.GroundPrices;
 
     public bool IsEnabled(ClickItSettings settings)
-        => settings.Pricing.Pickup.ShowPriceOverlay || settings.Pricing.Essence.ShowPriceOverlay;
+        => settings.Pricing.Pickup.ShowPriceOverlay || ShowsEssences(settings);
+
+    private static bool ShowsEssences(ClickItSettings settings)
+        => EssenceHelperBridge.IsEnabled(settings) ? EssenceHelperBridge.ShowsClickItPrices(settings)
+            : settings.Pricing.Essence.ShowPriceOverlay;
 
     public void Refresh(OverlayRefreshContext ctx)
     {
@@ -46,7 +50,7 @@ internal sealed class GroundPriceOverlay : IOverlay
             if (!DynamicAccess.TryGetLabelItemOnGround(label, out Entity? item) || item == null)
                 continue;
             bool worldItem = item.Type == EntityType.WorldItem;
-            if (!(worldItem ? preferences.Pickup.ShowPriceOverlay : preferences.Essence.ShowPriceOverlay)
+            if (!(worldItem ? preferences.Pickup.ShowPriceOverlay : ShowsEssences(ctx.Settings))
                 || GetVisibleElement(label) is not { } element
                 || !LabelGeometry.TryGetElementRectOnScreen(element, ctx.WindowArea, out _))
                 continue;

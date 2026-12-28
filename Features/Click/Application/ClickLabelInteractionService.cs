@@ -24,7 +24,8 @@ namespace ClickIt.Features.Click.Application
         Func<LabelOnGround, bool>? IsLabelVisibleFresh = null,
         Func<int>? GetAreaRevision = null,
         Action<long, long, int>? RecordSimulacrumChoice = null,
-        Func<LabelOnGround, bool>? IsCompletedSimulacrumChoice = null);
+        Func<LabelOnGround, bool>? IsCompletedSimulacrumChoice = null,
+        EssenceHelperBridge? EssenceHelper = null);
 
     internal sealed class ClickLabelInteractionService(ClickLabelInteractionServiceDependencies dependencies)
     {
@@ -152,7 +153,8 @@ namespace ClickIt.Features.Click.Application
         /// and the player is told rather than left wondering why nothing is being clicked.
         /// </summary>
         internal string? GetVaalOrbWarning()
-            => Environment.TickCount64 < Volatile.Read(ref _vaalOrbWarningUntil)
+            => EssenceHelperBridge.IsEnabled(_dependencies.Settings) ? _dependencies.EssenceHelper?.GetWarning()
+                : Environment.TickCount64 < Volatile.Read(ref _vaalOrbWarningUntil)
                 && EssenceService.HasCorruptionSelection(_dependencies.Settings)
                 ? "No Vaal Orbs to corrupt essences"
                 : null;
@@ -253,7 +255,15 @@ namespace ClickIt.Features.Click.Application
                 return false;
 
             lock (_essenceCorruptionLock)
+            {
+                if (EssenceHelperBridge.IsEnabled(_dependencies.Settings))
+                    return _dependencies.EssenceHelper?.TryHandle(label, (orb, canStillClick) =>
+                        TryClickLabelAction(label, windowTopLeft, orb, rowIndex: LabelActionButtons.EssenceAlternateRowIndex,
+                            alternateRowIndex: LabelActionButtons.DefaultRowIndex, allowWhenHotkeyInactive: allowWhenHotkeyInactive,
+                            canStillClick: canStillClick) == LabelActionResult.Clicked) != false;
+
                 return TryCorruptEssenceLocked(label, windowTopLeft, allowWhenHotkeyInactive);
+            }
         }
 
         internal bool HasClickableGroundLoot(IReadOnlyList<LabelOnGround>? labels, Vector2 windowTopLeft)
@@ -293,6 +303,10 @@ namespace ClickIt.Features.Click.Application
             if (mechanicId == MechanicIds.Harvest && !_dependencies.Settings.ClickHarvest.Value)
                 return _dependencies.Settings.HarvestBossSeeds.Value
                     && MechanicClassifier.IsHarvestBossSeedPath(ResolveLabelItemPath(label, explicitPath: null));
+
+            if (mechanicId == MechanicIds.Essences && EssenceHelperBridge.IsEnabled(_dependencies.Settings))
+                return _dependencies.EssenceHelper?.CanSelect(label, () => LabelGeometry.TryGetLabelRect(label, out RectangleF rect)
+                    && _dependencies.IsInsideWindowInEitherSpace(rect.Center)) == true;
 
             if (mechanicId != MechanicIds.Essences
                 || (_dependencies.Settings.ClickEssences.Value && !IsEssenceOpeningBlocked(label, mechanicId)))
@@ -1013,7 +1027,9 @@ namespace ClickIt.Features.Click.Application
                 || MechanicIds.IsSimulacrumPath(ResolveLabelItemPath(label, explicitPath: null))))
                 return () => _dependencies.CanStartSimulacrumRound?.Invoke(label) == true;
             if (label != null && mechanicId == MechanicIds.Essences)
-                return () => _dependencies.Settings.ClickEssences.Value && !IsEssenceOpeningBlocked(label, mechanicId);
+                return () => EssenceHelperBridge.IsEnabled(_dependencies.Settings)
+                    ? _dependencies.EssenceHelper?.CanStillTake(label, EssenceHelperBridge.Step.Open) == true
+                    : _dependencies.Settings.ClickEssences.Value && !IsEssenceOpeningBlocked(label, mechanicId);
             if (label != null && mechanicId == MechanicIds.Harvest)
             {
                 bool bossSeed = MechanicClassifier.IsHarvestBossSeedPath(ResolveLabelItemPath(label, explicitPath: null));

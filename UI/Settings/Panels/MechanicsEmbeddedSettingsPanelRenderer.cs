@@ -48,6 +48,8 @@ namespace ClickIt.UI.Settings.Panels
 
             else if (string.Equals(entryId, MechanicIds.Essences, StringComparison.OrdinalIgnoreCase))
             {
+                if (HostGame.IsPoE2)
+                    DrawEssenceHelperSettings();
                 if (!HostGame.IsPoE2)
                     SettingsUiRenderHelpers.DrawToggleNodeControl(
                         "Only Corrupt when there are No Deafening##EssenceSkipIfDeafening",
@@ -300,6 +302,33 @@ namespace ClickIt.UI.Settings.Panels
             => _itemTypeFiltersPanelRenderer.DrawRows(embedded: true);
 
         internal void DrawItemPriceThreshold() => _itemTypeFiltersPanelRenderer.DrawPriceThreshold();
+
+        internal void DrawEssenceHelperSettings()
+        {
+            bool available = _settings.TransientState.RuntimeCache.EssenceHelperAvailable;
+            ImGui.BeginDisabled(!available);
+            SettingsUiRenderHelpers.DrawToggleNodeControl(
+                "Use EssenceHelper bridge##EssenceUseEssenceHelperBridge",
+                _settings.UseEssenceHelperBridge,
+                "Follow EssenceHelper's advice on when to use an Exalted Orb, use a Vaal Orb, or release the monster.\n\nReplaces ClickIt's own essence settings while on. They come back unchanged when it is off.",
+                GetSettingTextColor(_settings.UseEssenceHelperBridge.Value));
+            ImGui.EndDisabled();
+            if (!available)
+                ImGui.TextDisabled("Requires EssenceHelper to be enabled and running.");
+            if (!EssenceHelperBridge.IsEnabled(_settings))
+                return;
+
+            int overlay = SystemMath.Clamp(_settings.EssenceHelperOverlay.Value, 0, EssenceHelperBridge.OverlayClickIt);
+            string[] overlays = ["EssenceHelper", "ClickIt"];
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("Overlay");
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(150f);
+            if (ImGui.Combo("##EssenceHelperOverlay", ref overlay, overlays, overlays.Length))
+                _settings.EssenceHelperOverlay.Value = overlay;
+            SettingsUiRenderHelpers.DrawInlineTooltip(
+                "Which plugin shows the essence prices.\n\nEssenceHelper's prices are hidden while ClickIt is selected.");
+        }
 
         internal void DrawEssencePriceThreshold() => PricingThresholdEditor.DrawEssence(_settings);
 

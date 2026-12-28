@@ -9,6 +9,7 @@ internal static class LabelActionButtons
     internal const string OrbOfAlchemy = "Orb of Alchemy";
     internal const string ChaosOrb = "Chaos Orb";
     internal const string VaalOrb = "Vaal Orb";
+    internal const string ExaltedOrb = "Exalted Orb";
 
     internal static int CountButtons(object? labelRoot, int rowIndex, bool nested = true)
         => DynamicAccess.TryReadInt(GetActionRow(labelRoot, rowIndex, nested), static element => element.ChildCount, out int count)
