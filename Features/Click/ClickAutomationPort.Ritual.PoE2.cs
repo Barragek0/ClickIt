@@ -698,29 +698,38 @@ public sealed partial class ClickAutomationPort
         int PurchaseLimit(RitualPriceOverlay.Frame current, RitualSpendingPolicy.Observation fresh)
             => priced.Server.Price <= current.Preferences.RitualPurchaseLimit ? current.Preferences.RitualPurchaseLimit
                 : ReadRitualPurchaseLimit(current, fresh) ?? current.Preferences.RitualPurchaseLimit;
+        string failure = "input dispatch, final hover, or cursor guard rejected the click";
+        bool Require(bool condition, string reason)
+        {
+            if (!condition) failure = reason;
+            return condition;
+        }
         bool Check()
         {
             var current = RitualOverlay?.Current(_settings);
-            return _settings.Pricing == frame.Preferences && !_settings.Pricing.RitualDeferAllTributeToKing
-                && current != null && current.WindowAddress == frame.WindowAddress
-                && current.Area == frame.Area && current.Prices == frame.Prices
-                && ReadRitualObservation(current, out var currentOffers, out _) is { } fresh && !RitualSpendingPolicy.BlocksInput(currentOffers)
-                && current.Offers.Any(item => item.Version == offer.Version && item.Address == targetAddress && item.ItemAddress == offer.ItemAddress)
-                && !fresh.Deferring && fresh.Balance == balance && fresh.Page == observation.Page && fresh.Selection.Length == 0
-                && fresh.ServerBalance == balance
-                && RitualSpendingPolicy.ChoosePurchase(currentOffers, threshold, balance, purchaseLimit: PurchaseLimit(current, fresh)) == decision
-                && currentOffers.Any(item => item.Item == priced.Item && item.Server == priced.Server)
-                && target.IsValid && target.IsVisible && target.Address == targetAddress && target.ItemVersion == offer.Version && target.Item?.Address == offer.ItemAddress
-                && LabelGeometry.TryGetElementRect(target, out RectangleF live) && live == rect
-                && _inventory.GetFreshItemFit(ritualItem, _gameController).HasSpace
-                && _inventory.TryReadCurrentInventoryItems(_gameController, out IReadOnlyList<Entity> currentInventory)
-                && !currentInventory.Any(item => item.Address == offer.ItemAddress)
-                && (delivery == null || CountRitualItems(currentInventory, delivery.Value.Path, delivery.Value.Unique) == delivery.Value.Before)
-                && ClickAutomationSupport.IsClickableInEitherSpace(live.Center, "Ritual");
+            if (!Require(_settings.Pricing == frame.Preferences && !_settings.Pricing.RitualDeferAllTributeToKing, "settings changed")
+                || !Require(current != null, "current pricing frame unavailable")
+                || !Require(current!.WindowAddress == frame.WindowAddress && current.Area == frame.Area && current.Prices == frame.Prices, "window, area, or pricing sources changed")) return false;
+            var fresh = ReadRitualObservation(current, out var currentOffers, out string reason);
+            if (fresh == null) { failure = $"observation unavailable: {reason}"; return false; }
+            if (!Require(!RitualSpendingPolicy.BlocksInput(currentOffers), "an offer requires review or has no price")
+                || !Require(current.Offers.Any(item => item.Version == offer.Version && item.Address == targetAddress && item.ItemAddress == offer.ItemAddress), "target absent from current pricing frame")
+                || !Require(!fresh.Value.Deferring && fresh.Value.Balance == balance && fresh.Value.Page == observation.Page && fresh.Value.Selection.Length == 0 && fresh.Value.ServerBalance == balance, "page, mode, selection, or tribute changed")
+                || !Require(RitualSpendingPolicy.ChoosePurchase(currentOffers, threshold, balance, purchaseLimit: PurchaseLimit(current, fresh.Value)) == decision, "purchase selection changed")
+                || !Require(currentOffers.Any(item => item.Item == priced.Item && item.Server == priced.Server), "target quote or server offer changed")
+                || !Require(target.IsValid && target.IsVisible && target.Address == targetAddress && target.ItemVersion == offer.Version && target.Item?.Address == offer.ItemAddress, "target element changed or became invalid")
+                || !Require(LabelGeometry.TryGetElementRect(target, out RectangleF live) && live == rect, "target rectangle changed or became unreadable")
+                || !Require(_inventory.GetFreshItemFit(ritualItem, _gameController).HasSpace, "inventory fit recheck failed")
+                || !Require(_inventory.TryReadCurrentInventoryItems(_gameController, out IReadOnlyList<Entity> currentInventory), "inventory identities unreadable")
+                || !Require(!currentInventory.Any(item => item.Address == offer.ItemAddress), "target already in inventory")
+                || !Require(delivery == null || CountRitualItems(currentInventory, delivery.Value.Path, delivery.Value.Unique) == delivery.Value.Before, "matching inventory quantity changed")
+                || !Require(ClickAutomationSupport.IsClickableInEitherSpace(live.Center, "Ritual"), "target position obstructed")) return false;
+            return true;
         }
-        if (!ClickRitualControl(target, rect, Check, controlLeftClick: true))
+        if (!ClickRitualControl(target, rect, Check, controlLeftClick: true, reportFailure: reason => failure = reason))
         {
-            ReportRitualStatus("Purchase input was guarded. Retrying while the current offer remains eligible.");
+            string status = $"Purchase offer {offer.Version} input guarded: {failure} | Page {observation.Page} | Cost {priced.Server.Price} | Tribute {balance}";
+            ReportRitualStatus(status);
             return null;
         }
         _ritualPurchase = new();
@@ -763,13 +772,19 @@ public sealed partial class ClickAutomationPort
         return total;
     }
 
-    private bool ClickRitualControl(Element target, RectangleF rect, Func<bool> check, Func<bool>? checkAfterHover = null, bool controlLeftClick = false)
+    private bool ClickRitualControl(Element target, RectangleF rect, Func<bool> check, Func<bool>? checkAfterHover = null, bool controlLeftClick = false, Action<string>? reportFailure = null)
     {
         RectangleF gameWindow = GameWindowRectResolver.Resolve(_gameController);
+        bool FinalHover()
+        {
+            bool valid = IsInsideElement(_gameController.IngameState?.UIHoverElement, target) && checkAfterHover?.Invoke() != false;
+            if (!valid) reportFailure?.Invoke("final hover no longer matches the target");
+            return valid;
+        }
         bool sent = LockedInteractionDispatcher.PerformClick(rect.Center + new Vector2(gameWindow.X, gameWindow.Y), target, _gameController,
             validateSettledHover: hovered => IsInsideElement(hovered, target) && checkAfterHover?.Invoke() != false, canDispatchClick: check,
-            finalDispatchCheck: () => IsInsideElement(_gameController.IngameState?.UIHoverElement, target) && checkAfterHover?.Invoke() != false,
-            ritualWindowClick: true, controlLeftClick: controlLeftClick);
+            finalDispatchCheck: () => FinalHover(),
+            ritualWindowClick: true, controlLeftClick: controlLeftClick, reportFailure: reportFailure);
         if (sent) _lastRitualActionAt = Environment.TickCount64;
         return sent;
     }
@@ -829,9 +844,12 @@ public sealed partial class ClickAutomationPort
                 ? "Deferral: waiting for the pending fee after selection" : "Ritual Tribute or mode unreadable";
             reason = $"{detail} on page {page} | Label: '{text}'";
         }
-        if (observation == null || state.RerollsPerformed != hostPage
-            || frame.Window.Items is not { Count: <= 512 } currentItems || !RitualPriceOverlay.MatchesStock(currentItems, frame.Offers)
-            || !ReferenceEquals(RitualOverlay?.Current(_settings)?.Offers, frame.Offers)) return null;
+        if (observation == null) return null;
+        if (state.RerollsPerformed != hostPage) { reason = "Ritual host page changed during read"; return null; }
+        if (frame.Window.Items is not { Count: <= 512 } currentItems || !RitualPriceOverlay.MatchesStock(currentItems, frame.Offers))
+        { reason = "Ritual live stock changed during read"; return null; }
+        if (!ReferenceEquals(RitualOverlay?.Current(_settings)?.Offers, frame.Offers))
+        { reason = "Ritual pricing frame replaced or unavailable during read"; return null; }
         return observation.Value with
         {
             Balance = trustSettledBalance && !observation.Value.Deferring ? serverBalance : observation.Value.Balance,

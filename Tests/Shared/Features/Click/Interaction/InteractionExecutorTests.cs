@@ -12,7 +12,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
             int normalChecks = 0, ritualChecks = 0;
             var dispatcher = new LockedInteractionDispatcher(executor, _ => true,
                 canDispatchAutomaticInput: (_, _) => { normalChecks++; return false; },
-                canDispatchRitualInput: _ => { ritualChecks++; return true; });
+                canDispatchRitualInput: _ => { ritualChecks++; return (true, null); });
             var controller = UnpausedInputController.Create();
 
             dispatcher.PerformClick(new Vector2(-500, -500), null, controller).Should().BeFalse();
@@ -40,11 +40,56 @@ namespace ClickIt.Tests.Features.Click.Interaction
             string? report = null;
             var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow,
                 dispatchInput: action => { action(); return true; }, reportDispatchTiming: (message, _) => report = message);
-            var dispatcher = new LockedInteractionDispatcher(executor, _ => true, canDispatchRitualInput: _ => true);
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true, canDispatchRitualInput: _ => (true, null));
             dispatcher.PerformClick(new Vector2(50, 50), null, UnpausedInputController.Create(),
                 ritualWindowClick: true, controlLeftClick: true, finalDispatchCheck: () => allowed).Should().Be(allowed);
             if (allowed) report.Should().Contain("Ctrl+left click");
             else report.Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RitualPurchaseReportsRejectedInputAuthority()
+        {
+            var settings = new ClickItSettings();
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow);
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true, canDispatchRitualInput: _ => (false, "test Ritual authority reason"));
+            string? failure = null;
+
+            dispatcher.PerformClick(new Vector2(50, 50), null, UnpausedInputController.Create(), ritualWindowClick: true,
+                reportFailure: reason => failure = reason).Should().BeFalse();
+            failure.Should().Be("test Ritual authority reason");
+        }
+
+        [DataTestMethod]
+        [DataRow(false, true, "game is not in the foreground")]
+        [DataRow(true, false, "automatic click key state is inactive")]
+        [TestCategory("Regression")]
+        public void RitualPurchaseReportsTheSpecificInputGate(bool foreground, bool automaticInput, string expected)
+        {
+            var settings = new ClickItSettings();
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow);
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => foreground,
+                isAutomaticInputActive: () => automaticInput, canDispatchRitualInput: _ => (true, null));
+            string? failure = null;
+
+            dispatcher.PerformClick(new Vector2(50, 50), null, UnpausedInputController.Create(), ritualWindowClick: true,
+                reportFailure: reason => failure = reason).Should().BeFalse();
+            failure.Should().Be(expected);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RitualPurchaseReportsInvalidClickPosition()
+        {
+            var settings = new ClickItSettings();
+            var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow);
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true, canDispatchRitualInput: _ => (true, null));
+            string? failure = null;
+
+            dispatcher.PerformClick(new Vector2(-5000, -5000), null, UnpausedInputController.Create(), ritualWindowClick: true,
+                reportFailure: reason => failure = reason).Should().BeFalse();
+            failure.Should().Contain("invalid click position");
         }
 
         [TestMethod]
@@ -58,7 +103,7 @@ namespace ClickIt.Tests.Features.Click.Interaction
             List<string> reports = [];
             var executor = new InteractionExecutor(settings, new PerformanceMonitor(settings), () => true, TestWindow,
                 dispatchInput: action => { action(); return true; }, reportDispatchTiming: (message, _) => reports.Add(message));
-            var dispatcher = new LockedInteractionDispatcher(executor, _ => true, canDispatchRitualInput: _ => true);
+            var dispatcher = new LockedInteractionDispatcher(executor, _ => true, canDispatchRitualInput: _ => (true, null));
             var controller = UnpausedInputController.Create();
             var point = new Vector2(50, 50);
 
@@ -931,7 +976,8 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 null,
                 null,
                 false,
-                false
+                false,
+                null
             ];
 
             bool result = InvokePrivate<bool>(executor, "TryPrepareClickExecution", args);

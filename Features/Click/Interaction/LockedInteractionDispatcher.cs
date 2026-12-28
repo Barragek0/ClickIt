@@ -8,22 +8,34 @@ namespace ClickIt.Features.Click.Interaction
         Func<bool>? isAutomaticInputActive = null,
         Func<GameController?, bool, bool>? canDispatchAutomaticInput = null,
         Func<bool>? canDispatchManualInput = null,
-        Func<GameController?, bool>? canDispatchRitualInput = null)
+        Func<GameController?, (bool Allowed, string? Reason)>? canDispatchRitualInput = null)
     {
         private readonly InteractionExecutor _interactionExecutor = interactionExecutor;
 
         internal object ElementLock { get; } = new();
 
         private bool CanDispatch(GameController? controller, bool allowWhenHotkeyInactive, bool allowWhenPaused,
-            bool portalScrollClick, bool avoidCursorMove, Func<bool>? additionalCheck, bool ritualWindowClick = false)
-            => isInputAvailable?.Invoke() != false && isGameForeground(controller)
-                && (portalScrollClick || isPortalWaiting?.Invoke() != true)
-                && (portalScrollClick || !allowWhenHotkeyInactive || !avoidCursorMove || canDispatchManualInput?.Invoke() != false)
-                && (ritualWindowClick
-                    ? !allowWhenHotkeyInactive && !portalScrollClick && !allowWhenPaused && canDispatchRitualInput?.Invoke(controller) == true
-                    : allowWhenHotkeyInactive || portalScrollClick || canDispatchAutomaticInput?.Invoke(controller, allowWhenPaused) != false)
-                && (allowWhenHotkeyInactive || isAutomaticInputActive?.Invoke() != false)
+            bool portalScrollClick, bool avoidCursorMove, Func<bool>? additionalCheck, bool ritualWindowClick = false, Action<string>? reportFailure = null)
+        {
+            bool Require(bool condition, string reason)
+            {
+                if (!condition) reportFailure?.Invoke(reason);
+                return condition;
+            }
+            if (!Require(isInputAvailable?.Invoke() != false, "plugin input unavailable or disabled")
+                || !Require(isGameForeground(controller), "game is not in the foreground")
+                || !Require(portalScrollClick || isPortalWaiting?.Invoke() != true, "portal input is pending")
+                || !Require(portalScrollClick || !allowWhenHotkeyInactive || !avoidCursorMove || canDispatchManualInput?.Invoke() != false, "manual input authority rejected dispatch")) return false;
+            if (ritualWindowClick)
+            {
+                if (!Require(!allowWhenHotkeyInactive && !portalScrollClick && !allowWhenPaused, "invalid Ritual input flags")) return false;
+                var ritual = canDispatchRitualInput?.Invoke(controller);
+                if (!Require(ritual?.Allowed == true, ritual?.Reason ?? "Ritual input authority unavailable")) return false;
+            }
+            else if (!Require(allowWhenHotkeyInactive || portalScrollClick || canDispatchAutomaticInput?.Invoke(controller, allowWhenPaused) != false, "automatic input authority rejected dispatch")) return false;
+            return Require(allowWhenHotkeyInactive || isAutomaticInputActive?.Invoke() != false, "automatic click key state is inactive")
                 && additionalCheck?.Invoke() != false;
+        }
 
         internal bool PerformGuardedClick(Vector2 point, GameController? controller, IntervalKind interval, Func<Element?, bool> validate,
             bool allowWhenHotkeyInactive, Func<bool>? canDispatchClick = null, Func<bool>? finalDispatchCheck = null)
@@ -48,15 +60,19 @@ namespace ClickIt.Features.Click.Interaction
             bool portalScrollClick = false,
             Func<bool>? finalDispatchCheck = null,
             bool ritualWindowClick = false,
-            bool controlLeftClick = false)
+            bool controlLeftClick = false, Action<string>? reportFailure = null)
         {
             using (LockManager.AcquireStatic(ElementLock))
             {
                 if (!portalScrollClick && isPortalWaiting?.Invoke() == true)
-                    return false;
+                { reportFailure?.Invoke("portal input is pending"); return false; }
+                bool Check()
+                {
+                    return CanDispatch(controller, allowWhenHotkeyInactive, allowWhenPaused, portalScrollClick, avoidCursorMove,
+                        canDispatchClick, ritualWindowClick, reportFailure);
+                }
                 return _interactionExecutor.PerformClick(clickPos, expectedElement, controller, forceUiHoverVerification, allowWhenHotkeyInactive, avoidCursorMove, interval, validateSettledHover, allowWhenPaused,
-                    () => CanDispatch(controller, allowWhenHotkeyInactive, allowWhenPaused, portalScrollClick, avoidCursorMove, canDispatchClick, ritualWindowClick),
-                    finalDispatchCheck, ritualWindowClick: ritualWindowClick, controlLeftClick: controlLeftClick);
+                    Check, finalDispatchCheck, ritualWindowClick: ritualWindowClick, controlLeftClick: controlLeftClick, reportFailure: reportFailure);
             }
         }
 

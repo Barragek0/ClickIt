@@ -348,7 +348,7 @@ namespace ClickIt.Core.Runtime
                 {
                     clickPort.CancelOffscreenPathingState();
                     bool allowed = _settings.Enable.Value
-                        && _state.Services.InputHandler?.CanClickForRitualWindow(_gameController, runtimeState.HasLazyModeRestrictedItems, runtimeState.IsRitualActive) == true;
+                        && _state.Services.InputHandler?.CanClickForRitualWindow(_gameController, runtimeState.HasLazyModeRestrictedItems) == true;
                     clickPort.TryHandleRitualWindow(allowed);
                     _state.Runtime.WorkFinished = true;
                     yield return new WaitTime(allowed ? ritualPollMs : idleWaitMs);

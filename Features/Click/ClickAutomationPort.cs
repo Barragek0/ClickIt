@@ -130,7 +130,12 @@ namespace ClickIt.Features.Click
                     ? inputHandler.CanClickForUltimatum(controller, restricted: false, EntityHelpers.IsRitualActive(controller), allowWhenPaused: true)
                     : inputHandler.CanClick(controller, isRitualActive: EntityHelpers.IsRitualActive(controller))),
                 CanDispatchManualInput,
-                controller => controller != null && inputHandler.CanClickForRitualWindow(controller, restricted: false, EntityHelpers.IsRitualActive(controller)));
+                controller =>
+                {
+                    if (controller == null) return (false, "game controller is unavailable");
+                    bool allowed = inputHandler.CanClickForRitualWindow(controller, restricted: false, out string? reason);
+                    return (allowed, reason);
+                });
             _mechanicPriorityContextProvider = new MechanicPriorityContextProvider(settings, new MechanicPrioritySnapshotService());
             EssenceHelper = new EssenceHelperBridge(settings, () => _gameController.PluginBridge,
                 () => EssenceHelperBridge.IsPluginEnabled(dependencies.PluginManager), GetActiveClickDelayMs, ClickAutomationSupport.CraftingLog);

@@ -43,6 +43,21 @@ namespace ClickIt.Tests.Shared.Input
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void RitualWindowInputDoesNotRejectBlockersBeforeCheckingTheClickKey()
+        {
+            if (!HostGame.IsPoE2) return;
+            Entity blocker = OffscreenStickyTargetGraphShaper.CreateActiveStickyEntity(
+                address: 700, path: "Metadata/Terrain/Ritual/RitualBlocker");
+            GameController controller = ExileCoreVisibleObjectBuilder.CreateGameControllerWithEntities(blocker);
+            var handler = new InputHandler(new ClickItSettings());
+
+            EntityHelpers.IsRitualActive(controller).Should().BeTrue();
+            handler.CanClickForRitualWindow(controller, restricted: false, out string? reason).Should().BeFalse();
+            reason.Should().Be("click key state is inactive");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void BackgroundDispatch_RechecksMasterEnableInsideDispatchBoundary()
         {
             var settings = new ClickItSettings();

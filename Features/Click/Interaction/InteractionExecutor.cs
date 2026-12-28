@@ -35,12 +35,13 @@ namespace ClickIt.Features.Click.Interaction
             Func<bool>? canDispatchClick = null,
             Func<bool>? finalDispatchCheck = null,
             bool ritualWindowClick = false,
-            bool controlLeftClick = false)
+            bool controlLeftClick = false, Action<string>? reportFailure = null)
         {
             bool captureTiming = reportDispatchTiming != null && captureDispatchTiming?.Invoke() != false;
             long initialStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
-            if (IsPausedInputBlocked(gameController, allowWhenPaused) || canDispatchClick?.Invoke() == false)
-                return false;
+            if (IsPausedInputBlocked(gameController, allowWhenPaused))
+            { reportFailure?.Invoke("input paused before preparation"); return false; }
+            if (canDispatchClick?.Invoke() == false) return false;
             double initialMs = captureTiming ? Stopwatch.GetElapsedTime(initialStart).TotalMilliseconds : 0;
 
             _clickSleepStartMs = ClickPipelineTiming.ReadSleepTimeMs();
@@ -56,7 +57,7 @@ namespace ClickIt.Features.Click.Interaction
                 "InteractionExecutor: UIHover verification failed for current mode. Skipping click.",
                 logExpectedElementMissing: true,
                 out Stopwatch swTotal,
-                out SystemDrawingPoint before, validateSettledHover, allowWhenPaused, ritualWindowClick))
+                out SystemDrawingPoint before, validateSettledHover, allowWhenPaused, ritualWindowClick, reportFailure))
                 return false;
             double prepareMs = captureTiming ? Stopwatch.GetElapsedTime(prepareStart).TotalMilliseconds : 0;
 
@@ -69,6 +70,7 @@ namespace ClickIt.Features.Click.Interaction
                         || ShouldSkipClickWhenNotLazyAndHotkeyInactive(
                             _settings?.LazyMode?.Value == true, _isClickHotkeyActive(), allowWhenHotkeyInactive))
                     {
+                        reportFailure?.Invoke("settled hover or hotkey recheck failed");
                         RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
                         swTotal.Stop();
                         return false;
@@ -84,7 +86,7 @@ namespace ClickIt.Features.Click.Interaction
 
             long finalCheckStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
             if (IsPausedInputBlocked(gameController, allowWhenPaused))
-                return false;
+            { reportFailure?.Invoke("input paused before dispatch"); return false; }
 
             Func<bool>? dispatchCheck = validateSettledHover == null && expectedElement != null
                 ? () => canDispatchClick?.Invoke() != false && IsExpectedHoverCurrent(expectedElement, gameController, forceUiHoverVerification) && finalDispatchCheck?.Invoke() != false
@@ -311,12 +313,13 @@ namespace ClickIt.Features.Click.Interaction
             out SystemDrawingPoint before,
             Func<Element?, bool>? validateSettledHover = null,
             bool allowWhenPaused = false,
-            bool ritualWindowClick = false)
+            bool ritualWindowClick = false, Action<string>? reportFailure = null)
         {
             swTotal = Stopwatch.StartNew();
             if (IsPausedInputBlocked(gameController, allowWhenPaused))
             {
                 before = default;
+                reportFailure?.Invoke("input paused during preparation");
                 swTotal.Stop();
                 return false;
             }
@@ -342,6 +345,7 @@ namespace ClickIt.Features.Click.Interaction
                 : ResolveClickExecutionPosition(position, avoidCursorMove);
             if (!LabelClickPointSearch.TryValidateAutomationScreenPoint(executionPosition, gameController, _resolveWindow, out string invalidPointReason))
             {
+                reportFailure?.Invoke($"invalid click position: {invalidPointReason}");
                 _errorHandler?.LogMessage(true, true, $"InteractionExecutor: Skipping {clickKind} at {executionPosition} ({invalidPointReason}).", 10);
                 swTotal.Stop();
                 return false;
@@ -360,7 +364,7 @@ namespace ClickIt.Features.Click.Interaction
                     _performanceMonitor.RecordBreakdownStage(ProcessingSection.Click, PerformanceMonitor.ClickCursorMoveStageIndex,
                         0, StopwatchMath.ElapsedMs(moveStart));
                 if (!moved)
-                    return false;
+                { reportFailure?.Invoke("cursor movement was rejected"); return false; }
             }
 
             long hoverStart = _settings.DebugMode.Value ? Stopwatch.GetTimestamp() : 0;
@@ -390,6 +394,7 @@ namespace ClickIt.Features.Click.Interaction
                     if (!verified
                         || ShouldSkipClickWhenNotLazyAndHotkeyInactive(_settings?.LazyMode?.Value == true, _isClickHotkeyActive(), allowWhenHotkeyInactive))
                     {
+                        reportFailure?.Invoke("hover did not reach target or hotkey became inactive");
                         RestoreCursorIfLazyMode(before, gameController, allowWhenPaused);
                         swTotal.Stop();
                         return FinishHover(false);

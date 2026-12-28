@@ -73,9 +73,17 @@ namespace ClickIt.Shared.Input
         internal bool CanClickForUltimatum(GameController gameController, bool restricted, bool ritualActive, bool allowWhenPaused)
             => CanClick(gameController, restricted, ritualActive, allowWhenPaused, allowUltimatum: true);
 
-        internal bool CanClickForRitualWindow(GameController gameController, bool restricted, bool ritualActive)
-            => HostGame.IsPoE2 && !ritualActive
-                && CanClick(gameController, restricted, false, allowWhenPaused: false, allowUltimatum: false, allowRitual: true);
+        internal bool CanClickForRitualWindow(GameController gameController, bool restricted)
+            => CanClickForRitualWindow(gameController, restricted, out _);
+
+        internal bool CanClickForRitualWindow(GameController gameController, bool restricted, out string? reason)
+        {
+            reason = null;
+            if (!HostGame.IsPoE2) { reason = "Ritual input is unavailable for this host"; return false; }
+            if (!IsInputAvailable || gameController == null) { reason = "input or game controller is unavailable"; return false; }
+            if (!IsClickKeyStateActive(restricted)) { reason = "click key state is inactive"; return false; }
+            return TryGetClickFailureReason(gameController, restricted, false, out reason, allowWhenPaused: false, allowUltimatum: false, allowRitual: true);
+        }
 
         private bool CanClick(GameController gameController, bool hasLazyModeRestrictedItemsOnScreen, bool isRitualActive, bool allowWhenPaused, bool allowUltimatum, bool allowRitual = false)
         {
@@ -177,6 +185,8 @@ namespace ClickIt.Shared.Input
                     isPausedInputBlocked);
                 if (isSafeArea == null && failureReason == "In town/hideout.")
                     failureReason = "Area is unavailable.";
+                else if (failureReason == "Clicking disabled." && !clickHotkeyHeld && (allowRitual || isRitualActive))
+                    failureReason = "Ritual click key is not held.";
             }
 
             return allowed;
