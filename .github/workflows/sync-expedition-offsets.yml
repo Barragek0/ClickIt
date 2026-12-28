@@ -55,11 +55,12 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  publish:
+  propose:
     needs: validate
     if: needs.validate.outputs.offsets_hash != ''
     permissions:
       contents: write
+      pull-requests: write
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,9 +68,10 @@ jobs:
         with:
           name: expedition-offsets
           path: artifacts/offset-sync
-      - name: Publish validated offset update
+      - name: Open pull request for validated offsets
         shell: pwsh
         env:
+          GH_TOKEN: ${{ github.token }}
           VALIDATED_HASH: ${{ needs.validate.outputs.offsets_hash }}
           TARGET_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
@@ -77,13 +79,43 @@ jobs:
           if ((Get-FileHash -LiteralPath $candidate).Hash -cne $env:VALIDATED_HASH) {
             throw 'The downloaded Expedition offsets differ from the validated file.'
           }
+          $branch = "automation/expedition-offsets-$($env:VALIDATED_HASH.ToLowerInvariant())"
+          $title = 'Sync PoE2 Expedition offsets from AutoExpedition'
+          $existing = gh pr list --repo $env:GITHUB_REPOSITORY --base $env:TARGET_BRANCH --head $branch --state all --limit 1 --json url --jq '.[0].url // empty'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($existing) {
+            Write-Output "This offset update was already proposed at $existing."
+            return
+          }
+
+          $target = git ls-remote --exit-code origin "refs/heads/$env:TARGET_BRANCH"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (($target -split "`t")[0] -cne $env:GITHUB_SHA) {
+            Write-Warning 'The default branch advanced during validation. The next run will check it again.'
+            return
+          }
+
           $path = 'Features/Pricing/ExpeditionOffsets.PoE2.cs'
           Copy-Item -LiteralPath $candidate -Destination $path
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- $path
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git commit -m 'Sync PoE2 Expedition offsets from AutoExpedition'
+          $remote = git ls-remote origin "refs/heads/$branch"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git push origin "HEAD:refs/heads/$env:TARGET_BRANCH"
+          if ($remote) {
+            # A previous push may have succeeded before PR creation failed. Only reuse its exact validated file.
+            $tip = ($remote -split "`t")[0]
+            $blob = git rev-parse ":${path}"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $files = gh api "repos/$env:GITHUB_REPOSITORY/compare/$env:GITHUB_SHA...${tip}" --jq '.files[] | [.filename, .sha] | @tsv'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if (@($files).Count -ne 1 -or $files -cne "$path`t$blob") {
+              throw 'The existing offset proposal branch differs from the validated update.'
+            }
+          } else {
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m $title
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git push origin "HEAD:refs/heads/$branch"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          gh pr create --repo $env:GITHUB_REPOSITORY --base $env:TARGET_BRANCH --head $branch --title $title --body 'These offsets passed the guarded PoE2 build and tests. Review the changes before merging.'
           exit $LASTEXITCODE

@@ -95,4 +95,84 @@ try {
 } finally {
     Remove-Item -LiteralPath $destination
 }
+
+# Execute the actual publish step with simulated Git and GitHub commands.
+$workflow = Get-Content -LiteralPath "$PSScriptRoot/../../.github/workflows/sync-expedition-offsets.yml" -Raw
+$publish = [regex]::Match($workflow, '(?ms)^      - name: Open pull request for validated offsets\r?\n.*?^        run: \|\r?\n(?<body>(?:^ {10}[^\r\n]*\r?\n|^\r?\n)+)')
+if (!$publish.Success) { throw 'Unable to locate the offset pull request step.' }
+$stepPath = Join-Path ([IO.Path]::GetTempPath()) "offset-proposal-$([guid]::NewGuid()).ps1"
+$savedEnv = @{}
+foreach ($name in 'GITHUB_REPOSITORY', 'GITHUB_SHA', 'TARGET_BRANCH', 'VALIDATED_HASH') {
+    $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name)
+}
+try {
+    [IO.File]::WriteAllText($stepPath, ($publish.Groups['body'].Value -replace '(?m)^ {10}', ''))
+    & {
+        $env:GITHUB_REPOSITORY = 'test/ClickIt'
+        $env:GITHUB_SHA = 'b' * 40
+        $env:TARGET_BRANCH = 'main'
+        $env:VALIDATED_HASH = 'C' * 64
+        $branch = "automation/expedition-offsets-$($env:VALIDATED_HASH.ToLowerInvariant())"
+        $offsetPath = 'Features/Pricing/ExpeditionOffsets.PoE2.cs'
+        $blob = 'd' * 40
+        $tip = 'e' * 40
+        function Get-FileHash { @{ Hash = $(if ($scenario['BadHash']) { 'invalid' } else { $env:VALIDATED_HASH }) } }
+        function Copy-Item { }
+        function git {
+            $global:LASTEXITCODE = 0
+            switch ($args[0]) {
+                'ls-remote' {
+                    if ($args[-1] -ceq 'refs/heads/main') {
+                        "$($scenario.Base)`trefs/heads/main"
+                    } elseif ($args[-1] -ceq "refs/heads/$branch") {
+                        if ($scenario['Retry']) { "$tip`trefs/heads/$branch" }
+                    } else { throw "Unexpected ref lookup: $args" }
+                }
+                'add' { if ($args[-1] -cne $offsetPath) { throw "Unexpected staged path: $args" } }
+                'rev-parse' { $blob }
+                '-c' { if ($args[-3] -cne 'commit') { throw "Unexpected command: $args" } }
+                'push' {
+                    if (($args -join ' ') -cne "push origin HEAD:refs/heads/$branch") {
+                        throw "Offset updates must only push to the proposal branch: $args"
+                    }
+                    $record.Add('push')
+                }
+                default { throw "Unexpected git command: $args" }
+            }
+        }
+        function gh {
+            $global:LASTEXITCODE = 0
+            if ($args[0] -eq 'api') {
+                if ($args[1] -cne "repos/$env:GITHUB_REPOSITORY/compare/$env:GITHUB_SHA...${tip}") { throw "Unexpected compare request: $args" }
+                if ($scenario['BadBranch']) { "$offsetPath`t$tip" } else { "$offsetPath`t$blob" }
+            } elseif ($args[0] -eq 'pr' -and $args[1] -in 'list', 'create') {
+                if ($args[5] -cne 'main' -or $args[7] -cne $branch) { throw "Unexpected PR refs: $args" }
+                if ($args[1] -eq 'create') { $record.Add('create') }
+                elseif ($scenario['Exists']) { 'Existing pull request' }
+            } else { throw "Unexpected GitHub command: $args" }
+        }
+        foreach ($scenario in @(
+            @{ Base = $env:GITHUB_SHA; Expected = 'push,create' }
+            @{ Base = $env:GITHUB_SHA; Exists = $true; Expected = '' }
+            @{ Base = $env:GITHUB_SHA; Retry = $true; Expected = 'create' }
+            @{ Base = 'f' * 40; Expected = '' }
+            @{ Base = $env:GITHUB_SHA; BadHash = $true; Expected = ''; Error = 'downloaded Expedition offsets differ' }
+            @{ Base = $env:GITHUB_SHA; Retry = $true; BadBranch = $true; Expected = ''; Error = 'existing offset proposal branch differs' }
+        )) {
+            $record = [System.Collections.Generic.List[string]]::new()
+            $failure = $null
+            try { & $stepPath | Out-Null } catch { $failure = $_.Exception.Message }
+            $expectedError = $scenario['Error']
+            if (($expectedError -and $failure -notlike "*$expectedError*") -or (!$expectedError -and $failure)) {
+                throw "Unexpected offset proposal result: $failure"
+            }
+            if (($record -join ',') -cne $scenario.Expected) {
+                throw "Expected offset publication actions '$($scenario.Expected)', got '$($record -join ',')'."
+            }
+        }
+    }
+} finally {
+    foreach ($name in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($name, $savedEnv[$name]) }
+    Remove-Item -LiteralPath $stepPath
+}
 Write-Output 'Expedition offset sync checks passed.'
