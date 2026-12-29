@@ -107,6 +107,31 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void ActiveEssenceDoesNotDispatchCompetingPanelOrChestActions()
+        {
+            int ultimatumCalls = 0, expeditionCalls = 0;
+            var settings = new ClickItSettings();
+            var chest = new ChestLootSettlementState
+            {
+                PendingOpenConfirmationActive = true,
+                PendingOpenMechanicId = MechanicIds.BasicChests,
+                PendingOpenItemAddress = 42,
+                PendingOpenStartedAtMs = Environment.TickCount64
+            };
+            var factory = CreateFactory(settings: settings,
+                chestLootSettlement: CreateChestLootSettlementTracker(settings, chest),
+                getLabelsForRegularSelection: static () => [],
+                tryHandleUltimatumPanelUi: _ => { ultimatumCalls++; return true; },
+                tryHandleExpedition: () => { expeditionCalls++; return true; });
+
+            factory.TryCreateRegularClickContext(out _, prioritizeEssence: true).Should().BeTrue();
+            ultimatumCalls.Should().Be(0);
+            expeditionCalls.Should().Be(0);
+            chest.PendingOpenConfirmationActive.Should().BeTrue();
+        }
+
+        [TestMethod]
         public void TryCreateRegularClickContext_CreatesContext_WithRefreshedMechanicPriorityAndChestBlockState()
         {
             var settings = new ClickItSettings();

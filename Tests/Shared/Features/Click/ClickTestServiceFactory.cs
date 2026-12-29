@@ -31,10 +31,12 @@ namespace ClickIt.Tests.Features.Click
             Func<Vector2, string, bool>? isClickableInEitherSpace = null,
             Func<Vector2, bool>? isInsideWindowInEitherSpace = null,
             Func<bool>? groundItemsVisible = null,
-            Func<LabelOnGround, bool>? isLabelVisibleFresh = null)
+            Func<LabelOnGround, bool>? isLabelVisibleFresh = null,
+            ClickItSettings? settings = null,
+            EssenceHelperBridge? essenceHelper = null)
         {
             return new ClickLabelInteractionService(new ClickLabelInteractionServiceDependencies(
-                Settings: new ClickItSettings(),
+                Settings: settings ?? new ClickItSettings(),
                 GameController: gameController ?? (GameController)RuntimeHelpers.GetUninitializedObject(typeof(GameController)),
                 LabelInteractionPort: labelInteractionPort ?? (ILabelInteractionPort)RuntimeHelpers.GetUninitializedObject(typeof(LabelFilterPort)),
                 TryResolveClickPosition: tryResolveClickPosition ?? (static (_, _, _, _) => (false, default)),
@@ -44,7 +46,8 @@ namespace ClickIt.Tests.Features.Click
                 GroundItemsVisible: groundItemsVisible ?? (static () => false),
                 DebugLog: static _ => { },
                 GetDelveChart: static () => null,
-                IsLabelVisibleFresh: isLabelVisibleFresh));
+                IsLabelVisibleFresh: isLabelVisibleFresh,
+                EssenceHelper: essenceHelper));
         }
 
         internal static UltimatumAutomationService CreateUltimatumAutomationService(ClickItSettings settings)

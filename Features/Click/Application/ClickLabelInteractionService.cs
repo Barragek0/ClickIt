@@ -41,6 +41,8 @@ namespace ClickIt.Features.Click.Application
         private readonly Dictionary<long, long> _essenceFirstCorruptionDeadlines = [];
         private readonly Lock _essenceCorruptionLock = new();
         private long? _essenceAreaHash;
+        private long _activeNativeEssenceId, _nativeCraftSince, _nativeCraftAt;
+        private int _nativeCraftArea;
 
         /// <summary>
         /// How long a sent corruption is given to show on the label before it is taken to have failed. The Vaal Orb
@@ -266,6 +268,41 @@ namespace ClickIt.Features.Click.Application
             }
         }
 
+        internal (long Id, EssenceHelperBridge.Step Step) ActiveEssenceCraft()
+        {
+            if (EssenceHelperBridge.IsEnabled(_dependencies.Settings))
+            {
+                lock (_essenceCorruptionLock) _activeNativeEssenceId = 0;
+                return _dependencies.EssenceHelper?.ActiveCraft() ?? default;
+            }
+            lock (_essenceCorruptionLock)
+            {
+                if (_activeNativeEssenceId == 0) return default;
+                long now = Environment.TickCount64;
+                if (!EssenceService.HasCorruptionSelection(_dependencies.Settings)
+                    || _nativeCraftArea != (_dependencies.GetAreaRevision?.Invoke() ?? 0))
+                    _activeNativeEssenceId = 0;
+                else
+                {
+                    if (now - _nativeCraftAt > 1000) _nativeCraftSince = now;
+                    _nativeCraftAt = now;
+                    if (now - _nativeCraftSince >= EssenceHelperBridge.MostHoldMs) _activeNativeEssenceId = 0;
+                }
+                return (_activeNativeEssenceId, EssenceHelperBridge.Step.Corrupt);
+            }
+        }
+
+        internal void ReleaseActiveEssenceCraft(long id)
+        {
+            _dependencies.EssenceHelper?.ReleaseActiveCraft(id);
+            lock (_essenceCorruptionLock)
+                if (_activeNativeEssenceId == id) _activeNativeEssenceId = 0;
+        }
+
+        private void RememberNativeEssenceCraft(long id)
+            => (_activeNativeEssenceId, _nativeCraftArea, _nativeCraftSince, _nativeCraftAt)
+                = (id, _dependencies.GetAreaRevision?.Invoke() ?? 0, Environment.TickCount64, Environment.TickCount64);
+
         internal bool HasClickableGroundLoot(IReadOnlyList<LabelOnGround>? labels, Vector2 windowTopLeft)
         {
             if (labels == null)
@@ -428,7 +465,10 @@ namespace ClickIt.Features.Click.Application
                 if (IsRecrystallisationActive() && ShouldCorruptEssenceSecondTime(label, out priceVeto))
                 {
                     if (TryClickVaalOrb(label, windowTopLeft, () => IsRecrystallisationActive() && ShouldCorruptEssenceSecondTime(label), allowWhenHotkeyInactive))
+                    {
                         _essenceSecondCorruptionLabels.Add(id);
+                        RememberNativeEssenceCraft(id);
+                    }
                     return true;
                 }
 
@@ -457,6 +497,7 @@ namespace ClickIt.Features.Click.Application
                     _essenceFirstCorruptionAttempts.GetValueOrDefault(essenceId) + 1;
                 _essenceFirstCorruptionDeadlines[essenceId] = Environment.TickCount64 + CorruptionSettleMs;
                 _essenceFirstCorruptionLabels.Add(essenceId);
+                RememberNativeEssenceCraft(essenceId);
                 return true;
             }
         }

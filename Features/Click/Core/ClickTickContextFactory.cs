@@ -35,7 +35,7 @@ namespace ClickIt.Features.Click.Core
     internal sealed class ClickTickContextFactory(ClickTickContextFactoryDependencies dependencies)
     {
         private readonly ClickTickContextFactoryDependencies _dependencies = dependencies;
-        public bool TryCreateRegularClickContext(out ClickTickContext context)
+        public bool TryCreateRegularClickContext(out ClickTickContext context, bool prioritizeEssence = false)
         {
             bool captureTiming = _dependencies.ClickDebugPublisher.ShouldCaptureClickDebug();
             long started = captureTiming ? Stopwatch.GetTimestamp() : 0;
@@ -46,7 +46,7 @@ namespace ClickIt.Features.Click.Core
 
             try
             {
-                if (_dependencies.TryHandleUltimatumPanelUi(windowTopLeft))
+                if (!prioritizeEssence && _dependencies.TryHandleUltimatumPanelUi(windowTopLeft))
                 {
                     context = default;
                     return false;
@@ -72,12 +72,12 @@ namespace ClickIt.Features.Click.Core
             long gatesDone = captureTiming ? Stopwatch.GetTimestamp() : 0;
             IReadOnlyList<LabelOnGround>? allLabels = _dependencies.GetLabelsForRegularSelection();
             long labelsDone = captureTiming ? Stopwatch.GetTimestamp() : 0;
-            if (_dependencies.ChestLootSettlement.TryHandlePendingChestOpenConfirmation(windowTopLeft, allLabels))
+            if (!prioritizeEssence && _dependencies.ChestLootSettlement.TryHandlePendingChestOpenConfirmation(windowTopLeft, allLabels))
             {
                 context = default;
                 return false;
             }
-            if (!chestLootSettlementBlockState.IsBlocking && _dependencies.TryHandleExpedition?.Invoke() == true)
+            if (!prioritizeEssence && !chestLootSettlementBlockState.IsBlocking && _dependencies.TryHandleExpedition?.Invoke() == true)
             {
                 context = default;
                 return false;

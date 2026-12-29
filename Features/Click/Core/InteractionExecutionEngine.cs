@@ -7,7 +7,7 @@ namespace ClickIt.Features.Click.Core
         private ClickStageMeasurement Measure(int stage)
             => new(_dependencies.Telemetry.RecordBreakdownStage, stage);
 
-        public ExecutionResult Execute(ClickTickContext context, ClickCandidates candidates, DecisionResult decision)
+        public ExecutionResult Execute(ClickTickContext context, ClickCandidates candidates, DecisionResult decision, bool activeEssence = false)
         {
             long movementRevision = _dependencies.Pathing.OffscreenPathing.KeyboardMovementRevision;
             try
@@ -16,6 +16,9 @@ namespace ClickIt.Features.Click.Core
                 using (Measure(PerformanceMonitor.ClickBlightActionStageIndex))
                     if (TryHandleBlightBlocking(context))
                         return StopExecution();
+
+                if (activeEssence)
+                    return ExecuteVisibleRemainder(context, candidates);
 
                 if (!context.IsPostChestLootSettleBlocking && _dependencies.Selection.TryRankedExpedition?.Invoke(context, candidates) == true)
                     return StopExecution();

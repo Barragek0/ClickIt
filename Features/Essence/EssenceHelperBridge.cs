@@ -50,6 +50,8 @@ internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginB
     private long _heldId;
     private long _heldSince;
     private long _heldAt;
+    private long _activeId;
+    private int _activeArea;
     private long _passedOverId;
     private long _passedOverUntil;
     private readonly HashSet<long> _unconfirmedOrbs = [];
@@ -68,6 +70,39 @@ internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginB
 
     // An odd revision means an orb click is being dispatched or reported. Any change invalidates pre-click advice.
     internal int OrbRevision => Volatile.Read(ref _orbRevision);
+
+    internal (long Id, Step Step) ActiveCraft()
+    {
+        long id;
+        lock (_lock)
+        {
+            id = _activeId;
+            if (id == 0) return default;
+            if (!IsEnabled(settings) || _activeArea != AreaRevision || id == _passedOverId && _clock() < _passedOverUntil
+                || !IsAllowed(Step.Exalt) && !IsAllowed(Step.Corrupt) && !IsAllowed(Step.Open))
+            {
+                _activeId = 0;
+                return default;
+            }
+        }
+        Advice advice = Read(id);
+        if (advice.Step == Step.Wait)
+        {
+            Hold(id, advice.Reason);
+            lock (_lock)
+                if (id == _passedOverId && _clock() < _passedOverUntil) _activeId = 0;
+        }
+        else if (!IsAllowed(advice.Step))
+            ReleaseActiveCraft(id);
+        lock (_lock)
+            return _activeId == id ? (id, advice.Step) : default;
+    }
+
+    internal void ReleaseActiveCraft(long id)
+    {
+        lock (_lock)
+            if (_activeId == id) _activeId = 0;
+    }
 
     internal static bool IsEnabled(ClickItSettings settings)
         => HostGame.IsPoE2 && settings.UseEssenceHelperBridge?.Value == true;
@@ -296,6 +331,8 @@ internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginB
                         lock (_lock)
                         {
                             _heldId = 0;
+                            if (!needsReview && area == AreaRevision)
+                                (_activeId, _activeArea) = (id, area);
                             if (needsReview && area == AreaRevision)
                             {
                                 if (_unconfirmedArea != area)

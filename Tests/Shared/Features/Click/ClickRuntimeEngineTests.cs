@@ -97,6 +97,33 @@ namespace ClickIt.Tests.Features.Click
             mechanics.LostShipmentClicks.Should().Be(0);
         }
 
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void MissingActiveEssenceYieldsToOtherTargets()
+        {
+            if (!HostGame.IsPoE2) return;
+            var settings = new ClickItSettings();
+            settings.UseEssenceHelperBridge.Value = true;
+            var plugins = new PluginBridge();
+            plugins.SaveMethod("EssenceHelper.InterfaceVersion", () => EssenceHelperBridge.InterfaceVersion);
+            plugins.SaveMethod("EssenceHelper.GetAction", (long _) => ("Exalt", "", (double?)1));
+            plugins.SaveMethod("EssenceHelper.OrbClicked", (long _, string _, int? _, int? _, int? _) => true);
+            plugins.SaveMethod("EssenceHelper.BlockPrices", (string _, int? _) => { });
+            var bridge = new EssenceHelperBridge(settings, () => plugins, () => true);
+            bridge.TryHandle(42, (_, canClick, beforeDispatch) => { if (!canClick()) return false; beforeDispatch(); return true; }).Should().BeTrue();
+            bridge.ActiveCraft().Id.Should().Be(42);
+            var interaction = ClickTestServiceFactory.CreateLabelInteractionService(settings: settings, essenceHelper: bridge);
+            var harness = new ClickPipelineScenarioFactory.ScenarioHarness(new ClickPipelineScenarioFactory.ScenarioConfig());
+            int expeditionCalls = 0;
+            var engine = CreateEngine(settings: settings, labelSelectionScan: harness.ScanEngine, labelInteraction: interaction,
+                tryRankedExpedition: (_, _) => { expeditionCalls++; return true; });
+
+            Drain(engine.Run());
+
+            bridge.ActiveCraft().Id.Should().Be(0, "the target is no longer visible");
+            expeditionCalls.Should().Be(1, "other targets may proceed when the active essence cannot be selected");
+        }
+
         private static ClickRuntimeEngine CreateEngine(
             ClickItSettings? settings = null,
             StubVisibleMechanicInteractionPort? visibleMechanics = null,
@@ -107,7 +134,8 @@ namespace ClickIt.Tests.Features.Click
             Action<int, long, double>? recordBreakdownStage = null,
             LabelSelectionScanEngine? labelSelectionScan = null,
             bool groundItemsVisible = false,
-            Func<ClickTickContext, ClickCandidates, bool>? tryRankedExpedition = null)
+            Func<ClickTickContext, ClickCandidates, bool>? tryRankedExpedition = null,
+            ClickLabelInteractionService? labelInteraction = null)
         {
             ClickItSettings resolvedSettings = settings ?? new ClickItSettings();
             resolvedSettings.WalkTowardOffscreenLabels.Value = false;
@@ -153,7 +181,7 @@ namespace ClickIt.Tests.Features.Click
                     VisibleMechanics: resolvedVisibleMechanics,
                     LabelSelectionScan: labelSelectionScan!,
                     SpecialLabelInteraction: null!,
-                    LabelInteraction: ClickTestServiceFactory.CreateLabelInteractionService(),
+                    LabelInteraction: labelInteraction ?? ClickTestServiceFactory.CreateLabelInteractionService(),
                     ChestLootSettlement: CreateChestLootSettlementTracker(),
                     TryRankedExpedition: tryRankedExpedition),
                 Pathing: new ClickPathingDependencies(

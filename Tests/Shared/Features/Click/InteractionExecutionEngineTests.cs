@@ -74,6 +74,33 @@ namespace ClickIt.Tests.Features.Click
         }
 
         [TestMethod]
+        public void Execute_ActiveEssence_TakesPrecedenceOverOtherVisibleMechanics()
+        {
+            bool otherClicked = false;
+            bool essenceClicked = false;
+            LabelOnGround label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            InteractionExecutionEngine engine = CreateEngine(
+                visibleMechanics: new StubVisibleMechanicInteractionPort(tryClickSettlersOre: _ => { otherClicked = true; return true; }),
+                labelInteraction: ClickTestServiceFactory.CreateLabelInteractionService(
+                    labelInteractionPort: ClickTestServiceFactory.CreateNoOpLabelInteractionPort(),
+                    tryResolveClickPosition: static (_, _, _, _) => (true, new Vector2(10f, 10f)),
+                    executeInteraction: _ => { essenceClicked = true; return true; },
+                    isClickableInEitherSpace: static (_, _) => true,
+                    isInsideWindowInEitherSpace: static _ => true,
+                    groundItemsVisible: static () => true));
+
+            ExecutionResult result = engine.Execute(
+                CreateContext(groundItemsVisible: true),
+                new ClickCandidates(null, CreateSettlersCandidate(new Vector2(10f, 10f), MechanicIds.SettlersVerisium, 8f), label, "test-mechanic"),
+                CreateDecision(trySettlers: true, tryLostShipment: false, tryShrine: false, groundItemsVisible: true),
+                activeEssence: true);
+
+            essenceClicked.Should().BeTrue();
+            otherClicked.Should().BeFalse();
+            result.ShouldRunPostActions.Should().BeTrue();
+        }
+
+        [TestMethod]
         public void Execute_VisibleLabelWithLockedChest_IsNotClicked()
         {
             // A locked chest selected by a stale/cached ranking must still be skipped at click time (the strongbox overlay's red frame is the same Chest.IsLocked read).

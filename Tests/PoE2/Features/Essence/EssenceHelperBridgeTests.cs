@@ -76,6 +76,46 @@ public sealed class EssenceHelperBridgeTests
         harness.CanSelect().Should().BeTrue("a noted click must not hold up the next advice");
     }
 
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ActiveCraftFollowsTheStartedEssenceUntilItCanBeReleasedOrCannotContinue()
+    {
+        var harness = new Harness { Answer = ("Exalt", "", 1), OtherId = Id + 1 };
+        harness.Bridge.ActiveCraft().Id.Should().Be(0);
+        harness.Handle().Should().BeTrue();
+        harness.Bridge.ActiveCraft().Should().Be((Id, EssenceHelperBridge.Step.Exalt));
+        harness.Answer = ("Wait", "awaiting result", null);
+        harness.Bridge.ActiveCraft().Should().Be((Id, EssenceHelperBridge.Step.Wait));
+        harness.Bridge.CanSelect(harness.OtherId, () => true).Should().BeFalse();
+        harness.Bridge.ActiveCraft().Should().Be((Id, EssenceHelperBridge.Step.Wait));
+        harness.Answer = ("Corrupt", "", 1);
+        harness.Bridge.ActiveCraft().Should().Be((Id, EssenceHelperBridge.Step.Corrupt));
+        harness.Answer = ("Open", "", 1);
+        harness.Bridge.ActiveCraft().Should().Be((Id, EssenceHelperBridge.Step.Open));
+        harness.Bridge.ReleaseActiveCraft(Id);
+        harness.Bridge.ActiveCraft().Id.Should().Be(0);
+
+        harness.Answer = ("Exalt", "", 1);
+        harness.Handle().Should().BeTrue();
+        harness.Answer = ("Leave", "no currency", null);
+        harness.Bridge.ActiveCraft().Id.Should().Be(0);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ActiveCraftIsReleasedOnAreaChangeOrProlongedWait()
+    {
+        var harness = new Harness { Answer = ("Exalt", "", 1) };
+        harness.Handle();
+        harness.Area++;
+        harness.Bridge.ActiveCraft().Id.Should().Be(0);
+        harness.Handle();
+        harness.Answer = ("Wait", "waiting", null);
+        for (int elapsed = 0; elapsed < EssenceHelperBridge.MostHoldMs; elapsed += 100, harness.Now += 100)
+            harness.Bridge.ActiveCraft().Id.Should().Be(Id);
+        harness.Bridge.ActiveCraft().Id.Should().Be(0);
+    }
+
     [DataTestMethod]
     [TestCategory("Regression")]
     [DataRow("Open", false)]

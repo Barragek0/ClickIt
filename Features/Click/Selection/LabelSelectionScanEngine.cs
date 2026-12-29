@@ -105,6 +105,22 @@ namespace ClickIt.Features.Click.Selection
             return (nextLabel, nextLabel != null ? _dependencies.LabelInteractionPort.GetMechanicIdForLabel(nextLabel) : null);
         }
 
+        internal LabelOnGround? FindActiveEssence(IReadOnlyList<LabelOnGround>? labels, long id)
+            => FindNextLabelToClick(labels, (entity, mechanic) => mechanic == MechanicIds.Essences && HasEntityId(entity, id), useUncachedSelection: true);
+
+        internal bool IsActiveEssenceVisible(IReadOnlyList<LabelOnGround>? labels, long id)
+            => labels != null && labels.AsValueEnumerable().Any(label => DynamicAccess.TryGetLabelItemOnGround(label, out Entity? entity)
+                && HasEntityId(entity, id) && DynamicAccess.TryReadBool(entity, DynamicAccessProfiles.IsValid, out bool valid) && valid
+                && _dependencies.LabelInteraction.IsRepeatLabelVisible(label)
+                && _dependencies.IsWithinClickDistance(entity)
+                && _dependencies.LabelInteractionPort.GetMechanicIdForLabelInContext(label, labels) == MechanicIds.Essences);
+
+        private static bool HasEntityId(Entity? entity, long id)
+        {
+            try { return entity?.Id == id; }
+            catch { return false; }
+        }
+
         internal LabelOnGround? FindEligibleUltimatumWaveRewardChest(
             IReadOnlyList<LabelOnGround>? allLabels, Func<Entity?, string?, bool>? additionalEligibility = null)
         {

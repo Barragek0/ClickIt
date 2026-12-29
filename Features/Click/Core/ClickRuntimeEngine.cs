@@ -68,8 +68,9 @@ namespace ClickIt.Features.Click.Core
             long runStart = GC.GetAllocatedBytesForCurrentThread();
             long runTimestamp = Stopwatch.GetTimestamp();
             _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("TickStart", "ProcessRegularClick entered", null);
+            var activeEssence = _dependencies.Selection.LabelInteraction.ActiveEssenceCraft();
 
-            if (_dependencies.Mechanics.AltarAutomation is { } altarAutomation && altarAutomation.HasClickableAltars())
+            if (activeEssence.Id == 0 && _dependencies.Mechanics.AltarAutomation is { } altarAutomation && altarAutomation.HasClickableAltars())
             {
                 _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("AltarBranch", "Clickable altar detected; regular label click path skipped", null);
                 ClickStageSample altarSample = ClickStageSample.Capture();
@@ -100,15 +101,15 @@ namespace ClickIt.Features.Click.Core
                 yield break;
             }
 
-            IEnumerator core = RunCore(runStart, runTimestamp);
+            IEnumerator core = RunCore(runStart, runTimestamp, activeEssence);
             while (core.MoveNext())
                 yield return core.Current;
         }
 
-        private IEnumerator RunCore(long runStart, long runTimestamp)
+        private IEnumerator RunCore(long runStart, long runTimestamp, (long Id, EssenceHelperBridge.Step Step) activeEssence)
         {
             ClickStageSample contextSample = ClickStageSample.Capture();
-            if (!_dependencies.Selection.TickContextFactory.TryCreateRegularClickContext(out ClickTickContext context))
+            if (!_dependencies.Selection.TickContextFactory.TryCreateRegularClickContext(out ClickTickContext context, activeEssence.Id != 0))
             {
                 long earlyCtxBytes = contextSample.ReadBytes();
                 long earlyTotal = GC.GetAllocatedBytesForCurrentThread() - runStart;
@@ -124,19 +125,45 @@ namespace ClickIt.Features.Click.Core
             double ctxMs = contextSample.ReadMilliseconds();
             _dependencies.Telemetry.RecordBreakdownStage?.Invoke(PerformanceMonitor.ClickContextStageIndex, ctxBytes, ctxMs);
 
+            LabelOnGround? activeLabel = null;
+            if (activeEssence.Id != 0)
+            {
+                if (context.GroundItemsVisible && activeEssence.Step == EssenceHelperBridge.Step.Wait
+                    && _dependencies.Selection.LabelSelectionScan.IsActiveEssenceVisible(context.AllLabels, activeEssence.Id))
+                {
+                    _dependencies.Pathing.OffscreenPathing.StopKeyboardMovement();
+                    _dependencies.Telemetry.ClickDebugPublisher.PublishClickFlowDebugStage("EssenceCraftWaiting", "Waiting for the active essence crafting step", MechanicIds.Essences);
+                    long totalBytes = GC.GetAllocatedBytesForCurrentThread() - runStart;
+                    double waitingMs = GetElapsedMs(runTimestamp) - ClickPipelineTiming.ReadSleepTimeMs();
+                    _dependencies.Telemetry.RecordAllocationBreakdown?.Invoke(new ClickAllocationBreakdown(
+                        ctxBytes, 0, 0, 0, 0, SystemMath.Max(0, totalBytes - ctxBytes), totalBytes,
+                        ContextMs: ctxMs, OtherMs: SystemMath.Max(0, waitingMs - ctxMs)));
+                    yield break;
+                }
+                if (context.GroundItemsVisible && activeEssence.Step != EssenceHelperBridge.Step.Wait)
+                    activeLabel = _dependencies.Selection.LabelSelectionScan.FindActiveEssence(context.AllLabels, activeEssence.Id);
+                if (activeLabel == null)
+                    _dependencies.Selection.LabelInteraction.ReleaseActiveEssenceCraft(activeEssence.Id);
+            }
+
             ClickStageSample acquireSample = ClickStageSample.Capture();
-            ClickCandidates candidates = _acquisitionPhase.Collect(context);
+            ClickCandidates candidates = activeLabel != null
+                ? new ClickCandidates(null, null, activeLabel, MechanicIds.Essences)
+                : _acquisitionPhase.Collect(context);
             long acquireBytes = acquireSample.ReadBytes();
             double acquireMs = acquireSample.ReadMilliseconds();
 
             ClickStageSample rankSample = ClickStageSample.Capture();
-            DecisionResult decision = CandidateRankingEngine.Rank(_dependencies.Selection.LabelSelectionScan, _dependencies.Selection.LabelInteraction, context, candidates);
+            DecisionResult decision = activeLabel != null ? default
+                : CandidateRankingEngine.Rank(_dependencies.Selection.LabelSelectionScan, _dependencies.Selection.LabelInteraction, context, candidates);
             long rankBytes = rankSample.ReadBytes();
             double rankMs = rankSample.ReadMilliseconds();
             _dependencies.Telemetry.RecordBreakdownStage?.Invoke(PerformanceMonitor.ClickRankStageIndex, rankBytes, rankMs);
 
             ClickStageSample executeSample = ClickStageSample.Capture();
-            ExecutionResult executionResult = _executionPhase.Execute(context, candidates, decision);
+            ExecutionResult executionResult = _executionPhase.Execute(context, candidates, decision, activeEssence: activeLabel != null);
+            if (activeLabel != null && executionResult.ShouldRunPostActions)
+                _dependencies.Selection.LabelInteraction.ReleaseActiveEssenceCraft(activeEssence.Id);
             long executeBytes = executeSample.ReadBytes();
             double executeMs = executeSample.ReadMilliseconds();
 
