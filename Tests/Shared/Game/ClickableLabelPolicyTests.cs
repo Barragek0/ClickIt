@@ -206,6 +206,28 @@
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void EzomyteMegalithRocksMatchContainedPathOnlyOnPoE2()
+        {
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/UniqueMegalith/Objects/RuneRockVariant")
+                .Should().Be(HostGame.IsPoE2);
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Chests/UniqueMegalithChestVariant")
+                .Should().Be(HostGame.IsPoE2);
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/UniqueMegalith/Objects/OtherRock")
+                .Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void DeliriumGrandMirrorMatchesContainedPathOnlyOnPoE2()
+        {
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Delirium/DeliriumGigaMirrorVariant")
+                .Should().Be(HostGame.IsPoE2);
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Delirium/OtherMirror")
+                .Should().BeFalse();
+        }
+
+        [TestMethod]
         public void IsBasicLabelValid_ReturnsTrue_WhenItemEntityIsValid()
         {
             LabelOnGround label = CreateBasicValidLabel(EntityProbeFactory.Create(address: 0x100, type: EntityType.WorldItem));

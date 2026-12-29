@@ -72,6 +72,9 @@ namespace ClickIt.Features.Labels
         public bool ClickTemporalTether { get; set; }
         public bool ClickDraiochtHengestone { get; set; }
         public bool ClickRunicSeal { get; set; }
+        public bool ClickEzomyteMegalithRocks { get; set; }
+        public bool ClickEzomyteMegalithEmpoweredRune { get; set; }
+        public bool ClickDeliriumGrandMirror { get; set; }
         public bool ClickBallista { get; set; }
         public bool ClickTheBeastLoot { get; set; }
         public bool ClickAbandonedPrisonLever { get; set; }

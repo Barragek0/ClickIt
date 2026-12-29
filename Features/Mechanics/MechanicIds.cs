@@ -158,6 +158,12 @@ namespace ClickIt.Features.Mechanics
         public const string DraiochtHengestonePath = "MiscellaneousObjects/Endgame/AnomalyObjectEzomyte";
         public const string RunicSeal = "runic-seal";
         public const string RunicSealPath = "Objects/BossChainAnchor_";
+        public const string EzomyteMegalithRocks = "ezomyte-megalith-rocks";
+        public const string EzomyteMegalithRocksPath = "UniqueMegalith/Objects/RuneRock";
+        public const string EzomyteMegalithEmpoweredRune = "ezomyte-megalith-empowered-rune";
+        public const string EzomyteMegalithEmpoweredRunePath = "Chests/UniqueMegalithChest";
+        public const string DeliriumGrandMirror = "delirium-grand-mirror";
+        public const string DeliriumGrandMirrorPath = "Delirium/DeliriumGigaMirror";
         public const string Ballista = "ballista";
         public const string BallistaPath = "PrisonerBossArenaBallista";
         public const string ExpeditionBetterCurrencyChests = "expedition-better-currency-chests";

@@ -113,6 +113,9 @@ namespace ClickIt.Features.Labels.Classification
             new(MechanicIds.TemporalTetherPath, static settings => settings.ClickTemporalTether, MechanicIds.TemporalTether, MatchSuffix: true),
             new(MechanicIds.DraiochtHengestonePath, static settings => settings.ClickDraiochtHengestone, MechanicIds.DraiochtHengestone, MatchSuffix: true),
             new(MechanicIds.RunicSealPath, static settings => settings.ClickRunicSeal, MechanicIds.RunicSeal),
+            new(MechanicIds.EzomyteMegalithRocksPath, static settings => settings.ClickEzomyteMegalithRocks, MechanicIds.EzomyteMegalithRocks),
+            new(MechanicIds.EzomyteMegalithEmpoweredRunePath, static settings => settings.ClickEzomyteMegalithEmpoweredRune, MechanicIds.EzomyteMegalithEmpoweredRune),
+            new(MechanicIds.DeliriumGrandMirrorPath, static settings => settings.ClickDeliriumGrandMirror, MechanicIds.DeliriumGrandMirror),
             new(MechanicIds.BallistaPath, static settings => settings.ClickBallista, MechanicIds.Ballista),
         ];
 

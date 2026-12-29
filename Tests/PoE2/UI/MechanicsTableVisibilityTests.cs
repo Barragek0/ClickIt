@@ -1273,6 +1273,9 @@ namespace ClickIt.Tests.UI
         [DataRow("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectMaraketh", nameof(ClickItSettings.ClickTemporalTether), MechanicIds.TemporalTether)]
         [DataRow("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectEzomyte", nameof(ClickItSettings.ClickDraiochtHengestone), MechanicIds.DraiochtHengestone)]
         [DataRow("Metadata/Objects/BossChainAnchor_", nameof(ClickItSettings.ClickRunicSeal), MechanicIds.RunicSeal)]
+        [DataRow("Metadata/Terrain/UniqueMegalith/Objects/RuneRockVariant", nameof(ClickItSettings.ClickEzomyteMegalithRocks), MechanicIds.EzomyteMegalithRocks)]
+        [DataRow("Metadata/Chests/UniqueMegalithChestVariant", nameof(ClickItSettings.ClickEzomyteMegalithEmpoweredRune), MechanicIds.EzomyteMegalithEmpoweredRune)]
+        [DataRow("Metadata/Terrain/Delirium/DeliriumGigaMirror", nameof(ClickItSettings.ClickDeliriumGrandMirror), MechanicIds.DeliriumGrandMirror)]
         [DataRow("Metadata/PrisonerBossArenaBallista", nameof(ClickItSettings.ClickBallista), MechanicIds.Ballista)]
         [DataRow("Metadata/PrisonWeaponReack/ArmoryLandmarkWeaponRack", nameof(ClickItSettings.ClickAbandonedPrisonRiotArmaments), MechanicIds.BasicChests)]
         [DataRow("Metadata/KedgeBayChests/ExplodingLandmarkChest", nameof(ClickItSettings.ClickJourneysEndExplodingChests), MechanicIds.BasicChests)]
@@ -1605,6 +1608,9 @@ namespace ClickIt.Tests.UI
         [DataRow("Metadata/Endgame/TowerCompletion", MechanicIds.PrecursorBeacon)]
         [DataRow("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectMaraketh", MechanicIds.TemporalTether)]
         [DataRow("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectEzomyte", MechanicIds.DraiochtHengestone)]
+        [DataRow("Metadata/Terrain/UniqueMegalith/Objects/RuneRockVariant", MechanicIds.EzomyteMegalithRocks)]
+        [DataRow("Metadata/Chests/UniqueMegalithChestVariant", MechanicIds.EzomyteMegalithEmpoweredRune)]
+        [DataRow("Metadata/Terrain/Delirium/DeliriumGigaMirror", MechanicIds.DeliriumGrandMirror)]
         [TestCategory("Regression")]
         public void MiscellaneousInteractable_UsesItsOwnSettingAndMetadata(string path, string mechanicId)
         {
@@ -1629,6 +1635,26 @@ namespace ClickIt.Tests.UI
             }
             entry.Node.Value = false;
             settings.ClickStoneAltar.Value = true;
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void EzomyteMegalithChestUsesItsOwnSettingForChestEntities()
+        {
+            const string path = "Metadata/Chests/UniqueMegalithChestVariant";
+            var settings = new ClickItSettings();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var entity = EntityProbeFactory.Create(path: path, type: EntityType.Chest);
+            var chest = new global::ClickIt.Tests.Features.Click.OffscreenTraversalTargetResolverTests.TraversalChestProbe();
+            EntityProbeFactory.WithComponent<Chest>(entity, chest);
+            var label = (LabelOnGround)RuntimeHelpers.GetUninitializedObject(typeof(LabelOnGround));
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!)
+                .Should().Be(MechanicIds.EzomyteMegalithEmpoweredRune);
+            chest.IsOpened = true;
+            MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
+            chest.IsOpened = false;
+            settings.ClickEzomyteMegalithEmpoweredRune.Value = false;
             MechanicClassifier.GetClickableMechanicId(label, entity, factory.Create(null), null, null!, null!).Should().BeNull();
         }
 

@@ -39,6 +39,9 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.TemporalTether,
             MechanicIds.DraiochtHengestone,
             MechanicIds.RunicSeal,
+            MechanicIds.EzomyteMegalithRocks,
+            MechanicIds.EzomyteMegalithEmpoweredRune,
+            MechanicIds.DeliriumGrandMirror,
             MechanicIds.Ballista,
             MechanicIds.SummoningCircles,
             MechanicIds.GrelwoodRunicSeal,
@@ -113,7 +116,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 "altars" or MechanicIds.AltarsSearingExarch or MechanicIds.AltarsEaterOfWorlds => MechanicIds.AltarsSearingExarch,
                 "miscellaneous" or MechanicIds.StoneAltar or MechanicIds.PrecursorRelay
                     or MechanicIds.PrecursorBeacon or MechanicIds.TemporalTether or MechanicIds.DraiochtHengestone
-                    or MechanicIds.RunicSeal or MechanicIds.Ballista => MechanicIds.StoneAltar,
+                    or MechanicIds.RunicSeal or MechanicIds.EzomyteMegalithRocks or MechanicIds.EzomyteMegalithEmpoweredRune or MechanicIds.DeliriumGrandMirror or MechanicIds.Ballista => MechanicIds.StoneAltar,
                 "expedition" or MechanicIds.ExpeditionShatterRemnants or MechanicIds.ExpeditionRemnants => MechanicIds.ExpeditionShatterRemnants,
                 MechanicIds.SetAblaze => MechanicIds.BasicChests,
                 "heist" or MechanicIds.HeistSecureLocker or MechanicIds.HeistSecureRepository
