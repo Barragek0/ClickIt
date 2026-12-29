@@ -145,7 +145,8 @@ namespace ClickIt.Features.Pathfinding
                     AddDebugStage("Pathfind: loaded terrain for loot approach");
                 }
                 return PathGridSearch.IsDirectApproachBlocked(walkable, start, goal)
-                    && (target.Type != EntityType.Chest || !PathGridSearch.HasClearChestApproach(walkable, start, goal))
+                    && (target.Type != EntityType.Chest || !PathGridSearch.HasClearChestApproach(walkable, start, goal,
+                        HostGame.IsPoE2 && target.Path?.Contains("Chests/Abyss/", StringComparison.OrdinalIgnoreCase) == true))
                     && !_gridSearch.HasMinorApproachDetour(walkable, start, goal);
             }
             catch { return false; }

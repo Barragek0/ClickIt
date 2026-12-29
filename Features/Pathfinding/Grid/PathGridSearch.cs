@@ -378,10 +378,10 @@ namespace ClickIt.Features.Pathfinding.Grid
             return Search(walkable, start, approach, searchBudget, EstimateCost(start, approach) + allowedExtraCost, out _) >= 0;
         }
 
-        internal static bool HasClearChestApproach(bool[][] walkable, PathfindingService.GridPoint start, PathfindingService.GridPoint chest)
+        internal static bool HasClearChestApproach(bool[][] walkable, PathfindingService.GridPoint start, PathfindingService.GridPoint chest, bool abyssChest = false)
         {
-            const int maximumDistance = 12;
-            const int footprintRadius = 6;
+            int maximumDistance = abyssChest ? 24 : 12;
+            int footprintRadius = abyssChest ? 9 : 6;
             if (!TryGetGridDimensions(walkable, out int width, out int height)
                 || !IsInside(start, new(width, height)) || !IsInside(chest, new(width, height))
                 || !walkable[start.Y][start.X] || walkable[chest.Y][chest.X])

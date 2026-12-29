@@ -78,6 +78,25 @@ namespace ClickIt.Tests.Features.Pathfinding
             PathGridSearch.HasClearChestApproach(grid, start, chest).Should().BeFalse();
         }
 
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void AbyssChestApproachAllowsObservedDistanceButNotAWall()
+        {
+            bool[][] grid = CreateGrid(60, 60, defaultValue: true);
+            PathfindingService.GridPoint chest = new(25, 25), player = new(43, 10);
+            for (int y = 16; y <= 34; y++)
+                for (int x = 16; x <= 33; x++)
+                    grid[y][x] = false;
+
+            PathGridSearch.IsDirectApproachBlocked(grid, player, chest).Should().BeTrue();
+            PathGridSearch.HasClearChestApproach(grid, player, chest).Should().BeFalse();
+            PathGridSearch.HasClearChestApproach(grid, player, chest, abyssChest: true).Should().BeTrue();
+            PathGridSearch.HasClearChestApproach(grid, new(44, 10), chest, abyssChest: true).Should().BeFalse();
+
+            for (int y = 0; y < grid.Length; y++) grid[y][37] = false;
+            PathGridSearch.HasClearChestApproach(grid, player, chest, abyssChest: true).Should().BeFalse();
+        }
+
         [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow(false)]
