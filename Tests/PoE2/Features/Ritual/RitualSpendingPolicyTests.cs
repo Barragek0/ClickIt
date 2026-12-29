@@ -317,6 +317,39 @@ public class RitualSpendingPolicyTests
 
     [TestMethod]
     [TestCategory("Regression")]
+    public void OverLimitFavourIsDeferredBeforeBuyingAnAffordableOne()
+    {
+        RitualSpendingPolicy.JoinedOffer[] offers =
+        [
+            new(new(1, 10m, 101), new(1, 500, false, RitualServerDataItemState.Available)),
+            new(new(2, 5m, 102), new(2, 3000, false, RitualServerDataItemState.Available))
+        ];
+        var state = new RitualSpendingPolicy.Observation(1, 0, true, false, false, 5000, null, [], [], [1, 2]);
+        RitualSpendingPolicy.ChoosePurchase(offers, 1m, state.Balance, purchaseLimit: 2000).Kind.Should().Be(RitualSpendingPolicy.Action.Wait);
+        var session = RitualSpendingPolicy.DeferralSession.Create(state, offers, 1m, previewPurchases: true, purchaseLimit: 2000)!;
+        void Send(RitualSpendingPolicy.DeferralStep step, int version, long time)
+        {
+            var command = new RitualSpendingPolicy.DeferralCommand(step, version);
+            session.Next(state, offers, true, time).Should().Be(command);
+            session.Sent(command, state, offers, time).Should().BeTrue();
+        }
+        Send(RitualSpendingPolicy.DeferralStep.Enter, 0, 1);
+        state = state with { Deferring = true, Balance = null, PendingCost = 0 };
+        Send(RitualSpendingPolicy.DeferralStep.Select, 1, 2);
+        state = state with { Selection = [1], PendingCost = 10 };
+        Send(RitualSpendingPolicy.DeferralStep.Select, 2, 3);
+        state = state with { Selection = [1, 2], PendingCost = 60 };
+        Send(RitualSpendingPolicy.DeferralStep.Deselect, 1, 4);
+        state = state with { Selection = [2], PendingCost = 50 };
+        Send(RitualSpendingPolicy.DeferralStep.Confirm, 0, 5);
+        offers[1] = offers[1] with { Server = offers[1].Server with { Price = 65535, State = RitualServerDataItemState.Deferred } };
+        state = state with { Deferring = false, Selection = [], PendingCost = null, Balance = 4950, Protected = [2], Available = [1] };
+        session.Next(state, offers, true, 6).Step.Should().Be(RitualSpendingPolicy.DeferralStep.Complete);
+        RitualSpendingPolicy.ChoosePurchase(offers, 1m, state.Balance, purchaseLimit: 2000).Id.Should().Be(1);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void DeferralPreviewKeepsIrongraspDeferredAndReservesOnlyTheCheaperPurchase()
     {
         RitualSpendingPolicy.JoinedOffer[] offers =
@@ -867,7 +900,8 @@ public class RitualSpendingPolicyTests
     }
 
     [TestMethod]
-    public void ReturningOmenFromReportedPageIsBoughtInsteadOfDeferred()
+    [TestCategory("Regression")]
+    public void UndeferableOmenWaitsUntilOtherOffersAreProtected()
     {
         RitualSpendingPolicy.JoinedOffer[] offers =
         [
@@ -877,11 +911,33 @@ public class RitualSpendingPolicyTests
         ];
         const decimal threshold = 0.03113m;
 
-        RitualSpendingPolicy.ChoosePurchase(offers, threshold, 1010, purchaseLimit: 3000).Id.Should().Be(209);
+        RitualSpendingPolicy.ChoosePurchase(offers, threshold, 1010, purchaseLimit: 3000).Kind.Should().Be(RitualSpendingPolicy.Action.Wait);
         RitualSpendingPolicy.ChoosePurchase(offers, threshold, 767, purchaseLimit: 3000).Kind.Should().Be(RitualSpendingPolicy.Action.Wait);
         RitualSpendingPolicy.ChoosePurchase(offers, threshold, 1010, purchaseLimit: 500).Kind.Should().Be(RitualSpendingPolicy.Action.Wait);
         RitualSpendingPolicy.PlanDeferrals(offers, threshold, deferrableOnly: true).Should().Equal(208, 210);
         RitualSpendingPolicy.CanReroll([offers[1]], threshold, 1010, true, 500).Should().BeFalse();
+
+        var state = new RitualSpendingPolicy.Observation(1, 0, true, false, false, 1010, null, [], [], [208, 209, 210]);
+        var session = RitualSpendingPolicy.DeferralSession.Create(state, offers, threshold, previewPurchases: true, purchaseLimit: 3000)!;
+        void Send(RitualSpendingPolicy.DeferralStep step, int version, long time)
+        {
+            var command = new RitualSpendingPolicy.DeferralCommand(step, version);
+            session.Next(state, offers, true, time).Should().Be(command);
+            session.Sent(command, state, offers, time).Should().BeTrue();
+        }
+        Send(RitualSpendingPolicy.DeferralStep.Enter, 0, 1);
+        state = state with { Deferring = true, Balance = null, PendingCost = 0 };
+        Send(RitualSpendingPolicy.DeferralStep.Select, 208, 2);
+        state = state with { Selection = [208], PendingCost = 100 };
+        Send(RitualSpendingPolicy.DeferralStep.Select, 210, 3);
+        state = state with { Selection = [208, 210], PendingCost = 200 };
+        Send(RitualSpendingPolicy.DeferralStep.Confirm, 0, 4);
+        session.ReservedPurchaseCost.Should().Be(0);
+        offers[0] = offers[0] with { Server = offers[0].Server with { Price = 65535, State = RitualServerDataItemState.Deferred } };
+        offers[2] = offers[2] with { Server = offers[2].Server with { Price = 65535, State = RitualServerDataItemState.Deferred } };
+        state = state with { Deferring = false, Selection = [], PendingCost = null, Balance = 810, Protected = [208, 210], Available = [209] };
+        session.Next(state, offers, true, 5).Step.Should().Be(RitualSpendingPolicy.DeferralStep.Complete);
+        RitualSpendingPolicy.ChoosePurchase(offers, threshold, state.Balance, purchaseLimit: 3000).Id.Should().Be(209);
     }
 
     [DataTestMethod]
@@ -913,6 +969,8 @@ public class RitualSpendingPolicyTests
         offers[0] = offers[0] with { Item = offers[0].Item with { DeferralRejected = true } };
         state = state with { Deferring = false, Balance = 1010, PendingCost = null };
         session.Next(state, offers, true, acknowledgedAt + 1).Step.Should().Be(RitualSpendingPolicy.DeferralStep.Complete);
+        RitualSpendingPolicy.ChoosePurchase(offers, 1m, state.Balance, purchaseLimit: 3000).Kind.Should().Be(RitualSpendingPolicy.Action.Wait);
+        offers[1] = offers[1] with { Server = offers[1].Server with { Price = 65535, State = RitualServerDataItemState.Deferred } };
         RitualSpendingPolicy.ChoosePurchase(offers, 1m, state.Balance, purchaseLimit: 3000).Id.Should().Be(209);
     }
 

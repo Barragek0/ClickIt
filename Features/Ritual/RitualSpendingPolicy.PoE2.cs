@@ -166,6 +166,8 @@ internal static class RitualSpendingPolicy
         var wanted = offers.AsValueEnumerable().Where(offer => Qualifies(offer, threshold))
             .OrderByDescending(offer => offer.Item.Value).ThenBy(offer => offer.Server.Price).ThenBy(offer => offer.Item.Version).ToArray();
         bool canBuyAll = wanted.AsValueEnumerable().Sum(offer => (long)offer.Server.Price) <= tribute;
+        if (wanted.AsValueEnumerable().Skip(1).Any(offer => !CannotDefer(offer)
+            && (offer.Server.Price > purchaseLimit || !canBuyAll && CannotDefer(wanted[0])))) return new(Action.Wait);
         return wanted[0].Server.Price <= purchaseLimit && wanted[0].Server.Price <= tribute
             && (canBuyAll || wanted[0].Server.Price == 0 || CannotDefer(wanted[0]))
             ? new(Action.Buy, wanted[0].Item.Version) : new(Action.Wait);
@@ -210,6 +212,7 @@ internal static class RitualSpendingPolicy
             int purchaseLimit = int.MaxValue)
         {
             if (offers == null) return null;
+            previewPurchases &= !offers.AsValueEnumerable().Any(offer => Qualifies(offer, threshold) && CannotDefer(offer));
             int[]? plan = offers.Length == 0 && threshold is >= 0m ? [] : PlanDeferrals(offers, threshold, deferrableOnly: true);
             int? balance = !observation.Deferring ? observation.Balance
                 : observation.PendingCost == 0 && observation.PendingBaseBalance == observation.ServerBalance ? observation.ServerBalance : null;
