@@ -834,9 +834,12 @@ public sealed partial class ClickAutomationPort
         bool awaitingDebit = _ritualPurchase != null || _ritualReroll != null || _ritualTributeOffer != null || _ritualSession?.AwaitingConfirmation == true;
         bool trustSettledBalance = !awaitingDebit && _ritualSettledBalance == (frame.Area, frame.WindowAddress, page, serverBalance);
         bool deferring = frame.Window.IsDeferring;
+        bool zeroFee = deferring && _ritualSession?.IsFreePreview(frame.WindowAddress, page,
+                RitualSpendingPolicy.TryParseTribute(text, out int displayed) ? displayed : null, serverBalance, offers,
+                frame.Window.StatusText) == true;
         var observation = RitualSpendingPolicy.CaptureObservation(frame.WindowAddress, page, deferring, text, offers,
             serverOffers.Where(offer => offer.State == RitualServerDataItemState.Deferred).Select(offer => offer.Version).ToArray(),
-            allowUnreadableBalance: awaitingDebit || trustSettledBalance);
+            allowUnreadableBalance: awaitingDebit || trustSettledBalance, allowZeroFeeSelection: zeroFee);
         reason = "Ritual price snapshot changed during read";
         if (observation == null && _settings.DebugMode.Value)
         {

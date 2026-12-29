@@ -118,6 +118,56 @@ namespace ClickIt.Tests.Features.Click
 
         [TestMethod]
         [TestCategory("Regression")]
+        public void BackgroundConfirmationDoesNotRetryAndTracksDropsUntilQuiet()
+        {
+            var settings = new ClickItSettings();
+            settings.PauseAfterOpeningBasicChests.Value = true;
+            var state = new ChestLootSettlementState();
+            Entity item = OffscreenStickyTargetGraphShaper.CreateActiveStickyEntity(address: 0x100);
+            LabelOnGround label = OffscreenStickyTargetGraphShaper.CreateVisibleLabel(item);
+            List<LabelOnGround> labels = [label];
+            var tracker = CreateTracker(settings, state, addressProvider: new GroundLabelEntityAddressProvider(() => labels, () => labels),
+                labelInteractionPort: new ChestMechanicPort(MechanicIds.LeagueChests));
+            tracker.MarkPendingChestOpenConfirmation(MechanicIds.LeagueChests, label);
+            int retries = 0;
+
+            tracker.TryHandlePendingChestOpenConfirmation(default, labels, (_, _) => { retries++; return true; }, observeOnly: true);
+            retries.Should().Be(0);
+            state.PendingOpenConfirmationActive.Should().BeTrue();
+
+            labels.Clear();
+            tracker.TryHandlePendingChestOpenConfirmation(default, labels, observeOnly: true).Should().BeTrue();
+            state.IsWatcherActive.Should().BeTrue();
+            long firstPoll = state.InitialDelayUntilTimestampMs;
+            tracker.IsPostChestLootSettlementBlocking(firstPoll, out _).Should().BeTrue();
+            labels.Add(new LabelProbe { ItemOnGround = EntityProbeFactory.Create(address: 0x200, type: EntityType.WorldItem) });
+            long dropPoll = firstPoll + state.PollIntervalMs;
+            tracker.IsPostChestLootSettlementBlocking(dropPoll, out _).Should().BeTrue();
+            state.LastNewItemTimestampMs.Should().Be(dropPoll);
+            tracker.IsPostChestLootSettlementBlocking(dropPoll + state.QuietWindowMs - 1, out _).Should().BeTrue();
+            tracker.IsPostChestLootSettlementBlocking(dropPoll + state.QuietWindowMs, out _).Should().BeFalse();
+            state.IsWatcherActive.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void ChestSettlementDoesNotCarryAcrossAreas()
+        {
+            var settings = new ClickItSettings();
+            var state = new ChestLootSettlementState();
+            int area = 1;
+            var tracker = new ChestLootSettlementTracker(new(settings, state, new(() => []),
+                ClickTestDebugPublisherFactory.Create(), ClickTestServiceFactory.CreateLabelInteractionService(),
+                GetAreaRevision: () => area));
+            tracker.StartPostChestLootSettlementWatch(MechanicIds.BasicChests);
+            state.IsWatcherActive.Should().BeTrue();
+            area++;
+            tracker.IsPostChestLootSettlementBlocking(Environment.TickCount64, out _).Should().BeFalse();
+            state.IsWatcherActive.Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void PendingExpeditionChestLetsNormalRankingRunWhileStillWaitingForOpenConfirmation()
         {
             if (!HostGame.IsPoE2)

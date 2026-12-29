@@ -324,6 +324,7 @@ namespace ClickIt.Features.Click.Runtime
             ClearPendingChestOpenConfirmation();
             ClearPostChestLootSettlementWatch();
             state.IsWatcherActive = true;
+            state.WatchAreaRevision = _dependencies.GetAreaRevision?.Invoke() ?? 0;
             state.InitialDelayUntilTimestampMs = now + timing.InitialDelayMs;
             state.NextPollTimestampMs = state.InitialDelayUntilTimestampMs;
             state.LastNewItemTimestampMs = state.InitialDelayUntilTimestampMs;
@@ -338,7 +339,7 @@ namespace ClickIt.Features.Click.Runtime
         }
 
         public bool TryHandlePendingChestOpenConfirmation(Vector2 windowTopLeft, IReadOnlyList<LabelOnGround>? allLabels,
-            Func<LabelOnGround, string?, bool>? manualRetry = null)
+            Func<LabelOnGround, string?, bool>? manualRetry = null, bool observeOnly = false)
         {
             ChestLootSettlementState state = _dependencies.State;
 
@@ -376,6 +377,9 @@ namespace ClickIt.Features.Click.Runtime
             // disappearance before entering the retry loop, or bound unreadable recovery.
             if (!_dependencies.LabelInteraction.IsRepeatLabelVisible(pendingChestLabel))
                 return ConfirmChestLabelDisappeared(state);
+
+            if (observeOnly)
+                return WaitForChestConfirmationRecovery(state);
 
             if (!_dependencies.LabelInteraction.IsTrackedLabelStillEligible(
                     pendingChestLabel, state.PendingOpenOriginalMechanicId, allLabels))
@@ -552,6 +556,12 @@ namespace ClickIt.Features.Click.Runtime
             if (!state.IsWatcherActive)
                 return false;
 
+            if (_dependencies.GetAreaRevision != null && state.WatchAreaRevision != _dependencies.GetAreaRevision())
+            {
+                ClearPostChestLootSettlementWatch();
+                return false;
+            }
+
             if (_dependencies.Settings.PauseAfterOpeningBasicChests?.Value != true)
             {
                 ClearPendingChestOpenConfirmation();
@@ -621,6 +631,7 @@ namespace ClickIt.Features.Click.Runtime
         {
             ChestLootSettlementState state = _dependencies.State;
             state.IsWatcherActive = false;
+            state.WatchAreaRevision = 0;
             state.InitialDelayUntilTimestampMs = 0;
             state.NextPollTimestampMs = 0;
             state.LastNewItemTimestampMs = 0;

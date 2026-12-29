@@ -3,6 +3,7 @@ namespace ClickIt.Features.Click.State
     internal sealed class ChestLootSettlementState
     {
         internal bool IsWatcherActive;
+        internal int WatchAreaRevision;
         internal long InitialDelayUntilTimestampMs;
         internal long NextPollTimestampMs;
         internal long LastNewItemTimestampMs;

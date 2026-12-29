@@ -1361,6 +1361,75 @@ public class RitualSpendingPolicyTests
 
     [TestMethod]
     [TestCategory("Regression")]
+    public void FreeDeferralImmediatelyConfirmsOwnedSelection()
+    {
+        RitualSpendingPolicy.JoinedOffer[] offers =
+        [new(new(2, 0.2878m, 101), new(2, 7568, false, RitualServerDataItemState.DeferredBefore, 14568))];
+        var initial = RitualSpendingPolicy.CaptureObservation(1, 0, false, "13,108 Tribute", offers)!.Value with { ServerBalance = 13108 };
+        var session = RitualSpendingPolicy.DeferralSession.Create(initial, offers, 0.12m)!;
+        var enter = session.Next(initial, offers, true, 1);
+        enter.Step.Should().Be(RitualSpendingPolicy.DeferralStep.Enter);
+        session.Sent(enter, initial, offers, 1).Should().BeTrue();
+        var empty = RitualSpendingPolicy.CaptureObservation(1, 0, true, "13,108 Tribute", offers)!.Value with { ServerBalance = 13108 };
+        var select = session.Next(empty, offers, true, 2);
+        select.Step.Should().Be(RitualSpendingPolicy.DeferralStep.Select);
+        session.Sent(select, empty, offers, 2).Should().BeTrue();
+        offers[0] = offers[0] with { Server = offers[0].Server with { Selected = true } };
+
+        RitualSpendingPolicy.CaptureObservation(1, 0, true, "13,108 Tribute", offers).Should().BeNull();
+        session.IsFreePreview(1, 0, null, 13108, offers, null).Should().BeFalse();
+        session.IsFreePreview(1, 0, 13108, 13107, offers, null).Should().BeFalse();
+        session.IsFreePreview(1, 0, 13108, 13108, offers, "Deferring Failed").Should().BeFalse();
+        session.IsFreePreview(1, 0, 13108, 13108, offers, null).Should().BeTrue();
+        var selected = RitualSpendingPolicy.CaptureObservation(1, 0, true, "13,108 Tribute", offers,
+            allowZeroFeeSelection: true)!.Value with { ServerBalance = 13108 };
+        var confirm = session.Next(selected, offers, true, 3);
+        confirm.Step.Should().Be(RitualSpendingPolicy.DeferralStep.Confirm);
+        session.Sent(confirm, selected, offers, 3).Should().BeTrue();
+        offers[0] = offers[0] with { Server = offers[0].Server with { Selected = false, State = RitualServerDataItemState.Deferred } };
+        var complete = selected with { Deferring = false, Selection = [], PendingCost = null, Protected = [2], Available = [], ServerBalance = 13108 };
+        session.Next(complete, offers, true, 4).Step.Should().Be(RitualSpendingPolicy.DeferralStep.Complete);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void FreeDeferralPreviewCanRemoveReservedPurchaseBeforeConfirming()
+    {
+        RitualSpendingPolicy.JoinedOffer[] offers =
+        [new(new(2, 10m, 102), new(2, 500, false, RitualServerDataItemState.Available)),
+         new(new(3, 5m, 103), new(3, 3000, false, RitualServerDataItemState.Available))];
+        var initial = RitualSpendingPolicy.CaptureObservation(1, 0, false, "5,000 Tribute", offers)!.Value with { ServerBalance = 5000 };
+        var session = RitualSpendingPolicy.DeferralSession.Create(initial, offers, 1m, previewPurchases: true, purchaseLimit: 1000)!;
+        var enter = session.Next(initial, offers, true, 1);
+        session.Sent(enter, initial, offers, 1).Should().BeTrue();
+        var preview = RitualSpendingPolicy.CaptureObservation(1, 0, true, "5,000 Tribute", offers)!.Value with { ServerBalance = 5000 };
+        var selectFirst = session.Next(preview, offers, true, 2);
+        session.Sent(selectFirst, preview, offers, 2).Should().BeTrue();
+        offers[0] = offers[0] with { Server = offers[0].Server with { Selected = true } };
+        preview = ReadFree();
+        var selectSecond = session.Next(preview, offers, true, 3);
+        selectSecond.Step.Should().Be(RitualSpendingPolicy.DeferralStep.Select);
+        session.Sent(selectSecond, preview, offers, 3).Should().BeTrue();
+        offers[1] = offers[1] with { Server = offers[1].Server with { Selected = true } };
+        preview = ReadFree();
+        var remove = session.Next(preview, offers, true, 4);
+        remove.Should().Be(new RitualSpendingPolicy.DeferralCommand(RitualSpendingPolicy.DeferralStep.Deselect, 2));
+        session.Sent(remove, preview, offers, 4).Should().BeTrue();
+        offers[0] = offers[0] with { Server = offers[0].Server with { Selected = false } };
+        preview = ReadFree();
+        session.Next(preview, offers, true, 5).Step.Should().Be(RitualSpendingPolicy.DeferralStep.Confirm);
+        session.ReservedPurchaseCost.Should().Be(500);
+
+        RitualSpendingPolicy.Observation ReadFree()
+        {
+            session.IsFreePreview(1, 0, 5000, 5000, offers, null).Should().BeTrue();
+            return RitualSpendingPolicy.CaptureObservation(1, 0, true, "5,000 Tribute", offers,
+                allowZeroFeeSelection: true)!.Value with { ServerBalance = 5000 };
+        }
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void CapturedDeferralReadsPendingFeeWithoutUpdatingBalance()
     {
         RitualSpendingPolicy.JoinedOffer[] offers = [new(new(2, 1m), new(2, 189, true, RitualServerDataItemState.DeferredBefore)),

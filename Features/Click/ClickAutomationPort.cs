@@ -180,6 +180,14 @@ namespace ClickIt.Features.Click
             ChestLootSettlement.CancelPostChestLootSettlementState(preservePendingConfirmation);
         }
 
+        internal void ObservePostChestLootSettlement()
+        {
+            if (_chestLootSettlementState.PendingOpenConfirmationActive)
+                ChestLootSettlement.TryHandlePendingChestOpenConfirmation(default, GetLabelsForRegularSelection(), observeOnly: true);
+            if (_chestLootSettlementState.IsWatcherActive)
+                ChestLootSettlement.IsPostChestLootSettlementBlocking(Environment.TickCount64, out _);
+        }
+
         internal void ObserveEncounterProgress()
         {
             ChestLootSettlement.ObserveSimulacrumRound(Environment.TickCount64);

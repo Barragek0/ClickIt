@@ -108,7 +108,9 @@ namespace ClickIt.Core.Runtime
                 settings,
                 clickHotkeyActive: false);
 
-            if (!shouldRunManualUiHoverCoroutine || settings?.Enable?.Value != true)
+            if (settings?.Enable?.Value == true && settings.LazyMode.Value != true && !shouldRunManualUiHoverCoroutine)
+                services.ClickAutomationPort?.ObservePostChestLootSettlement();
+            else if (!shouldRunManualUiHoverCoroutine || settings?.Enable?.Value != true)
                 services.ClickAutomationPort?.CancelPostChestLootSettlementState(preservePendingConfirmation: settings?.Enable?.Value == true);
 
             UpdateManualUiHoverCoroutineForHotkeyRelease(runtime, shouldRunManualUiHoverCoroutine);

@@ -3,6 +3,43 @@ namespace ClickIt.Tests.Core.Bootstrap
     [TestClass]
     public class PluginCompositionBootstrapperTests
     {
+        [DataTestMethod]
+        [DataRow(false, false)]
+        [DataRow(true, false)]
+        [DataRow(false, true)]
+        [TestCategory("Regression")]
+        public void ReleasedClickInputContinuesChestWatchExceptInLazyMode(bool toggle, bool lazy)
+        {
+            var settings = new ClickItSettings();
+            settings.Enable.Value = true;
+            settings.LazyMode.Value = lazy;
+            settings.ClickHotkeyToggleMode.Value = toggle;
+            settings.PauseAfterOpeningBasicChests.Value = true;
+            ClickAutomationPort port = CreateClickAutomationPort(settings, CreateCoreDomainServices(settings));
+            var chest = ReadPrivateField<ChestLootSettlementState>(port, "_chestLootSettlementState");
+            chest.IsWatcherActive = true;
+            chest.WatchAreaRevision = EntityEventHub.Instance.AreaRevision;
+            chest.InitialDelayUntilTimestampMs = Environment.TickCount64 + 10000;
+            chest.LastNewItemTimestampMs = chest.InitialDelayUntilTimestampMs;
+            chest.PollIntervalMs = 100;
+            chest.QuietWindowMs = 300;
+            var context = new PluginContext();
+            context.Services.ClickAutomationPort = port;
+
+            PluginInputHost.HandleHotkeyReleased(context, settings);
+            chest.IsWatcherActive.Should().Be(!lazy);
+            if (!lazy)
+            {
+                chest.InitialDelayUntilTimestampMs = Environment.TickCount64 - 1000;
+                chest.LastNewItemTimestampMs = chest.InitialDelayUntilTimestampMs;
+                PluginInputHost.HandleHotkeyReleased(context, settings);
+                chest.UnreadableSampleSinceTimestampMs.Should().BeGreaterThan(0, "the opaque host cannot provide live labels");
+                settings.PauseAfterOpeningBasicChests.Value = false;
+                PluginInputHost.HandleHotkeyReleased(context, settings);
+                chest.IsWatcherActive.Should().BeFalse();
+            }
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void SimulacrumObserver_ReadsLabelsInPoE2()

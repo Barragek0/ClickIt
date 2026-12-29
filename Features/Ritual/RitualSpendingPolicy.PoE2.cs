@@ -208,6 +208,18 @@ internal static class RitualSpendingPolicy
         internal int? LastRejectedDeferral { get; private set; }
         internal int ReservedPurchaseCost { get; private set; }
 
+        internal bool IsFreePreview(long window, int page, int? displayed, int serverBalance, JoinedOffer[] offers, string? status)
+        {
+            int[] selection = offers.Where(offer => offer.Server.Selected).Select(offer => offer.Item.Version).ToArray();
+            bool selecting = _pending.Waiting && _sent == DeferralStep.Select && _next < _plan.Length && _pendingBeforeSelect == 0;
+            bool deselecting = _pending.Waiting && _sent == DeferralStep.Deselect && _afterRemoveCost == 0 && _selected.ContainsKey(_removeVersion);
+            bool owned = _stage != DeferralStep.Blocked && selection.Length == _selected.Count + (selecting ? 1 : 0) - (deselecting ? 1 : 0)
+                && selection.Length > 0 && _selected.Keys.All(version => deselecting && version == _removeVersion || selection.Contains(version))
+                && (!selecting || selection.Contains(_plan[_next])) && _selected.Values.All(fee => fee == 0);
+            return owned && window == _window && page == _page && displayed == _balance && serverBalance == _balance
+                && string.IsNullOrEmpty(status) && SameOffers(offers);
+        }
+
         internal static DeferralSession? Create(Observation observation, JoinedOffer[]? offers, decimal? threshold, bool previewPurchases = false,
             int purchaseLimit = int.MaxValue)
         {
@@ -388,7 +400,7 @@ internal static class RitualSpendingPolicy
     }
 
     internal static Observation? CaptureObservation(long window, int page, bool deferring, string? tributeText, JoinedOffer[]? offers,
-        int[]? protectedVersions = null, bool allowUnreadableBalance = false)
+        int[]? protectedVersions = null, bool allowUnreadableBalance = false, bool allowZeroFeeSelection = false)
     {
         if (window == 0 || page < 0 || offers == null) return null;
         int[] selected = offers.Where(offer => offer.Server.Selected).Select(offer => offer.Item.Version).ToArray();
@@ -400,7 +412,7 @@ internal static class RitualSpendingPolicy
                 pending = fee;
                 pendingBase = shownBalance;
             }
-            else if (selected.Length == 0 && TryParseTribute(tributeText, out int displayed))
+            else if ((selected.Length == 0 || allowZeroFeeSelection) && TryParseTribute(tributeText, out int displayed))
             {
                 pending = 0;
                 pendingBase = displayed;
