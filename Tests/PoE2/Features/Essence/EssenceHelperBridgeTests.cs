@@ -45,10 +45,11 @@ public sealed class EssenceHelperBridgeTests
 
         public bool CanSelect(bool onScreen = true) => Bridge.CanSelect(Id, () => onScreen);
 
-        public bool Handle() => Bridge.TryHandle(Id, (orb, canStillClick) =>
+        public bool Handle() => Bridge.TryHandle(Id, (orb, canStillClick, beforeDispatch) =>
         {
             if (!ButtonWorks || !canStillClick())
                 return false;
+            beforeDispatch();
             Clicked.Add(orb);
             return true;
         });
@@ -203,7 +204,7 @@ public sealed class EssenceHelperBridgeTests
         foreach (bool changeAdvice in new[] { true, false })
         {
             var harness = new Harness { Answer = ("Exalt", "", 1) };
-            harness.Bridge.TryHandle(Id, (_, canStillClick) =>
+            harness.Bridge.TryHandle(Id, (_, canStillClick, _) =>
             {
                 canStillClick().Should().BeTrue();
                 if (changeAdvice)
@@ -216,13 +217,41 @@ public sealed class EssenceHelperBridgeTests
         }
     }
 
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow("Exalt")]
+    [DataRow("Corrupt")]
+    public void OrbProfit_RemainsCurrentDuringPreparationAndInvalidatesAtDispatch(string action)
+    {
+        var harness = new Harness { Answer = (action, "", 3) };
+        int initial = harness.Bridge.OrbRevision;
+        harness.Bridge.TryHandle(Id, (_, canClick, beforeDispatch) =>
+        {
+            harness.Bridge.OrbRevision.Should().Be(initial);
+            canClick().Should().BeTrue();
+            harness.Bridge.OrbRevision.Should().Be(initial);
+            beforeDispatch();
+            harness.Bridge.OrbRevision.Should().Be(initial + 1);
+            return true;
+        }).Should().BeTrue();
+        harness.Bridge.OrbRevision.Should().Be(initial + 2);
+
+        harness.Bridge.TryHandle(Id, (_, _, _) => false).Should().BeTrue();
+        harness.Bridge.OrbRevision.Should().Be(initial + 2, "a rejected attempt did not change the advice");
+    }
+
     [TestMethod]
     [TestCategory("Regression")]
     public void UnconfirmedOrbClicks_LeaveEachMonolithForManualReviewUntilAreaChange()
     {
         var harness = new Harness { Answer = ("Exalt", "", 1), NotesClicks = false, OtherId = Id + 1 };
         harness.Handle().Should().BeTrue();
-        harness.Bridge.TryHandle(harness.OtherId, (_, canClick) => canClick()).Should().BeTrue();
+        harness.Bridge.TryHandle(harness.OtherId, (_, canClick, beforeDispatch) =>
+        {
+            if (!canClick()) return false;
+            beforeDispatch();
+            return true;
+        }).Should().BeTrue();
         harness.Now += EssenceHelperBridge.PassOverMs + 1;
         harness.CanSelect().Should().BeFalse();
         harness.Handle().Should().BeTrue();
@@ -331,18 +360,39 @@ public sealed class EssenceHelperBridgeTests
 
     [DataTestMethod]
     [TestCategory("Regression")]
-    [DataRow("Exalt", 12d, "Exalt", "12 ex")]
-    [DataRow("Corrupt", -3d, "Vaal", "-3 ex")]
-    public void ExpectedProfit_UsesTheAdvisedOrbAndRequiresNoExchangeRate(string action, double value, string orb, string amount)
+    [DataRow("Exalt", 12d, "chaos", "Exalt", "+2.4 c")]
+    [DataRow("Corrupt", -3d, "exalted", "Vaal", "-3 ex")]
+    [DataRow("Exalt", 100d, "chaos", "Exalt", "+1 div")]
+    [DataRow("Exalt", 0d, "chaos", "Exalt", "+0 c")]
+    public void ExpectedProfit_UsesEssencePricingCurrencyAndColor(string action, double value, string unit, string orb, string amount)
     {
         var harness = new Harness { Answer = (action, "", value) };
-        GroundPriceOverlay.FormatExpectedProfit(harness.Bridge.Read(Id)).Should().Be(($"Estimated Profit from using {orb}:", amount));
+        var preferences = new PricingPreferences { EssenceGoodValue = new() { Unit = unit, ChaosAmount = 20m, ExaltedAmount = 100m } };
+        var rates = new PriceRates(100m, 20m);
+        var formatted = GroundPriceOverlay.FormatExpectedProfit(harness.Bridge.Read(Id), preferences, rates);
+        formatted.Should().NotBeNull();
+        formatted.Value.Prefix.Should().Be($"Estimated Profit from using {orb}:");
+        formatted.Value.Amount.Should().Be(amount);
+        formatted.Value.Color.Should().Be(PriceCurrencyMath.GoodValueColor((decimal)value / 100m, preferences.EssenceGoodValue, rates));
         harness.Answer = (action, "", double.NaN);
-        GroundPriceOverlay.FormatExpectedProfit(harness.Bridge.Read(Id)).Should().BeNull();
+        GroundPriceOverlay.FormatExpectedProfit(harness.Bridge.Read(Id), preferences, rates).Should().BeNull();
         harness.Answer = ("Open", "", value);
-        GroundPriceOverlay.FormatExpectedProfit(harness.Bridge.Read(Id)).Should().BeNull();
+        GroundPriceOverlay.FormatExpectedProfit(harness.Bridge.Read(Id), preferences, rates).Should().BeNull();
         harness.Answer = (action, "", null);
-        GroundPriceOverlay.FormatExpectedProfit(harness.Bridge.Read(Id)).Should().BeNull();
+        GroundPriceOverlay.FormatExpectedProfit(harness.Bridge.Read(Id), preferences, rates).Should().BeNull();
+    }
+
+    [TestMethod]
+    [TestCategory("Boundary")]
+    public void ExpectedProfit_HandlesUnavailableRates()
+    {
+        var harness = new Harness { Answer = ("Exalt", "", 12d) };
+        var preferences = new PricingPreferences { EssenceGoodValue = new() { Unit = "chaos" } };
+        GroundPriceOverlay.FormatExpectedProfit(harness.Bridge.Read(Id), preferences, default)!.Value.Amount.Should().Be("?");
+        preferences = preferences with { EssenceGoodValue = new() { Unit = "exalted" } };
+        var result = GroundPriceOverlay.FormatExpectedProfit(harness.Bridge.Read(Id), preferences, default)!.Value;
+        result.Amount.Should().Be("+12 ex");
+        result.Color.Should().Be(System.Drawing.Color.White);
     }
 
     [TestMethod]

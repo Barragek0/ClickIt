@@ -8,7 +8,7 @@ internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : I
     private const int EssenceTotalOutline = 2;
     private readonly record struct PriceText(string Text, Color Color);
     private readonly record struct EssencePrice(EssenceEncounterLabelReader.Row Row, PriceText Price);
-    private readonly record struct ProfitLine(Element Anchor, string Prefix, string Amount);
+    private readonly record struct ProfitLine(Element Anchor, string Prefix, PriceText Amount);
     private sealed record EssenceDetails(EssencePrice[] Rows, Element[] CraftingButtons, ProfitLine? ExpectedProfit);
     private readonly record struct PricedLabel(LabelOnGround Label, long ElementAddress, PriceText Price, EssenceDetails? Essences = null);
     private sealed record Frame(int Area, long At, PricingPreferences Preferences, PricingSnapshot? Market, int OrbRevision, PricedLabel[] Prices);
@@ -70,10 +70,10 @@ internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : I
                 ProfitLine? profit = showProfit && orbRevision % 2 == 0 && bridge != null
                     && DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string path)
                     && path.StartsWith("Metadata/MiscellaneousObjects/Monolith", StringComparison.Ordinal)
-                    && FormatExpectedProfit(bridge.Read(label)) is { } text
+                    && FormatExpectedProfit(bridge.Read(label), preferences, market?.Rates ?? default) is { } text
                     && LabelElementSearch.GetElementByString(element, ClickableLabelPolicy.EssenceImprisonmentText) is { Address: not 0 } anchor
                     && anchor.Address != element.Address
-                        ? new(anchor, text.Prefix, text.Amount) : null;
+                        ? new(anchor, text.Prefix, new(text.Amount, text.Color)) : null;
                 if (market != null && EssenceEncounterLabelReader.ReadRows(element) is { } rows)
                     prices.Add(CreateEssencePrices(label, element, preferences, market, rows, profit));
                 else if (profit != null)
@@ -104,11 +104,12 @@ internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : I
 
             if (entry.Essences is { } essences)
             {
+                float? totalX = null;
                 if (drawMarketPrices)
-                    DrawEssencePrices(ctx, entry.Price, element, rect, essences);
+                    totalX = DrawEssencePrices(ctx, entry.Price, element, rect, essences);
                 if (EssenceHelperBridge.ShowsClickItPrices(ctx.Settings) && frame.OrbRevision == bridge?.OrbRevision
                     && essences.ExpectedProfit is { } profit)
-                    DrawExpectedProfit(ctx, profit);
+                    DrawExpectedProfit(ctx, profit, totalX);
             }
             else
                 DrawPrice(ctx.DrawQueue, entry.Price, rect);
@@ -137,19 +138,34 @@ internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : I
         return new(label, root.Address, totalPrice, new(prices, ReadCraftingButtons(root), expectedProfit));
     }
 
-    internal static (string Prefix, string Amount)? FormatExpectedProfit(EssenceHelperBridge.Advice advice)
+    internal static (string Prefix, string Amount, Color Color)? FormatExpectedProfit(
+        EssenceHelperBridge.Advice advice, PricingPreferences preferences, PriceRates rates)
     {
         if (advice.ExpectedProfit is not { } profit || !double.IsFinite(profit))
             return null;
-        return advice.Step switch
+        string? orb = advice.Step switch
         {
-            EssenceHelperBridge.Step.Exalt => ("Estimated Profit from using Exalt:", $"{profit:0.##} ex"),
-            EssenceHelperBridge.Step.Corrupt => ("Estimated Profit from using Vaal:", $"{profit:0.##} ex"),
+            EssenceHelperBridge.Step.Exalt => "Exalt",
+            EssenceHelperBridge.Step.Corrupt => "Vaal",
             _ => null
         };
+        if (orb == null || profit > (double)decimal.MaxValue || profit < (double)decimal.MinValue)
+            return null;
+        decimal exalted;
+        try { exalted = (decimal)profit; }
+        catch (OverflowException) { return null; }
+        decimal? divine = PriceCurrencyMath.ToDivines(decimal.Abs(exalted), PriceCurrency.Exalted, rates);
+        PriceCurrency unit = PriceCurrencyMath.LowerCurrency(preferences.EssenceGoodValue, PriceCurrency.Chaos);
+        string? amount = divine == 0m ? PriceCurrencyMath.FormatAmount(0m, unit == PriceCurrency.Chaos ? "c" : "ex")
+            : PriceCurrencyMath.FormatPrice(divine, rates, unit);
+        if (amount == null && unit == PriceCurrency.Exalted && divine == null)
+            amount = PriceCurrencyMath.FormatAmount(decimal.Abs(exalted), "ex");
+        Color color = divine is decimal value
+            ? PriceCurrencyMath.GoodValueColor(exalted < 0 ? -value : value, preferences.EssenceGoodValue, rates) : Color.White;
+        return ($"Estimated Profit from using {orb}:", amount == null ? "?" : $"{(exalted < 0 ? "-" : "+")}{amount}", color);
     }
 
-    private static void DrawExpectedProfit(OverlayRenderContext ctx, ProfitLine line)
+    private static void DrawExpectedProfit(OverlayRenderContext ctx, ProfitLine line, float? totalX)
     {
         if (ctx.Graphics is not { } graphics || !line.Anchor.IsValid || !line.Anchor.IsVisible
             || !LabelGeometry.TryGetElementRectOnScreen(line.Anchor, ctx.WindowArea, out RectangleF bounds)
@@ -157,16 +173,22 @@ internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : I
             return;
 
         using var normalScale = graphics.SetTextScale(1f);
-        NumericsVector2 prefix = graphics.MeasureText(line.Prefix), amount = graphics.MeasureText(line.Amount);
+        NumericsVector2 prefix = graphics.MeasureText(line.Prefix), amount = graphics.MeasureText(line.Amount.Text);
         float width = prefix.X + EssenceRowGap + amount.X, height = MathF.Max(prefix.Y, amount.Y);
         if (prefix.X <= 0f || amount.X <= 0f || height <= 0f)
             return;
         float scale = MathF.Min(1f, MathF.Min((bounds.Width - 4f) / width, bounds.Height / height));
         var start = new NumericsVector2(bounds.Center.X - width * scale / 2f, bounds.Center.Y - height * scale / 2f);
-        graphics.DrawBox(new NumericsVector2(bounds.Left, bounds.Top), new NumericsVector2(bounds.Right, bounds.Bottom), Color.Black);
+        if (totalX is float center)
+            start.X = center - (prefix.X + EssenceRowGap + amount.X / 2f) * scale;
+        float left = MathF.Min(bounds.Left, start.X - 2f), right = MathF.Max(bounds.Right, start.X + width * scale + 2f);
+        RectangleF background = new(left, bounds.Top, right - left, bounds.Height);
+        if (ctx.DrawQueue.PriceOcclusion?.Covers(background) == true)
+            return;
+        graphics.DrawBox(new NumericsVector2(background.Left, background.Top), new NumericsVector2(background.Right, background.Bottom), Color.Black);
         using var textScale = graphics.SetTextScale(scale);
         graphics.DrawText(line.Prefix, start, Color.White, FontAlign.Left);
-        graphics.DrawText(line.Amount, start + new NumericsVector2((prefix.X + EssenceRowGap) * scale, 0), Color.LimeGreen, FontAlign.Left);
+        graphics.DrawText(line.Amount.Text, start + new NumericsVector2((prefix.X + EssenceRowGap) * scale, 0), line.Amount.Color, FontAlign.Left);
     }
 
     private static Element[] ReadCraftingButtons(Element root)
@@ -182,11 +204,11 @@ internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : I
         return buttons.ToArray();
     }
 
-    private static void DrawEssencePrices(OverlayRenderContext ctx, PriceText total, Element root, RectangleF label,
+    private static float? DrawEssencePrices(OverlayRenderContext ctx, PriceText total, Element root, RectangleF label,
         EssenceDetails essences)
     {
         if (ctx.Graphics is not { } graphics)
-            return;
+            return null;
 
         using var rowScale = graphics.SetTextScale(1f);
         float bottom = float.NegativeInfinity;
@@ -216,7 +238,7 @@ internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : I
                 textScale: 1f, outline: EssenceOutline);
         }
         if (visibleRows == 0)
-            return;
+            return null;
 
         RectangleF? rightmostButton = null;
         foreach (Element button in essences.CraftingButtons)
@@ -233,6 +255,7 @@ internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : I
             : new(totalX, label.Bottom + EssenceTotalGapY, 0f, 0f);
         ctx.DrawQueue.EnqueueScaledText(total.Text, totalBounds, total.Color, textScale: 2f,
             outline: EssenceTotalOutline, centerHorizontally: true);
+        return totalX;
     }
 
     private static void DrawPrice(DeferredDrawQueue queue, PriceText price, RectangleF label)

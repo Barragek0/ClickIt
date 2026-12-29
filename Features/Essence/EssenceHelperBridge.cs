@@ -16,7 +16,7 @@ internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginB
     internal readonly record struct Advice(Step Step, string Reason, double? ExpectedProfit = null);
 
     /// <summary>Clicks the button of an orb while the check holds. True once the click was sent.</summary>
-    internal delegate bool ClickOrb(string orb, Func<bool> canStillClick);
+    internal delegate bool ClickOrb(string orb, Func<bool> canStillClick, Action beforeDispatch);
 
     private readonly record struct Methods(
         Func<long, (string Action, string Reason, double? ExpectedProfit)> GetAction,
@@ -66,7 +66,7 @@ internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginB
 
     private int AreaRevision => getAreaRevision?.Invoke() ?? EntityEventHub.Instance.AreaRevision;
 
-    // An odd revision means a click is being attempted. Any change invalidates pre-click overlay advice.
+    // An odd revision means an orb click is being dispatched or reported. Any change invalidates pre-click advice.
     internal int OrbRevision => Volatile.Read(ref _orbRevision);
 
     internal static bool IsEnabled(ClickItSettings settings)
@@ -280,10 +280,17 @@ internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginB
                 }
                 string orb = step == Step.Exalt ? LabelActionButtons.ExaltedOrb : LabelActionButtons.VaalOrb;
                 int area = AreaRevision;
-                Interlocked.Increment(ref _orbRevision);
+                bool dispatching = false;
                 try
                 {
-                    if (clickOrb(orb, () => area == AreaRevision && CanStillTake(id, step)))
+                    if (clickOrb(orb, () => area == AreaRevision && CanStillTake(id, step), () =>
+                    {
+                        if (!dispatching)
+                        {
+                            Interlocked.Increment(ref _orbRevision);
+                            dispatching = true;
+                        }
+                    }))
                     {
                         bool needsReview = area == AreaRevision && !ReportClick(id, step);
                         lock (_lock)
@@ -302,7 +309,7 @@ internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginB
                         return true;
                     }
                 }
-                finally { Interlocked.Increment(ref _orbRevision); }
+                finally { if (dispatching) Interlocked.Increment(ref _orbRevision); }
                 reason = $"could not click the {orb}";
                 break;
         }

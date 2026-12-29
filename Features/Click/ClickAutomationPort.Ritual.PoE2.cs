@@ -314,9 +314,9 @@ public sealed partial class ClickAutomationPort
                 _ritualSessionArea = frame.Area;
                 if (purchase.Kind == RitualSpendingPolicy.Action.Buy
                     && TryBuyRitualOffer(frame, observation, offers, threshold, purchase) != false) return;
-                if (!observation.Deferring && !observation.HasSettledTributeDisplay)
+                if (!observation.Deferring && (observation.Balance is not int balance || observation.ServerBalance != balance))
                 {
-                    ReportRitualStatus("Deferral: waiting for the Tribute display to settle before entering Defer mode.");
+                    ReportRitualStatus("Deferral: waiting for a verified Tribute balance before entering Defer mode.");
                     return;
                 }
                 var initial = RitualSpendingPolicy.DeferralSession.Create(observation, offers, threshold,
@@ -330,7 +330,7 @@ public sealed partial class ClickAutomationPort
                 _ritualSessionWindow = observation.Window;
                 _ritualSessionPage = observation.Page;
                 _ritualSession = initial;
-                ReportRitualPlan($"Deferral plan | Already in Defer mode {observation.Deferring} | Effective purchase limit {purchaseLimit}t",
+                ReportRitualPlan($"Deferral plan | Already in Defer mode {observation.Deferring} | Displayed Tribute {observation.DisplayedBalance} | Server Tribute {observation.ServerBalance} | Effective purchase limit {purchaseLimit}t",
                     observation with { Balance = observation.Balance ?? observation.PendingBaseBalance }, offers, threshold);
             }
             RitualSpendingPolicy.DeferralSession session = _ritualSession;
@@ -370,9 +370,9 @@ public sealed partial class ClickAutomationPort
                 string fee = session.LastMeasuredFee is { } measured ? $" | Offer {measured.Version} fee: {measured.Cost} Tribute" : string.Empty;
                 string skipped = session.LastSkippedVersion is int skippedVersion ? $" | Last skipped offer: {skippedVersion}" : string.Empty;
                 string pending = command.Step is RitualSpendingPolicy.DeferralStep.Wait or RitualSpendingPolicy.DeferralStep.Blocked
-                    ? $" | Defer mode: {observation.Deferring} | Selected: {string.Join(", ", observation.Selection)} | Pending fee: {observation.PendingCost} | Game status '{observation.Status}'" : string.Empty;
+                    ? $" | Defer mode: {observation.Deferring} | Selected: {string.Join(", ", observation.Selection)} | Pending fee: {observation.PendingCost} | Preview Tribute: {observation.PendingBaseBalance} | Server Tribute: {observation.ServerBalance} | Game status '{observation.Status}'" : string.Empty;
                 if (confirmingDeferral)
-                    pending += $" | Displayed Tribute: {observation.DisplayedBalance} | Server Tribute: {observation.ServerBalance} | Protected: {string.Join(", ", observation.Protected)}";
+                    pending += $" | Displayed Tribute: {observation.DisplayedBalance} | Protected: {string.Join(", ", observation.Protected)}";
                 ReportRitualStatus($"Deferral: {command.Step}{fee}{skipped}{pending}");
             }
             bool itemClick = command.Step is RitualSpendingPolicy.DeferralStep.Select or RitualSpendingPolicy.DeferralStep.Deselect;
@@ -398,7 +398,7 @@ public sealed partial class ClickAutomationPort
                     && current.Prices == frame.Prices && ReadRitualObservation(current, out var currentOffers, out _) is { } fresh
                     && !RitualSpendingPolicy.BlocksInput(currentOffers)
                     && fresh.PendingCost == observation.PendingCost
-                    && (command.Step != RitualSpendingPolicy.DeferralStep.Enter || fresh.HasSettledTributeDisplay)
+                    && (command.Step != RitualSpendingPolicy.DeferralStep.Enter || fresh.Balance is int balance && fresh.ServerBalance == balance)
                     && (!itemClick
                         || target is NormalInventoryItem liveItem && liveItem.ItemVersion == command.Version
                             && current.Offers.Any(item => item.Version == command.Version && item.Address == targetAddress

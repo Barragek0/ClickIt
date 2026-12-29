@@ -589,7 +589,7 @@ public class RitualSpendingPolicyTests
 
     [TestMethod]
     [TestCategory("Regression")]
-    public void AfterRerollDeferralWaitsForTheDisplayedTributeToMatchTheConfirmedBalance()
+    public void AfterRerollDeferralCanEnterWhileTributeAnimatesButWaitsToSelect()
     {
         RitualSpendingPolicy.JoinedOffer[] stock = [
             new(new(32, 0.0419m, 132), new(32, 6016, false, RitualServerDataItemState.DeferredBefore)),
@@ -598,7 +598,20 @@ public class RitualSpendingPolicyTests
         var animating = RitualSpendingPolicy.CaptureObservation(1, 2, false, "1,457 Tribute", stock)!.Value with { ServerBalance = 1391 };
         RitualSpendingPolicy.Observe(reroll, animating, 100).Should().Be(RitualSpendingPolicy.Acknowledgement.Confirmed);
         animating.HasSettledTributeDisplay.Should().BeFalse();
-        (animating with { Balance = animating.ServerBalance }).HasSettledTributeDisplay.Should().BeFalse();
+        var verified = animating with { Balance = animating.ServerBalance };
+        verified.HasSettledTributeDisplay.Should().BeFalse();
+        var session = RitualSpendingPolicy.DeferralSession.Create(verified, stock, 0.0342m)!;
+        var enter = new RitualSpendingPolicy.DeferralCommand(RitualSpendingPolicy.DeferralStep.Enter);
+        session.Sent(enter, verified, stock, 101).Should().BeTrue();
+        var previewAnimating = RitualSpendingPolicy.CaptureObservation(1, 2, true, "1,457 Tribute", stock)!.Value with { ServerBalance = 1391 };
+        session.Next(previewAnimating, stock, true, 102).Step.Should().Be(RitualSpendingPolicy.DeferralStep.Wait);
+        session.Next(previewAnimating with { PendingBaseBalance = 1410 }, stock, true, 103).Step.Should().Be(RitualSpendingPolicy.DeferralStep.Wait);
+        var settledPreview = previewAnimating with { PendingBaseBalance = 1391 };
+        var first = new RitualSpendingPolicy.DeferralCommand(RitualSpendingPolicy.DeferralStep.Select, 32);
+        session.Next(settledPreview, stock, true, 104).Should().Be(first);
+        session.Sent(first, settledPreview, stock, 104).Should().BeTrue();
+        session.Next(settledPreview with { Selection = [32], PendingCost = 320 }, stock, true, 105)
+            .Should().Be(new RitualSpendingPolicy.DeferralCommand(RitualSpendingPolicy.DeferralStep.Select, 34));
 
         var unreadable = RitualSpendingPolicy.CaptureObservation(1, 2, false, "???", stock, allowUnreadableBalance: true)!.Value;
         (unreadable with { Balance = 1391, ServerBalance = 1391 }).HasSettledTributeDisplay.Should().BeFalse();

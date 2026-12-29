@@ -290,6 +290,11 @@ internal static class RitualSpendingPolicy
                     || observation.PendingCost != _removePreviewCost) return Block();
                 return inputAllowed ? new(DeferralStep.Deselect, _removeVersion) : new(DeferralStep.Wait);
             }
+            // The Tribute display may still be animating after entering an empty preview.
+            if (_selected.Count == 0 && observation.Deferring && observation.Selection.Length == 0
+                && observation.PendingCost == 0 && observation.ServerBalance == _balance
+                && observation.PendingBaseBalance is int displayed && displayed != _balance)
+                return new(DeferralStep.Wait);
             if (!OwnsPreview() || observation.PendingCost is not int total || total < 0 || total > _balance) return Block();
             if (!inputAllowed) return new(DeferralStep.Wait);
             if (_next < _plan.Length) return new(DeferralStep.Select, _plan[_next]);

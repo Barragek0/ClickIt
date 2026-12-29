@@ -257,10 +257,10 @@ namespace ClickIt.Features.Click.Application
             lock (_essenceCorruptionLock)
             {
                 if (EssenceHelperBridge.IsEnabled(_dependencies.Settings))
-                    return _dependencies.EssenceHelper?.TryHandle(label, (orb, canStillClick) =>
+                    return _dependencies.EssenceHelper?.TryHandle(label, (orb, canStillClick, beforeDispatch) =>
                         TryClickLabelAction(label, windowTopLeft, orb, rowIndex: LabelActionButtons.EssenceAlternateRowIndex,
                             alternateRowIndex: LabelActionButtons.DefaultRowIndex, allowWhenHotkeyInactive: allowWhenHotkeyInactive,
-                            canStillClick: canStillClick) == LabelActionResult.Clicked) != false;
+                            canStillClick: canStillClick, beforeDispatch: beforeDispatch) == LabelActionResult.Clicked) != false;
 
                 return TryCorruptEssenceLocked(label, windowTopLeft, allowWhenHotkeyInactive);
             }
@@ -517,7 +517,7 @@ namespace ClickIt.Features.Click.Application
         internal LabelActionResult TryClickLabelAction(LabelOnGround label, Vector2 windowTopLeft, string tooltipName,
             int rowIndex = LabelActionButtons.DefaultRowIndex, int? alternateRowIndex = null,
             bool allowWhenHotkeyInactive = false, Func<bool>? canStillClick = null, bool strongbox = false,
-            bool verifiedIconsOnly = false, string? previousCurrencyTitle = null)
+            bool verifiedIconsOnly = false, string? previousCurrencyTitle = null, Action? beforeDispatch = null)
         {
             Func<bool>? labelStillVisible = CreateFinalLabelDispatchCheck(label);
             bool CanContinue() => canStillClick?.Invoke() != false
@@ -607,11 +607,16 @@ namespace ClickIt.Features.Click.Application
                     bool sent = ExecuteInteraction(point, button, _dependencies.GameController, useHoldClick: false,
                         allowWhenHotkeyInactive: allowWhenHotkeyInactive,
                         canDispatchClick: CanContinue,
-                        finalDispatchCheck: () => labelStillVisible?.Invoke() != false
-                            && LabelActionButtons.ReadVisibleButton(LabelActionButtons.ReadVisibleLabelRoot(label), row, index, nested) is Element liveButton
-                            && liveButton.Address == address && TryGetActionButtonBounds(liveButton, out RectangleF bounds)
-                            && (!strongbox || LabelActionButtons.MatchesTitle(LabelActionButtons.ReadTitle(liveButton), tooltipName))
-                            && LabelClickPointSearch.IsPointInsideRect(clientPoint, bounds),
+                        finalDispatchCheck: () =>
+                        {
+                            if (labelStillVisible?.Invoke() == false
+                                || LabelActionButtons.ReadVisibleButton(LabelActionButtons.ReadVisibleLabelRoot(label), row, index, nested) is not Element liveButton
+                                || liveButton.Address != address || !TryGetActionButtonBounds(liveButton, out RectangleF bounds)
+                                || strongbox && !LabelActionButtons.MatchesTitle(LabelActionButtons.ReadTitle(liveButton), tooltipName)
+                                || !LabelClickPointSearch.IsPointInsideRect(clientPoint, bounds)) return false;
+                            beforeDispatch?.Invoke();
+                            return true;
+                        },
                         validateSettledHover: hover =>
                         {
                             // The dispatcher already gave hover a frame to settle. Allow a
