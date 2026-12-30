@@ -103,6 +103,7 @@ namespace ClickIt.Features.Mechanics
             (MechanicIds.StoneAltar, MechanicIds.PrecursorRelay),
             (MechanicIds.StoneAltar, MechanicIds.PrecursorBeacon),
             (MechanicIds.StoneAltar, MechanicIds.CorruptedPrecursorBeacon),
+            (MechanicIds.StoneAltar, MechanicIds.VesselOfEstazunti),
             (MechanicIds.StoneAltar, MechanicIds.TemporalTether),
             (MechanicIds.StoneAltar, MechanicIds.DraiochtHengestone),
             (MechanicIds.StoneAltar, MechanicIds.RunicSeal),

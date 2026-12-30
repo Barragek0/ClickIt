@@ -239,6 +239,16 @@
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void VesselOfEstazuntiMatchesContainedPathOnlyOnPoE2()
+        {
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectVaalVariant")
+                .Should().Be(HostGame.IsPoE2);
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectOther")
+                .Should().BeFalse();
+        }
+
+        [TestMethod]
         public void IsBasicLabelValid_ReturnsTrue_WhenItemEntityIsValid()
         {
             LabelOnGround label = CreateBasicValidLabel(EntityProbeFactory.Create(address: 0x100, type: EntityType.WorldItem));

@@ -154,6 +154,8 @@ namespace ClickIt.Features.Mechanics
         public const string PrecursorBeaconPath = "Endgame/TowerCompletion";
         public const string CorruptedPrecursorBeacon = "corrupted-precursor-beacon";
         public const string CorruptedPrecursorBeaconPath = "Precursor/CorruptedPrecursorDevice/CorruptedDevice";
+        public const string VesselOfEstazunti = "vessel-of-estazunti";
+        public const string VesselOfEstazuntiPath = "Endgame/AnomalyObjectVaal";
         public const string TemporalTether = "temporal-tether";
         public const string TemporalTetherPath = "MiscellaneousObjects/Endgame/AnomalyObjectMaraketh";
         public const string DraiochtHengestone = "draiocht-hengestone";

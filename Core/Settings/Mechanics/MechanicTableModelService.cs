@@ -212,6 +212,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 new(MechanicIds.PrecursorRelay, "Precursor Relay", settings.ClickPrecursorRelay, "miscellaneous", true, Tooltip: "Gives an Atlas point."),
                 new(MechanicIds.PrecursorBeacon, "Precursor Beacon", settings.ClickPrecursorBeacon, "miscellaneous", true),
                 new(MechanicIds.CorruptedPrecursorBeacon, "Corrupted Precursor Beacon", settings.ClickCorruptedPrecursorBeacon, "miscellaneous", true),
+                new(MechanicIds.VesselOfEstazunti, "Vessel of Estazunti", settings.ClickVesselOfEstazunti, "miscellaneous", true),
                 new(MechanicIds.TemporalTether, "Temporal Tether", settings.ClickTemporalTether, "miscellaneous", true),
                 new(MechanicIds.DraiochtHengestone, "Draiocht Hengestone", settings.ClickDraiochtHengestone, "miscellaneous", true),
                 new(MechanicIds.RunicSeal, "Runic Seal", settings.ClickRunicSeal, "miscellaneous", true),

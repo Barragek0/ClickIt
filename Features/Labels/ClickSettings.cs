@@ -70,6 +70,7 @@ namespace ClickIt.Features.Labels
         public bool ClickPrecursorRelay { get; set; }
         public bool ClickPrecursorBeacon { get; set; }
         public bool ClickCorruptedPrecursorBeacon { get; set; }
+        public bool ClickVesselOfEstazunti { get; set; }
         public bool ClickTemporalTether { get; set; }
         public bool ClickDraiochtHengestone { get; set; }
         public bool ClickRunicSeal { get; set; }

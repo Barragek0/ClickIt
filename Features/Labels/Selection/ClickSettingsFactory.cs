@@ -104,6 +104,7 @@ namespace ClickIt.Features.Labels.Selection
                 ClickPrecursorRelay = HostGame.IsPoE2 && _settings.ClickPrecursorRelay.Value,
                 ClickPrecursorBeacon = HostGame.IsPoE2 && _settings.ClickPrecursorBeacon.Value,
                 ClickCorruptedPrecursorBeacon = HostGame.IsPoE2 && _settings.ClickCorruptedPrecursorBeacon.Value,
+                ClickVesselOfEstazunti = HostGame.IsPoE2 && _settings.ClickVesselOfEstazunti.Value,
                 ClickTemporalTether = HostGame.IsPoE2 && _settings.ClickTemporalTether.Value,
                 ClickDraiochtHengestone = HostGame.IsPoE2 && _settings.ClickDraiochtHengestone.Value,
                 ClickRunicSeal = HostGame.IsPoE2 && _settings.ClickRunicSeal.Value,

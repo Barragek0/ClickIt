@@ -80,6 +80,7 @@ namespace ClickIt.Tests.Core.Settings
         [DataTestMethod]
         [DataRow(MechanicIds.PrecursorRelay, MechanicIds.StoneAltar)]
         [DataRow(MechanicIds.CorruptedPrecursorBeacon, MechanicIds.StoneAltar)]
+        [DataRow(MechanicIds.VesselOfEstazunti, MechanicIds.StoneAltar)]
         [DataRow(MechanicIds.RunicSeal, MechanicIds.StoneAltar)]
         [DataRow(MechanicIds.EzomyteMegalithRocks, MechanicIds.StoneAltar)]
         [DataRow(MechanicIds.EzomyteMegalithEmpoweredRune, MechanicIds.StoneAltar)]

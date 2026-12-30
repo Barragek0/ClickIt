@@ -111,6 +111,7 @@ namespace ClickIt.Features.Labels.Classification
             new(MechanicIds.PrecursorRelayPath, static settings => settings.ClickPrecursorRelay, MechanicIds.PrecursorRelay),
             new(MechanicIds.PrecursorBeaconPath, static settings => settings.ClickPrecursorBeacon, MechanicIds.PrecursorBeacon),
             new(MechanicIds.CorruptedPrecursorBeaconPath, static settings => settings.ClickCorruptedPrecursorBeacon, MechanicIds.CorruptedPrecursorBeacon),
+            new(MechanicIds.VesselOfEstazuntiPath, static settings => settings.ClickVesselOfEstazunti, MechanicIds.VesselOfEstazunti),
             new(MechanicIds.TemporalTetherPath, static settings => settings.ClickTemporalTether, MechanicIds.TemporalTether, MatchSuffix: true),
             new(MechanicIds.DraiochtHengestonePath, static settings => settings.ClickDraiochtHengestone, MechanicIds.DraiochtHengestone, MatchSuffix: true),
             new(MechanicIds.RunicSealPath, static settings => settings.ClickRunicSeal, MechanicIds.RunicSeal),

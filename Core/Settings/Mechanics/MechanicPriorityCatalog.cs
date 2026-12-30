@@ -38,6 +38,7 @@ namespace ClickIt.Core.Settings.Mechanics
             MechanicIds.PrecursorRelay,
             MechanicIds.PrecursorBeacon,
             MechanicIds.CorruptedPrecursorBeacon,
+            MechanicIds.VesselOfEstazunti,
             MechanicIds.TemporalTether,
             MechanicIds.DraiochtHengestone,
             MechanicIds.RunicSeal,
@@ -117,7 +118,7 @@ namespace ClickIt.Core.Settings.Mechanics
                     or MechanicIds.DelveCrawler => MechanicIds.DelveSulphiteVeins,
                 "altars" or MechanicIds.AltarsSearingExarch or MechanicIds.AltarsEaterOfWorlds => MechanicIds.AltarsSearingExarch,
                 "miscellaneous" or MechanicIds.StoneAltar or MechanicIds.PrecursorRelay
-                    or MechanicIds.PrecursorBeacon or MechanicIds.CorruptedPrecursorBeacon or MechanicIds.TemporalTether or MechanicIds.DraiochtHengestone
+                    or MechanicIds.PrecursorBeacon or MechanicIds.CorruptedPrecursorBeacon or MechanicIds.VesselOfEstazunti or MechanicIds.TemporalTether or MechanicIds.DraiochtHengestone
                     or MechanicIds.RunicSeal or MechanicIds.EzomyteMegalithRocks or MechanicIds.EzomyteMegalithEmpoweredRune or MechanicIds.DeliriumGrandMirror or MechanicIds.Ballista => MechanicIds.StoneAltar,
                 "expedition" or MechanicIds.ExpeditionShatterRemnants or MechanicIds.ExpeditionRemnants => MechanicIds.ExpeditionShatterRemnants,
                 MechanicIds.SetAblaze => MechanicIds.BasicChests,
