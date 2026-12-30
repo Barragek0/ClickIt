@@ -7,7 +7,7 @@ namespace ClickIt.Features.Essence;
 /// </summary>
 internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginBridge?> getPluginBridge,
     Func<bool?>? isPluginEnabled = null, Func<int>? getClickDelayMs = null, Action<Func<string>>? log = null, Func<long>? clock = null,
-    Func<int>? getAreaRevision = null)
+    Func<int>? getAreaRevision = null, Func<bool>? showsHiddenEssences = null)
 {
     /// <summary>Unknown is an answer this version of ClickIt does not know. It is left alone like Leave, but reported as such.</summary>
     internal enum Step { Unavailable, NotSeen, Wait, Leave, Unknown, Open, Exalt, Corrupt }
@@ -121,6 +121,26 @@ internal sealed class EssenceHelperBridge(ClickItSettings settings, Func<PluginB
                 return true;
             return manager?.AllPluginsLoaded == true ? false : null;
         }
+        catch { return null; }
+    }
+
+    internal static bool ShowsHiddenEssences(PluginManager? manager)
+    {
+        try
+        {
+            foreach (var wrapper in manager?.Plugins ?? [])
+                if (wrapper.IsEnable && wrapper.Plugin?.GetType().FullName == "EssenceHelper.EssenceHelper")
+                    return DynamicAccess.TryReadBool(wrapper.Plugin, static plugin => plugin.Settings.Display.ShowHiddenEssences.Value, out bool shown) && shown;
+        }
+        catch { }
+        return false;
+    }
+
+    internal IReadOnlyList<string>? ReadEssences(long id)
+    {
+        if (!ShowsClickItPrices(settings) || showsHiddenEssences?.Invoke() != true || !TryConnect(out _, out _))
+            return null;
+        try { return getPluginBridge()?.GetMethod<Func<long, IReadOnlyList<string>>>("EssenceHelper.GetEssences")?.Invoke(id); }
         catch { return null; }
     }
 

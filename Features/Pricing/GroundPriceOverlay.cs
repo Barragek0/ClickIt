@@ -9,7 +9,7 @@ internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : I
     private readonly record struct PriceText(string Text, Color Color);
     private readonly record struct EssencePrice(EssenceEncounterLabelReader.Row Row, PriceText Price);
     private readonly record struct ProfitLine(Element Anchor, string Prefix, PriceText Amount);
-    private sealed record EssenceDetails(EssencePrice[] Rows, Element[] CraftingButtons, ProfitLine? ExpectedProfit);
+    private sealed record EssenceDetails(EssencePrice[] Rows, EssencePrice[] Hidden, Element? HiddenAnchor, Element[] CraftingButtons, ProfitLine? ExpectedProfit);
     private readonly record struct PricedLabel(LabelOnGround Label, long ElementAddress, PriceText Price, EssenceDetails? Essences = null);
     private sealed record Frame(int Area, long At, PricingPreferences Preferences, PricingSnapshot? Market, int OrbRevision, PricedLabel[] Prices);
     private readonly OverlaySnapshot<Frame> _frame = new();
@@ -75,9 +75,15 @@ internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : I
                     && anchor.Address != element.Address
                         ? new(anchor, text.Prefix, new(text.Amount, text.Color)) : null;
                 if (market != null && EssenceEncounterLabelReader.ReadRows(element) is { } rows)
-                    prices.Add(CreateEssencePrices(label, element, preferences, market, rows, profit));
+                {
+                    string[]? hidden = showProfit && orbRevision % 2 == 0 && bridge?.ReadEssences(item.Id) is { } names
+                        ? FindHiddenEssences(rows.Select(static row => row.Name).ToArray(), names) : null;
+                    Element? hiddenAnchor = hidden is { Length: > 0 }
+                        ? EssenceEncounterLabelReader.ReadOverflowLine(element, hidden.Length) : null;
+                    prices.Add(CreateEssencePrices(label, element, preferences, market, rows, hiddenAnchor == null ? null : hidden, hiddenAnchor, profit));
+                }
                 else if (profit != null)
-                    prices.Add(new(label, element.Address, default, new([], [], profit)));
+                    prices.Add(new(label, element.Address, default, new([], [], null, [], profit)));
             }
         }
 
@@ -105,7 +111,8 @@ internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : I
             if (entry.Essences is { } essences)
             {
                 float? totalX = null;
-                if (drawMarketPrices)
+                if (drawMarketPrices && (!EssenceHelperBridge.ShowsClickItPrices(ctx.Settings)
+                    || frame.OrbRevision == bridge?.OrbRevision && frame.OrbRevision % 2 == 0))
                     totalX = DrawEssencePrices(ctx, entry.Price, element, rect, essences);
                 if (EssenceHelperBridge.ShowsClickItPrices(ctx.Settings) && frame.OrbRevision == bridge?.OrbRevision
                     && essences.ExpectedProfit is { } profit)
@@ -122,7 +129,7 @@ internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : I
             && raw is Element { Address: not 0, IsValid: true } element ? element : null;
 
     private static PricedLabel CreateEssencePrices(LabelOnGround label, Element root, PricingPreferences preferences,
-        PricingSnapshot market, IReadOnlyList<EssenceEncounterLabelReader.Row> rows, ProfitLine? expectedProfit)
+        PricingSnapshot market, IReadOnlyList<EssenceEncounterLabelReader.Row> rows, string[]? hidden, Element? hiddenAnchor, ProfitLine? expectedProfit)
     {
         decimal? total = 0m;
         var prices = new EssencePrice[rows.Count];
@@ -134,8 +141,28 @@ internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : I
             catch (OverflowException) { total = null; }
             prices[i] = new(row, CreatePrice(preferences, market.Rates, value, essence: true));
         }
+        var hiddenPrices = new EssencePrice[hidden?.Length ?? 0];
+        for (int i = 0; i < hiddenPrices.Length; i++)
+        {
+            decimal? value = market.Quote(MarketItemKey.Create(MarketItemKind.Essence, hidden![i]), 1);
+            try { total += value; }
+            catch (OverflowException) { total = null; }
+            hiddenPrices[i] = new(new(hidden[i], null, 0, 1), CreatePrice(preferences, market.Rates, value, essence: true));
+        }
         PriceText totalPrice = CreatePrice(preferences, market.Rates, total, essence: true);
-        return new(label, root.Address, totalPrice, new(prices, ReadCraftingButtons(root), expectedProfit));
+        return new(label, root.Address, totalPrice, new(prices, hiddenPrices, hiddenAnchor, ReadCraftingButtons(root), expectedProfit));
+    }
+
+    internal static string[]? FindHiddenEssences(IReadOnlyList<string> visible, IReadOnlyList<string> all)
+    {
+        List<string> remaining = all.ToList();
+        foreach (string name in visible)
+        {
+            int index = remaining.FindIndex(value => string.Equals(value, name, StringComparison.OrdinalIgnoreCase));
+            if (index < 0) return null;
+            remaining.RemoveAt(index);
+        }
+        return remaining.ToArray();
     }
 
     internal static (string Prefix, string Amount, Color Color)? FormatExpectedProfit(
@@ -236,6 +263,28 @@ internal sealed class GroundPriceOverlay(EssenceHelperBridge? bridge = null) : I
             ctx.DrawQueue.EnqueueScaledText(entry.Price.Text,
                 new RectangleF(priceX, rect.Top, 0f, rect.Height), entry.Price.Color,
                 textScale: 1f, outline: EssenceOutline);
+        }
+        if (essences.Hidden.Length > 0 && essences.Rows.Length > 0
+            && essences.Rows[0].Row.Element is { IsValid: true, IsVisible: true } firstAnchor
+            && LabelGeometry.TryGetElementRectOnScreen(firstAnchor, ctx.WindowArea, out RectangleF firstBounds)
+            && essences.HiddenAnchor is { IsValid: true, IsVisible: true } hiddenAnchor
+            && LabelGeometry.TryGetElementRectOnScreen(hiddenAnchor, ctx.WindowArea, out RectangleF hiddenBounds))
+        {
+            var sizes = essences.Hidden.Select(entry => graphics.MeasureText(entry.Row.Name)).ToArray();
+            float textHeight = sizes.Max(size => size.Y);
+            float rowHeight = MathF.Max(MathF.Max(hiddenBounds.Height, firstBounds.Height / essences.Rows[0].Row.LineCount), textHeight);
+            float iconSize = MathF.Min(rowHeight * 0.8f, textHeight * 1.6f);
+            for (int i = 0; i < essences.Hidden.Length; i++)
+            {
+                float width = sizes[i].X + 6f + iconSize;
+                float priceX = MathF.Round(hiddenBounds.Center.X + width / 2f + EssenceRowGap);
+                float top = hiddenBounds.Top + rowHeight * i;
+                ctx.DrawQueue.EnqueueScaledText(essences.Hidden[i].Price.Text, new RectangleF(priceX, top, 0f, rowHeight),
+                    essences.Hidden[i].Price.Color, textScale: 1f, outline: EssenceOutline);
+                bottom = MathF.Max(bottom, top + rowHeight);
+                priceCenterSum += priceX + graphics.MeasureText(essences.Hidden[i].Price.Text).X / 2f;
+                visibleRows++;
+            }
         }
         if (visibleRows == 0)
             return null;

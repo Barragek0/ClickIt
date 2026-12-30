@@ -558,7 +558,8 @@ namespace ClickIt.Features.Click.Application
         internal LabelActionResult TryClickLabelAction(LabelOnGround label, Vector2 windowTopLeft, string tooltipName,
             int rowIndex = LabelActionButtons.DefaultRowIndex, int? alternateRowIndex = null,
             bool allowWhenHotkeyInactive = false, Func<bool>? canStillClick = null, bool strongbox = false,
-            bool verifiedIconsOnly = false, string? previousCurrencyTitle = null, Action? beforeDispatch = null)
+            bool verifiedIconsOnly = false, string? previousCurrencyTitle = null, Action? beforeDispatch = null,
+            Action<int>? actionClicked = null)
         {
             Func<bool>? labelStillVisible = CreateFinalLabelDispatchCheck(label);
             bool CanContinue() => canStillClick?.Invoke() != false
@@ -766,7 +767,10 @@ namespace ClickIt.Features.Click.Application
                         });
                     LogLabelAction(() => $"[Label action] Row {row} button {index}: expected '{tooltipName}', read '{observedTitle ?? "<unreadable>"}' ({(sent ? "sent" : outcome)})");
                     if (sent)
+                    {
+                        actionClicked?.Invoke(row);
                         return LabelActionResult.Clicked;
+                    }
 
                     // An expected button that failed validation must not be replaced
                     // with a different action.

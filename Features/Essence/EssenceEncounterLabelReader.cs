@@ -17,6 +17,26 @@ internal static class EssenceEncounterLabelReader
     public static IReadOnlyList<string>? Read(Element? root)
         => ReadRows(root)?.Select(row => row.Name).ToArray();
 
+    internal static Element? ReadOverflowLine(Element root, int count)
+    {
+        string text = $"...and {count} other Essence{(count == 1 ? "" : "s")}";
+        try
+        {
+            if (DynamicAccess.TryGetChildAtIndex(root, 1, out object? child) && child is Element container
+                && container.Children is { } entries && entries.Count <= MaximumElements)
+                for (int i = 0; i < entries.Count; i++)
+                    if (entries[i] is { Address: not 0 } entry
+                        && string.Equals(entry.TextNoTags?.Trim(), text, StringComparison.OrdinalIgnoreCase))
+                        return entry;
+            return LabelElementSearch.GetElementByString(root, text);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentOutOfRangeException or IndexOutOfRangeException
+            or NullReferenceException or AccessViolationException)
+        {
+            return null;
+        }
+    }
+
     public static IReadOnlyList<Row>? ReadRows(Element? root)
     {
         if (root == null)

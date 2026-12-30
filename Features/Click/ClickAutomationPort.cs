@@ -138,7 +138,8 @@ namespace ClickIt.Features.Click
                 });
             _mechanicPriorityContextProvider = new MechanicPriorityContextProvider(settings, new MechanicPrioritySnapshotService());
             EssenceHelper = new EssenceHelperBridge(settings, () => _gameController.PluginBridge,
-                () => EssenceHelperBridge.IsPluginEnabled(dependencies.PluginManager), GetActiveClickDelayMs, ClickAutomationSupport.CraftingLog);
+                () => EssenceHelperBridge.IsPluginEnabled(dependencies.PluginManager), GetActiveClickDelayMs, ClickAutomationSupport.CraftingLog,
+                showsHiddenEssences: () => EssenceHelperBridge.ShowsHiddenEssences(dependencies.PluginManager));
             _autoAuguryFatesClickService = HostGame.IsPoE2 ? null : new AutoAuguryFatesClickService(settings, dependencies.PluginManager,
                 _gameController, ClickAutomationSupport.IsClickableInEitherSpace,
                 (position, validateSettledHover, controlClick, allowWhenPaused) =>

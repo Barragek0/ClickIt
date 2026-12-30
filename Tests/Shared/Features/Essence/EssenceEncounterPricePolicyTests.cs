@@ -7,6 +7,16 @@ public class EssenceEncounterPricePolicyTests
 {
     [TestMethod]
     [TestCategory("Regression")]
+    public void HiddenEssencesPreserveDuplicatesAndRejectMismatchedSnapshots()
+    {
+        string[] visible = ["Greater Essence of Battle", "Greater Essence of Battle"];
+        string[] all = ["Greater Essence of Battle", "Perfect Essence of Ice", "Greater Essence of Battle", "Perfect Essence of Ice"];
+        GroundPriceOverlay.FindHiddenEssences(visible, all).Should().Equal("Perfect Essence of Ice", "Perfect Essence of Ice");
+        GroundPriceOverlay.FindHiddenEssences(["Greater Essence of Battle", "Essence of Unknown"], all).Should().BeNull();
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void MultilineLabelKeepsEachEssenceAtItsOwnLine()
     {
         var rows = EssenceEncounterLabelReader.ReadTextRows(

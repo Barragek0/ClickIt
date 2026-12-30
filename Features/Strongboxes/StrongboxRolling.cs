@@ -27,7 +27,7 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
     internal readonly record struct BoxFacts(MonsterRarity Rarity, bool? Identified, bool Corrupted, int? Modifiers, string? Text = null);
     private readonly record struct BoxState(StrongboxCurrency Used, StrongboxCurrency Confirmed, StrongboxCurrency Pending,
         BoxFacts Before, long WaitUntil, int StockBefore, string? PreviousCurrencyTitle,
-        long RowRefreshUntil = 0, long RetryUntil = 0, StrongboxCurrency Retrying = StrongboxCurrency.None);
+        long RowRefreshUntil = 0, long RetryUntil = 0, StrongboxCurrency Retrying = StrongboxCurrency.None, int? PreviousCurrencyRow = null);
     private sealed record Warning(string TypeId, StrongboxCurrency Kind, string Text, int Area, long Until);
     private readonly Dictionary<(long Id, long Address), BoxState> _boxes = [];
     private int _area = -1;
@@ -145,8 +145,11 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
                 return true;
 
             bool repeatingClick = inventorySnapshot.HasValue && state.Retrying == currency.Kind;
+            int row = state.PreviousCurrencyTitle == currency.Name ? state.PreviousCurrencyRow ?? LabelActionButtons.DefaultRowIndex : LabelActionButtons.DefaultRowIndex;
+            int? otherRow = row == LabelActionButtons.DefaultRowIndex ? alternateRow : LabelActionButtons.DefaultRowIndex;
+            int? clickedRow = null;
             var result = interaction.TryClickLabelAction(label, windowTopLeft, currency.Name,
-                alternateRowIndex: alternateRow,
+                rowIndex: row, alternateRowIndex: otherRow,
                 allowWhenHotkeyInactive: allowWhenHotkeyInactive,
                 canStillClick: () => EntityEventHub.Instance.AreaRevision == area
                     && LabelCraftingMovementGuard.IsPlayerStillAt(LabelCraftingMovementGuard.ReadPlayerGridPos(gameController), playerBaseline)
@@ -154,12 +157,13 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
                     && ReadRarity(item) != MonsterRarity.Unique
                     && interaction.IsTrackedLabelStillEligible(label, MechanicIds.Strongboxes, allLabels: null)
                     && (!repeatingClick || LabelActionButtons.ReadVisibleLabelRoot(label) is Element latest && ReadFacts(item, latest) == facts),
-                strongbox: true, verifiedIconsOnly: refreshing, previousCurrencyTitle: state.PreviousCurrencyTitle);
+                strongbox: true, verifiedIconsOnly: refreshing, previousCurrencyTitle: state.PreviousCurrencyTitle,
+                actionClicked: clicked => clickedRow = clicked);
             if (result == ClickLabelInteractionService.LabelActionResult.Clicked)
             {
                 bool exalt = currency.Kind == StrongboxCurrency.Exalted;
                 _boxes[identity] = new(state.Used | (exalt ? StrongboxCurrency.None : currency.Kind), state.Confirmed,
-                    currency.Kind, facts, Environment.TickCount64 + ActionTimeoutMs, stock[i], currency.Name);
+                    currency.Kind, facts, Environment.TickCount64 + ActionTimeoutMs, stock[i], currency.Name, PreviousCurrencyRow: clickedRow);
                 return true;
             }
             if (currency.Kind == StrongboxCurrency.Exalted && state.Retrying == currency.Kind

@@ -7,6 +7,21 @@ public sealed class EssenceHelperBridgeTests
 {
     private const long Id = 42;
 
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void HiddenEssencesUseOptionalBridgeMethodOnlyWhenTheListIsShown()
+    {
+        var harness = new Harness();
+        harness.Settings.EssenceHelperOverlay.Value = EssenceHelperBridge.OverlayClickIt;
+        harness.Plugins.SaveMethod("EssenceHelper.GetEssences", (long id) => (IReadOnlyList<string>)["Greater Essence of Battle", "Perfect Essence of Ice"]);
+        var bridge = new EssenceHelperBridge(harness.Settings, () => harness.Plugins, () => true, showsHiddenEssences: () => true);
+        bridge.ReadEssences(Id).Should().Equal("Greater Essence of Battle", "Perfect Essence of Ice");
+        var hidden = new EssenceHelperBridge(harness.Settings, () => harness.Plugins, () => true, showsHiddenEssences: () => false);
+        hidden.ReadEssences(Id).Should().BeNull();
+        harness.Settings.EssenceHelperOverlay.Value = 0;
+        bridge.ReadEssences(Id).Should().BeNull();
+    }
+
     private sealed class Harness
     {
         public ClickItSettings Settings { get; } = new();
