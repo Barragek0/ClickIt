@@ -88,6 +88,21 @@ public class LabelActionButtonsTests
 
     [TestMethod]
     [TestCategory("Regression")]
+    public void ExaltedButtonMustStillBeVisibleToBeSelected()
+    {
+        var exalted = Button("Exalted Orb");
+        var key = Button("Cryptic Key");
+        var root = new Node(new Node(), new Node(new Node(exalted, key)));
+
+        LabelActionButtons.FindButton(root, 1, LabelActionButtons.ExaltedOrb, out _).Should().BeSameAs(exalted);
+        exalted.IsVisible = false;
+        LabelActionButtons.FindButton(root, 1, LabelActionButtons.ExaltedOrb, out _).Should().BeNull();
+        LabelActionButtons.ShouldSkipStrongboxButton(key, LabelActionButtons.ExaltedOrb, LabelActionButtons.ExaltedOrb).Should().BeTrue();
+        LabelActionButtons.FindButton(root, 1, "Cryptic Key", out _).Should().BeSameAs(key);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
     public void ADirectCurrencyRowUsesTheVisibleIconAndRecognizesEitherWisdomTitle()
     {
         var wisdom = Button("Wisdom Scroll");

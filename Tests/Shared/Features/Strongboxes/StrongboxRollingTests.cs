@@ -75,6 +75,18 @@ public sealed class StrongboxRollingTests
         StrongboxRolling.CanRepeatCurrency(before, before with { Modifiers = modsAfter }, stockBefore, stockAfter).Should().Be(expected);
     }
 
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void UnconfirmedExaltIsNotRepeatedWithoutAKnownPriorModifierCount()
+    {
+        var before = new StrongboxRolling.BoxFacts(MonsterRarity.Rare, true, false, null, "Rare box");
+        StrongboxRolling.CanRepeatCurrency(before, before, 5, 5, StrongboxCurrency.Exalted).Should().BeFalse();
+        before = before with { Modifiers = 0 };
+        StrongboxRolling.CanRepeatCurrency(before, before, 5, 5, StrongboxCurrency.Exalted).Should().BeFalse();
+        before = before with { Modifiers = 8 };
+        StrongboxRolling.CanRepeatCurrency(before, before, 5, 5, StrongboxCurrency.Exalted).Should().BeTrue();
+    }
+
     [DataTestMethod]
     [DataRow("researcher", true, true)]
     [DataRow("abyssal-coffer", true, true)]
@@ -102,59 +114,64 @@ public sealed class StrongboxRollingTests
     [DataRow(MonsterRarity.Magic, true, false, 3, StrongboxCurrency.Regal, StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey)]
     [DataRow(MonsterRarity.White, true, false, 4, StrongboxCurrency.Alchemy, StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey)]
     [DataRow(MonsterRarity.Rare, true, false, 5, StrongboxCurrency.None, StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey)]
-    [DataRow(MonsterRarity.Rare, true, false, 6, StrongboxCurrency.None, StrongboxCurrency.CrypticKey)]
-    [DataRow(MonsterRarity.Rare, true, false, 7, StrongboxCurrency.None, StrongboxCurrency.CrypticKey)]
-    [DataRow(MonsterRarity.Rare, true, false, null, StrongboxCurrency.None, StrongboxCurrency.CrypticKey)]
-    [DataRow(MonsterRarity.Rare, true, false, 0, StrongboxCurrency.None, StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.Rare, true, false, 6, StrongboxCurrency.None, StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.Rare, true, false, 7, StrongboxCurrency.None, StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.Rare, true, false, 8, StrongboxCurrency.None, StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.Rare, true, false, 9, StrongboxCurrency.None, StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.Rare, true, false, 10, StrongboxCurrency.None, StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.Rare, true, false, 11, StrongboxCurrency.None, StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.Rare, true, false, 20, StrongboxCurrency.None, StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.Rare, true, false, null, StrongboxCurrency.None, StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.Rare, true, false, 0, StrongboxCurrency.None, StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey)]
+    [DataRow(MonsterRarity.Rare, null, false, null, StrongboxCurrency.None, StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey)]
     [DataRow(MonsterRarity.Rare, true, true, 6, StrongboxCurrency.None, StrongboxCurrency.None)]
     [DataRow(MonsterRarity.Unique, false, false, null, StrongboxCurrency.None, StrongboxCurrency.None)]
     public void EligibleCurrenciesRespectBoxState(MonsterRarity rarity, bool? identified, bool corrupted, int? modifiers,
         StrongboxCurrency confirmed, StrongboxCurrency expected)
-        => StrongboxRolling.EligibleCurrencies(new(rarity, identified, corrupted, modifiers), confirmed).Ready.Should().Be(expected);
+        => StrongboxRolling.EligibleCurrencies(new(rarity, identified, corrupted, modifiers), confirmed).Should().Be(expected);
 
     [TestMethod]
     [TestCategory("Regression")]
-    public void IdentifyingARareBoxWithStaleModifiersWaitsBeforeExaltingToSix()
+    public void IdentifyingARareBoxWithStaleModifiersCanStillLookForExalted()
     {
         var facts = new StrongboxRolling.BoxFacts(MonsterRarity.Rare, null, false, 0, "Large Strongbox");
         var unidentified = facts with { Identified = false, Text = "Large Strongbox\nUnidentified" };
         StrongboxRolling.Acknowledged(StrongboxCurrency.Wisdom, unidentified, facts, elapsedMs: 30).Should().BeTrue();
 
-        var waiting = StrongboxRolling.EligibleCurrencies(facts, StrongboxCurrency.Wisdom);
-        waiting.Ready.Should().Be(StrongboxCurrency.CrypticKey);
-        waiting.WaitingForModifiers.Should().Be(StrongboxCurrency.Exalted);
+        StrongboxRolling.EligibleCurrencies(facts, StrongboxCurrency.Wisdom)
+            .Should().Be(StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey);
 
-        foreach (int count in new[] { 4, 5, 6 })
+        foreach (int count in new[] { 4, 5, 6, 8, 9, 10, 11 })
         {
             var updated = StrongboxRolling.EligibleCurrencies(facts with { Modifiers = count }, StrongboxCurrency.Wisdom);
-            var currency = count < 6 ? StrongboxCurrency.Exalted : StrongboxCurrency.None;
-            updated.Ready.Should().Be(currency | StrongboxCurrency.CrypticKey);
-            updated.WaitingForModifiers.Should().Be(StrongboxCurrency.None);
+            updated.Should().Be(StrongboxCurrency.Exalted | StrongboxCurrency.CrypticKey);
         }
     }
 
     [DataTestMethod]
     [TestCategory("Regression")]
-    [DataRow(MonsterRarity.Rare, true, false, null, StrongboxCurrency.None, StrongboxCurrency.Exalted)]
-    [DataRow(MonsterRarity.Rare, false, false, 0, StrongboxCurrency.None, StrongboxCurrency.None)]
-    [DataRow(MonsterRarity.Rare, true, true, 0, StrongboxCurrency.None, StrongboxCurrency.None)]
-    [DataRow(MonsterRarity.White, true, false, 0, StrongboxCurrency.None, StrongboxCurrency.None)]
-    [DataRow(MonsterRarity.White, true, false, 0, StrongboxCurrency.Alchemy, StrongboxCurrency.Exalted)]
-    public void OnlyRareBoxesEligibleForFurtherCraftingWaitForModifiers(MonsterRarity rarity, bool identified,
-        bool corrupted, int? modifiers, StrongboxCurrency confirmed, StrongboxCurrency expected)
-        => StrongboxRolling.EligibleCurrencies(new(rarity, identified, corrupted, modifiers), confirmed).WaitingForModifiers.Should().Be(expected);
-
-    [DataTestMethod]
-    [TestCategory("Regression")]
     [DataRow(4, 5, true)]
     [DataRow(5, 6, true)]
+    [DataRow(8, 9, true)]
+    [DataRow(9, 10, true)]
+    [DataRow(9, 9, false)]
     [DataRow(4, 4, false)]
     [DataRow(null, null, false)]
-    [DataRow(null, 4, false)]
+    [DataRow(null, 4, true)]
     [DataRow(4, null, false)]
-    public void ExaltedRequiresAnAddedAffixEvenWhenTextChanges(int? modsBefore, int? modsAfter, bool expected)
+    public void ExaltedRequiresAnAddedAffixOrARefreshedLabelWithReadableModifiers(int? modsBefore, int? modsAfter, bool expected)
         => StrongboxRolling.Acknowledged(StrongboxCurrency.Exalted, new(MonsterRarity.Rare, true, false, modsBefore, "Old mods"),
             new(MonsterRarity.Rare, true, false, modsAfter, "Changed text"), elapsedMs: 30).Should().Be(expected);
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void ExaltedWithoutPriorCountNeedsBothRefreshedLabelAndReadableModifiers()
+    {
+        var before = new StrongboxRolling.BoxFacts(MonsterRarity.Rare, true, false, null, "Old mods");
+        StrongboxRolling.Acknowledged(StrongboxCurrency.Exalted, before, before with { Modifiers = 7 }, 500).Should().BeFalse();
+        StrongboxRolling.Acknowledged(StrongboxCurrency.Exalted, before, before with { Text = "Changed text" }, 500).Should().BeFalse();
+        StrongboxRolling.Acknowledged(StrongboxCurrency.Exalted, before, before with { Modifiers = 7, Text = "Changed text" }, 30).Should().BeTrue();
+    }
 
     [DataTestMethod]
     [TestCategory("Regression")]
@@ -186,7 +203,8 @@ public sealed class StrongboxRollingTests
     [DataRow(StrongboxCurrency.Alchemy, MonsterRarity.White, 0, 0, false, StrongboxCurrency.None)]
     [DataRow(StrongboxCurrency.Alchemy, MonsterRarity.Rare, 0, 0, false, StrongboxCurrency.None)]
     [DataRow(StrongboxCurrency.Alchemy, MonsterRarity.White, 0, 5, true, StrongboxCurrency.Exalted)]
-    [DataRow(StrongboxCurrency.Alchemy, MonsterRarity.White, 0, 6, true, StrongboxCurrency.None)]
+    [DataRow(StrongboxCurrency.Alchemy, MonsterRarity.White, 0, 6, true, StrongboxCurrency.Exalted)]
+    [DataRow(StrongboxCurrency.Alchemy, MonsterRarity.White, 0, 10, true, StrongboxCurrency.Exalted)]
     [DataRow(StrongboxCurrency.Regal, MonsterRarity.Magic, 2, 2, false, StrongboxCurrency.None)]
     [DataRow(StrongboxCurrency.Regal, MonsterRarity.Rare, 2, 2, false, StrongboxCurrency.None)]
     [DataRow(StrongboxCurrency.Regal, MonsterRarity.Magic, 2, 3, true, StrongboxCurrency.Exalted)]
@@ -201,6 +219,6 @@ public sealed class StrongboxRollingTests
         bool acknowledged = StrongboxRolling.Acknowledged(currency, before, facts, elapsedMs: 30);
         acknowledged.Should().Be(expectedAcknowledged);
         if (acknowledged)
-            StrongboxRolling.EligibleCurrencies(facts, currency).Ready.Should().Be(nextCurrency | StrongboxCurrency.CrypticKey);
+            StrongboxRolling.EligibleCurrencies(facts, currency).Should().Be(nextCurrency | StrongboxCurrency.CrypticKey);
     }
 }

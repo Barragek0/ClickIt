@@ -11,7 +11,6 @@ public enum StrongboxCurrency
 internal sealed class StrongboxRolling(ClickItSettings settings, InventoryInteractionPolicy inventory)
 {
     internal readonly record struct Currency(StrongboxCurrency Kind, string Name, string Path, string Tooltip);
-    private const int ModifierTarget = 6;
     private const int TextUpdateTimeoutMs = 200;
     private const int ActionTimeoutMs = 750;
     private const StrongboxCurrency AddsModifiers = StrongboxCurrency.Alchemy | StrongboxCurrency.Regal | StrongboxCurrency.Exalted;
@@ -21,7 +20,7 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
         new(StrongboxCurrency.Wisdom, LabelActionButtons.ScrollOfWisdom, "/Currency/CurrencyIdentification", "Identify the strongbox before applying other currency."),
         new(StrongboxCurrency.Alchemy, LabelActionButtons.OrbOfAlchemy, "/Currency/CurrencyUpgradeToRare", "Upgrade an identified normal strongbox to rare."),
         new(StrongboxCurrency.Regal, "Regal Orb", "/Currency/CurrencyUpgradeMagicToRare", "Upgrade an identified magic strongbox to rare."),
-        new(StrongboxCurrency.Exalted, "Exalted Orb", "/Currency/CurrencyAddModToRare", "Add modifiers to a rare strongbox until it has six."),
+        new(StrongboxCurrency.Exalted, "Exalted Orb", "/Currency/CurrencyAddModToRare", "Add modifiers while the Exalted Orb button is available."),
         new(StrongboxCurrency.CrypticKey, "Cryptic Key", "/Currency/StrongboxKey", "Open the strongbox with a key so it can be opened again. This is the final action.")
     ];
 
@@ -100,7 +99,7 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
             {
                 inventorySnapshot = ReadCurrencyStock(gameController, stock);
                 int currentStock = stock[Array.FindIndex(Currencies, entry => entry.Kind == state.Pending)];
-                if (currentStock != 0 && !CanRepeatCurrency(state.Before, facts, state.StockBefore, currentStock))
+                if (currentStock != 0 && !CanRepeatCurrency(state.Before, facts, state.StockBefore, currentStock, state.Pending))
                     return true;
             }
             interaction.LogLabelAction(() => $"[Strongbox] {typeId} #{item.Id}: {state.Pending} {(confirmed ? "confirmed" : "timed out")}; label text {(updatedText ? "changed" : facts.Text == null ? "unavailable" : "unchanged")}, explicit mods {state.Before.Modifiers?.ToString() ?? "?"} -> {facts.Modifiers?.ToString() ?? "?"}.");
@@ -119,23 +118,20 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
                 return false;
         }
 
-        var (allowed, waitingForModifiers) = EligibleCurrencies(facts, state.Confirmed);
+        StrongboxCurrency allowed = EligibleCurrencies(facts, state.Confirmed);
         StrongboxCurrency enabled = configured & ~state.Used;
         allowed &= enabled;
-        waitingForModifiers &= enabled;
         StrongboxCurrency inInventory = StrongboxCurrency.None;
-        if ((allowed | waitingForModifiers) == StrongboxCurrency.None)
+        if (allowed == StrongboxCurrency.None)
             return Finish();
         inInventory = inventorySnapshot ?? ReadCurrencyStock(gameController, stock);
 
         Currency? missing = null;
-        bool refreshing = now < state.RowRefreshUntil;
+        bool refreshing = now < state.RowRefreshUntil && state.PreviousCurrencyTitle != LabelActionButtons.ExaltedOrb;
         int? alternateRow = LabelActionButtons.CountButtons(root, 2, nested: false) > 0 ? 2 : null;
         for (int i = 0; i < Currencies.Length; i++)
         {
             Currency currency = Currencies[i];
-            if ((waitingForModifiers & inInventory & currency.Kind) != 0 && (state.WaitUntil == 0 ? Retry() : now < state.WaitUntil))
-                return true;
             if ((allowed & currency.Kind) == 0)
                 continue;
             if ((inInventory & currency.Kind) == 0)
@@ -165,6 +161,14 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
                 _boxes[identity] = new(state.Used | (exalt ? StrongboxCurrency.None : currency.Kind), state.Confirmed,
                     currency.Kind, facts, Environment.TickCount64 + ActionTimeoutMs, stock[i], currency.Name);
                 return true;
+            }
+            if (currency.Kind == StrongboxCurrency.Exalted && state.Retrying == currency.Kind
+                && result == ClickLabelInteractionService.LabelActionResult.Unavailable && !refreshing)
+            {
+                if (Retry()) return true;
+                state = state with { Retrying = StrongboxCurrency.None, RetryUntil = 0 };
+                _boxes[identity] = state;
+                continue;
             }
             if (RetainCurrencyTarget(result, state.Retrying == currency.Kind))
             {
@@ -196,7 +200,7 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
 
         bool Finish()
         {
-            interaction.LogLabelAction(() => $"[Strongbox] {typeId} #{item.Id}: opening; rarity {facts.Rarity}, identified {facts.Identified?.ToString() ?? "?"}, corrupted {facts.Corrupted}, explicit mods {facts.Modifiers?.ToString() ?? "?"}, enabled {configured}, eligible {allowed}, blocked by missing modifier count {waitingForModifiers & inInventory}, found in inventory {inInventory}.");
+            interaction.LogLabelAction(() => $"[Strongbox] {typeId} #{item.Id}: opening; rarity {facts.Rarity}, identified {facts.Identified?.ToString() ?? "?"}, corrupted {facts.Corrupted}, explicit mods {facts.Modifiers?.ToString() ?? "?"}, enabled {configured}, eligible {allowed}, found in inventory {inInventory}.");
             _boxes[identity] = state with { Used = StrongboxCurrency.All, WaitUntil = 0 };
             return false;
         }
@@ -243,8 +247,9 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
     internal static bool CanApproachCurrency(ClickLabelInteractionService.LabelActionResult result, bool refreshing)
         => !refreshing && result is (ClickLabelInteractionService.LabelActionResult.Blocked or ClickLabelInteractionService.LabelActionResult.TargetBlocked);
 
-    internal static bool CanRepeatCurrency(BoxFacts before, BoxFacts after, int beforeStock, int afterStock)
-        => afterStock > 0 && afterStock == beforeStock && before == after;
+    internal static bool CanRepeatCurrency(BoxFacts before, BoxFacts after, int beforeStock, int afterStock, StrongboxCurrency currency = StrongboxCurrency.None)
+        => (currency != StrongboxCurrency.Exalted || before.Modifiers is > 0)
+            && afterStock > 0 && afterStock == beforeStock && before == after;
 
     private static bool LabelTextChanged(BoxFacts before, BoxFacts after)
         => before.Text != null && after.Text != null && !string.Equals(before.Text, after.Text, StringComparison.Ordinal);
@@ -253,6 +258,8 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
     {
         bool upgraded = after.Rarity == MonsterRarity.Rare && before.Rarity != MonsterRarity.Rare;
         bool modifiersAdded = after.Modifiers > before.Modifiers || before.Modifiers == null && upgraded && after.Modifiers is > 0;
+        if (currency == StrongboxCurrency.Exalted && before.Modifiers == null && after.Modifiers is > 0 && LabelTextChanged(before, after))
+            modifiersAdded = true;
         if (after.Identified == false || (currency & AddsModifiers) != 0 && !modifiersAdded)
             return false;
         return LabelTextChanged(before, after)
@@ -260,29 +267,26 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
                 && (modifiersAdded || after.Identified == true && before.Identified != true || upgraded);
     }
 
-    internal static (StrongboxCurrency Ready, StrongboxCurrency WaitingForModifiers) EligibleCurrencies(BoxFacts facts, StrongboxCurrency confirmed)
+    internal static StrongboxCurrency EligibleCurrencies(BoxFacts facts, StrongboxCurrency confirmed)
     {
         if (facts.Rarity == MonsterRarity.Unique)
             return default;
         bool identifiedByUs = confirmed != StrongboxCurrency.None;
         if (facts.Identified == false && !identifiedByUs)
-            return (StrongboxCurrency.Wisdom, StrongboxCurrency.None);
+            return StrongboxCurrency.Wisdom;
         if (facts.Corrupted)
             return default;
 
         // A chest can continue to report its spawn rarity after a confirmed upgrade.
         MonsterRarity rarity = (confirmed & (StrongboxCurrency.Alchemy | StrongboxCurrency.Regal)) != 0 ? MonsterRarity.Rare : facts.Rarity;
-        StrongboxCurrency wisdom = facts.Identified == null && !identifiedByUs ? StrongboxCurrency.Wisdom : StrongboxCurrency.None;
-        var ready = wisdom | (rarity switch
+        StrongboxCurrency wisdom = facts.Identified == null && !identifiedByUs && rarity != MonsterRarity.Rare ? StrongboxCurrency.Wisdom : StrongboxCurrency.None;
+        return wisdom | (rarity switch
         {
             MonsterRarity.White => StrongboxCurrency.Alchemy | StrongboxCurrency.CrypticKey,
             MonsterRarity.Magic => StrongboxCurrency.Regal | StrongboxCurrency.CrypticKey,
-            MonsterRarity.Rare => StrongboxCurrency.CrypticKey
-                | (facts.Modifiers is > 0 and < ModifierTarget ? StrongboxCurrency.Exalted : StrongboxCurrency.None),
+            MonsterRarity.Rare => StrongboxCurrency.CrypticKey | StrongboxCurrency.Exalted,
             _ => StrongboxCurrency.None
         });
-        return (ready, rarity == MonsterRarity.Rare && facts.Modifiers is not > 0
-            ? StrongboxCurrency.Exalted : StrongboxCurrency.None);
     }
 
     internal static string? ResolveType(string path, string name)
