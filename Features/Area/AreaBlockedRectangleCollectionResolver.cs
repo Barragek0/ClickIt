@@ -69,7 +69,7 @@ namespace ClickIt.Features.Area
 
         internal static readonly int[] PoE2BuffsPath = [1, 17];
         internal static readonly int[] PoE2DebuffsPath = [1, 18];
-        internal static readonly int[] PoE2DeliriumBarPath = [1, 10, 0, 1];
+        internal static readonly int[] PoE2DeliriumBarPath = [1, 10, 0, 0];
 
         internal static (RectangleF Buffs, RectangleF Debuffs) ResolveBuffsAndDebuffsBlockedRectangles(GameController gameController)
             => ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(AreaUiSnapshotReader.TryGetIngameUiProperty(gameController, "Root"), HostGame.IsPoE2);
