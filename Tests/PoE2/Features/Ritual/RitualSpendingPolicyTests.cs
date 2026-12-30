@@ -1580,6 +1580,8 @@ public class RitualSpendingPolicyTests
     [DataTestMethod]
     [TestCategory("Boundary")]
     [DataRow("1,130 Tribute", true, 1130)]
+    [DataRow("1\u00A0130 Tribute", true, 1130)]
+    [DataRow("1\u202F130 Tribute", true, 1130)]
     [DataRow("0 Tribute", true, 0)]
     [DataRow("2147483647 Tribute", true, 2147483647)]
     [DataRow("2,147,483,648 Tribute", false, 0)]
