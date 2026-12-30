@@ -416,6 +416,29 @@ namespace ClickIt.Tests.Features.Area
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void DeliriumBarBlocksPointsAndOverlapsOnlyOnPoE2()
+        {
+            var service = new AreaService();
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot
+            {
+                FullScreenRectangle = new RectangleF(0, 0, 400, 300),
+                DeliriumBarBlockedRectangle = new RectangleF(100, 20, 200, 30)
+            });
+
+            service.PointIsInClickableArea(new Vector2(150, 30)).Should().Be(!HostGame.IsPoE2);
+            service.IsClientRectangleClickable(null, new RectangleF(150, 30, 10, 10)).Should().Be(!HostGame.IsPoE2);
+            service.PointIsInClickableArea(new Vector2(150, 70)).Should().BeTrue();
+
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot
+            {
+                FullScreenRectangle = new RectangleF(0, 0, 400, 300),
+                DeliriumBarWithoutRectangle = true
+            });
+            service.PointIsInClickableArea(new Vector2(150, 70)).Should().Be(!HostGame.IsPoE2);
+        }
+
+        [TestMethod]
         public void PointIsInClickableArea_ReturnsFalse_InMapPanelBlockedRectangle()
         {
             var svc = new AreaService();

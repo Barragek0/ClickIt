@@ -18,6 +18,7 @@ namespace ClickIt.Features.Area
             snapshot => snapshot.MapPanelBlockedRectangle,
             snapshot => snapshot.XpBarBlockedRectangle,
             snapshot => snapshot.DelveBlockedRectangle,
+            snapshot => HostGame.IsPoE2 ? snapshot.DeliriumBarBlockedRectangle : RectangleF.Empty,
             snapshot => HostGame.IsPoE2 ? snapshot.ExpeditionControls.Detonator : RectangleF.Empty,
             snapshot => HostGame.IsPoE2 ? snapshot.ExpeditionControls.Undo : RectangleF.Empty,
         ];
@@ -50,6 +51,7 @@ namespace ClickIt.Features.Area
         public RectangleF MapPanelBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.MapPanelBlockedRectangle;
         public RectangleF XpBarBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.XpBarBlockedRectangle;
         public RectangleF DelveBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.DelveBlockedRectangle;
+        internal RectangleF DeliriumBarBlockedRectangle => _blockedSnapshotProvider.CurrentSnapshot.DeliriumBarBlockedRectangle;
         public IReadOnlyList<RectangleF> QuestTrackerBlockedRectangles => _blockedSnapshotProvider.CurrentSnapshot.QuestTrackerBlockedRectangles;
         internal (RectangleF Detonator, RectangleF Undo, bool Unreadable) ExpeditionControls => _blockedSnapshotProvider.CurrentSnapshot.ExpeditionControls;
         public IReadOnlyList<RectangleF> ButtonRectangles => _blockedSnapshotProvider.CurrentSnapshot.ButtonRectangles;
@@ -72,6 +74,7 @@ namespace ClickIt.Features.Area
                 if (snapshot.QuestWithoutRectangle) return "Quest tracker rectangle unavailable";
                 if (snapshot.BuffsWithoutRectangle) return "Buff rectangle unavailable";
                 if (snapshot.DebuffsWithoutRectangle) return "Debuff rectangle unavailable";
+                if (snapshot.DeliriumBarWithoutRectangle) return "Delirium Bar rectangle unavailable";
                 if (snapshot.NotificationsWithoutRectangle) return "Notification rectangle unavailable";
                 if (snapshot.NotificationChildrenWithoutRectangle) return "Notification rectangle unavailable";
                 if (snapshot.ChatWithoutRectangle) return "Chat rectangle unavailable";

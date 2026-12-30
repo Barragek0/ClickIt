@@ -4,6 +4,7 @@ namespace ClickIt.Features.Area.Runtime
     {
         internal bool BuffsWithoutRectangle { get; set; }
         internal bool DebuffsWithoutRectangle { get; set; }
+        internal bool DeliriumBarWithoutRectangle { get; set; }
         internal bool NotificationsWithoutRectangle { get; set; }
         internal bool QuestWithoutRectangle { get; set; }
         internal bool QuestRootUnavailable { get; set; }
@@ -36,6 +37,7 @@ namespace ClickIt.Features.Area.Runtime
         public RectangleF MapPanelBlockedRectangle { get; set; }
         public RectangleF XpBarBlockedRectangle { get; set; }
         public RectangleF DelveBlockedRectangle { get; set; }
+        public RectangleF DeliriumBarBlockedRectangle { get; set; }
         public List<RectangleF> QuestTrackerBlockedRectangles { get; } = [];
         public List<RectangleF> ButtonRectangles { get; } = [];
         public long LastQuestTrackerRectanglesSuccessTimestampMs { get; set; }
@@ -49,6 +51,7 @@ namespace ClickIt.Features.Area.Runtime
             {
                 BuffsWithoutRectangle = BuffsWithoutRectangle,
                 DebuffsWithoutRectangle = DebuffsWithoutRectangle,
+                DeliriumBarWithoutRectangle = DeliriumBarWithoutRectangle,
                 NotificationsWithoutRectangle = NotificationsWithoutRectangle,
                 QuestWithoutRectangle = QuestWithoutRectangle,
                 QuestRootUnavailable = QuestRootUnavailable,
@@ -82,6 +85,7 @@ namespace ClickIt.Features.Area.Runtime
                 MapPanelBlockedRectangle = MapPanelBlockedRectangle,
                 XpBarBlockedRectangle = XpBarBlockedRectangle,
                 DelveBlockedRectangle = DelveBlockedRectangle,
+                DeliriumBarBlockedRectangle = DeliriumBarBlockedRectangle,
                 BuffsAndDebuffsRectangles = [.. BuffsAndDebuffsRectangles],
                 QuestTrackerBlockedRectangles = [.. QuestTrackerBlockedRectangles],
                 ButtonRectangles = [.. ButtonRectangles]

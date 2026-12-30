@@ -40,6 +40,8 @@ namespace ClickIt.Features.Area
             if (HostGame.IsPoE2 && areaChanged)
             {
                 ApplyBuffAndDebuffRectangles(_blockedState, RectangleF.Empty, RectangleF.Empty);
+                _blockedState.DeliriumBarBlockedRectangle = RectangleF.Empty;
+                _blockedState.DeliriumBarWithoutRectangle = false;
                 _blockedState.NotificationButtonsBlockedRectangle = RectangleF.Empty;
                 _blockedState.NotificationChildRectangles.Clear();
                 _blockedState.ChatPanelBlockedRectangle = RectangleF.Empty;
@@ -149,6 +151,8 @@ namespace ClickIt.Features.Area
             if (HostGame.IsPoE2 && _blockedState.FullScreenRectangle != ToStandard(fullScreen))
             {
                 ApplyBuffAndDebuffRectangles(_blockedState, RectangleF.Empty, RectangleF.Empty);
+                _blockedState.DeliriumBarBlockedRectangle = RectangleF.Empty;
+                _blockedState.DeliriumBarWithoutRectangle = false;
                 _blockedState.NotificationButtonsBlockedRectangle = RectangleF.Empty;
                 _blockedState.NotificationChildRectangles.Clear();
                 _blockedState.ChatPanelBlockedRectangle = RectangleF.Empty;
@@ -312,8 +316,11 @@ namespace ClickIt.Features.Area
                 _blockedState.BuffRootUnavailable = root == null;
                 RectangleF? knownBuffs = AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missingBuffs, AreaBlockedRectangleCollectionResolver.PoE2BuffsPath);
                 RectangleF? knownDebuffs = AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missingDebuffs, AreaBlockedRectangleCollectionResolver.PoE2DebuffsPath);
+                RectangleF? deliriumBar = AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missingDeliriumBar, AreaBlockedRectangleCollectionResolver.PoE2DeliriumBarPath);
                 _blockedState.BuffsWithoutRectangle = knownBuffs.HasValue ? false : missingBuffs || _blockedState.BuffsWithoutRectangle;
                 _blockedState.DebuffsWithoutRectangle = knownDebuffs.HasValue ? false : missingDebuffs || _blockedState.DebuffsWithoutRectangle;
+                _blockedState.DeliriumBarWithoutRectangle = deliriumBar.HasValue ? false : missingDeliriumBar || _blockedState.DeliriumBarWithoutRectangle;
+                _blockedState.DeliriumBarBlockedRectangle = deliriumBar ?? _blockedState.DeliriumBarBlockedRectangle;
                 ApplyKnownBuffAndDebuffRectangles(_blockedState, knownBuffs, knownDebuffs);
                 return;
             }

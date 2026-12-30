@@ -47,6 +47,8 @@ namespace ClickIt.UI.Debug
             DrawRect(draw, _areaService.MapPanelBlockedRectangle, MapColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.MapPanel));
             DrawRect(draw, _areaService.XpBarBlockedRectangle, XpBarColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.XpBar));
             DrawRect(draw, _areaService.DelveBlockedRectangle, DelveColor, AreaBlockedRectangleResolver.GetLabel(AreaBlockedRectangleKind.Delve));
+            if (HostGame.IsPoE2)
+                DrawRect(draw, _areaService.DeliriumBarBlockedRectangle, DebuffsColor, "Delirium Bar");
             DrawRects(draw, _areaService.ButtonRectangles, ButtonsColor, "Button");
             if (HostGame.IsPoE2)
             {

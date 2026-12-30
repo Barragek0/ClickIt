@@ -4,6 +4,7 @@ namespace ClickIt.Features.Area
     {
         internal bool BuffsWithoutRectangle { get; init; }
         internal bool DebuffsWithoutRectangle { get; init; }
+        internal bool DeliriumBarWithoutRectangle { get; init; }
         internal bool NotificationsWithoutRectangle { get; init; }
         internal bool QuestWithoutRectangle { get; init; }
         internal bool QuestRootUnavailable { get; init; }
@@ -17,7 +18,7 @@ namespace ClickIt.Features.Area
         internal bool RefreshFailed { get; init; }
         internal bool HasUnreadableVisibleOverlay => BuffsWithoutRectangle || DebuffsWithoutRectangle || NotificationsWithoutRectangle || QuestWithoutRectangle
             || QuestRootUnavailable || BuffRootUnavailable || NotificationRootUnavailable || GameUiRootUnavailable || RefreshFailed
-            || NotificationChildrenWithoutRectangle || ChatWithoutRectangle || XpWithoutRectangle || MapWithoutRectangle || ExpeditionControls.Unreadable;
+            || NotificationChildrenWithoutRectangle || ChatWithoutRectangle || XpWithoutRectangle || MapWithoutRectangle || DeliriumBarWithoutRectangle || ExpeditionControls.Unreadable;
         internal (RectangleF Detonator, RectangleF Undo, bool Unreadable) ExpeditionControls { get; init; }
         internal long LastBlockedUiRectanglesRefreshTimestampMs { get; init; }
         internal long LastBuffsAndDebuffsRectanglesRefreshTimestampMs { get; init; }
@@ -40,6 +41,7 @@ namespace ClickIt.Features.Area
         internal RectangleF MapPanelBlockedRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF XpBarBlockedRectangle { get; init; } = RectangleF.Empty;
         internal RectangleF DelveBlockedRectangle { get; init; } = RectangleF.Empty;
+        internal RectangleF DeliriumBarBlockedRectangle { get; init; } = RectangleF.Empty;
         internal IReadOnlyList<RectangleF> BuffsAndDebuffsRectangles { get; init; } = [];
         internal IReadOnlyList<RectangleF> QuestTrackerBlockedRectangles { get; init; } = [];
         internal IReadOnlyList<RectangleF> ButtonRectangles { get; init; } = [];

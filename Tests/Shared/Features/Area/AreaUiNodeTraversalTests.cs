@@ -53,6 +53,28 @@ namespace ClickIt.Tests.Features.Area
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void DeliriumBarPath_TracksVisibleHiddenAndUnreadableNode()
+        {
+            var root = new FakeNode();
+            root.Children.Add(new FakeNode());
+            var branch = new FakeNode();
+            root.Children.Add(branch);
+            for (int i = 0; i < 10; i++) branch.Children.Add(new FakeNode());
+            var bar = new FakeNode { ClientRect = new RectangleF(100, 20, 250, 30) };
+            branch.Children.Add(bar);
+
+            AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missing, AreaBlockedRectangleCollectionResolver.PoE2DeliriumBarPath).Should().Be(bar.ClientRect);
+            missing.Should().BeFalse();
+            bar.IsVisible = false;
+            AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out missing, AreaBlockedRectangleCollectionResolver.PoE2DeliriumBarPath).Should().Be(RectangleF.Empty);
+            missing.Should().BeFalse();
+            bar.IsValid = false;
+            AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out missing, AreaBlockedRectangleCollectionResolver.PoE2DeliriumBarPath).Should().BeNull();
+            missing.Should().BeTrue();
+        }
+
+        [TestMethod]
         public void TryResolveRectangleFromNodePath_ReturnsFalse_WhenPathOrRectangleIsInvalid()
         {
             var root = new FakeNode();

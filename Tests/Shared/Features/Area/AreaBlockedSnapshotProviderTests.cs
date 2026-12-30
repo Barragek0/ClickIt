@@ -11,6 +11,8 @@ namespace ClickIt.Tests.Features.Area
             {
                 BuffsRectangle = new RectangleF(1, 2, 3, 4),
                 DebuffsRectangle = new RectangleF(5, 6, 7, 8),
+                DeliriumBarBlockedRectangle = new RectangleF(100, 20, 250, 30),
+                DeliriumBarWithoutRectangle = true,
                 BuffsAndDebuffsRectangle = new RectangleF(1, 2, 3, 4),
                 LastBlockedUiRectanglesRefreshTimestampMs = 123,
                 LastBuffsAndDebuffsRectanglesRefreshTimestampMs = 456
@@ -29,6 +31,8 @@ namespace ClickIt.Tests.Features.Area
             snapshot.QuestTrackerBlockedRectangles.Should().Equal(second);
             snapshot.BuffsRectangle.Should().Be(new RectangleF(1, 2, 3, 4));
             snapshot.DebuffsRectangle.Should().Be(new RectangleF(5, 6, 7, 8));
+            snapshot.DeliriumBarBlockedRectangle.Should().Be(new RectangleF(100, 20, 250, 30));
+            snapshot.DeliriumBarWithoutRectangle.Should().BeTrue();
             snapshot.BuffsAndDebuffsRectangle.Should().Be(new RectangleF(1, 2, 3, 4));
             snapshot.LastBlockedUiRectanglesRefreshTimestampMs.Should().Be(123);
             snapshot.LastBuffsAndDebuffsRectanglesRefreshTimestampMs.Should().Be(456);
