@@ -512,7 +512,7 @@ internal static class RitualSpendingPolicy
         const string suffix = " Tribute";
         if (text == null || !text.EndsWith(suffix, StringComparison.Ordinal)) return false;
         string amount = text[..^suffix.Length];
-        string[] groups = amount.Split(',');
+        string[] groups = amount.Split(',', '\u00A0', '\u202F');
         if (groups.Length == 0 || groups[0].Length is < 1 or > 3 && groups.Length > 1
             || groups.Any(group => group.Length == 0 || group.Any(character => character is < '0' or > '9'))
             || groups.Skip(1).Any(group => group.Length != 3)) return false;
