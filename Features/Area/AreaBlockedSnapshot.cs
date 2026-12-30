@@ -16,9 +16,9 @@ namespace ClickIt.Features.Area
         internal bool XpWithoutRectangle { get; init; }
         internal bool MapWithoutRectangle { get; init; }
         internal bool RefreshFailed { get; init; }
-        internal bool HasUnreadableVisibleOverlay => BuffsWithoutRectangle || DebuffsWithoutRectangle || NotificationsWithoutRectangle || QuestWithoutRectangle
+        internal bool HasUnreadableVisibleOverlay(bool ignoreDeliriumBar = false) => BuffsWithoutRectangle || DebuffsWithoutRectangle || NotificationsWithoutRectangle || QuestWithoutRectangle
             || QuestRootUnavailable || BuffRootUnavailable || NotificationRootUnavailable || GameUiRootUnavailable || RefreshFailed
-            || NotificationChildrenWithoutRectangle || ChatWithoutRectangle || XpWithoutRectangle || MapWithoutRectangle || DeliriumBarWithoutRectangle || ExpeditionControls.Unreadable;
+            || NotificationChildrenWithoutRectangle || ChatWithoutRectangle || XpWithoutRectangle || MapWithoutRectangle || DeliriumBarWithoutRectangle && !ignoreDeliriumBar || ExpeditionControls.Unreadable;
         internal (RectangleF Detonator, RectangleF Undo, bool Unreadable) ExpeditionControls { get; init; }
         internal long LastBlockedUiRectanglesRefreshTimestampMs { get; init; }
         internal long LastBuffsAndDebuffsRectanglesRefreshTimestampMs { get; init; }

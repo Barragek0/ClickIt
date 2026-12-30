@@ -18,7 +18,6 @@ namespace ClickIt.Features.Area
             snapshot => snapshot.MapPanelBlockedRectangle,
             snapshot => snapshot.XpBarBlockedRectangle,
             snapshot => snapshot.DelveBlockedRectangle,
-            snapshot => HostGame.IsPoE2 ? snapshot.DeliriumBarBlockedRectangle : RectangleF.Empty,
             snapshot => HostGame.IsPoE2 ? snapshot.ExpeditionControls.Detonator : RectangleF.Empty,
             snapshot => HostGame.IsPoE2 ? snapshot.ExpeditionControls.Undo : RectangleF.Empty,
         ];
@@ -93,15 +92,19 @@ namespace ClickIt.Features.Area
             return AreaClassification.IsSafeArea(gameController) == false;
         }
 
-        public bool PointIsInClickableArea(Vector2 point)
+        public bool PointIsInClickableArea(Vector2 point) => PointIsInClickableArea(point, false);
+
+        internal bool PointIsInClickableArea(Vector2 point, bool ritualWindowVisible)
         {
             AreaBlockedSnapshot snapshot = _blockedSnapshotProvider.CurrentSnapshot;
-            if (HostGame.IsPoE2 && snapshot.HasUnreadableVisibleOverlay)
+            bool ignoreDelirium = HostGame.IsPoE2 && ritualWindowVisible;
+            if (HostGame.IsPoE2 && snapshot.HasUnreadableVisibleOverlay(ignoreDelirium))
                 return false;
             if (!BlockedAreaGeometryEngine.PointInUiRectangle(point, snapshot.FullScreenRectangle))
                 return false;
 
-            return !IsBlockedByAreaEvaluatorPipeline(snapshot, point);
+            return (ignoreDelirium || !HostGame.IsPoE2 || !BlockedAreaHitTestEngine.PointInBlockedUiRectangle(point, snapshot.DeliriumBarBlockedRectangle, snapshot.FullScreenRectangle))
+                && !IsBlockedByAreaEvaluatorPipeline(snapshot, point);
         }
 
         private bool IsBlockedByAreaEvaluatorPipeline(AreaBlockedSnapshot snapshot, Vector2 point)
@@ -124,14 +127,22 @@ namespace ClickIt.Features.Area
                 UpdateScreenAreas(controller);
 
             AreaBlockedSnapshot snapshot = _blockedSnapshotProvider.CurrentSnapshot;
-            if (HostGame.IsPoE2 && snapshot.HasUnreadableVisibleOverlay)
+            bool ignoreDelirium = HostGame.IsPoE2 && (snapshot.DeliriumBarWithoutRectangle || Overlaps(region, snapshot.DeliriumBarBlockedRectangle))
+                && IsRitualWindowVisible(controller);
+            return IsClientRectangleClickable(snapshot, region, ignoreDelirium);
+        }
+
+        internal static bool IsClientRectangleClickable(AreaBlockedSnapshot snapshot, RectangleF region, bool ignoreDelirium)
+        {
+            if (HostGame.IsPoE2 && snapshot.HasUnreadableVisibleOverlay(ignoreDelirium))
                 return false;
             RectangleF window = snapshot.FullScreenRectangle;
             if (!(region.Width > 0 && region.Height > 0 && region.Left >= 0 && region.Top >= 0
                 && region.Right <= window.Width && region.Bottom <= window.Height))
                 return false;
 
-            if (BlockedAreaHitTestEngine.RectangleOverlapsOuterRegion(region, snapshot.FlaskTertiaryRectangle, HostGame.IsPoE2, clipLeft: false)
+            if (HostGame.IsPoE2 && !ignoreDelirium && Overlaps(region, snapshot.DeliriumBarBlockedRectangle)
+                || BlockedAreaHitTestEngine.RectangleOverlapsOuterRegion(region, snapshot.FlaskTertiaryRectangle, HostGame.IsPoE2, clipLeft: false)
                 || BlockedAreaHitTestEngine.RectangleOverlapsOuterRegion(region, snapshot.SkillsTertiaryRectangle, HostGame.IsPoE2, clipLeft: true))
                 return false;
             foreach (var select in s_blockedRectangles)
@@ -154,8 +165,16 @@ namespace ClickIt.Features.Area
             // The blocked-rect snapshot is rebuilt on its own 250ms cadence; when it is still fresh the update is a pure lock + area-hash read that cannot change the result, so skip it. The click-point resolution probes the grid many times per resolution.
             if (gameController != null && (forceBlockedUiRefresh || IsBlockedUiSnapshotStale()))
                 UpdateScreenAreas(gameController, forceBlockedUiRefresh);
-            return PointIsInClickableArea(point);
+            AreaBlockedSnapshot snapshot = _blockedSnapshotProvider.CurrentSnapshot;
+            bool checkRitual = HostGame.IsPoE2 && (snapshot.DeliriumBarWithoutRectangle
+                || BlockedAreaHitTestEngine.PointInBlockedUiRectangle(point, snapshot.DeliriumBarBlockedRectangle, snapshot.FullScreenRectangle));
+            return PointIsInClickableArea(point, checkRitual && IsRitualWindowVisible(gameController));
         }
+
+        internal static bool IsRitualWindowVisible(object? controller)
+            => DynamicAccess.TryGetDynamicValue(controller, static gc => gc.IngameState.IngameUi.RitualWindow, out object? window)
+                && DynamicAccess.TryReadBool(window, DynamicAccessProfiles.IsValid, out bool valid) && valid
+                && DynamicAccess.TryReadBool(window, DynamicAccessProfiles.IsVisible, out bool visible) && visible;
 
         private bool IsBlockedUiSnapshotStale()
         {

@@ -439,6 +439,62 @@ namespace ClickIt.Tests.Features.Area
         }
 
         [TestMethod]
+        [TestCategory("Regression")]
+        public void RitualWindowIgnoresOnlyTheDeliriumBarAndRestoresItWhenClosed()
+        {
+            var service = new AreaService();
+            var snapshot = new AreaBlockedSnapshot
+            {
+                FullScreenRectangle = new RectangleF(0, 0, 400, 300),
+                DeliriumBarBlockedRectangle = new RectangleF(100, 20, 200, 30),
+                ChatPanelBlockedRectangle = new RectangleF(180, 20, 20, 30)
+            };
+            var point = new Vector2(150, 30);
+            var rectangle = new RectangleF(150, 30, 10, 10);
+            AreaBlockedSnapshotFixture.Publish(service, snapshot);
+            service.PointIsInClickableArea(point, false).Should().Be(!HostGame.IsPoE2);
+            service.PointIsInClickableArea(point, true).Should().BeTrue();
+            service.PointIsInClickableArea(new Vector2(190, 30), true).Should().BeFalse();
+            AreaService.IsClientRectangleClickable(snapshot, rectangle, false).Should().Be(!HostGame.IsPoE2);
+            AreaService.IsClientRectangleClickable(snapshot, rectangle, true).Should().BeTrue();
+            AreaService.IsClientRectangleClickable(snapshot, new RectangleF(185, 30, 5, 5), true).Should().BeFalse();
+
+            var unreadable = new AreaBlockedSnapshot { FullScreenRectangle = snapshot.FullScreenRectangle, DeliriumBarWithoutRectangle = true };
+            AreaBlockedSnapshotFixture.Publish(service, unreadable);
+            service.PointIsInClickableArea(point, false).Should().Be(!HostGame.IsPoE2);
+            service.PointIsInClickableArea(point, true).Should().BeTrue();
+            AreaService.IsClientRectangleClickable(unreadable, rectangle, true).Should().BeTrue();
+            AreaBlockedSnapshotFixture.Publish(service, new AreaBlockedSnapshot { FullScreenRectangle = snapshot.FullScreenRectangle, BuffsWithoutRectangle = true });
+            service.PointIsInClickableArea(point, true).Should().Be(!HostGame.IsPoE2);
+            AreaBlockedSnapshotFixture.Publish(service, snapshot);
+            service.PointIsInClickableArea(point, false).Should().Be(!HostGame.IsPoE2);
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void RitualWindowVisibilityMustBeValidAndReadable()
+        {
+            dynamic window = new System.Dynamic.ExpandoObject();
+            window.IsValid = true;
+            window.IsVisible = true;
+            dynamic ui = new System.Dynamic.ExpandoObject();
+            ui.RitualWindow = window;
+            dynamic state = new System.Dynamic.ExpandoObject();
+            state.IngameUi = ui;
+            dynamic controller = new System.Dynamic.ExpandoObject();
+            controller.IngameState = state;
+
+            AreaService.IsRitualWindowVisible((object)controller).Should().BeTrue();
+            window.IsVisible = false;
+            AreaService.IsRitualWindowVisible((object)controller).Should().BeFalse();
+            window.IsVisible = true;
+            window.IsValid = false;
+            AreaService.IsRitualWindowVisible((object)controller).Should().BeFalse();
+            ui.RitualWindow = null;
+            AreaService.IsRitualWindowVisible((object)controller).Should().BeFalse();
+        }
+
+        [TestMethod]
         public void PointIsInClickableArea_ReturnsFalse_InMapPanelBlockedRectangle()
         {
             var svc = new AreaService();
