@@ -69,6 +69,7 @@ namespace ClickIt.Features.Labels
         public bool ClickStoneAltar { get; set; }
         public bool ClickPrecursorRelay { get; set; }
         public bool ClickPrecursorBeacon { get; set; }
+        public bool ClickCorruptedPrecursorBeacon { get; set; }
         public bool ClickTemporalTether { get; set; }
         public bool ClickDraiochtHengestone { get; set; }
         public bool ClickRunicSeal { get; set; }
@@ -117,6 +118,7 @@ namespace ClickIt.Features.Labels
         public bool ClickDelveCrawler { get; set; }
         public bool ClickSimulacrum { get; set; }
         public int SimulacrumEscalationChoice { get; set; }
+        public bool ClickSimulacrumEndMirror { get; set; }
         public bool HighlightEater { get; set; }
         public bool HighlightExarch { get; set; }
         public bool ClickEater { get; set; }

@@ -84,6 +84,7 @@ namespace ClickIt.Features.Mechanics
         private static readonly (string Group, string Specific)[] GroupAliases =
         [
             (MechanicIds.Simulacrum, MechanicIds.SimulacrumEscalation),
+            (MechanicIds.Simulacrum, MechanicIds.SimulacrumEndMirror),
             (MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumWindow),
             (MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumCursedCurrency),
             (MechanicIds.UltimatumInitialOverlay, MechanicIds.UltimatumEntrancePedestal),
@@ -101,6 +102,7 @@ namespace ClickIt.Features.Mechanics
             (MechanicIds.SettlersCrimsonIron, MechanicIds.LostShipment),
             (MechanicIds.StoneAltar, MechanicIds.PrecursorRelay),
             (MechanicIds.StoneAltar, MechanicIds.PrecursorBeacon),
+            (MechanicIds.StoneAltar, MechanicIds.CorruptedPrecursorBeacon),
             (MechanicIds.StoneAltar, MechanicIds.TemporalTether),
             (MechanicIds.StoneAltar, MechanicIds.DraiochtHengestone),
             (MechanicIds.StoneAltar, MechanicIds.RunicSeal),

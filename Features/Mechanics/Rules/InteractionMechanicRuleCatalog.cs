@@ -95,6 +95,8 @@ namespace ClickIt.Features.Mechanics.Rules
             InventoryInteractionPolicy inventoryInteractionPolicy,
             bool suppressSanctum = false)
         {
+            if (MechanicIds.IsSimulacrumEndMirrorPath(path))
+                return HostGame.IsPoE2 && settings.ClickSimulacrumEndMirror ? MechanicIds.SimulacrumEndMirror : null;
             int escalation = HostGame.IsPoE2 ? MechanicIds.GetSimulacrumEscalationChoice(path) : 0;
             if (escalation != 0)
                 return escalation == settings.SimulacrumEscalationChoice ? MechanicIds.SimulacrumEscalation : null;

@@ -193,6 +193,7 @@
         [DataTestMethod]
         [DataRow("Metadata/Terrain/Gallows/Objects/Deliriumnator")]
         [DataRow("Metadata/Terrain/Gallows/Objects/SimulacrumEscalationShardElite")]
+        [DataRow("Metadata/Terrain/Gallows/Objects/SimulacrumEndMirror")]
         public void PoE2SimulacrumObjects_AreClickable(string path)
             => ClickableLabelPolicy.IsPathForClickableObject(path).Should().Be(HostGame.IsPoE2);
 
@@ -224,6 +225,16 @@
             ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Delirium/DeliriumGigaMirrorVariant")
                 .Should().Be(HostGame.IsPoE2);
             ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Delirium/OtherMirror")
+                .Should().BeFalse();
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void CorruptedPrecursorBeaconMatchesContainedPathOnlyOnPoE2()
+        {
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Precursor/CorruptedPrecursorDevice/CorruptedDeviceVariant")
+                .Should().Be(HostGame.IsPoE2);
+            ClickableLabelPolicy.IsValidEntityPathCore("Metadata/Terrain/Precursor/CorruptedPrecursorDevice/OtherDevice")
                 .Should().BeFalse();
         }
 

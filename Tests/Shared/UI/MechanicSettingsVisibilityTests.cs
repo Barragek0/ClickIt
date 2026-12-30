@@ -253,6 +253,8 @@ namespace ClickIt.Tests.UI
             var settings = new ClickItSettings();
             var entry = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.StoneAltar);
             var relay = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.PrecursorRelay);
+            var beacon = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.PrecursorBeacon);
+            var corruptedBeacon = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.CorruptedPrecursorBeacon);
             var seal = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.RunicSeal);
             var megalith = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.EzomyteMegalithRocks);
             var rune = settings.GetMechanicTableEntries().Single(x => x.Id == MechanicIds.EzomyteMegalithEmpoweredRune);
@@ -270,6 +272,12 @@ namespace ClickIt.Tests.UI
             relay.DefaultEnabled.Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(relay, true).Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(relay, false).Should().BeFalse();
+            corruptedBeacon.DisplayName.Should().Be("Corrupted Precursor Beacon");
+            corruptedBeacon.GroupId.Should().Be(group.Id);
+            corruptedBeacon.DefaultEnabled.Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(corruptedBeacon, true).Should().BeTrue();
+            MechanicSettingsVisibility.IsVisible(corruptedBeacon, false).Should().BeFalse();
+            settings.GetMechanicTableEntries().ToList().IndexOf(corruptedBeacon).Should().Be(settings.GetMechanicTableEntries().ToList().IndexOf(beacon) + 1);
             seal.DisplayName.Should().Be("Runic Seal");
             seal.GroupId.Should().Be(group.Id);
             seal.DefaultEnabled.Should().BeTrue();
@@ -297,9 +305,11 @@ namespace ClickIt.Tests.UI
             MechanicSettingsVisibility.IsVisible(ballista, true).Should().BeTrue();
             MechanicSettingsVisibility.IsVisible(ballista, false).Should().BeFalse();
             ClickItSettings.ShouldRenderMechanicGroup(group, [entry, relay, seal, megalith, rune, ballista], false, "").Should().BeTrue();
-            ClickItSettings.SetMechanicGroupState(group.Id, [entry, relay, seal, megalith, rune, mirror, ballista], false);
+            ClickItSettings.SetMechanicGroupState(group.Id, [entry, relay, beacon, corruptedBeacon, seal, megalith, rune, mirror, ballista], false);
             settings.ClickStoneAltar.Value.Should().BeFalse();
             settings.ClickPrecursorRelay.Value.Should().BeFalse();
+            settings.ClickPrecursorBeacon.Value.Should().BeFalse();
+            settings.ClickCorruptedPrecursorBeacon.Value.Should().BeFalse();
             settings.ClickRunicSeal.Value.Should().BeFalse();
             settings.ClickEzomyteMegalithRocks.Value.Should().BeFalse();
             settings.ClickEzomyteMegalithEmpoweredRune.Value.Should().BeFalse();
@@ -935,13 +945,13 @@ namespace ClickIt.Tests.UI
         [DataRow("harvest", "Harvest", 2, 0)]
         [DataRow("blight", "Blight", 2, 0)]
         [DataRow("betrayal", "Betrayal", 2, 0)]
-        [DataRow("simulacrum", "Simulacrum", 1, 1)]
+        [DataRow("simulacrum", "Simulacrum", 1, 2)]
         [DataRow("fates", "Fates", 1, 0)]
         [DataRow("altars", "Altars", 2, 0)]
         [DataRow("ultimatum", "Ultimatum", 3, 5)]
         [DataRow("conquerors", "Conquerors", 0, 2)]
         [DataRow("expedition", "Expedition", 0, 2)]
-        [DataRow("miscellaneous", "Miscellaneous", 0, 10)]
+        [DataRow("miscellaneous", "Miscellaneous", 0, 11)]
         [DataRow(MechanicIds.SummoningCircles, "Summoning Circles", 0, 1)]
         [TestCategory("Regression")]
         public void SharedMechanicActions_PartitionEveryVisibleActionOnce(string id, string name, int poe1, int poe2)
@@ -1026,6 +1036,7 @@ namespace ClickIt.Tests.UI
             entries.Single(x => x.Id == MechanicIds.Blight).Node.Should().BeSameAs(settings.ClickBlightPump);
             entries.Single(x => x.Id == MechanicIds.BlightTowers).Node.Should().BeSameAs(settings.ClickBlightTowers);
             entries.Single(x => x.Id == MechanicIds.Simulacrum).Node.Should().BeSameAs(settings.ClickSimulacrum);
+            entries.Single(x => x.Id == MechanicIds.SimulacrumEndMirror).Node.Should().BeSameAs(settings.ClickSimulacrumEndMirror);
             entries.Single(x => x.Id == MechanicIds.Fates).Node.Should().BeSameAs(settings.ClickFates);
             settings.ClickConquerors.Value = false;
             settings.ClickConquerorsCorpse.Value = true;
@@ -1045,7 +1056,7 @@ namespace ClickIt.Tests.UI
                 ["betrayal"] = ["Betrayal Encounters", "Corpse Sculpture"],
                 ["blight"] = ["Start Encounter", "Build Towers"],
                 ["harvest"] = ["Harvest Trees", "Boss Seeds"],
-                ["simulacrum"] = ["Start Next Round"],
+                ["simulacrum"] = ["Start Next Round", "End Mirror"],
                 ["fates"] = ["Fate Encounters"],
                 ["conquerors"] = ["Search Corpse", "War Provisions"]
             };
@@ -1054,7 +1065,7 @@ namespace ClickIt.Tests.UI
             {
                 var groupEntries = entries.Where(x => x.GroupId == pair.Key).ToArray();
                 groupEntries.Select(x => x.DisplayName).Should().Equal(pair.Value);
-                groupEntries.Should().OnlyContain(x => MechanicSettingsVisibility.IsVisible(x, pair.Key == "conquerors"));
+                groupEntries.Where(x => x.Id != MechanicIds.SimulacrumEndMirror).Should().OnlyContain(x => MechanicSettingsVisibility.IsVisible(x, pair.Key == "conquerors"));
                 if (pair.Key != "simulacrum")
                     groupEntries.Should().OnlyContain(x => !MechanicSettingsVisibility.IsVisible(x, pair.Key != "conquerors"));
                 else
@@ -1100,7 +1111,7 @@ namespace ClickIt.Tests.UI
         public void PoE1_RetainsAllRows_AndPoE2HidesUnavailablePriorityRows()
         {
             var settings = new ClickItSettings();
-            var poe2OnlyIds = new[] { MechanicIds.SpiresOfDesharSisters, MechanicIds.DesharFallenDekhara, MechanicIds.TitanGrottoSword, MechanicIds.TraitorsPassageBellChest, MechanicIds.VastiriOutskirtsChest, MechanicIds.ManorRampartsBody, MechanicIds.OghamFarmlandsLuteBox, MechanicIds.CemeteryOfTheEternalsSarcophagus, MechanicIds.TombOfTheConsortChest, MechanicIds.GrelwoodRunicSeal, MechanicIds.ShrikeIslandCorpseNest, MechanicIds.ShrikeIslandImpaledKarui, MechanicIds.HeartOfTheTribeChest, MechanicIds.PlazaOfPatronsChest, MechanicIds.TheUndercroftChests, MechanicIds.Ballista, MechanicIds.RunicSeal, MechanicIds.EzomyteMegalithRocks, MechanicIds.EzomyteMegalithEmpoweredRune, MechanicIds.DeliriumGrandMirror, MechanicIds.PrecursorRelay, MechanicIds.PrecursorBeacon, MechanicIds.TemporalTether, MechanicIds.DraiochtHengestone, MechanicIds.StoneAltar, MechanicIds.SummoningCircles, MechanicIds.ExpeditionShatterRemnants, MechanicIds.ExpeditionRemnants, MechanicIds.FaridunWarCache, MechanicIds.ImpaledCorpse, MechanicIds.EffigyChest, MechanicIds.KethChest, MechanicIds.KethLowerChest, MechanicIds.UnrememberedChest, MechanicIds.DesharCorpseChest, MechanicIds.PathOfMourningChests, MechanicIds.SandsweptMarshBasket, MechanicIds.JungleRuinsChests, MechanicIds.VenomCryptsSarcophagi, MechanicIds.VenomCryptsVial, MechanicIds.ChimeralWetlandsChests, MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.TreasuryDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.SekhemasCaches, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.ConquerorsGoldCoffers, MechanicIds.SanctumBasicChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon, MechanicIds.Conquerors };
+            var poe2OnlyIds = new[] { MechanicIds.SimulacrumEndMirror, MechanicIds.SpiresOfDesharSisters, MechanicIds.DesharFallenDekhara, MechanicIds.TitanGrottoSword, MechanicIds.TraitorsPassageBellChest, MechanicIds.VastiriOutskirtsChest, MechanicIds.ManorRampartsBody, MechanicIds.OghamFarmlandsLuteBox, MechanicIds.CemeteryOfTheEternalsSarcophagus, MechanicIds.TombOfTheConsortChest, MechanicIds.GrelwoodRunicSeal, MechanicIds.ShrikeIslandCorpseNest, MechanicIds.ShrikeIslandImpaledKarui, MechanicIds.HeartOfTheTribeChest, MechanicIds.PlazaOfPatronsChest, MechanicIds.TheUndercroftChests, MechanicIds.Ballista, MechanicIds.RunicSeal, MechanicIds.EzomyteMegalithRocks, MechanicIds.EzomyteMegalithEmpoweredRune, MechanicIds.DeliriumGrandMirror, MechanicIds.PrecursorRelay, MechanicIds.PrecursorBeacon, MechanicIds.CorruptedPrecursorBeacon, MechanicIds.TemporalTether, MechanicIds.DraiochtHengestone, MechanicIds.StoneAltar, MechanicIds.SummoningCircles, MechanicIds.ExpeditionShatterRemnants, MechanicIds.ExpeditionRemnants, MechanicIds.FaridunWarCache, MechanicIds.ImpaledCorpse, MechanicIds.EffigyChest, MechanicIds.KethChest, MechanicIds.KethLowerChest, MechanicIds.UnrememberedChest, MechanicIds.DesharCorpseChest, MechanicIds.PathOfMourningChests, MechanicIds.SandsweptMarshBasket, MechanicIds.JungleRuinsChests, MechanicIds.VenomCryptsSarcophagi, MechanicIds.VenomCryptsVial, MechanicIds.ChimeralWetlandsChests, MechanicIds.AbyssChests, MechanicIds.AbyssFinalDepthsChests, MechanicIds.AbyssWeaponChests, MechanicIds.AbyssGenericChests, MechanicIds.AbyssArmourChests, MechanicIds.AbyssCurrencyChests, MechanicIds.AbyssJewelleryChests, MechanicIds.AbyssDoors, MechanicIds.TreasuryDoors, MechanicIds.BreachHands, MechanicIds.ExpeditionChests, MechanicIds.ExpeditionBetterCurrencyChests, MechanicIds.ExpeditionCurrencyChests, MechanicIds.ExpeditionUniqueChests, MechanicIds.ExpeditionGenericChests, MechanicIds.ExpeditionOtherChests, MechanicIds.SekhemasCaches, MechanicIds.ConquerorsChests, MechanicIds.ConquerorsSmallChests, MechanicIds.ConquerorsTreasuryChests, MechanicIds.ConquerorsGoldCoffers, MechanicIds.SanctumBasicChests, MechanicIds.ConquerorsSpoilsChests, MechanicIds.VaalBeaconChests, MechanicIds.VaalBeacon, MechanicIds.Conquerors };
             settings.GetMechanicTableEntries().Where(entry => entry.Id != MechanicIds.KedgeBayDeadMansChest && entry.Id != MechanicIds.JourneysEndExplodingChests && entry.Id != MechanicIds.WhakapanuPetrifiedPirate && entry.Id != MechanicIds.SingingCavernsBeckoningClam && entry.Id != MechanicIds.HallsOfTheDeadTotem && entry.Id != MechanicIds.ArastasBells && entry.Id != MechanicIds.ExcavationChest && entry.Id != MechanicIds.OriathHarbourChest && entry.Id != MechanicIds.SlumsOfTheopolisChests && entry.Id != MechanicIds.CisternsChest && entry.Id != MechanicIds.HallowedTombs && entry.Id != MechanicIds.GardensOfCeciliaMazeChests && entry.Id != MechanicIds.FallenEstates && entry.Id != MechanicIds.HighTemplarGemChest && entry.Id != MechanicIds.HighTemplarCurrency && entry.Id != MechanicIds.CradleOfTheNineChests && entry.Id != MechanicIds.ProcessionHall && entry.Id != MechanicIds.NobleTerracesBell && entry.Id != MechanicIds.SquareOfTheSaviour && entry.Id != MechanicIds.LumeriusLoot && entry.Id != MechanicIds.TheBeastLoot && entry.Id != MechanicIds.AbandonedPrisonLever && entry.Id != MechanicIds.AbandonedPrisonRiotArmaments).Should().OnlyContain(entry =>
                 MechanicSettingsVisibility.IsVisible(entry, isPoE2: false) == (!poe2OnlyIds.Contains(entry.Id) && entry.Id != MechanicIds.OtherRareBasicChests && entry.Id != MechanicIds.OtherMagicBasicChests && entry.Id != MechanicIds.OtherNormalBasicChests && entry.Id != MechanicIds.IsleOfKinFossil && entry.Id != MechanicIds.IsleOfKinFlayedSailer && entry.Id != MechanicIds.IsleOfKinBeastPen && entry.Id != MechanicIds.IsleOfKinRhoaPen && entry.Id != MechanicIds.SetAblaze && entry.Id != MechanicIds.DrownedCityBarrels && entry.Id != MechanicIds.UtzaalGoldenIdol && entry.Id != MechanicIds.UtzaalGloriousIdol && entry.Id != MechanicIds.AggoratExceptionalIdol && entry.Id != MechanicIds.AggoratElegantIdol && entry.Id != MechanicIds.UtzaalChests && entry.Id != MechanicIds.UltimatumEntrancePedestal && entry.Id != MechanicIds.UltimatumCorruptionTrial && entry.Id != MechanicIds.UltimatumSoulCores && entry.Id != MechanicIds.UltimatumTrialRewards && entry.Id != MechanicIds.UltimatumWaveRewardChest && entry.Id != MechanicIds.ConquerorsCorpse && entry.Id != MechanicIds.ConquerorsWarProvisions));
             MechanicSettingsVisibility.IsPriorityVisible(MechanicIds.Blight, isPoE2: true).Should().BeFalse();

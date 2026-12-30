@@ -244,6 +244,8 @@ namespace ClickIt
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickPrecursorBeacon { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickCorruptedPrecursorBeacon { get; set; } = new ToggleNode(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickTemporalTether { get; set; } = new ToggleNode(true);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickDraiochtHengestone { get; set; } = new ToggleNode(true);
@@ -584,6 +586,8 @@ namespace ClickIt
         public ToggleNode ClickDelveCrawler { get; set; } = new ToggleNode(false);
         [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
         public ToggleNode ClickSimulacrum { get; set; } = new(true);
+        [ConditionalDisplay(nameof(ShowLegacySettingsTreeNodes))]
+        public ToggleNode ClickSimulacrumEndMirror { get; set; } = new(true);
 
         [IgnoreMenu]
         public RangeNode<int> SimulacrumEscalationChoice { get; set; } = new(2, 0, 3);

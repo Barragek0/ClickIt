@@ -152,6 +152,8 @@ namespace ClickIt.Features.Mechanics
         public const string PrecursorRelayPath = "MiscellaneousObjects/AtlasPointDoodad";
         public const string PrecursorBeacon = "precursor-beacon";
         public const string PrecursorBeaconPath = "Endgame/TowerCompletion";
+        public const string CorruptedPrecursorBeacon = "corrupted-precursor-beacon";
+        public const string CorruptedPrecursorBeaconPath = "Precursor/CorruptedPrecursorDevice/CorruptedDevice";
         public const string TemporalTether = "temporal-tether";
         public const string TemporalTetherPath = "MiscellaneousObjects/Endgame/AnomalyObjectMaraketh";
         public const string DraiochtHengestone = "draiocht-hengestone";
@@ -278,6 +280,10 @@ namespace ClickIt.Features.Mechanics
 
         public const string Simulacrum = "simulacrum";
         public const string SimulacrumEscalation = "simulacrum-escalation";
+        public const string SimulacrumEndMirror = "simulacrum-end-mirror";
+
+        internal static bool IsSimulacrumEndMirrorPath(string? path)
+            => path?.Contains("Objects/SimulacrumEndMirror", StringComparison.OrdinalIgnoreCase) == true;
 
         internal static int GetSimulacrumEscalationChoice(string? path)
         {
@@ -288,8 +294,9 @@ namespace ClickIt.Features.Mechanics
         }
 
         internal static bool IsSimulacrumPath(string? path)
-            => path?.Contains("DeliriumTown/Objects", StringComparison.OrdinalIgnoreCase) == true
-                || path?.Contains("Objects/Deliriumnator", StringComparison.OrdinalIgnoreCase) == true;
+            => !IsSimulacrumEndMirrorPath(path)
+                && (path?.Contains("DeliriumTown/Objects", StringComparison.OrdinalIgnoreCase) == true
+                    || path?.Contains("Objects/Deliriumnator", StringComparison.OrdinalIgnoreCase) == true);
 
         internal static int GetFallbackTier(string? mechanicId)
             => mechanicId switch

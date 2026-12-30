@@ -110,6 +110,7 @@ namespace ClickIt.Features.Labels.Classification
             new(MechanicIds.StoneAltarPath, static settings => settings.ClickStoneAltar, MechanicIds.StoneAltar),
             new(MechanicIds.PrecursorRelayPath, static settings => settings.ClickPrecursorRelay, MechanicIds.PrecursorRelay),
             new(MechanicIds.PrecursorBeaconPath, static settings => settings.ClickPrecursorBeacon, MechanicIds.PrecursorBeacon),
+            new(MechanicIds.CorruptedPrecursorBeaconPath, static settings => settings.ClickCorruptedPrecursorBeacon, MechanicIds.CorruptedPrecursorBeacon),
             new(MechanicIds.TemporalTetherPath, static settings => settings.ClickTemporalTether, MechanicIds.TemporalTether, MatchSuffix: true),
             new(MechanicIds.DraiochtHengestonePath, static settings => settings.ClickDraiochtHengestone, MechanicIds.DraiochtHengestone, MatchSuffix: true),
             new(MechanicIds.RunicSealPath, static settings => settings.ClickRunicSeal, MechanicIds.RunicSeal),
@@ -177,6 +178,9 @@ namespace ClickIt.Features.Labels.Classification
                 && DynamicAccess.TryReadString(item, DynamicAccessProfiles.Path, out string worldEntityPath)
                 && MechanicIds.IsDelveAzuriteShardPath(worldEntityPath))
                 path = worldEntityPath;
+
+            if (type != EntityType.WorldItem && MechanicIds.IsSimulacrumEndMirrorPath(path))
+                return HostGame.IsPoE2 && settings.ClickSimulacrumEndMirror ? MechanicIds.SimulacrumEndMirror : null;
 
             if (HostGame.IsPoE2 && type != EntityType.WorldItem)
             {
@@ -271,7 +275,8 @@ namespace ClickIt.Features.Labels.Classification
 
                 if ((path.Contains("Doors/BrutalistDoor", StringComparison.OrdinalIgnoreCase)
                         || path.Contains("Objects/DoorRandom", StringComparison.OrdinalIgnoreCase)
-                        || path.Contains("Objects/ChapelDoor", StringComparison.OrdinalIgnoreCase)))
+                        || path.Contains("Objects/ChapelDoor", StringComparison.OrdinalIgnoreCase)
+                        || path.Contains("Objects/TemplesDoor", StringComparison.OrdinalIgnoreCase)))
                     return settings.ClickDoors ? MechanicIds.Doors : null;
 
                 if (TryResolvePoE2PathRule(path, settings, CampaignRules7, out string? ruleResult7))

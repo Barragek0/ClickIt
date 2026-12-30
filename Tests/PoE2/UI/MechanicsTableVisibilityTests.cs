@@ -1270,6 +1270,7 @@ namespace ClickIt.Tests.UI
         [DataRow("Metadata/Maps/Augury/Objects/DoorLever", nameof(ClickItSettings.ClickStoneAltar), MechanicIds.StoneAltar)]
         [DataRow("Metadata/MiscellaneousObjects/AtlasPointDoodad", nameof(ClickItSettings.ClickPrecursorRelay), MechanicIds.PrecursorRelay)]
         [DataRow("Metadata/Endgame/TowerCompletion", nameof(ClickItSettings.ClickPrecursorBeacon), MechanicIds.PrecursorBeacon)]
+        [DataRow("Metadata/Terrain/Precursor/CorruptedPrecursorDevice/CorruptedDevice", nameof(ClickItSettings.ClickCorruptedPrecursorBeacon), MechanicIds.CorruptedPrecursorBeacon)]
         [DataRow("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectMaraketh", nameof(ClickItSettings.ClickTemporalTether), MechanicIds.TemporalTether)]
         [DataRow("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectEzomyte", nameof(ClickItSettings.ClickDraiochtHengestone), MechanicIds.DraiochtHengestone)]
         [DataRow("Metadata/Objects/BossChainAnchor_", nameof(ClickItSettings.ClickRunicSeal), MechanicIds.RunicSeal)]
@@ -1606,6 +1607,7 @@ namespace ClickIt.Tests.UI
         [TestMethod]
         [DataRow("Metadata/Terrain/MiscellaneousObjects/AtlasPointDoodad", MechanicIds.PrecursorRelay)]
         [DataRow("Metadata/Endgame/TowerCompletion", MechanicIds.PrecursorBeacon)]
+        [DataRow("Metadata/Terrain/Precursor/CorruptedPrecursorDevice/CorruptedDevice", MechanicIds.CorruptedPrecursorBeacon)]
         [DataRow("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectMaraketh", MechanicIds.TemporalTether)]
         [DataRow("Metadata/MiscellaneousObjects/Endgame/AnomalyObjectEzomyte", MechanicIds.DraiochtHengestone)]
         [DataRow("Metadata/Terrain/UniqueMegalith/Objects/RuneRockVariant", MechanicIds.EzomyteMegalithRocks)]
@@ -2196,6 +2198,7 @@ namespace ClickIt.Tests.UI
         [DataRow("Metadata/Doors/BrutalistDoor", MechanicIds.Doors)]
         [DataRow("Metadata/Terrain/Objects/DoorRandom", MechanicIds.Doors)]
         [DataRow("Metadata/Terrain/Objects/ChapelDoor", MechanicIds.Doors)]
+        [DataRow("Metadata/Terrain/Objects/TemplesDoor", MechanicIds.Doors)]
         public void NewInteractables_UseTheirGenericSettings(string path, string expected)
         {
             var settings = new ClickItSettings();

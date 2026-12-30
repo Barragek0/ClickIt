@@ -31,11 +31,13 @@ namespace ClickIt.Core.Settings.Mechanics
 
         private static readonly HashSet<string> PoE2Only = new(StringComparer.OrdinalIgnoreCase)
         {
+            MechanicIds.SimulacrumEndMirror,
             MechanicIds.ExpeditionShatterRemnants,
             MechanicIds.ExpeditionRemnants,
             MechanicIds.StoneAltar,
             MechanicIds.PrecursorRelay,
             MechanicIds.PrecursorBeacon,
+            MechanicIds.CorruptedPrecursorBeacon,
             MechanicIds.TemporalTether,
             MechanicIds.DraiochtHengestone,
             MechanicIds.RunicSeal,
@@ -115,7 +117,7 @@ namespace ClickIt.Core.Settings.Mechanics
                     or MechanicIds.DelveCrawler => MechanicIds.DelveSulphiteVeins,
                 "altars" or MechanicIds.AltarsSearingExarch or MechanicIds.AltarsEaterOfWorlds => MechanicIds.AltarsSearingExarch,
                 "miscellaneous" or MechanicIds.StoneAltar or MechanicIds.PrecursorRelay
-                    or MechanicIds.PrecursorBeacon or MechanicIds.TemporalTether or MechanicIds.DraiochtHengestone
+                    or MechanicIds.PrecursorBeacon or MechanicIds.CorruptedPrecursorBeacon or MechanicIds.TemporalTether or MechanicIds.DraiochtHengestone
                     or MechanicIds.RunicSeal or MechanicIds.EzomyteMegalithRocks or MechanicIds.EzomyteMegalithEmpoweredRune or MechanicIds.DeliriumGrandMirror or MechanicIds.Ballista => MechanicIds.StoneAltar,
                 "expedition" or MechanicIds.ExpeditionShatterRemnants or MechanicIds.ExpeditionRemnants => MechanicIds.ExpeditionShatterRemnants,
                 MechanicIds.SetAblaze => MechanicIds.BasicChests,
@@ -125,7 +127,7 @@ namespace ClickIt.Core.Settings.Mechanics
                 MechanicIds.BetrayalCorpseSculpture => MechanicIds.Betrayal,
                 MechanicIds.HarvestBossSeeds => MechanicIds.Harvest,
                 MechanicIds.BlightTowers => MechanicIds.Blight,
-                MechanicIds.SimulacrumEscalation => MechanicIds.Simulacrum,
+                MechanicIds.SimulacrumEscalation or MechanicIds.SimulacrumEndMirror => MechanicIds.Simulacrum,
                 _ => id
             };
 

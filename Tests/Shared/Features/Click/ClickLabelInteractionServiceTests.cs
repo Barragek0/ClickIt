@@ -221,6 +221,19 @@ namespace ClickIt.Tests.Features.Click
             service.CanSelectLabel(label, MechanicIds.SimulacrumEscalation).Should().BeFalse();
         }
 
+        [TestMethod]
+        [TestCategory("Regression")]
+        public void SimulacrumEndMirror_DoesNotUseRoundStarterDispatchGate()
+        {
+            var label = ClickPipelineScenarioFactory.CreateLabel(new RectangleF(100, 100, 60, 20),
+                EntityProbeFactory.Create(path: "Metadata/Terrain/DeliriumTown/Objects/SimulacrumEndMirror", address: 0x111), 0x2001);
+            var service = CreateService(CheckDispatch,
+                labelInteractionPort: new MutableMechanicPort { MechanicId = MechanicIds.SimulacrumEndMirror },
+                settings: new ClickItSettings(), isLabelVisibleFresh: _ => true);
+
+            service.PerformResolvedLabelInteraction(Vector2.Zero, label, MechanicIds.SimulacrumEndMirror).Should().BeTrue();
+        }
+
         [DataTestMethod]
         [TestCategory("Regression")]
         [DataRow(false, false, false)]

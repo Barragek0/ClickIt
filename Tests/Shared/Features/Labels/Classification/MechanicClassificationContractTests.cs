@@ -54,6 +54,36 @@ namespace ClickIt.Tests.Features.Labels.Classification
             InteractionMechanicRuleCatalog.TryResolve(factory.Create(null), path, DummyLabel, null, policy).Should().BeNull();
         }
 
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(0)]
+        [DataRow(1)]
+        [DataRow(2)]
+        [DataRow(3)]
+        public void SimulacrumEndMirror_IsIndependentOfEscalationAndRoundStarter(int choice)
+        {
+            const string path = "Metadata/Terrain/DeliriumTown/Objects/SimulacrumEndMirror";
+            var settings = new ClickItSettings();
+            var factory = new ClickSettingsFactory(settings, new MechanicPrioritySnapshotService(), _ => false, _ => false);
+            var policy = CreateInventoryInteractionPolicy();
+            var entity = EntityProbeFactory.Create(path: path, type: EntityType.Monster);
+            MechanicIds.IsSimulacrumPath(path).Should().BeFalse("the end mirror is not a round starter");
+            settings.SimulacrumEscalationChoice.Value = choice;
+            foreach (bool starter in new[] { true, false })
+            {
+                settings.ClickSimulacrum.Value = starter;
+                foreach (bool enabled in new[] { true, false })
+                {
+                    settings.ClickSimulacrumEndMirror.Value = enabled;
+                    ClickSettings snapshot = factory.Create(null);
+                    string? expected = HostGame.IsPoE2 && enabled ? MechanicIds.SimulacrumEndMirror : null;
+                    InteractionMechanicRuleCatalog.TryResolve(snapshot, path, DummyLabel, null, policy).Should().Be(expected);
+                    MechanicClassifier.GetClickableMechanicId(DummyLabel, entity, snapshot, null, null!, policy).Should().Be(expected);
+                    settings.SimulacrumEscalationChoice.Value.Should().Be(choice);
+                }
+            }
+        }
+
         [TestMethod]
         [TestCategory("Regression")]
         public void ConquerorsCorpse_UsesSubmenuSettingOnPoE2RegardlessOfParentRow()
