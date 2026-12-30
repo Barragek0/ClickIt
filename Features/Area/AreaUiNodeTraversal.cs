@@ -6,13 +6,18 @@ namespace ClickIt.Features.Area
             => ResolveKnownVisibleRectangleFromNodePath(root, out _, childPath);
 
         internal static RectangleF? ResolveKnownVisibleRectangleFromNodePath(object? root, out bool visibleWithoutRectangle, params int[] childPath)
+            => ResolveKnownVisibleRectangleFromNodePath(root, out visibleWithoutRectangle, false, childPath);
+
+        internal static RectangleF? ResolveKnownVisibleRectangleFromNodePath(object? root, out bool visibleWithoutRectangle, bool useParentRectangle, params int[] childPath)
         {
             visibleWithoutRectangle = true;
             try
             {
                 object? current = root;
+                object? parent = null;
                 foreach (int index in childPath)
                 {
+                    parent = current;
                     if (!TryGetKnownChild(current, index, out current, out bool absent))
                     {
                         if (!absent)
@@ -28,9 +33,14 @@ namespace ClickIt.Features.Area
                     visibleWithoutRectangle = false;
                     return RectangleF.Empty;
                 }
-                if (!TryGetClientRect(current!, out RectangleF rect)
+                object? rectangleElement = useParentRectangle ? parent : current;
+                if (useParentRectangle && (!TryReadVisibility(rectangleElement, out bool parentValid, out _) || !parentValid))
+                    return null;
+                if (!TryGetClientRect(rectangleElement!, out RectangleF rect)
                     || !float.IsFinite(rect.X) || !float.IsFinite(rect.Y)
                     || !float.IsFinite(rect.Width) || !float.IsFinite(rect.Height))
+                    return null;
+                if (useParentRectangle && (rect.Width <= 1f || rect.Height <= 1f))
                     return null;
                 visibleWithoutRectangle = false;
                 if (rect.Width <= 1f || rect.Height <= 1f)

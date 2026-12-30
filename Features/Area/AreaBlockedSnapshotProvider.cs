@@ -314,9 +314,9 @@ namespace ClickIt.Features.Area
             {
                 object? root = AreaUiSnapshotReader.TryGetIngameUiPropertySafely(gameController, "Root");
                 _blockedState.BuffRootUnavailable = root == null;
-                RectangleF? knownBuffs = AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missingBuffs, AreaBlockedRectangleCollectionResolver.PoE2BuffsPath);
-                RectangleF? knownDebuffs = AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missingDebuffs, AreaBlockedRectangleCollectionResolver.PoE2DebuffsPath);
-                RectangleF? deliriumBar = AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missingDeliriumBar, AreaBlockedRectangleCollectionResolver.PoE2DeliriumBarPath);
+                RectangleF? knownBuffs = AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.Buffs, out bool missingBuffs);
+                RectangleF? knownDebuffs = AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.Debuffs, out bool missingDebuffs);
+                RectangleF? deliriumBar = AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.DeliriumBar, out bool missingDeliriumBar);
                 _blockedState.BuffsWithoutRectangle = knownBuffs.HasValue ? false : missingBuffs || _blockedState.BuffsWithoutRectangle;
                 _blockedState.DebuffsWithoutRectangle = knownDebuffs.HasValue ? false : missingDebuffs || _blockedState.DebuffsWithoutRectangle;
                 _blockedState.DeliriumBarWithoutRectangle = deliriumBar.HasValue ? false : missingDeliriumBar || _blockedState.DeliriumBarWithoutRectangle;

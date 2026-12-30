@@ -8,10 +8,14 @@ namespace ClickIt.Features.Area
             complete = false;
             try
             {
-                if (!AreaUiNodeTraversal.TryGetKnownChild(root, 7, out object? group, out bool absent))
+                object? group = root;
+                foreach (int index in AreaBlockedRectangleResolver.GetPath(AreaBlockedRectangleKind.NotificationChildrenGroup, true))
                 {
-                    complete = absent;
-                    return rectangles;
+                    if (!AreaUiNodeTraversal.TryGetKnownChild(group, index, out group, out bool absent))
+                    {
+                        complete = absent;
+                        return rectangles;
+                    }
                 }
 
                 complete = AreaUiNodeTraversal.TryResolveChildNodes(group!, out List<object?> children);
@@ -48,10 +52,12 @@ namespace ClickIt.Features.Area
         internal static List<RectangleF> ResolveButtonRectanglesFromRoot(object? root)
         {
             List<RectangleF> rectangles = [];
-            if (!AreaUiNodeTraversal.TryGetChildNode(root, 7, out object? group) || group == null)
-                return rectangles;
+            object? group = root;
+            foreach (int index in AreaBlockedRectangleResolver.GetPath(AreaBlockedRectangleKind.ButtonGroup, HostGame.IsPoE2))
+                if (!AreaUiNodeTraversal.TryGetChildNode(group, index, out group) || group == null)
+                    return rectangles;
 
-            for (int index = 17; index <= 19; index++)
+            foreach (int index in AreaBlockedRectangleResolver.GetPath(AreaBlockedRectangleKind.ButtonContainers, HostGame.IsPoE2))
             {
                 if (!AreaUiNodeTraversal.TryGetChildNode(group, index, out object? container) || container == null
                     || !AreaUiNodeTraversal.TryReadVisibility(container, out bool valid, out bool visible) || !valid || !visible)
@@ -67,23 +73,16 @@ namespace ClickIt.Features.Area
             return rectangles;
         }
 
-        internal static readonly int[] PoE2BuffsPath = [1, 17];
-        internal static readonly int[] PoE2DebuffsPath = [1, 18];
-        internal static readonly int[] PoE2DeliriumBarPath = [1, 10, 0, 0];
-
         internal static (RectangleF Buffs, RectangleF Debuffs) ResolveBuffsAndDebuffsBlockedRectangles(GameController gameController)
             => ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(AreaUiSnapshotReader.TryGetIngameUiProperty(gameController, "Root"), HostGame.IsPoE2);
 
         internal static (RectangleF Buffs, RectangleF Debuffs) ResolveBuffsAndDebuffsBlockedRectanglesFromRoot(object? root, bool isPoE2 = false)
         {
-            if (isPoE2)
-                return (AreaUiNodeTraversal.ResolveVisibleRectangleFromNodePath(root, PoE2BuffsPath),
-                    AreaUiNodeTraversal.ResolveVisibleRectangleFromNodePath(root, PoE2DebuffsPath));
-
-            if (!AreaUiNodeTraversal.TryGetChildNode(root, 1, out object? child1) || child1 == null)
-                return (RectangleF.Empty, RectangleF.Empty);
-
-            return (ResolveVisibleRectFromChild(child1, 24), ResolveVisibleRectFromChild(child1, 25));
+            RectangleF buffs = AreaBlockedRectangleResolver.ResolveBlockedRectangleFromRoot(root, AreaBlockedRectangleKind.Buffs, isPoE2);
+            RectangleF debuffs = AreaBlockedRectangleResolver.ResolveBlockedRectangleFromRoot(root, AreaBlockedRectangleKind.Debuffs, isPoE2);
+            return isPoE2 ? (buffs, debuffs)
+                : (buffs.Width > 1f && buffs.Height > 1f ? buffs : RectangleF.Empty,
+                    debuffs.Width > 1f && debuffs.Height > 1f ? debuffs : RectangleF.Empty);
         }
 
         internal static List<RectangleF> ResolveQuestTrackerBlockedRectangles(GameController gameController)
@@ -120,17 +119,21 @@ namespace ClickIt.Features.Area
             complete = false;
             if (isPoE2)
                 return ResolvePoE2QuestTrackerRectangles(root, out complete, ref visibleWithoutRectangle);
-            if (!AreaUiNodeTraversal.TryGetChildNode(root, 0, out object? child0) || child0 == null)
-                return blocked;
-            if (!AreaUiNodeTraversal.TryGetChildNode(child0, 0, out object? rowsRoot) || rowsRoot == null)
-                return blocked;
+            object? rowsRoot = root;
+            foreach (int index in AreaBlockedRectangleResolver.GetPath(AreaBlockedRectangleKind.QuestRows, false))
+                if (!AreaUiNodeTraversal.TryGetChildNode(rowsRoot, index, out rowsRoot) || rowsRoot == null)
+                    return blocked;
 
             List<object?> children = AreaUiNodeTraversal.ResolveChildNodes(rowsRoot);
             complete = true;
             for (int i = 0; i < children.Count; i++)
             {
                 object? row = children[i];
-                if (!AreaUiNodeTraversal.TryGetChildNode(row, 1, out object? clickableContainer) || clickableContainer == null)
+                object? clickableContainer = row;
+                foreach (int index in AreaBlockedRectangleResolver.GetPath(AreaBlockedRectangleKind.QuestRowControl, false))
+                    if (!AreaUiNodeTraversal.TryGetChildNode(clickableContainer, index, out clickableContainer) || clickableContainer == null)
+                        break;
+                if (clickableContainer == null)
                 {
                     complete = false;
                     continue;
@@ -153,9 +156,9 @@ namespace ClickIt.Features.Area
             List<RectangleF> blocked = [];
             complete = false;
             object? current = root;
-            for (int i = 0; i < 3; i++)
+            foreach (int index in AreaBlockedRectangleResolver.GetPath(AreaBlockedRectangleKind.QuestRows, true))
             {
-                if (!AreaUiNodeTraversal.TryGetKnownChild(current, 0, out current, out bool absent))
+                if (!AreaUiNodeTraversal.TryGetKnownChild(current, index, out current, out bool absent))
                 {
                     complete = absent;
                     return blocked;
@@ -167,7 +170,7 @@ namespace ClickIt.Features.Area
             {
                 object? node = row;
                 bool pathAvailable = true;
-                foreach (int index in new[] { 0, 1, 0 })
+                foreach (int index in AreaBlockedRectangleResolver.GetPath(AreaBlockedRectangleKind.QuestRowControl, true))
                 {
                     if (AreaUiNodeTraversal.TryGetKnownChild(node, index, out node, out bool absent))
                         continue;
@@ -190,20 +193,6 @@ namespace ClickIt.Features.Area
                     blocked.Add(rect);
             }
             return blocked;
-        }
-
-        private static RectangleF ResolveVisibleRectFromChild(object source, int childIndex)
-        {
-            if (!AreaUiNodeTraversal.TryGetChildNode(source, childIndex, out object? node) || node == null)
-                return RectangleF.Empty;
-
-            if (!AreaUiNodeTraversal.TryReadVisibility(node, out bool isValid, out bool isVisible)
-                || !AreaVisibilityRules.ShouldUseVisibleUiBlockedRectangle(isValid, isVisible))
-                return RectangleF.Empty;
-
-            return AreaUiNodeTraversal.TryGetClientRect(node, out RectangleF rect) && rect.Width > 1f && rect.Height > 1f
-                ? rect
-                : RectangleF.Empty;
         }
     }
 }

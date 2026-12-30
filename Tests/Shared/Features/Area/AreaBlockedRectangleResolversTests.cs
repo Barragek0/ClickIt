@@ -3,6 +3,26 @@ namespace ClickIt.Tests.Features.Area
     [TestClass]
     public class AreaBlockedRectangleResolversTests
     {
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow("Buffs", false, "1,24")]
+        [DataRow("Debuffs", false, "1,25")]
+        [DataRow("Buffs", true, "1,17")]
+        [DataRow("Debuffs", true, "1,18")]
+        [DataRow("DeliriumBar", true, "1,10,0,0")]
+        [DataRow("NotificationChildrenGroup", true, "7")]
+        [DataRow("ButtonGroup", false, "7")]
+        [DataRow("ButtonContainers", true, "17,18,19")]
+        [DataRow("QuestRows", false, "0,0")]
+        [DataRow("QuestRows", true, "0,0,0")]
+        [DataRow("QuestRowControl", false, "1")]
+        [DataRow("QuestRowControl", true, "0,1,0")]
+        public void NamedOffsetsUseTheSelectedHost(string name, bool poe2, string expected)
+        {
+            var kind = Enum.Parse<AreaBlockedRectangleKind>(name);
+            string.Join(",", AreaBlockedRectangleResolver.GetPath(kind, poe2)).Should().Be(expected);
+        }
+
         private sealed class UnreadableQuestNode
         {
             public List<object> Children => throw new InvalidOperationException("Unavailable UI");

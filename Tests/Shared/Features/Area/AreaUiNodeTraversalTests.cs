@@ -61,22 +61,35 @@ namespace ClickIt.Tests.Features.Area
             var branch = new FakeNode();
             root.Children.Add(branch);
             for (int i = 0; i < 10; i++) branch.Children.Add(new FakeNode());
-            var bar = new FakeNode { ClientRect = new RectangleF(100, 20, 250, 30) };
+            var bar = new FakeNode { ClientRect = new RectangleF(110, 22, 20, 10) };
             var container = new FakeNode { ClientRect = new RectangleF(80, 10, 300, 50) };
-            var inner = new FakeNode();
-            inner.Children.Add(new FakeNode());
+            var inner = new FakeNode { ClientRect = new RectangleF(100, 20, 250, 30) };
             inner.Children.Add(bar);
             container.Children.Add(inner);
             branch.Children.Add(container);
 
-            AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out bool missing, AreaBlockedRectangleCollectionResolver.PoE2DeliriumBarPath).Should().Be(bar.ClientRect);
+            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.DeliriumBar, out bool missing).Should().Be(inner.ClientRect);
             missing.Should().BeFalse();
+            AreaBlockedRectangleResolver.ResolveBlockedRectangleFromRoot(root, AreaBlockedRectangleKind.DeliriumBar, true).Should().Be(inner.ClientRect);
+            AreaBlockedRectangleResolver.ResolveBlockedRectangleFromRoot(root, AreaBlockedRectangleKind.DeliriumBar, false).Should().Be(RectangleF.Empty);
+            inner.IsVisible = false;
+            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.DeliriumBar, out missing).Should().Be(inner.ClientRect);
+            inner.IsVisible = true;
             bar.IsVisible = false;
             container.IsVisible.Should().BeTrue("the container can remain visible when the bar is hidden");
-            AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out missing, AreaBlockedRectangleCollectionResolver.PoE2DeliriumBarPath).Should().Be(RectangleF.Empty);
+            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.DeliriumBar, out missing).Should().Be(RectangleF.Empty);
             missing.Should().BeFalse();
             bar.IsValid = false;
-            AreaUiNodeTraversal.ResolveKnownVisibleRectangleFromNodePath(root, out missing, AreaBlockedRectangleCollectionResolver.PoE2DeliriumBarPath).Should().BeNull();
+            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.DeliriumBar, out missing).Should().BeNull();
+            missing.Should().BeTrue();
+            bar.IsValid = true;
+            bar.IsVisible = true;
+            inner.ClientRect = RectangleF.Empty;
+            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.DeliriumBar, out missing).Should().BeNull();
+            missing.Should().BeTrue();
+            inner.ClientRect = new RectangleF(100, 20, 250, 30);
+            inner.IsValid = false;
+            AreaBlockedRectangleResolver.ResolveKnownPoE2RectangleFromRoot(root, AreaBlockedRectangleKind.DeliriumBar, out missing).Should().BeNull();
             missing.Should().BeTrue();
         }
 
