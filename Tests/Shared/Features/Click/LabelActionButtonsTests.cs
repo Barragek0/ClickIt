@@ -55,6 +55,62 @@ public class LabelActionButtonsTests
         LabelActionButtons.ReadVisibleButton(root, 1, 0).Should().BeSameAs(icon);
     }
 
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void EmptyKnownRowRequiresReadableUnambiguousLayout()
+    {
+        var nestedEmpty = new Node(new Node(), new Node(new Node()));
+        var nestedWithButton = new Node(new Node(), new Node(new Node(Button("Exalted Orb"))));
+        var ambiguous = new Node(new Node(), new Node(new Node(), Button("Cryptic Key")));
+        var flatEmpty = new Node(new Node(), new Node());
+        LabelActionButtons.IsKnownActionRowEmpty(nestedEmpty, 1, nested: true).Should().BeTrue();
+        LabelActionButtons.IsKnownActionRowEmpty(nestedWithButton, 1, nested: true).Should().BeFalse();
+        LabelActionButtons.IsKnownActionRowEmpty(ambiguous, 1, nested: true).Should().BeFalse();
+        LabelActionButtons.IsKnownActionRowEmpty(flatEmpty, 1, nested: false).Should().BeTrue();
+        LabelActionButtons.IsKnownActionRowEmpty(flatEmpty, 1, nested: true).Should().BeFalse();
+        LabelActionButtons.IsKnownActionRowEmpty(null, 1, nested: true).Should().BeFalse();
+
+        (int Row, int Index, bool Nested) known = (1, 0, true);
+        StrongboxRolling.HasConfirmedEmptyRow(true, nestedEmpty, known, null).Should().BeTrue();
+        StrongboxRolling.HasConfirmedEmptyRow(false, nestedEmpty, known, null).Should().BeFalse();
+        StrongboxRolling.HasConfirmedEmptyRow(true, nestedWithButton, known, null).Should().BeFalse();
+        StrongboxRolling.HasConfirmedEmptyRow(true, ambiguous, known, null).Should().BeFalse();
+        StrongboxRolling.HasConfirmedEmptyRow(true, nestedEmpty, null, null).Should().BeFalse();
+        StrongboxRolling.HasConfirmedEmptyRow(true, nestedEmpty, known, 2).Should().BeFalse();
+        var emptyOtherRow = new Node(new Node(), new Node(new Node()), new Node());
+        StrongboxRolling.HasConfirmedEmptyRow(true, emptyOtherRow, known, null).Should().BeTrue();
+        var otherRow = new Node(new Node(), new Node(new Node()), new Node(Button("Cryptic Key")));
+        StrongboxRolling.HasConfirmedEmptyRow(true, otherRow, known, null).Should().BeFalse();
+    }
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow(3, -1, 2, 2, 0, 1)]
+    [DataRow(3, 1, 2, 1, 2, 0)]
+    [DataRow(3, -1, 3, 0, 1, 2)]
+    [DataRow(3, -1, -1, 0, 1, 2)]
+    [DataRow(3, -1, null, 0, 1, 2)]
+    public void CurrencySearchPrioritizesVerifiedThenPreviousPositionAndStillVisitsEveryButton(
+        int count, int verified, int? previous, int first, int second, int third)
+    {
+        Enumerable.Range(0, count).Select(offset => LabelActionButtons.SearchIndex(offset, count, verified, previous))
+            .Should().Equal(first, second, third);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void PreviousCurrencyPositionIsOnlyAHintWhenTheButtonMovesOrChangesTitle()
+    {
+        var previous = new Node { Tooltip = new Node() };
+        var current = Button("Exalted Orb");
+        var root = new Node(new Node(), new Node(new Node(previous, current)));
+
+        LabelActionButtons.FindButton(root, 1, LabelActionButtons.ExaltedOrb, out int verified).Should().BeSameAs(current);
+        LabelActionButtons.SearchIndex(0, 2, verified, previous: 0).Should().Be(1);
+        LabelActionButtons.ReadTitle(previous).Should().BeNull();
+        LabelActionButtons.ShouldSkipStrongboxButton(Button("Vaal Orb"), LabelActionButtons.ExaltedOrb, LabelActionButtons.ExaltedOrb).Should().BeTrue();
+    }
+
     [DataTestMethod]
     [TestCategory("Regression")]
     [DataRow("Exalted Orb", "Vaal Orb", null, true)]
@@ -126,6 +182,71 @@ public class LabelActionButtonsTests
         LabelActionButtons.DescribeRow(root, 1).Should().Contain("tooltip children=0, body unavailable");
         icon.Tooltip = Button("Scroll of Wisdom").Tooltip;
         LabelActionButtons.DescribeRow(root, 1).Should().Contain("Scroll of Wisdom").And.Contain("body children=1");
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void CurrencyIconSearchFindsUnhoveredButtonsAndRechecksTheirTexture()
+    {
+        var alchemy = new Node(new Node { TextureName = "Art/2DItems/Currency/CurrencyUpgradeToRare.dds" });
+        var icon = new Node { TextureName = "Art/2DItems/Currency/CurrencyAddModToRare.dds" };
+        var exalted = new Node(icon) { IsVisible = false };
+        var root = new Node(new Node(), new Node(new Node(alchemy, exalted)));
+        string texture = LabelActionButtons.KnownCurrencyIcon(LabelActionButtons.ExaltedOrb)!;
+
+        LabelActionButtons.FindButtonByIcon(root, 1, 2, texture).Should().Be(1);
+        LabelActionButtons.FindButtonByIcon(root, 1, 2, texture, requireVisible: true).Should().Be(-1);
+        LabelActionButtons.MatchesIcon(exalted, texture).Should().BeTrue();
+        LabelActionButtons.MatchesIcon(exalted, "Art/2DItems/Currency/CurrencyAddModToRare.dds").Should().BeTrue();
+        LabelActionButtons.MatchesIcon(exalted, "Art/2DItems/Currency/Other/CurrencyAddModToRare.dds").Should().BeFalse();
+        icon.TextureName = "Art/2DItems/Currency/CurrencyVaal.dds";
+        LabelActionButtons.MatchesIcon(exalted, texture).Should().BeFalse();
+        LabelActionButtons.FindButtonByIcon(root, 1, 2, texture).Should().Be(-1);
+        LabelActionButtons.FindButtonByIcon(root, 1, 2, "").Should().Be(-1);
+    }
+
+    [TestMethod]
+    [TestCategory("Regression")]
+    public void Poe1CurrencySearchSkipsHiddenIconsAndCanUseTheTooltipWhenTextureIsUnreadable()
+    {
+        const string texture = "Art/2DItems/Currency/CurrencyVaal.dds";
+        var hidden = new Node(new Node { TextureName = texture }) { IsVisible = false };
+        var visible = new Node(new Node { TextureName = texture }) { Tooltip = Button("Vaal Orb").Tooltip };
+        var root = new Node(new Node(), new Node(new Node(hidden, visible)));
+
+        LabelActionButtons.FindButtonByIcon(root, 1, 2, texture, requireVisible: true).Should().Be(1);
+        LabelActionButtons.FindButtonByIcon(root, 1, 2, "missing.dds", requireVisible: true).Should().Be(-1);
+        LabelActionButtons.FindButton(root, 1, "Vaal Orb", out int index).Should().BeSameAs(visible);
+        index.Should().Be(1);
+    }
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow("Scroll of Wisdom", "Art/2DItems/Currency/CurrencyIdentification.dds")]
+    [DataRow("Regal Orb", "Art/2DItems/Currency/CurrencyUpgradeMagicToRare.dds")]
+    [DataRow("Cryptic Key", "Art/2DItems/Currency/StrongboxSkeletonKey.dds")]
+    [DataRow("Vaal Orb", "Art/2DItems/Currency/CurrencyVaal.dds")]
+    [DataRow("Orb of Alchemy", "Art/2DItems/Currency/CurrencyUpgradeToRare.dds")]
+    [DataRow("Orb of Scouring", "Art/2DItems/Currency/CurrencyConvertToNormal.dds")]
+    [DataRow("Chaos Orb", "Art/2DItems/Currency/CurrencyRerollRare.dds")]
+    public void StrongboxCurrencyFallbackMatchesItsGameArt(string name, string texture)
+    {
+        var icon = new Node(new Node { TextureName = texture });
+        LabelActionButtons.MatchesIcon(icon, LabelActionButtons.KnownCurrencyIcon(name)).Should().BeTrue();
+    }
+
+    [DataTestMethod]
+    [TestCategory("Regression")]
+    [DataRow("Exalted Orb", "Greater Exalted Orb", "/CurrencyAddModToRare.dds")]
+    [DataRow("Regal Orb", "Greater Regal Orb", "/CurrencyUpgradeMagicToRare.dds")]
+    public void SharedTierIconsRequireTheRequestedCurrentTitle(string expected, string otherTier, string texture)
+    {
+        var icon = new Node(new Node { TextureName = "Art/2DItems/Currency" + texture });
+        LabelActionButtons.MatchesActionIcon(icon, texture, expected).Should().BeFalse();
+        icon.Tooltip = Button(otherTier).Tooltip;
+        LabelActionButtons.MatchesActionIcon(icon, texture, expected).Should().BeFalse();
+        icon.Tooltip = Button(expected).Tooltip;
+        LabelActionButtons.MatchesActionIcon(icon, texture, expected).Should().BeTrue();
     }
 
     [TestMethod]
@@ -204,6 +325,7 @@ public class LabelActionButtonsTests
         public Node? Tooltip { get; set; }
         public string? Text { get; init; }
         public string? TextNoTags { get; init; }
+        public string? TextureName { get; set; }
         public int ChildCount => children.Length;
         public Node? GetChildAtIndex(int index) => (uint)index < (uint)children.Length ? children[index] : null;
     }

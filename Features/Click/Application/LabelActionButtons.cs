@@ -10,6 +10,8 @@ internal static class LabelActionButtons
     internal const string ChaosOrb = "Chaos Orb";
     internal const string VaalOrb = "Vaal Orb";
     internal const string ExaltedOrb = "Exalted Orb";
+    internal const string RegalOrb = "Regal Orb";
+    internal const string CrypticKey = "Cryptic Key";
 
     internal static int CountButtons(object? labelRoot, int rowIndex, bool nested = true)
         => DynamicAccess.TryReadInt(GetActionRow(labelRoot, rowIndex, nested), static element => element.ChildCount, out int count)
@@ -50,6 +52,48 @@ internal static class LabelActionButtons
     internal static object? ReadButtonElement(object? labelRoot, int rowIndex, int buttonIndex, bool nested = true)
         => DynamicAccess.TryGetChildAtIndex(GetActionRow(labelRoot, rowIndex, nested), buttonIndex, out object? button) ? button : null;
 
+    internal static bool IsKnownActionRowEmpty(object? root, int rowIndex, bool nested)
+    {
+        if (!DynamicAccess.TryGetChildAtIndex(root, rowIndex, out object? section)
+            || !DynamicAccess.TryReadInt(section, static element => element.ChildCount, out int count)) return false;
+        if (!nested) return count == 0;
+        return count == 1 && DynamicAccess.TryGetChildAtIndex(section, 0, out object? row)
+            && DynamicAccess.TryReadInt(row, static element => element.ChildCount, out int buttons) && buttons == 0;
+    }
+
+    internal static int FindButtonByIcon(object? root, int row, int count, string? texture, bool nested = true, bool requireVisible = false)
+    {
+        if (string.IsNullOrEmpty(texture)) return -1;
+        for (int i = 0; i < count; i++)
+            if (MatchesIcon(requireVisible ? ReadVisibleButton(root, row, i, nested) : ReadButtonElement(root, row, i, nested), texture)) return i;
+        return -1;
+    }
+
+    internal static bool MatchesIcon(object? button, string? texture)
+        => !string.IsNullOrEmpty(texture) && DynamicAccess.TryGetChildAtIndex(button, 0, out object? icon)
+            && DynamicAccess.TryReadString(icon, static element => element.TextureName, out string name)
+            && (texture[0] == '/' ? name.EndsWith(texture, StringComparison.OrdinalIgnoreCase)
+                : string.Equals(name, texture, StringComparison.OrdinalIgnoreCase));
+
+    internal static string? KnownCurrencyIcon(string name) => name switch
+    {
+        ExaltedOrb => "/CurrencyAddModToRare.dds",
+        RegalOrb => "/CurrencyUpgradeMagicToRare.dds",
+        ScrollOfWisdom => "/CurrencyIdentification.dds",
+        CrypticKey => "/StrongboxSkeletonKey.dds",
+        VaalOrb => "/CurrencyVaal.dds",
+        OrbOfAlchemy => "/CurrencyUpgradeToRare.dds",
+        OrbOfScouring => "/CurrencyConvertToNormal.dds",
+        ChaosOrb => "/CurrencyRerollRare.dds",
+        _ => null
+    };
+
+    // Higher currency tiers share these textures, so the icon alone cannot identify the orb.
+    internal static bool NeedsCurrencyTitle(string name) => name is ExaltedOrb or RegalOrb;
+
+    internal static bool MatchesActionIcon(object button, string? texture, string name)
+        => MatchesIcon(button, texture) && (!NeedsCurrencyTitle(name) || MatchesTitle(ReadTitle(button), name));
+
     internal static string? ReadTitle(object button)
     {
         object? title = GetTooltipTitle(button);
@@ -64,6 +108,9 @@ internal static class LabelActionButtons
     internal static bool MatchesTitle(string? observed, string expected)
         => string.Equals(observed, expected, StringComparison.OrdinalIgnoreCase)
             || expected == ScrollOfWisdom && string.Equals(observed, "Wisdom Scroll", StringComparison.OrdinalIgnoreCase);
+
+    internal static int SearchIndex(int offset, int count, int verified, int? previous)
+        => ((verified >= 0 ? verified : previous is >= 0 && previous < count ? previous.Value : 0) + offset) % count;
 
     internal static bool ShouldSkipStrongboxButton(object button, string expected, string? previousCurrency)
         => ReadTitle(button) is { } title && !MatchesTitle(title, expected)

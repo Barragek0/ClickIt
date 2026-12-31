@@ -5,6 +5,31 @@ namespace ClickIt.Tests.Features.Observability
     {
         [TestMethod]
         [TestCategory("Regression")]
+        public void CraftingTrailIncludesTimestampsAndPreservesRepeatedActions()
+        {
+            var store = new ClickTelemetryStore(new ClickItSettings());
+            store.PublishCraftingLog("[Strongbox] Waiting");
+            store.PublishCraftingLog("[Strongbox] Waiting");
+
+            store.GetCraftingTrail().Should().HaveCount(2);
+            store.GetCraftingTrail()[0].Should().MatchRegex(@"^00001 \[\d+ ms\] \[Strongbox\] Waiting$");
+            store.GetCraftingTrail()[1].Should().MatchRegex(@"^00002 \[\d+ ms\] \[Strongbox\] Waiting$");
+        }
+
+        [TestMethod]
+        [TestCategory("Boundary")]
+        public void CraftingTrailRemainsBoundedWhenActionsRepeat()
+        {
+            var store = new ClickTelemetryStore(new ClickItSettings());
+            for (int i = 0; i < 121; i++) store.PublishCraftingLog("[Strongbox] Waiting");
+            var trail = store.GetCraftingTrail();
+            trail.Should().HaveCount(120);
+            trail[0].Should().StartWith("00002 ");
+            trail[^1].Should().StartWith("00121 ");
+        }
+
+        [TestMethod]
+        [TestCategory("Regression")]
         public void MechanicTrailsRemainSeparateAndSurviveGeneralLogEviction()
         {
             var store = new ClickTelemetryStore(new ClickItSettings());

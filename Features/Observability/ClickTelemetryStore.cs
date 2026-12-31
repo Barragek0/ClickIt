@@ -37,7 +37,7 @@ namespace ClickIt.Features.Observability
                     : $"{snapshot.Stage} | {snapshot.Notes}");
 
             _runtimeDebugLogChannel = CreateLogChannel(RuntimeDebugLogTrailCapacity);
-            _craftingLogChannel = CreateLogChannel(40);
+            _craftingLogChannel = CreateLogChannel(120, preserveOrder: true);
             _expeditionLogChannel = CreateLogChannel(80);
             _ritualLogChannel = CreateLogChannel(80);
             _ritualDecisionChannel = CreateLogChannel(1024, preserveOrder: true);

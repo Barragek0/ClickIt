@@ -13,7 +13,8 @@ namespace ClickIt.Features.Click.Interaction
         Func<Element?, bool>? ValidateSettledHover = null,
         Vector2? ClientClickPosition = null,
         Func<bool>? CanDispatchClick = null,
-        Func<bool>? FinalDispatchCheck = null);
+        Func<bool>? FinalDispatchCheck = null,
+        bool PollHoverImmediately = false);
 
     internal readonly record struct InteractionExecutionRuntimeDependencies(
         Func<string, bool> EnsureCursorInsideGameWindowForClick,
@@ -22,7 +23,7 @@ namespace ClickIt.Features.Click.Interaction
         Func<Vector2, Element?, GameController?, bool, bool, bool, IntervalKind, Func<bool>?, Func<bool>?, bool> PerformLockedClick,
         Func<Vector2, Element?, GameController?, bool, bool, bool, Func<bool>?, Func<bool>?, bool> PerformLockedHoldClick,
         Action RecordClickInterval,
-        Func<Vector2, GameController?, IntervalKind, Func<Element?, bool>, bool, Func<bool>?, Func<bool>?, bool>? PerformGuardedClick = null,
+        Func<Vector2, GameController?, IntervalKind, Func<Element?, bool>, bool, Func<bool>?, Func<bool>?, bool, bool>? PerformGuardedClick = null,
         Func<SystemDrawingPoint?>? GetCursorPosition = null);
 
     internal interface IInteractionExecutionRuntime
@@ -72,7 +73,7 @@ namespace ClickIt.Features.Click.Interaction
             // Only treat the interaction as executed when the executor actually sent the click — internal rejections must not run the success aftermath.
             bool clicked = request.ValidateSettledHover is { } validate
                 ? !request.UseHoldClick && _dependencies.PerformGuardedClick?.Invoke(
-                    request.ClickPosition, request.Controller, request.Interval, validate, request.AllowWhenHotkeyInactive, canDispatchClick, request.FinalDispatchCheck) == true
+                    request.ClickPosition, request.Controller, request.Interval, validate, request.AllowWhenHotkeyInactive, canDispatchClick, request.FinalDispatchCheck, request.PollHoverImmediately) == true
                 : request.UseHoldClick
                 ? _dependencies.PerformLockedHoldClick(
                     request.ClickPosition,

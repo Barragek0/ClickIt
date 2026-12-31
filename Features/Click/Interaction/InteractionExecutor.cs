@@ -35,7 +35,7 @@ namespace ClickIt.Features.Click.Interaction
             Func<bool>? canDispatchClick = null,
             Func<bool>? finalDispatchCheck = null,
             bool ritualWindowClick = false,
-            bool controlLeftClick = false, Action<string>? reportFailure = null)
+            bool controlLeftClick = false, Action<string>? reportFailure = null, bool pollHoverImmediately = false)
         {
             bool captureTiming = reportDispatchTiming != null && captureDispatchTiming?.Invoke() != false;
             long initialStart = captureTiming ? Stopwatch.GetTimestamp() : 0;
@@ -57,7 +57,7 @@ namespace ClickIt.Features.Click.Interaction
                 "InteractionExecutor: UIHover verification failed for current mode. Skipping click.",
                 logExpectedElementMissing: true,
                 out Stopwatch swTotal,
-                out SystemDrawingPoint before, validateSettledHover, allowWhenPaused, ritualWindowClick, reportFailure))
+                out SystemDrawingPoint before, validateSettledHover, allowWhenPaused, ritualWindowClick, reportFailure, pollHoverImmediately))
                 return false;
             double prepareMs = captureTiming ? Stopwatch.GetElapsedTime(prepareStart).TotalMilliseconds : 0;
 
@@ -313,7 +313,7 @@ namespace ClickIt.Features.Click.Interaction
             out SystemDrawingPoint before,
             Func<Element?, bool>? validateSettledHover = null,
             bool allowWhenPaused = false,
-            bool ritualWindowClick = false, Action<string>? reportFailure = null)
+            bool ritualWindowClick = false, Action<string>? reportFailure = null, bool pollHoverImmediately = false)
         {
             swTotal = Stopwatch.StartNew();
             if (IsPausedInputBlocked(gameController, allowWhenPaused))
@@ -371,7 +371,8 @@ namespace ClickIt.Features.Click.Interaction
             int randomDelayMs = GetExtraClickDelayMs(_settings, Random.Shared);
             int settleMs = _settings?.LazyMode?.Value == true ? _settings.LazyModeUIHoverSleep.Value : 10;
             int hoverDelayMs = validateSettledHover == null ? settleMs : SystemMath.Max(settleMs, 60);
-            int delay = (ritualWindowClick ? 0 : hoverDelayMs) + randomDelayMs;
+            int delay = HoverDelay(hoverDelayMs, randomDelayMs, ritualWindowClick, pollHoverImmediately && validateSettledHover != null,
+                _settings?.LazyMode?.Value == true);
             if (delay > 0) ClickPipelineTiming.Sleep(delay);
             long hoverDeadline = Environment.TickCount64 + hoverDelayMs;
 
@@ -454,6 +455,10 @@ namespace ClickIt.Features.Click.Interaction
                 return ready;
             }
         }
+
+        internal static int HoverDelay(int settleMs, int randomDelayMs, bool ritualWindowClick, bool pollHoverImmediately, bool lazyMode)
+            => (ritualWindowClick || pollHoverImmediately && !lazyMode ? 0 : settleMs)
+                + randomDelayMs;
 
         private bool TryConsumeLazyModeLimiter()
         {

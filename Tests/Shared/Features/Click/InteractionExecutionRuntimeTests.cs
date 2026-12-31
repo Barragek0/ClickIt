@@ -24,7 +24,7 @@ namespace ClickIt.Tests.Features.Click
                 (_, _, _, _, _, _, _, _, final) => Dispatch(final),
                 (_, _, _, _, _, _, _, final) => Dispatch(final),
                 () => intervals++,
-                PerformGuardedClick: (_, _, _, _, _, _, final) => Dispatch(final)));
+                PerformGuardedClick: (_, _, _, _, _, _, final, _) => Dispatch(final)));
 
             bool clicked = runtime.Execute(new InteractionExecutionRequest(
                 Vector2.Zero, null, null, UseHoldClick: mode == 1, ForceUiHoverVerification: false,
@@ -43,13 +43,15 @@ namespace ClickIt.Tests.Features.Click
         {
             bool enabled = true;
             bool hoverChecked = false;
+            bool pollImmediately = false;
             var runtime = new InteractionExecutionRuntime(new InteractionExecutionRuntimeDependencies(
                 _ => true, _ => true, _ => { },
                 (_, _, _, _, _, _, _, _, _) => false,
                 (_, _, _, _, _, _, _, _) => false,
                 () => { },
-                PerformGuardedClick: (_, _, _, hover, _, guard, final) =>
+                PerformGuardedClick: (_, _, _, hover, _, guard, final, immediate) =>
                 {
+                    pollImmediately = immediate;
                     hoverChecked = hover(null);
                     enabled = false;
                     return guard?.Invoke() == true && final?.Invoke() != false;
@@ -59,10 +61,11 @@ namespace ClickIt.Tests.Features.Click
                 ClickPosition: Vector2.Zero, ExpectedElement: null, Controller: null,
                 UseHoldClick: false, ForceUiHoverVerification: false, AllowWhenHotkeyInactive: false,
                 AvoidCursorMove: false, OutsideWindowLogMessage: "outside",
-                ValidateSettledHover: _ => true, CanDispatchClick: () => enabled));
+                ValidateSettledHover: _ => true, CanDispatchClick: () => enabled, PollHoverImmediately: true));
 
             result.Should().BeFalse();
             hoverChecked.Should().BeTrue();
+            pollImmediately.Should().BeTrue();
         }
 
         [DataTestMethod]

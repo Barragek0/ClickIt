@@ -38,12 +38,12 @@ namespace ClickIt.Features.Click.Interaction
         }
 
         internal bool PerformGuardedClick(Vector2 point, GameController? controller, IntervalKind interval, Func<Element?, bool> validate,
-            bool allowWhenHotkeyInactive, Func<bool>? canDispatchClick = null, Func<bool>? finalDispatchCheck = null)
+            bool allowWhenHotkeyInactive, Func<bool>? canDispatchClick = null, Func<bool>? finalDispatchCheck = null, bool pollHoverImmediately = false)
         {
             using (LockManager.AcquireStatic(ElementLock))
                 return isPortalWaiting?.Invoke() != true && _interactionExecutor.PerformClick(point, gameController: controller, allowWhenHotkeyInactive: allowWhenHotkeyInactive, interval: interval, validateSettledHover: validate,
                     canDispatchClick: () => CanDispatch(controller, allowWhenHotkeyInactive, false, false, false, canDispatchClick),
-                    finalDispatchCheck: finalDispatchCheck);
+                    finalDispatchCheck: finalDispatchCheck, pollHoverImmediately: pollHoverImmediately);
         }
 
         internal bool PerformClick(

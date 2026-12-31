@@ -19,15 +19,16 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
     [
         new(StrongboxCurrency.Wisdom, LabelActionButtons.ScrollOfWisdom, "/Currency/CurrencyIdentification", "Identify the strongbox before applying other currency."),
         new(StrongboxCurrency.Alchemy, LabelActionButtons.OrbOfAlchemy, "/Currency/CurrencyUpgradeToRare", "Upgrade an identified normal strongbox to rare."),
-        new(StrongboxCurrency.Regal, "Regal Orb", "/Currency/CurrencyUpgradeMagicToRare", "Upgrade an identified magic strongbox to rare."),
-        new(StrongboxCurrency.Exalted, "Exalted Orb", "/Currency/CurrencyAddModToRare", "Add modifiers while the Exalted Orb button is available."),
-        new(StrongboxCurrency.CrypticKey, "Cryptic Key", "/Currency/StrongboxKey", "Open the strongbox with a key so it can be opened again. This is the final action.")
+        new(StrongboxCurrency.Regal, LabelActionButtons.RegalOrb, "/Currency/CurrencyUpgradeMagicToRare", "Upgrade an identified magic strongbox to rare."),
+        new(StrongboxCurrency.Exalted, LabelActionButtons.ExaltedOrb, "/Currency/CurrencyAddModToRare", "Add modifiers while the Exalted Orb button is available."),
+        new(StrongboxCurrency.CrypticKey, LabelActionButtons.CrypticKey, "/Currency/StrongboxKey", "Open the strongbox with a key so it can be opened again. This is the final action.")
     ];
 
     internal readonly record struct BoxFacts(MonsterRarity Rarity, bool? Identified, bool Corrupted, int? Modifiers, string? Text = null);
     private readonly record struct BoxState(StrongboxCurrency Used, StrongboxCurrency Confirmed, StrongboxCurrency Pending,
         BoxFacts Before, long WaitUntil, int StockBefore, string? PreviousCurrencyTitle,
-        long RowRefreshUntil = 0, long RetryUntil = 0, StrongboxCurrency Retrying = StrongboxCurrency.None, int? PreviousCurrencyRow = null);
+        long RowRefreshUntil = 0, long RetryUntil = 0, StrongboxCurrency Retrying = StrongboxCurrency.None,
+        (int Row, int Index, bool Nested)? PreviousCurrencyButton = null);
     private sealed record Warning(string TypeId, StrongboxCurrency Kind, string Text, int Area, long Until);
     private readonly Dictionary<(long Id, long Address), BoxState> _boxes = [];
     private int _area = -1;
@@ -88,7 +89,9 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
 
         BoxFacts facts = ReadFacts(item, root);
         Span<int> stock = stackalloc int[Currencies.Length];
+        Entity?[]? currencyItems = null;
         StrongboxCurrency? inventorySnapshot = null;
+        bool confirmedExalted = false;
         if (state.Pending != StrongboxCurrency.None)
         {
             bool updatedText = LabelTextChanged(state.Before, facts);
@@ -97,11 +100,12 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
                 return true;
             if (!confirmed && (configured & state.Pending) != 0)
             {
-                inventorySnapshot = ReadCurrencyStock(gameController, stock);
+                inventorySnapshot = ReadCurrencyStock(gameController, stock, currencyItems = HostGame.IsPoE2 ? new Entity?[Currencies.Length] : null);
                 int currentStock = stock[Array.FindIndex(Currencies, entry => entry.Kind == state.Pending)];
                 if (currentStock != 0 && !CanRepeatCurrency(state.Before, facts, state.StockBefore, currentStock, state.Pending))
                     return true;
             }
+            confirmedExalted = confirmed && updatedText && state.Pending == StrongboxCurrency.Exalted;
             interaction.LogLabelAction(() => $"[Strongbox] {typeId} #{item.Id}: {state.Pending} {(confirmed ? "confirmed" : "timed out")}; label text {(updatedText ? "changed" : facts.Text == null ? "unavailable" : "unchanged")}, explicit mods {state.Before.Modifiers?.ToString() ?? "?"} -> {facts.Modifiers?.ToString() ?? "?"}.");
             state = state with
             {
@@ -124,7 +128,7 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
         StrongboxCurrency inInventory = StrongboxCurrency.None;
         if (allowed == StrongboxCurrency.None)
             return Finish();
-        inInventory = inventorySnapshot ?? ReadCurrencyStock(gameController, stock);
+        inInventory = inventorySnapshot ?? ReadCurrencyStock(gameController, stock, currencyItems = HostGame.IsPoE2 ? new Entity?[Currencies.Length] : null);
 
         Currency? missing = null;
         bool refreshing = now < state.RowRefreshUntil && state.PreviousCurrencyTitle != LabelActionButtons.ExaltedOrb;
@@ -141,13 +145,24 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
                 continue;
             }
 
+            var previousButton = state.PreviousCurrencyTitle == currency.Name ? state.PreviousCurrencyButton : null;
+            int row = previousButton?.Row ?? LabelActionButtons.DefaultRowIndex;
+            int? otherRow = row == LabelActionButtons.DefaultRowIndex ? alternateRow : LabelActionButtons.DefaultRowIndex;
+            if (currency.Kind == StrongboxCurrency.Exalted && HasConfirmedEmptyRow(confirmedExalted, root, previousButton, otherRow))
+            {
+                interaction.LogLabelAction(() => $"[Strongbox] {typeId} #{item.Id}: confirmed Exalted and the known action rows are empty.");
+                continue;
+            }
+
             if (_movementGuard.ReadStationaryPosition(gameController) is not { } playerBaseline)
                 return true;
 
             bool repeatingClick = inventorySnapshot.HasValue && state.Retrying == currency.Kind;
-            int row = state.PreviousCurrencyTitle == currency.Name ? state.PreviousCurrencyRow ?? LabelActionButtons.DefaultRowIndex : LabelActionButtons.DefaultRowIndex;
-            int? otherRow = row == LabelActionButtons.DefaultRowIndex ? alternateRow : LabelActionButtons.DefaultRowIndex;
-            int? clickedRow = null;
+            string? texture = null;
+            if (HostGame.IsPoE2 && currencyItems?[i] is Entity currencyItem && DynamicAccess.TryGetComponent(currencyItem, out RenderItem? render)
+                && DynamicAccess.TryReadString(render, static component => component.ResourcePath, out string resource))
+                texture = resource;
+            (int Row, int Index, bool Nested)? clickedButton = null;
             var result = interaction.TryClickLabelAction(label, windowTopLeft, currency.Name,
                 rowIndex: row, alternateRowIndex: otherRow,
                 allowWhenHotkeyInactive: allowWhenHotkeyInactive,
@@ -158,12 +173,14 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
                     && interaction.IsTrackedLabelStillEligible(label, MechanicIds.Strongboxes, allLabels: null)
                     && (!repeatingClick || LabelActionButtons.ReadVisibleLabelRoot(label) is Element latest && ReadFacts(item, latest) == facts),
                 strongbox: true, verifiedIconsOnly: refreshing, previousCurrencyTitle: state.PreviousCurrencyTitle,
-                actionClicked: clicked => clickedRow = clicked);
+                iconTexture: texture,
+                previousButtonIndex: previousButton?.Index, previousButtonNested: previousButton?.Nested,
+                actionClicked: clicked => clickedButton = clicked);
             if (result == ClickLabelInteractionService.LabelActionResult.Clicked)
             {
                 bool exalt = currency.Kind == StrongboxCurrency.Exalted;
                 _boxes[identity] = new(state.Used | (exalt ? StrongboxCurrency.None : currency.Kind), state.Confirmed,
-                    currency.Kind, facts, Environment.TickCount64 + ActionTimeoutMs, stock[i], currency.Name, PreviousCurrencyRow: clickedRow);
+                    currency.Kind, facts, Environment.TickCount64 + ActionTimeoutMs, stock[i], currency.Name, PreviousCurrencyButton: clickedButton);
                 return true;
             }
             if (currency.Kind == StrongboxCurrency.Exalted && state.Retrying == currency.Kind
@@ -210,7 +227,7 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
         }
     }
 
-    private StrongboxCurrency ReadCurrencyStock(GameController gameController, Span<int> stock)
+    private StrongboxCurrency ReadCurrencyStock(GameController gameController, Span<int> stock, Entity?[]? currencyItems)
     {
         bool complete = inventory.TryReadCurrentInventoryItems(gameController, out var items);
         stock.Fill(complete ? 0 : -1);
@@ -236,6 +253,7 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
                     && InventoryStackMatchService.TryReadStackSize(stack, out count);
                 if (!sized || count > 0)
                     available |= Currencies[i].Kind;
+                if (currencyItems != null) currencyItems[i] ??= currencyItem;
                 if (stock[i] >= 0)
                     stock[i] = sized && count >= 0 ? stock[i] + count : -1;
                 break;
@@ -247,6 +265,12 @@ internal sealed class StrongboxRolling(ClickItSettings settings, InventoryIntera
     internal static bool RetainCurrencyTarget(ClickLabelInteractionService.LabelActionResult result, bool retrying)
         => result is ClickLabelInteractionService.LabelActionResult.Rejected or ClickLabelInteractionService.LabelActionResult.TargetBlocked
             || retrying && result is (ClickLabelInteractionService.LabelActionResult.Unavailable or ClickLabelInteractionService.LabelActionResult.Blocked);
+
+    internal static bool HasConfirmedEmptyRow(bool confirmedExalted, object? root, (int Row, int Index, bool Nested)? previousButton, int? otherRow)
+        => confirmedExalted && previousButton is { } known && otherRow == null
+            && LabelActionButtons.IsKnownActionRowEmpty(root, known.Row, known.Nested)
+            && DynamicAccess.TryReadInt(root, static element => element.ChildCount, out int sections) && sections is >= 2 and <= 64
+            && (sections == 2 || LabelActionButtons.IsKnownActionRowEmpty(root, 2, nested: false));
 
     internal static bool CanApproachCurrency(ClickLabelInteractionService.LabelActionResult result, bool refreshing)
         => !refreshing && result is (ClickLabelInteractionService.LabelActionResult.Blocked or ClickLabelInteractionService.LabelActionResult.TargetBlocked);

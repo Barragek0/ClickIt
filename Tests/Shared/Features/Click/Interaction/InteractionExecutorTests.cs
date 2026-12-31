@@ -946,6 +946,19 @@ namespace ClickIt.Tests.Features.Click.Interaction
             messages.Should().BeEmpty();
         }
 
+        [DataTestMethod]
+        [TestCategory("Regression")]
+        [DataRow(false, false, false, 60)]
+        [DataRow(false, true, false, 0)]
+        [DataRow(false, true, true, 60)]
+        [DataRow(true, false, false, 0)]
+        [DataRow(true, false, true, 0)]
+        public void ImmediateHoverPollingSkipsOnlyTheFixedWait(bool ritual, bool immediate, bool lazy, int expectedSettle)
+        {
+            InteractionExecutor.HoverDelay(60, 5, ritual, immediate, lazy)
+                .Should().Be(expectedSettle + 5);
+        }
+
         private static bool InvokeTryPrepareClickExecution(
             InteractionExecutor executor,
             Vector2 position,
@@ -977,7 +990,8 @@ namespace ClickIt.Tests.Features.Click.Interaction
                 null,
                 false,
                 false,
-                null
+                null,
+                false
             ];
 
             bool result = InvokePrivate<bool>(executor, "TryPrepareClickExecution", args);

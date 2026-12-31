@@ -211,7 +211,8 @@ namespace ClickIt.Features.Click.Application
             Func<Element?, bool>? validateSettledHover = null,
             Vector2? clientClickPosition = null,
             Func<bool>? canDispatchClick = null,
-            Func<bool>? finalDispatchCheck = null)
+            Func<bool>? finalDispatchCheck = null,
+            bool pollHoverImmediately = false)
         {
             return _dependencies.ExecuteInteraction(new InteractionExecutionRequest(
                 ClickPosition: clickPos,
@@ -229,7 +230,8 @@ namespace ClickIt.Features.Click.Application
                 ValidateSettledHover: validateSettledHover,
                 ClientClickPosition: clientClickPosition,
                 CanDispatchClick: canDispatchClick,
-                FinalDispatchCheck: finalDispatchCheck));
+                FinalDispatchCheck: finalDispatchCheck,
+                PollHoverImmediately: pollHoverImmediately));
         }
 
         internal float? TryGetCursorDistanceSquaredToEntity(Entity? entity, Vector2 cursorAbsolute, Vector2 windowTopLeft)
@@ -553,19 +555,22 @@ namespace ClickIt.Features.Click.Application
 
         internal enum LabelActionResult { Clicked, NoMatch, Unavailable, Blocked, Rejected, TargetBlocked }
 
-        // A tooltip can be empty until the cursor enters its icon. Use the guarded
-        // dispatcher to move and settle the cursor, and only authorize input on a match.
+        // Currency icons can identify the button before its tooltip populates.
         internal LabelActionResult TryClickLabelAction(LabelOnGround label, Vector2 windowTopLeft, string tooltipName,
             int rowIndex = LabelActionButtons.DefaultRowIndex, int? alternateRowIndex = null,
             bool allowWhenHotkeyInactive = false, Func<bool>? canStillClick = null, bool strongbox = false,
             bool verifiedIconsOnly = false, string? previousCurrencyTitle = null, Action? beforeDispatch = null,
-            Action<int>? actionClicked = null)
+            int? previousButtonIndex = null, bool? previousButtonNested = null, string? iconTexture = null,
+            Action<(int Row, int Index, bool Nested)>? actionClicked = null)
         {
             Func<bool>? labelStillVisible = CreateFinalLabelDispatchCheck(label);
             bool CanContinue() => canStillClick?.Invoke() != false
                 && (!allowWhenHotkeyInactive || _dependencies.CanDispatchManualInput?.Invoke() != false);
             object? root = LabelActionButtons.ReadVisibleLabelRoot(label);
             string path = ResolveLabelItemPath(label, explicitPath: null);
+            bool useTexture = HostGame.IsPoE2 ? strongbox || rowIndex == LabelActionButtons.EssenceAlternateRowIndex
+                || alternateRowIndex == LabelActionButtons.EssenceAlternateRowIndex : !strongbox;
+            string? texture = useTexture ? iconTexture ?? LabelActionButtons.KnownCurrencyIcon(tooltipName) : null;
             long searchDeadline = Environment.TickCount64 + 1_000;
             LabelActionResult result = TryLayouts(rowIndex);
             if (result is not (LabelActionResult.Clicked or LabelActionResult.Rejected or LabelActionResult.TargetBlocked)
@@ -590,16 +595,19 @@ namespace ClickIt.Features.Click.Application
 
             LabelActionResult TryLayouts(int row)
             {
-                var nested = TryRow(row, nested: true);
-                return strongbox && nested is (LabelActionResult.Unavailable or LabelActionResult.Blocked)
-                    ? PreferResult(nested, TryRow(row, nested: false)) : nested;
+                bool flatFirst = strongbox && row == rowIndex && previousButtonNested == false;
+                var first = TryRow(row, nested: !flatFirst);
+                return strongbox && (first is LabelActionResult.Unavailable or LabelActionResult.Blocked
+                        || flatFirst && first == LabelActionResult.NoMatch)
+                    ? PreferResult(first, TryRow(row, nested: flatFirst)) : first;
             }
 
             LabelActionResult TryRow(int row, bool nested)
             {
                 int count = LabelActionButtons.CountButtons(root, row, nested);
-                int preferred = -1;
-                if (strongbox && count > 0)
+                int iconIndex = LabelActionButtons.FindButtonByIcon(root, row, count, texture, nested, requireVisible: !HostGame.IsPoE2);
+                int preferred = iconIndex;
+                if (preferred < 0 && strongbox && count > 0)
                     LabelActionButtons.FindButton(root, row, tooltipName, out preferred, nested);
                 if (verifiedIconsOnly && preferred < 0)
                     return LabelActionResult.Unavailable;
@@ -610,15 +618,19 @@ namespace ClickIt.Features.Click.Application
                     if (Environment.TickCount64 >= searchDeadline || !CanContinue())
                         return LabelActionResult.Unavailable;
 
-                    int index = preferred < 0 ? i : (preferred + i) % count;
-                    if (LabelActionButtons.ReadVisibleButton(root, row, index, nested) is not Element { Address: not 0 } button)
+                    int index = LabelActionButtons.SearchIndex(i, count, preferred,
+                        row == rowIndex && nested == previousButtonNested ? previousButtonIndex : null);
+                    bool byIcon = index == iconIndex;
+                    bool allowHiddenIcon = byIcon && HostGame.IsPoE2;
+                    if ((allowHiddenIcon ? LabelActionButtons.ReadButtonElement(root, row, index, nested)
+                            : LabelActionButtons.ReadVisibleButton(root, row, index, nested)) is not Element { Address: not 0 } button)
                     {
                         if (index == preferred)
                             return LabelActionResult.Rejected;
                         continue;
                     }
 
-                    if (strongbox && LabelActionButtons.ShouldSkipStrongboxButton(button, tooltipName, previousCurrencyTitle))
+                    if (strongbox && !byIcon && LabelActionButtons.ShouldSkipStrongboxButton(button, tooltipName, previousCurrencyTitle))
                     {
                         sawTitle = true;
                         continue;
@@ -632,7 +644,22 @@ namespace ClickIt.Features.Click.Application
                         continue;
                     }
 
-                    if (!LabelClickPointSearch.TryResolveVisibleClickablePoint(rect, rect.Center, [],
+                    Vector2 preferredPoint = rect.Center;
+                    if (strongbox && Mouse.TryGetCursorPosition(out SystemDrawingPoint cursorPosition))
+                    {
+                        Vector2 cursorPoint = new Vector2(cursorPosition.X, cursorPosition.Y) - windowTopLeft;
+                        if (cursorPoint.X > rect.Left + 2 && cursorPoint.X < rect.Right - 2
+                            && cursorPoint.Y > rect.Top + 2 && cursorPoint.Y < rect.Bottom - 2)
+                        {
+                            try
+                            {
+                                if (LabelActionButtons.IsHoverOnButton(_dependencies.GameController.IngameState?.UIHoverElement, button.Address))
+                                    preferredPoint = cursorPoint;
+                            }
+                            catch { /* A stale hover must use the normal centered path. */ }
+                        }
+                    }
+                    if (!LabelClickPointSearch.TryResolveVisibleClickablePoint(rect, preferredPoint, [],
                         candidate => _dependencies.IsInsideWindowInEitherSpace(candidate + windowTopLeft)
                             && _dependencies.IsClickableInEitherSpace(candidate + windowTopLeft, path), out Vector2 clientPoint))
                     {
@@ -646,24 +673,28 @@ namespace ClickIt.Features.Click.Application
                     long address = button.Address;
                     string? observedTitle = null;
                     string outcome = "input rejected before hover check";
+                    bool hoverValidated = false;
                     bool sent = ExecuteInteraction(point, button, _dependencies.GameController, useHoldClick: false,
                         allowWhenHotkeyInactive: allowWhenHotkeyInactive,
+                        pollHoverImmediately: strongbox || byIcon,
                         canDispatchClick: CanContinue,
                         finalDispatchCheck: () =>
                         {
                             if (labelStillVisible?.Invoke() == false
-                                || LabelActionButtons.ReadVisibleButton(LabelActionButtons.ReadVisibleLabelRoot(label), row, index, nested) is not Element liveButton
+                                || (allowHiddenIcon ? LabelActionButtons.ReadButtonElement(LabelActionButtons.ReadVisibleLabelRoot(label), row, index, nested)
+                                    : LabelActionButtons.ReadVisibleButton(LabelActionButtons.ReadVisibleLabelRoot(label), row, index, nested)) is not Element liveButton
                                 || liveButton.Address != address || !TryGetActionButtonBounds(liveButton, out RectangleF bounds)
-                                || strongbox && !LabelActionButtons.MatchesTitle(LabelActionButtons.ReadTitle(liveButton), tooltipName)
+                                || (byIcon ? !LabelActionButtons.MatchesActionIcon(liveButton, texture, tooltipName)
+                                    : strongbox && !LabelActionButtons.MatchesTitle(LabelActionButtons.ReadTitle(liveButton), tooltipName))
+                                || byIcon && !LabelActionButtons.IsHoverOnButton(_dependencies.GameController.IngameState?.UIHoverElement, address)
                                 || !LabelClickPointSearch.IsPointInsideRect(clientPoint, bounds)) return false;
                             beforeDispatch?.Invoke();
                             return true;
                         },
                         validateSettledHover: hover =>
                         {
-                            // The dispatcher already gave hover a frame to settle. Allow a
-                            // little longer for the tooltip's child tree to populate.
-                            long deadline = Environment.TickCount64 + 120;
+                            // Poll immediately for strongboxes while retaining the full time for hover and tooltip to settle.
+                            long deadline = Environment.TickCount64 + ((strongbox || byIcon) && !hoverValidated && !_dependencies.Settings.LazyMode.Value ? 180 : 120);
                             bool retriedHover = false;
                             while (true)
                             {
@@ -688,7 +719,8 @@ namespace ClickIt.Features.Click.Application
                                     hover = state.UIHoverElement;
                                     continue;
                                 }
-                                if (LabelActionButtons.ReadVisibleButton(LabelActionButtons.ReadVisibleLabelRoot(label), row, index, nested)
+                                if ((allowHiddenIcon ? LabelActionButtons.ReadButtonElement(LabelActionButtons.ReadVisibleLabelRoot(label), row, index, nested)
+                                        : LabelActionButtons.ReadVisibleButton(LabelActionButtons.ReadVisibleLabelRoot(label), row, index, nested))
                                         is not Element current || current.Address != address)
                                 {
                                     outcome = "icon changed during hover";
@@ -701,14 +733,20 @@ namespace ClickIt.Features.Click.Application
                                     return false;
                                 }
 
-                                observedTitle = LabelActionButtons.ReadTitle(current);
-                                if (LabelActionButtons.MatchesTitle(observedTitle, tooltipName))
+                                if (byIcon && !LabelActionButtons.MatchesIcon(current, texture))
                                 {
-                                    outcome = "matching title, input guard rejected";
+                                    outcome = "icon texture changed during hover";
+                                    return false;
+                                }
+                                observedTitle = !byIcon || LabelActionButtons.NeedsCurrencyTitle(tooltipName) ? LabelActionButtons.ReadTitle(current) : null;
+                                if (byIcon && !LabelActionButtons.NeedsCurrencyTitle(tooltipName) || LabelActionButtons.MatchesTitle(observedTitle, tooltipName))
+                                {
+                                    outcome = byIcon ? "matching icon, input guard rejected" : "matching title, input guard rejected";
                                     SystemDrawingPoint cursor = Mouse.GetCursorPosition();
-                                    return LabelClickPointSearch.IsPointInsideRect(new Vector2(cursor.X, cursor.Y) - windowTopLeft, currentRect)
+                                    hoverValidated = LabelClickPointSearch.IsPointInsideRect(new Vector2(cursor.X, cursor.Y) - windowTopLeft, currentRect)
                                         && _dependencies.IsClickableInEitherSpace(point, path)
                                         && CanContinue();
+                                    return hoverValidated;
                                 }
                                 if (observedTitle != null && (previousCurrencyTitle == null
                                     || !LabelActionButtons.MatchesTitle(observedTitle, previousCurrencyTitle) || Environment.TickCount64 >= deadline))
@@ -765,10 +803,10 @@ namespace ClickIt.Features.Click.Application
                                 hover = state.UIHoverElement;
                             }
                         });
-                    LogLabelAction(() => $"[Label action] Row {row} button {index}: expected '{tooltipName}', read '{observedTitle ?? "<unreadable>"}' ({(sent ? "sent" : outcome)})");
+                    LogLabelAction(() => $"[Label action] Row {row} button {index} at ({point.X:0},{point.Y:0}): expected '{tooltipName}', read '{(byIcon ? $"icon {texture}" : observedTitle ?? "<unreadable>")}' ({(sent ? "sent" : outcome)})");
                     if (sent)
                     {
-                        actionClicked?.Invoke(row);
+                        actionClicked?.Invoke((row, index, nested));
                         return LabelActionResult.Clicked;
                     }
 
@@ -936,6 +974,8 @@ namespace ClickIt.Features.Click.Application
                         expedition ? null : CreateLabelHoverIdentityCheck(label, expectedElement, forceHoverVerification)))),
                 finalDispatchCheck: CombineDispatchChecks(CreateFinalLabelDispatchCheck(label, expedition ? null : clientClickPosition,
                     mechanicId: mechanicId), expeditionCheck));
+            if (mechanicId == MechanicIds.Strongboxes)
+                LogLabelAction(() => $"[Strongbox] opening click {(clicked ? "sent" : "rejected")} at ({clickPos.X:0},{clickPos.Y:0}).");
             if (clicked) RecordLabelClick(identity, mechanicId, areaRevision);
             return clicked;
         }
